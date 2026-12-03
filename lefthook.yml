@@ -19,7 +19,7 @@ pre-push:
       run: bunx oxlint --type-aware
     types:
       glob: "*.{ts,tsx}"
-      run: bunx tsc --noEmit --pretty
+      run: bun run typecheck
     test:
       glob: "*.{ts,tsx}"
       run: bun test
