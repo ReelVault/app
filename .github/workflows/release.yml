@@ -249,8 +249,14 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" "ReelVault-${VERSION}.apk" \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "ReelVault v${VERSION}" \
-            --generate-notes
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "ReelVault-${VERSION}.apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$TAG" "ReelVault-${VERSION}.apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "ReelVault v${VERSION}" \
+              --generate-notes
+          fi
