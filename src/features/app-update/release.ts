@@ -1,7 +1,7 @@
 import { isNewerVersion } from "./version";
 
-const REPOSITORY = "ReelVault/app";
-const LATEST_RELEASE_API_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
+const REPOSITORY = process.env.EXPO_PUBLIC_UPDATE_REPOSITORY ?? "ReelVault/app";
+const LATEST_RELEASE_API_URL = process.env.EXPO_PUBLIC_UPDATE_API_URL ?? `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
 const LATEST_RELEASE_PAGE_URL = `https://github.com/${REPOSITORY}/releases/latest`;
 const TV_ASSET_MARKER = /-tv-/i;
 const LEADING_V = /^v/;
@@ -13,6 +13,8 @@ const MARKDOWN_CODE = /`([^`]+)`/g;
 interface GithubReleaseAsset {
 	name: string;
 	browser_download_url: string;
+	size?: number;
+	digest?: string | null;
 }
 
 export interface GithubRelease {
@@ -36,6 +38,9 @@ export interface AppRelease {
 	version: string;
 	releaseUrl: string;
 	apkUrl: string | undefined;
+	apkName: string | undefined;
+	apkSize: number | undefined;
+	apkDigest: string | undefined;
 	notes: string;
 	publishedAt: string | undefined;
 }
@@ -49,7 +54,9 @@ function isGithubReleaseAsset(value: unknown): value is GithubReleaseAsset {
 		"name" in value &&
 		typeof value.name === "string" &&
 		"browser_download_url" in value &&
-		typeof value.browser_download_url === "string"
+		typeof value.browser_download_url === "string" &&
+		(!("size" in value) || typeof value.size === "number") &&
+		(!("digest" in value) || typeof value.digest === "string" || value.digest === null)
 	);
 }
 
@@ -77,7 +84,11 @@ function isGithubRelease(value: unknown): value is GithubRelease {
 
 export async function fetchLatestRelease(fetchImpl: FetchLike = fetch): Promise<GithubRelease> {
 	const response = await fetchImpl(LATEST_RELEASE_API_URL, {
-		headers: { Accept: "application/vnd.github+json" },
+		headers: {
+			Accept: "application/vnd.github+json",
+			"User-Agent": "ReelVault-App",
+			"X-GitHub-Api-Version": "2022-11-28",
+		},
 	});
 	if (!response.ok) throw new Error(`Latest release lookup failed with HTTP ${response.status}`);
 	const body: unknown = await response.json();
@@ -92,6 +103,9 @@ export function toAppRelease(release: GithubRelease, platform: AppPlatform = "an
 		version: release.tag_name.replace(LEADING_V, ""),
 		releaseUrl: release.html_url || LATEST_RELEASE_PAGE_URL,
 		apkUrl: apk?.browser_download_url,
+		apkName: apk?.name,
+		apkSize: apk?.size,
+		apkDigest: apk?.digest ?? undefined,
 		notes: formatChangelog(release.body ?? ""),
 		publishedAt: release.published_at ?? undefined,
 	};

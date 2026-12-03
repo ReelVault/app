@@ -87,21 +87,25 @@ interface SwitchRowProps {
 	label: string;
 	value: boolean;
 	onChange: (next: boolean) => void;
+	disabled?: boolean;
 }
 
-export function SwitchRow({ label, value, onChange }: SwitchRowProps) {
+export function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps) {
 	const { colors } = useTheme();
 	const styles = useMemoStyles(colors);
 	return (
 		<View style={styles.row}>
-			<AppText style={styles.rowLabel}>{label}</AppText>
+			<AppText style={styles.rowLabel} color={disabled ? colors.textMuted : undefined}>
+				{label}
+			</AppText>
 			<Switch
 				value={value}
+				disabled={disabled}
 				onValueChange={onChange}
 				trackColor={{ false: colors.border, true: colors.accent }}
 				thumbColor={colors.onAccent}
 				accessibilityLabel={label}
-				accessibilityState={{ checked: value }}
+				accessibilityState={{ checked: value, disabled }}
 			/>
 		</View>
 	);

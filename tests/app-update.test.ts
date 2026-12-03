@@ -54,9 +54,30 @@ describe("toAppRelease", () => {
 			version: "0.2.0",
 			releaseUrl: "https://github.com/ReelVault/app/releases/tag/v0.2.0",
 			apkUrl: "https://example.test/ReelVault-0.2.0.apk",
+			apkName: "ReelVault-0.2.0.apk",
+			apkSize: undefined,
+			apkDigest: undefined,
 			notes: "What's Changed\n• Fixed playback by @someone in https://github.com/ReelVault/app/pull/1",
 			publishedAt: "2026-12-03T10:00:00Z",
 		});
+	});
+
+	test("keeps the APK name, size and checksum for the downloader", () => {
+		const mapped = toAppRelease(
+			release({
+				assets: [
+					{
+						name: "ReelVault-0.2.0.apk",
+						browser_download_url: "https://example.test/ReelVault-0.2.0.apk",
+						size: 41_473_116,
+						digest: "sha256:57b2492e7f6ee2c816ac806aeb3f820cc686d649a6af02f96af86555b534e1c7",
+					},
+				],
+			}),
+		);
+		expect(mapped?.apkName).toBe("ReelVault-0.2.0.apk");
+		expect(mapped?.apkSize).toBe(41_473_116);
+		expect(mapped?.apkDigest).toBe("sha256:57b2492e7f6ee2c816ac806aeb3f820cc686d649a6af02f96af86555b534e1c7");
 	});
 
 	test("returns null for drafts and prereleases", () => {

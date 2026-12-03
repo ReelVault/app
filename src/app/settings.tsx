@@ -14,6 +14,7 @@ import { Screen } from "@/components/ui/screen";
 import { OptionsRow, SettingsSection, StepperRow, SwitchRow } from "@/components/ui/settings-controls";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
+import { NotificationSettingsSection } from "@/features/notifications/device/settings-section";
 import { useSessionStore } from "@/features/session/session-store";
 import { useProfilePreferences, useUpdatePreferences } from "@/features/settings/hooks";
 import { t } from "@/i18n/messages";
@@ -336,6 +337,7 @@ export default function SettingsScreen() {
 						</SettingsSection>
 					</>
 				) : null}
+				<NotificationSettingsSection />
 				<View style={styles.links}>
 					<AppText variant="caption">{serverUrl ? t().serverLabel(serverUrl) : null}</AppText>
 					<AppButton label={t().sessionExpiredServers()} variant="ghost" onPress={() => router.push("/servers")} />

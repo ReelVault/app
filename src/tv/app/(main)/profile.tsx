@@ -1,12 +1,15 @@
 import { useRouter } from "expo-router";
 import Bell from "lucide-react-native/icons/bell";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
+import Download from "lucide-react-native/icons/download";
 import History from "lucide-react-native/icons/history";
 import LogOut from "lucide-react-native/icons/log-out";
 import Settings from "lucide-react-native/icons/settings";
 import Users from "lucide-react-native/icons/users";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
+import { useAppUpdate } from "@/features/app-update/use-app-update";
+import { useUnreadNotificationCount } from "@/features/notifications/hooks";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -26,6 +29,8 @@ export default function TvProfileScreen() {
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const logout = useSessionStore((state) => state.logout);
+	const { update } = useAppUpdate();
+	const { data: unreadCount } = useUnreadNotificationCount();
 	const [confirmVisible, setConfirmVisible] = useState(false);
 
 	const performLogout = async (): Promise<void> => {
@@ -34,11 +39,24 @@ export default function TvProfileScreen() {
 	};
 
 	const menu = [
-		{ key: "notifications", label: t().notificationsTitle(), icon: Bell, path: "/notifications" },
-		{ key: "history", label: t().settingsHistory(), icon: History, path: "/history" },
-		{ key: "downloads", label: t().downloadsTitle(), icon: CloudDownload, path: "/downloads" },
-		{ key: "settings", label: t().settingsTitle(), icon: Settings, path: "/settings" },
-		{ key: "switch", label: t().switchProfileButton(), icon: Users, path: "/auth/profiles" },
+		{
+			key: "notifications",
+			label: t().notificationsTitle(),
+			icon: Bell,
+			path: "/notifications",
+			value: unreadCount && unreadCount.count > 0 ? t().notificationsUnreadCount(unreadCount.count) : undefined,
+		},
+		{
+			key: "updates",
+			label: t().updatesEntry(),
+			icon: Download,
+			path: "/updates",
+			value: update !== undefined ? t().updatesAvailableBadge(update.version) : undefined,
+		},
+		{ key: "history", label: t().settingsHistory(), icon: History, path: "/history", value: undefined },
+		{ key: "downloads", label: t().downloadsTitle(), icon: CloudDownload, path: "/downloads", value: undefined },
+		{ key: "settings", label: t().settingsTitle(), icon: Settings, path: "/settings", value: undefined },
+		{ key: "switch", label: t().switchProfileButton(), icon: Users, path: "/auth/profiles", value: undefined },
 	];
 
 	return (
@@ -78,7 +96,7 @@ export default function TvProfileScreen() {
 				) : (
 					<>
 						{menu.map((item) => (
-							<TvListRow key={item.key} icon={item.icon} label={item.label} onPress={() => router.push(item.path)} />
+							<TvListRow key={item.key} icon={item.icon} label={item.label} value={item.value} onPress={() => router.push(item.path)} />
 						))}
 						<TvListRow icon={LogOut} label={t().logoutButton()} destructive onPress={() => setConfirmVisible(true)} />
 					</>

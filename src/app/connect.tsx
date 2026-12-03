@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import Download from "lucide-react-native/icons/download";
 import Server from "lucide-react-native/icons/server";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -80,6 +81,12 @@ export default function ConnectScreen() {
 						onPress={() => router.push("/servers")}
 					/>
 				) : null}
+				<AppButton
+					label={t().updatesEntry()}
+					variant="ghost"
+					icon={<Download size={iconSize.md} color={colors.textPrimary} />}
+					onPress={() => router.push("/updates")}
+				/>
 			</Stack>
 		</Screen>
 	);

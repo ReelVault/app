@@ -1,14 +1,15 @@
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import Download from "lucide-react-native/icons/download";
+import PackageCheck from "lucide-react-native/icons/package-check";
 import X from "lucide-react-native/icons/x";
 import type { ReactNode } from "react";
-import { Linking, StyleSheet } from "react-native";
+import { ActivityIndicator, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { Row, rowStyle } from "@/components/ui/row";
+import { updateProgressPercent } from "@/features/app-update/update-phase";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
 import { t } from "@/i18n/messages";
-import { detach } from "@/lib/detach";
 import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppText } from "./app-text";
@@ -28,7 +29,7 @@ const styles = StyleSheet.create({
 	message: {
 		flex: 1,
 	},
-	download: {
+	action: {
 		...rowStyle({ gap: "xs", align: "center" }),
 		paddingHorizontal: spacing.sm,
 		paddingVertical: spacing.xs,
@@ -39,12 +40,44 @@ const styles = StyleSheet.create({
 	},
 });
 
+function bannerLabel(phase: ReturnType<typeof useAppUpdate>["phase"], ready: boolean): string {
+	if (ready) return t().updateInstall();
+	if (phase.status === "downloading") return `${updateProgressPercent(phase).toFixed(0)}%`;
+	if (phase.status === "verifying") return t().updatesVerifyingShort();
+	if (phase.status === "installing") return t().updatesInstallingShort();
+	return t().updateDownload();
+}
+
+function BannerIcon({ ready, busy, color }: { ready: boolean; busy: boolean; color: string }): ReactNode {
+	if (busy) return <ActivityIndicator size="small" color={color} />;
+	if (ready) return <PackageCheck size={iconSize.xs} color={color} />;
+	return <Download size={iconSize.xs} color={color} />;
+}
+
 export function UpdateBanner(): ReactNode {
 	const { colors } = useTheme();
 	const insets = useSafeAreaInsets();
 	const router = useRouter();
-	const { update, dismiss } = useAppUpdate();
-	if (update === undefined) return null;
+	const pathname = usePathname();
+	const { update, phase, dismiss, download, install } = useAppUpdate();
+	if (update === undefined || pathname === "/updates") return null;
+
+	const busy = phase.status === "downloading" || phase.status === "verifying" || phase.status === "installing";
+	const ready = phase.status === "ready" && phase.release.version === update.version;
+	const label = bannerLabel(phase, ready);
+
+	const onAction = (): void => {
+		if (busy) {
+			router.push("/updates");
+			return;
+		}
+		if (ready) {
+			install();
+			return;
+		}
+		download();
+	};
+
 	return (
 		<Row
 			gap="sm"
@@ -54,14 +87,10 @@ export function UpdateBanner(): ReactNode {
 			<AppPressable accessibilityRole="link" style={styles.message} onPress={() => router.push("/updates")}>
 				<AppText variant="label">{t().updateAvailable(update.version)}</AppText>
 			</AppPressable>
-			<AppPressable
-				accessibilityRole="link"
-				style={[styles.download, { backgroundColor: colors.accent }]}
-				onPress={() => detach(Linking.openURL(update.apkUrl ?? update.releaseUrl))}
-			>
-				<Download size={iconSize.xs} color={colors.background} />
+			<AppPressable accessibilityRole="button" style={[styles.action, { backgroundColor: colors.accent }]} onPress={onAction}>
+				<BannerIcon ready={ready} busy={busy} color={colors.background} />
 				<AppText variant="label" color={colors.background}>
-					{t().updateDownload()}
+					{label}
 				</AppText>
 			</AppPressable>
 			<AppPressable

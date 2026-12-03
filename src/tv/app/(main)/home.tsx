@@ -20,6 +20,7 @@ import { TvHomeBrowseRow } from "@/tv/home/tv-home-browse-row";
 import { TvHomeBackdrop, TvHomeHero } from "@/tv/home/tv-home-hero";
 import { buildHomeShelves, type HomeHeroItem, type HomeShelf, type HomeShelfKey, pickInitialHero } from "@/tv/home/tv-home-model";
 import { TvHomeMessage, TvHomeSkeleton } from "@/tv/home/tv-home-states";
+import { TvUpdateNotice } from "@/tv/home/tv-update-notice";
 import { TvShelf } from "@/tv/ui/tv-shelf";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 
@@ -148,6 +149,7 @@ export default function TvHomeScreen() {
 	return (
 		<View style={{ flex: 1, backgroundColor: tvColors.background }}>
 			<TvHomeBackdrop item={hero} />
+			<TvUpdateNotice />
 			<Animated.View
 				pointerEvents="none"
 				style={[StyleSheet.absoluteFill, { backgroundColor: tvColors.background, opacity: dimOpacity }]}

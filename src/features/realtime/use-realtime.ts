@@ -1,10 +1,13 @@
 import type { RealtimeEnvelope, RealtimeResyncFrame } from "@reelvault/sdk/common";
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { queryClient, resetQueryCache } from "@/client/queries/query-client";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault, sessionController } from "@/client/runtime";
+import { isNotificationCreatedEvent, presentServerNotification } from "@/features/notifications/device/server-notifications";
 import { createHeaderWebSocket, type RnWebSocket } from "@/features/realtime/socket";
 import { useSessionStore } from "@/features/session/session-store";
+import { isTvBuild } from "@/lib/build-variant";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 
@@ -122,6 +125,14 @@ export function useRealtime(): void {
 			}
 			for (const key of queryKeysForEvent(event.type)) {
 				detach(queryClient.invalidateQueries({ queryKey: [...key] }));
+			}
+			if (
+				!isTvBuild &&
+				event.type === "notification:created" &&
+				AppState.currentState !== "active" &&
+				isNotificationCreatedEvent(event.data)
+			) {
+				detach(presentServerNotification(event.data));
 			}
 		}
 

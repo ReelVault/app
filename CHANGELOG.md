@@ -1,3 +1,12 @@
+# v0.3.0
+
+### Features
+
+- **In-app updates** — the phone and TV apps now download the correct APK in the app, verify its SHA-256 checksum, and open the system installer. The update screen shows download progress, cancellation and clear errors. This is a one-time manual install for 0.2.0 users; later releases update in place.
+- **Update notifications on phones** — a local notification appears when an update is available or downloaded. Background checks run through WorkManager and open the Updates screen when tapped.
+- **Notification settings** — app-update, library, server and security notifications can be enabled separately from Settings.
+- **TV update visibility** — the TV gets an update badge on the home screen and a direct Updates entry in the profile menu. It never requests phone notification permissions.
+
 # v0.2.0
 
 ### Features

@@ -21,15 +21,15 @@ The mobile app for [ReelVault](https://github.com/ReelVault/reelvault), the self
 
 ## What you get
 
-| What you get                                | How it works                                                                                                                                                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🎬 **Your library on your phone**           | Browse libraries, including local-video libraries, with genre and sort filters. Collections, genres and people with their filmography are one tap away.                                                 |
-| 🔎 **Search everything**                    | One search across titles, people, collections and genres, powered by the server's `/v1/search`.                                                                                                         |
-| ▶ **Playback that remembers**               | Plays through the server's HLS streams with resume, audio and subtitle tracks (AD, SDH and forced labels), skip markers and next-episode playback. Pin, unpin or remove entries from Continue Watching. |
-| 👨‍👩‍👧 **Profiles with PINs**                   | Switch profiles with PIN protection where it is set. Manage names, PINs, avatars, creation and deletion, including kids profiles with a badge and PIN-protected switch rules.                           |
-| 🔔 **Watchlist, history and notifications** | Keep a watchlist and watch history, read notifications, and see the server's announcement banner, which you can dismiss.                                                                                |
-| ⚙️ **Settings from your phone**             | Change playback automation, subtitle style, audio language mode, theme, HDR and bitrate, plus password, 2FA and sessions.                                                                               |
-| 🔄 **Updates from GitHub**                  | On Android the app checks the latest release and offers the APK download, with the changelog on the Updates page.                                                                                       |
+| What you get                                | How it works                                                                                                                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 🎬 **Your library on your phone**           | Browse libraries, including local-video libraries, with genre and sort filters. Collections, genres and people with their filmography are one tap away.                                                                        |
+| 🔎 **Search everything**                    | One search across titles, people, collections and genres, powered by the server's `/v1/search`.                                                                                                                                |
+| ▶ **Playback that remembers**               | Plays through the server's HLS streams with resume, audio and subtitle tracks (AD, SDH and forced labels), skip markers and next-episode playback. Pin, unpin or remove entries from Continue Watching.                        |
+| 👨‍👩‍👧 **Profiles with PINs**                   | Switch profiles with PIN protection where it is set. Manage names, PINs, avatars, creation and deletion, including kids profiles with a badge and PIN-protected switch rules.                                                  |
+| 🔔 **Watchlist, history and notifications** | Keep a watchlist and watch history, read notifications, and see the server's announcement banner, which you can dismiss.                                                                                                       |
+| ⚙️ **Settings from your phone**             | Change playback automation, subtitle style, audio language mode, theme, HDR and bitrate, plus password, 2FA and sessions.                                                                                                      |
+| 🔄 **Updates in the app**                   | On Android the app checks the latest release, downloads the APK in the app with progress and checksum verification, then opens the system installer. The phone notifies when an update is ready; the TV shows an in-app badge. |
 
 The admin panel stays in the web app.
 
@@ -74,7 +74,7 @@ When the app opens, enter your server address and sign in. Both `http://` and `h
 | `bun test`                                            | Unit tests                                                              |
 | `bun run build:android` / `bun run build:android:dev` | Build a standalone local APK for testing (no dev server needed)         |
 | `bun run build:android:dev-client`                    | Build a local dev-client APK that needs Metro                           |
-| `bun run release:check v0.2.0`                        | Check that a release tag is valid before you push it                    |
+| `bun run release:check v0.3.0`                        | Check that a release tag is valid before you push it                    |
 
 `bun run build:android` (also available as `bun run build:android:dev`) builds the `release` variant locally. The result is `android/app/build/outputs/apk/release/app-release.apk`: it contains the JS bundle and is signed with `android/app/debug.keystore`, so you can copy it to a phone, install it with `adb install android/app/build/outputs/apk/release/app-release.apk`, and use it without a computer or a running Metro server.
 
@@ -91,10 +91,16 @@ Lint must pass without suppression comments. [AGENTS.md](AGENTS.md) describes th
 Releases are published as version tags (`vMAJOR.MINOR.PATCH`), and the version in `package.json` is the version the app reports. Check a tag locally before pushing it:
 
 ```bash
-bun run release:check v0.2.0
+bun run release:check v0.3.0
 ```
 
-On Android the app asks GitHub for the latest release of this repository. A release is offered as an update only when it is newer than the installed build, is neither a draft nor a pre-release, and has an APK attached. The Updates page shows that release's changelog. Publishing a release is covered in [docs/RELEASING.md](docs/RELEASING.md).
+On Android the app asks GitHub for the latest release of this repository. A release is offered as an update only when it is newer than the installed build, is neither a draft nor a pre-release, and has an APK attached. The Updates page shows that release's changelog.
+
+The download button fetches the APK for the current variant (phone or TV) into the app cache, verifies its SHA-256 digest when GitHub provides one, and opens the system package installer. Android still asks for the usual install confirmation. The APK is signed with the same release key as the installed build, so app data survives the update.
+
+On phones, the app can check for updates in the background and posts a local notification when a new version or a downloaded APK is ready. Android TV has no notification shade, so it shows an in-app badge and the update notice on the home screen instead.
+
+Builds up to and including 0.2.0 only linked to the release page. Moving from 0.2.0 to the first version with the in-app updater is therefore a one-time manual install. Later releases update in place. Publishing a release is covered in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Repositories
 

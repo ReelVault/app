@@ -4,17 +4,20 @@ import { Stack } from "expo-router";
 import { hideAsync, preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { AppState, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@/client/queries/query-client";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { ToastHost } from "@/components/ui/toast";
 import { UpdateBanner } from "@/components/ui/update-banner";
+import { useAppUpdate } from "@/features/app-update/use-app-update";
+import { DeviceNotificationHost } from "@/features/notifications/device/notification-host";
 import { useRealtime } from "@/features/realtime/use-realtime";
 import { useSessionStore } from "@/features/session/session-store";
 import { useAppRevalidation } from "@/features/session/use-app-revalidation";
 import { installArrayPolyfills } from "@/lib/array-polyfills";
+import { isTvBuild } from "@/lib/build-variant";
 import { detach } from "@/lib/detach";
 import { fontAssets } from "@/lib/fonts";
 import { ThemeProvider, useTheme } from "@/lib/theme-context";
@@ -59,6 +62,24 @@ export default function RootLayout() {
 	);
 }
 
+const FOREGROUND_CHECK_INTERVAL_MS = 5 * 60_000;
+let lastForegroundCheck = Date.now();
+
+function UpdateRuntime(): null {
+	const { refetch } = useAppUpdate();
+	useEffect(() => {
+		const subscription = AppState.addEventListener("change", (state) => {
+			if (state !== "active") return;
+			const now = Date.now();
+			if (now - lastForegroundCheck < FOREGROUND_CHECK_INTERVAL_MS) return;
+			lastForegroundCheck = now;
+			refetch();
+		});
+		return () => subscription.remove();
+	}, [refetch]);
+	return null;
+}
+
 function ThemedRoot() {
 	const { colors, scheme } = useTheme();
 	useAppRevalidation();
@@ -73,7 +94,9 @@ function ThemedRoot() {
 				}}
 			/>
 			<OfflineBanner />
-			<UpdateBanner />
+			{isTvBuild ? null : <UpdateBanner />}
+			<UpdateRuntime />
+			<DeviceNotificationHost />
 			<ToastHost />
 		</>
 	);

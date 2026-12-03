@@ -5,6 +5,20 @@ const version = packageJson.version;
 const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
 const isTv = process.env.EXPO_TV === "1";
 
+const phonePlugins: NonNullable<ExpoConfig["plugins"]> = isTv
+	? []
+	: [
+			[
+				"expo-notifications",
+				{
+					icon: "./assets/images/notification-icon.png",
+					color: "#00E676",
+					defaultChannel: "system",
+				},
+			],
+			"expo-background-task",
+		];
+
 const config: ExpoConfig = {
 	name: isTv ? "ReelVault TV" : "ReelVault",
 	slug: "reelvault",
@@ -33,7 +47,15 @@ const config: ExpoConfig = {
 			monochromeImage: "./assets/images/android-icon-monochrome.png",
 		},
 		predictiveBackGestureEnabled: false,
-		blockedPermissions: isTv ? ["android.permission.RECORD_AUDIO", "android.permission.CAMERA"] : ["android.permission.RECORD_AUDIO"],
+		permissions: ["android.permission.REQUEST_INSTALL_PACKAGES"],
+		blockedPermissions: isTv
+			? [
+					"android.permission.RECORD_AUDIO",
+					"android.permission.CAMERA",
+					"android.permission.POST_NOTIFICATIONS",
+					"android.permission.RECEIVE_BOOT_COMPLETED",
+				]
+			: ["android.permission.RECORD_AUDIO"],
 	},
 	plugins: [
 		"expo-router",
@@ -74,6 +96,7 @@ const config: ExpoConfig = {
 				recordAudioAndroid: false,
 			},
 		],
+		...phonePlugins,
 	],
 	experiments: {
 		reactCompiler: true,
