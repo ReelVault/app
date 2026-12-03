@@ -9,8 +9,10 @@ import { AppText } from "@/components/ui/app-text";
 import { Avatar } from "@/components/ui/avatar";
 import { PosterGrid } from "@/components/ui/poster-grid";
 import { QueryState } from "@/components/ui/query-state";
+import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import { StateView } from "@/components/ui/state-view";
 import { useServerUrl } from "@/features/browse/hooks";
 import { usePerson, usePersonCredits } from "@/features/browse/person-hooks";
@@ -29,24 +31,13 @@ const styles = StyleSheet.create({
 		paddingTop: spacing.lg,
 	},
 	identity: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.md,
+		...rowStyle({ gap: "md", align: "center" }),
 	},
 	identityText: {
 		flex: 1,
-		gap: spacing.sm,
 	},
 	metaRow: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		alignItems: "center",
-		gap: spacing.md,
-	},
-	credit: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.xs,
+		...rowStyle({ gap: "md", align: "center", wrap: true }),
 	},
 	section: {
 		gap: spacing.sm,
@@ -91,29 +82,29 @@ function PersonHeader({ person, serverUrl }: PersonHeaderProps): ReactNode {
 		<View style={styles.header}>
 			<View style={styles.identity}>
 				<Avatar uri={avatarUri} name={person.name} size={AVATAR_SIZE} />
-				<View style={styles.identityText}>
+				<Stack gap="sm" style={styles.identityText}>
 					<AppText variant="title" color={colors.accent} numberOfLines={2}>
 						{person.name}
 					</AppText>
 					<View style={styles.metaRow}>
 						{birthday !== undefined ? <AppText variant="label">{birthdayLabel}</AppText> : null}
 						{person.knownCredits !== null ? (
-							<View style={styles.credit}>
+							<Row gap="xs" align="center">
 								<Film size={iconSize.xs} color={colors.textMuted} />
 								<AppText variant="label">{person.knownCredits}</AppText>
-							</View>
+							</Row>
 						) : null}
 					</View>
-				</View>
+				</Stack>
 			</View>
-			<View style={styles.section}>
+			<Stack gap="sm">
 				<AppText variant="heading" color={colors.accent}>
 					{t().personBiography()}
 				</AppText>
 				<AppText variant="body" style={styles.biography}>
 					{person.biography ?? t().emptyGeneric()}
 				</AppText>
-			</View>
+			</Stack>
 			<AppText variant="heading" color={colors.accent}>
 				{t().personFilmography()}
 			</AppText>

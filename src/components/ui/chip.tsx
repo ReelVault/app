@@ -1,24 +1,18 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { Row, rowStyle } from "@/components/ui/row";
 import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppPressable } from "./app-pressable";
 import { AppText } from "./app-text";
 
 const styles = StyleSheet.create({
-	group: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		gap: spacing.sm,
-	},
 	chip: {
+		...rowStyle({ gap: "sm", align: "center" }),
 		minHeight: layout.touchTarget,
 		paddingHorizontal: spacing.lg,
 		borderRadius: radius.full,
-		borderWidth: 1,
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
+		borderWidth: layout.hairline,
 	},
 });
 
@@ -31,7 +25,11 @@ interface ChipProps {
 }
 
 export function ChipGroup({ children }: { children: ReactNode }) {
-	return <View style={styles.group}>{children}</View>;
+	return (
+		<Row gap="sm" wrap>
+			{children}
+		</Row>
+	);
 }
 
 export function Chip({ label, detail, icon, selected = false, onPress }: ChipProps) {

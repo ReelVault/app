@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
+import { Stack } from "@/components/ui/stack";
 import { layout, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -11,11 +12,14 @@ const styles = StyleSheet.create({
 		alignSelf: "center",
 		paddingHorizontal: layout.screenX,
 		paddingTop: spacing.xxl,
-		gap: spacing.lg,
 	},
 });
 
 export function AuthLayout({ children }: { children: ReactNode }) {
 	const { colors } = useTheme();
-	return <View style={[styles.container, { backgroundColor: colors.background }]}>{children}</View>;
+	return (
+		<Stack gap="lg" style={[styles.container, { backgroundColor: colors.background }]}>
+			{children}
+		</Stack>
+	);
 }

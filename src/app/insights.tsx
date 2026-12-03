@@ -10,10 +10,12 @@ import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
-import { Chip } from "@/components/ui/chip";
+import { ChoiceRow } from "@/components/ui/choice-row";
 import { QueryState } from "@/components/ui/query-state";
+import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import { useServerUrl } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -28,29 +30,18 @@ type InsightsRange = (typeof RANGES)[number];
 const POSTER_WIDTH = 112;
 
 const styles = StyleSheet.create({
-	between: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-	},
 	wrapped: {
-		gap: spacing.sm,
 		padding: spacing.lg,
 		borderRadius: radius.lg,
-		borderWidth: 1,
+		borderWidth: layout.hairline,
 	},
 	content: {
 		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 		gap: spacing.xl,
 	},
-	rangeRow: {
-		flexDirection: "row",
-		gap: spacing.sm,
-	},
 	statGrid: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		gap: spacing.md,
+		...rowStyle({ gap: "md", wrap: true }),
 	},
 	statCard: {
 		flexBasis: "47%",
@@ -106,12 +97,12 @@ function genreShare(genre: { percentage: number; minutes: number }): string {
 
 function StatCard({ label, value, color, background }: { label: string; value: string; color: string; background: string }): ReactNode {
 	return (
-		<View style={[styles.statCard, { backgroundColor: background }]}>
+		<Stack gap="xs" style={[styles.statCard, { backgroundColor: background }]}>
 			<AppText variant="caption" color={color}>
 				{label}
 			</AppText>
 			<AppText variant="heading">{value}</AppText>
-		</View>
+		</Stack>
 	);
 }
 
@@ -125,7 +116,7 @@ function WrappedCard(): ReactNode {
 	const data = wrapped.data;
 	if (data === undefined || data.titlesWatched === 0) return null;
 	return (
-		<View style={[styles.wrapped, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+		<Stack gap="sm" style={[styles.wrapped, { backgroundColor: colors.surface, borderColor: colors.border }]}>
 			<AppText variant="label" color={colors.accent}>
 				{t().insightsWrappedTitle(data.year)}
 			</AppText>
@@ -134,7 +125,7 @@ function WrappedCard(): ReactNode {
 				{t().insightsWrappedSummary(data.titlesWatched, Math.round(data.totalDays))}
 			</AppText>
 			{data.topMovie !== null ? <AppText variant="body">{t().insightsWrappedTopMovie(data.topMovie.title)}</AppText> : null}
-		</View>
+		</Stack>
 	);
 }
 
@@ -157,17 +148,13 @@ export default function InsightsScreen() {
 		);
 		return (
 			<>
-				<FlashList
-					horizontal
-					showsHorizontalScrollIndicator={false}
-					contentContainerStyle={styles.rangeRow}
-					data={RANGES}
-					keyExtractor={(option) => option}
-					renderItem={({ item: option }) => (
-						<Chip label={RANGE_LABELS[option]()} selected={option === range} onPress={() => setRange(option)} />
-					)}
+				<ChoiceRow
+					options={RANGES.map((option) => ({ key: option, label: RANGE_LABELS[option]() }))}
+					selected={range}
+					onSelect={setRange}
+					flush
 				/>
-				<View style={styles.statGrid}>
+				<Row gap="md" wrap>
 					<StatCard
 						label={t().insightsTotal()}
 						value={formatMinutes(insights.totalMinutes)}
@@ -192,7 +179,7 @@ export default function InsightsScreen() {
 						color={colors.textMuted}
 						background={colors.surface}
 					/>
-				</View>
+				</Row>
 				{insights.topGenre !== null ? (
 					<AppText variant="body" color={colors.textMuted}>
 						{t().insightsTopGenre(insights.topGenre.name)}
@@ -202,11 +189,11 @@ export default function InsightsScreen() {
 					<View style={styles.section}>
 						<AppText variant="heading">{t().insightsGenres()}</AppText>
 						{insights.genresDistribution.map((genre) => (
-							<View key={genre.name} style={styles.genreRow}>
-								<View style={styles.between}>
+							<Stack gap="xs" key={genre.name}>
+								<Row justify="space-between">
 									<AppText variant="label">{genre.name}</AppText>
 									<AppText variant="caption">{genreShare(genre)}</AppText>
-								</View>
+								</Row>
 								<View style={[styles.genreTrack, { backgroundColor: colors.surfaceElevated }]}>
 									<View
 										style={[
@@ -215,7 +202,7 @@ export default function InsightsScreen() {
 										]}
 									/>
 								</View>
-							</View>
+							</Stack>
 						))}
 					</View>
 				) : null}

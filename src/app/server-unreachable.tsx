@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { AppButton } from "@/components/ui/app-button";
 import { Screen } from "@/components/ui/screen";
+import { Stack } from "@/components/ui/stack";
 import { StateView } from "@/components/ui/state-view";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
@@ -13,8 +14,6 @@ import { spacing } from "@/lib/theme";
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		justifyContent: "center",
-		gap: spacing.xl,
 		padding: spacing.xl,
 	},
 	buttons: {
@@ -43,13 +42,13 @@ export default function ServerUnreachableScreen() {
 
 	return (
 		<Screen>
-			<View style={styles.container}>
+			<Stack gap="xl" justify="center" style={styles.container}>
 				<StateView icon={CloudOff} title={t().errorGeneric()} message={t().errorNetwork()} />
 				<View style={styles.buttons}>
 					<AppButton label={t().retryButton()} loading={validating} onPress={() => detach(retry())} />
 					<AppButton label={t().sessionExpiredServers()} variant="ghost" onPress={() => router.replace("/servers")} />
 				</View>
-			</View>
+			</Stack>
 		</Screen>
 	);
 }

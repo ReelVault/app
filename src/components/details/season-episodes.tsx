@@ -10,7 +10,7 @@ import { AppText } from "@/components/ui/app-text";
 import { episodeProgress } from "@/features/details/details-logic";
 import { t } from "@/i18n/messages";
 import { resolveImageUrl } from "@/lib/media-images";
-import { iconSize, overlay } from "@/lib/theme";
+import { iconSize, layout, overlay } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 export function SeasonEpisodes({
@@ -97,7 +97,7 @@ export function SeasonEpisodes({
 									<View
 										style={{
 											width: `${progressInfo.percent}%`,
-											height: 3,
+											height: layout.progressHeight,
 											backgroundColor: colors.accent,
 										}}
 									/>

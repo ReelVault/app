@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Row } from "@/components/ui/row";
+import { Stack } from "@/components/ui/stack";
 import { radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -14,27 +16,12 @@ const GRID_COLUMNS = ["first", "second", "third"] as const;
 const GRID_ROWS = ["upper", "middle", "lower"] as const;
 
 const styles = StyleSheet.create({
-	heroWrap: {
-		gap: spacing.md,
-	},
 	heroContent: {
 		gap: spacing.md,
 		paddingHorizontal: spacing.sm,
 	},
-	rail: {
-		gap: spacing.md,
-	},
-	railRow: {
-		flexDirection: "row",
-		gap: spacing.sm,
-	},
 	railCard: {
 		width: 112,
-	},
-	grid: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		gap: spacing.sm,
 	},
 	gridCard: {
 		width: "31%",
@@ -61,35 +48,35 @@ function Skeleton({ width = "100%", height = 16, borderRadius = radius.sm, margi
 
 export function SkeletonHero(): ReactNode {
 	return (
-		<View style={styles.heroWrap}>
+		<Stack gap="md">
 			<Skeleton height={210} borderRadius={radius.lg} />
 			<View style={styles.heroContent}>
 				<Skeleton width="60%" height={22} />
 				<Skeleton width={160} height={44} borderRadius={radius.md} />
 			</View>
-		</View>
+		</Stack>
 	);
 }
 
 export function SkeletonRail(): ReactNode {
 	return (
-		<View style={styles.rail}>
+		<Stack gap="md">
 			<Skeleton width={140} height={18} />
-			<View style={styles.railRow}>
+			<Row gap="sm">
 				{[0, 1, 2].map((index) => (
 					<View key={index} style={styles.railCard}>
 						<Skeleton width={112} height={168} />
 						<Skeleton width={90} height={12} marginTop={spacing.sm} />
 					</View>
 				))}
-			</View>
-		</View>
+			</Row>
+		</Stack>
 	);
 }
 
 export function SkeletonGrid({ rows = 3 }: { rows?: number }): ReactNode {
 	return (
-		<View style={styles.grid}>
+		<Row gap="sm" wrap>
 			{Array.from({ length: rows }, (_, index) => GRID_ROWS[index]).flatMap((row) =>
 				GRID_COLUMNS.map((column) => (
 					<View key={`${row}-${column}`} style={styles.gridCard}>
@@ -98,6 +85,6 @@ export function SkeletonGrid({ rows = 3 }: { rows?: number }): ReactNode {
 					</View>
 				)),
 			)}
-		</View>
+		</Row>
 	);
 }

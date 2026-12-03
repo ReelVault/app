@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
 	card: {
 		height: 96,
 		borderRadius: radius.md,
-		borderWidth: 1,
+		borderWidth: layout.hairline,
 		padding: spacing.md,
 		alignItems: "center",
 		justifyContent: "center",

@@ -5,8 +5,9 @@ import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { rowStyle } from "@/components/ui/row";
 import { noop } from "@/lib/noop";
-import { iconSize, radius, spacing } from "@/lib/theme";
+import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppText } from "./app-text";
 import { useToastStore } from "./toast-store";
@@ -19,10 +20,8 @@ const styles = StyleSheet.create({
 		zIndex: 100,
 	},
 	toast: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
-		borderWidth: 1,
+		...rowStyle({ gap: "sm", align: "center" }),
+		borderWidth: layout.hairline,
 		borderRadius: radius.md,
 		padding: spacing.md,
 	},

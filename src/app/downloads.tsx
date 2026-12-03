@@ -13,8 +13,10 @@ import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QueryState } from "@/components/ui/query-state";
+import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { isSavedOffline, removeOfflineCopy, saveJobOffline } from "@/features/downloads/offline-files";
 import { t } from "@/i18n/messages";
@@ -27,16 +29,10 @@ const styles = StyleSheet.create({
 	content: {
 		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
-		gap: spacing.md,
 	},
 	card: {
 		padding: spacing.lg,
 		borderRadius: radius.lg,
-		gap: spacing.sm,
-	},
-	actions: {
-		flexDirection: "row",
-		flexWrap: "wrap",
 		gap: spacing.sm,
 	},
 	action: {
@@ -128,7 +124,7 @@ export default function DownloadsScreen() {
 				emptyMessage={t().downloadsEmptyHint()}
 				skeleton={<SkeletonGrid rows={2} />}
 			>
-				<View style={styles.content} key={localVersion}>
+				<Stack gap="md" style={styles.content} key={localVersion}>
 					{jobs.map((job) => {
 						const saved = isSavedOffline(job.id);
 						const inProgress = isJobInProgress(job);
@@ -139,7 +135,7 @@ export default function DownloadsScreen() {
 									{job.fileName ?? job.mediaFileId}
 								</AppText>
 								<AppText variant="caption">{jobSummary(job, saved)}</AppText>
-								<View style={styles.actions}>
+								<Row gap="sm" wrap>
 									{job.status === "completed" && !saved ? (
 										<AppButton
 											label={t().downloadsSave()}
@@ -195,11 +191,11 @@ export default function DownloadsScreen() {
 										style={styles.action}
 										onPress={() => setRemoveJobId(job.id)}
 									/>
-								</View>
+								</Row>
 							</View>
 						);
 					})}
-				</View>
+				</Stack>
 			</QueryState>
 			<ConfirmDialog
 				visible={removeJobId !== null}

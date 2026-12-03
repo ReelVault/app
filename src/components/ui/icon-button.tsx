@@ -11,7 +11,7 @@ const styles = StyleSheet.create({
 		width: layout.iconButton,
 		height: layout.iconButton,
 		borderRadius: radius.full,
-		borderWidth: 1,
+		borderWidth: layout.hairline,
 		alignItems: "center",
 		justifyContent: "center",
 	},

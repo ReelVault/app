@@ -1,4 +1,4 @@
-import type { Profile } from "@reelvault/sdk/common";
+import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ImagePickerAsset, launchImageLibraryAsync } from "expo-image-picker";
 import { useRouter } from "expo-router";
@@ -6,7 +6,7 @@ import LogOut from "lucide-react-native/icons/log-out";
 import Pencil from "lucide-react-native/icons/pencil";
 import Users from "lucide-react-native/icons/users";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { StyleSheet, Switch, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { AppButton } from "@/components/ui/app-button";
@@ -14,10 +14,13 @@ import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
 import { Avatar } from "@/components/ui/avatar";
+import { ChoiceRow } from "@/components/ui/choice-row";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { QueryState } from "@/components/ui/query-state";
+import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
+import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
@@ -32,6 +35,7 @@ import { useTheme } from "@/lib/theme-context";
 const PIN_MAX_LENGTH = 8;
 const PIN_MIN_LENGTH = 4;
 const NON_DIGIT_REGEX = /\D/g;
+const NO_POLICY = "";
 
 function sanitizePin(value: string): string {
 	return value.replace(NON_DIGIT_REGEX, "").slice(0, PIN_MAX_LENGTH);
@@ -46,23 +50,19 @@ function resolvePinUpdate(value: string, remove: boolean): string | null | undef
 	return value.length > 0 ? value : undefined;
 }
 
+function toPolicyId(selected: string): string | null {
+	return selected === NO_POLICY ? null : selected;
+}
+
 const createStyles = (colors: ThemeColors) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			justifyContent: "center",
-			gap: spacing.lg,
 			paddingHorizontal: layout.screenX,
 		},
 		heading: {
 			color: colors.accent,
 			textAlign: "center",
-		},
-		grid: {
-			flexDirection: "row",
-			flexWrap: "wrap",
-			justifyContent: "center",
-			gap: spacing.lg,
 		},
 		card: {
 			position: "relative",
@@ -95,24 +95,13 @@ const createStyles = (colors: ThemeColors) =>
 			textAlign: "center",
 		},
 		cardNameRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			justifyContent: "center",
-			gap: spacing.xs,
+			...rowStyle({ gap: "xs", align: "center", justify: "center" }),
 		},
-		kidsBadge: {
+		policyBadge: {
 			color: colors.accent,
 		},
-		kidsToggleRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			justifyContent: "space-between",
-			gap: spacing.md,
-		},
 		avatarRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			gap: spacing.md,
+			...rowStyle({ gap: "md", align: "center" }),
 		},
 		authButton: {
 			width: "100%",
@@ -126,28 +115,21 @@ function useProfilesStyles() {
 	return useMemo(() => createStyles(colors), [colors]);
 }
 
-interface KidsToggleProps {
-	value: boolean;
-	onChange: (next: boolean) => void;
-}
-
-function KidsToggle({ value, onChange }: KidsToggleProps) {
-	const styles = useProfilesStyles();
-	const { colors } = useTheme();
-	const label = t().kidsProfile();
-	return (
-		<View style={styles.kidsToggleRow}>
-			<AppText>{label}</AppText>
-			<Switch
-				value={value}
-				onValueChange={onChange}
-				trackColor={{ false: colors.border, true: colors.accent }}
-				thumbColor={colors.onAccent}
-				accessibilityLabel={label}
-				accessibilityState={{ checked: value }}
-			/>
-		</View>
-	);
+function PolicyPicker({
+	policies,
+	value,
+	onChange,
+}: {
+	policies: readonly ProfilePolicy[];
+	value: string;
+	onChange: (next: string) => void;
+}): ReactNode {
+	if (policies.length === 0) return null;
+	const options = [
+		{ key: NO_POLICY, label: t().profilePolicyNone() },
+		...policies.map((policy) => ({ key: policy.id, label: policy.name })),
+	];
+	return <ChoiceRow label={t().profilePolicyLabel()} options={options} selected={value} onSelect={onChange} flush />;
 }
 
 function PinDialog({ profile, onClose, onSelected }: { profile: Profile; onClose: () => void; onSelected: () => void }): ReactNode {
@@ -193,11 +175,13 @@ function PinDialog({ profile, onClose, onSelected }: { profile: Profile; onClose
 function ProfileCard({
 	profile,
 	serverUrl,
+	policies,
 	onEdit,
 	onSelected,
 }: {
 	profile: Profile;
 	serverUrl: string | undefined;
+	policies: readonly ProfilePolicy[];
 	onEdit: () => void;
 	onSelected: () => void;
 }): ReactNode {
@@ -206,6 +190,7 @@ function ProfileCard({
 	const selectProfile = useSessionStore((state) => state.selectProfile);
 	const [selecting, setSelecting] = useState(false);
 	const [pinVisible, setPinVisible] = useState(false);
+	const policyName = policies.find((policy) => policy.id === profile.policyId)?.name;
 
 	const handlePress = (): void => {
 		if (selecting) return;
@@ -249,16 +234,16 @@ function ProfileCard({
 					<Pencil size={iconSize.sm} color={colors.textMuted} />
 				</AppPressable>
 				<Avatar uri={resolveAssetUrl(serverUrl, profile.avatarUrl)} name={profile.name} size={80} />
-				<View style={styles.cardNameRow}>
+				<Row gap="xs" align="center" justify="center">
 					<AppText variant="subtitle" style={styles.cardName} numberOfLines={1}>
 						{profile.name}
 					</AppText>
-					{profile.kids === true ? (
-						<AppText variant="caption" style={styles.kidsBadge}>
-							{t().kidsBadge()}
+					{policyName !== undefined ? (
+						<AppText variant="caption" style={styles.policyBadge}>
+							{policyName}
 						</AppText>
 					) : null}
-				</View>
+				</Row>
 			</AppPressable>
 			{pinVisible ? (
 				<PinDialog
@@ -274,13 +259,13 @@ function ProfileCard({
 	);
 }
 
-function CreateProfileDialog({ onClose }: { onClose: () => void }): ReactNode {
+function CreateProfileDialog({ policies, onClose }: { policies: readonly ProfilePolicy[]; onClose: () => void }): ReactNode {
 	const queryClient = useQueryClient();
 	const clearError = useSessionStore((state) => state.clearError);
 	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const [name, setName] = useState("");
 	const [pin, setPin] = useState("");
-	const [kids, setKids] = useState(false);
+	const [policyId, setPolicyId] = useState(NO_POLICY);
 	const [creating, setCreating] = useState(false);
 	const [error, setError] = useState<string | undefined>();
 	const displayedError = error ?? errorMessage;
@@ -297,7 +282,7 @@ function CreateProfileDialog({ onClose }: { onClose: () => void }): ReactNode {
 		detach(
 			withBusy(setCreating, async () => {
 				try {
-					await reelvault.profiles.create({ name: trimmedName, kids, ...(pin.length > 0 ? { pin } : {}) });
+					await reelvault.profiles.create({ name: trimmedName, policyId: toPolicyId(policyId), ...(pin.length > 0 ? { pin } : {}) });
 					await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
 					onClose();
 				} catch (createError) {
@@ -320,20 +305,28 @@ function CreateProfileDialog({ onClose }: { onClose: () => void }): ReactNode {
 				maxLength={PIN_MAX_LENGTH}
 			/>
 			<AppText variant="caption">{t().pinHint()}</AppText>
-			<KidsToggle value={kids} onChange={setKids} />
+			<PolicyPicker policies={policies} value={policyId} onChange={setPolicyId} />
 			{displayedError ? <AppText variant="error">{displayedError}</AppText> : null}
 			<AppButton label={t().createProfileButton()} loading={creating} disabled={creating} onPress={createProfile} />
 		</Dialog>
 	);
 }
 
-function EditProfileDialog({ profile, onClose }: { profile: Profile; onClose: () => void }): ReactNode {
-	const styles = useProfilesStyles();
+function EditProfileDialog({
+	profile,
+	policies,
+	onClose,
+}: {
+	profile: Profile;
+	policies: readonly ProfilePolicy[];
+	onClose: () => void;
+}): ReactNode {
 	const queryClient = useQueryClient();
 	const serverUrl = useSessionStore((state) => state.serverUrl);
+	const initialPolicyId = profile.policyId ?? NO_POLICY;
 	const [name, setName] = useState(profile.name);
 	const [pin, setPin] = useState("");
-	const [kids, setKids] = useState(profile.kids === true);
+	const [policyId, setPolicyId] = useState(initialPolicyId);
 	const [avatar, setAvatar] = useState<ImagePickerAsset | undefined>();
 	const [error, setError] = useState<string | undefined>();
 	const [hasPin, setHasPin] = useState(false);
@@ -386,7 +379,7 @@ function EditProfileDialog({ profile, onClose }: { profile: Profile; onClose: ()
 					try {
 						await reelvault.profiles.update(profile.id, {
 							name: trimmedName,
-							kids,
+							...(policyId === initialPolicyId ? {} : { policyId: toPolicyId(policyId) }),
 							...(pinUpdate === undefined ? {} : { pin: pinUpdate }),
 						});
 						if (avatar) {
@@ -430,14 +423,14 @@ function EditProfileDialog({ profile, onClose }: { profile: Profile; onClose: ()
 		<>
 			<Dialog onClose={onClose}>
 				<AppText variant="heading">{t().editProfile()}</AppText>
-				<View style={styles.avatarRow}>
+				<Row gap="md" align="center">
 					<Avatar
 						uri={avatar?.uri ?? resolveAssetUrl(serverUrl, profile.avatarUrl)}
 						name={name.length > 0 ? name : profile.name}
 						size={64}
 					/>
 					<AppButton label={t().changeAvatarButton()} variant="ghost" loading={saving} onPress={pickAvatar} />
-				</View>
+				</Row>
 				<AppTextInput label={t().profileNameLabel()} value={name} onChangeText={setName} />
 				<AppTextInput
 					label={t().pinOptional()}
@@ -465,7 +458,7 @@ function EditProfileDialog({ profile, onClose }: { profile: Profile; onClose: ()
 						}}
 					/>
 				) : null}
-				<KidsToggle value={kids} onChange={setKids} />
+				<PolicyPicker policies={policies} value={policyId} onChange={setPolicyId} />
 				{error ? <AppText variant="error">{error}</AppText> : null}
 				{deleteError ? <AppText variant="error">{deleteError}</AppText> : null}
 				<AppButton label={t().saveButton()} loading={saving} disabled={saving} onPress={saveProfile} />
@@ -515,19 +508,26 @@ export default function ProfilesScreen() {
 		if (status === "anonymous") router.replace("/auth/login");
 	}, [status, router]);
 
+	const sessionReady = status === "profileRequired" || status === "ready";
 	const { data, isLoading, isError, refetch } = useQuery({
 		queryKey: queryKeys.profiles,
 		queryFn: () => reelvault.profiles.getAll(),
-		enabled: status === "profileRequired" || status === "ready",
+		enabled: sessionReady,
+	});
+	const { data: policyData } = useQuery({
+		queryKey: queryKeys.profilePolicies,
+		queryFn: () => reelvault.profiles.listPolicies(),
+		enabled: sessionReady,
 	});
 	const profiles = data?.data ?? [];
+	const policies = policyData ?? [];
 	const selectAndOpenHome = (): void => {
 		router.replace("/(main)/home");
 	};
 
 	return (
 		<Screen scroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
-			<View style={styles.container}>
+			<Stack gap="lg" justify="center" style={styles.container}>
 				<AppText variant="title" style={styles.heading}>
 					{t().profilesTitle()}
 				</AppText>
@@ -538,17 +538,18 @@ export default function ProfilesScreen() {
 					icon={Users}
 					skeleton={<AppText variant="body">{t().loadingProfiles()}</AppText>}
 				>
-					<View style={styles.grid}>
+					<Row gap="lg" justify="center" wrap>
 						{profiles.map((profile) => (
 							<ProfileCard
 								key={profile.id}
 								profile={profile}
 								serverUrl={serverUrl}
+								policies={policies}
 								onEdit={() => setEditTarget(profile)}
 								onSelected={selectAndOpenHome}
 							/>
 						))}
-					</View>
+					</Row>
 				</QueryState>
 				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
 				<AppButton
@@ -568,9 +569,11 @@ export default function ProfilesScreen() {
 					loading={loggingOut}
 					onPress={() => setLogoutConfirmVisible(true)}
 				/>
-			</View>
-			{createVisible ? <CreateProfileDialog onClose={() => setCreateVisible(false)} /> : null}
-			{editTarget !== undefined ? <EditProfileDialog profile={editTarget} onClose={() => setEditTarget(undefined)} /> : null}
+			</Stack>
+			{createVisible ? <CreateProfileDialog policies={policies} onClose={() => setCreateVisible(false)} /> : null}
+			{editTarget !== undefined ? (
+				<EditProfileDialog profile={editTarget} policies={policies} onClose={() => setEditTarget(undefined)} />
+			) : null}
 			<ConfirmDialog
 				visible={logoutConfirmVisible}
 				title={t().logoutConfirmTitle()}

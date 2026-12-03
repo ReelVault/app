@@ -18,8 +18,10 @@ import { OptionSheet, type SheetOption } from "@/components/ui/option-sheet";
 import { PagerDots } from "@/components/ui/pager-dots";
 import { PosterGrid } from "@/components/ui/poster-grid";
 import { QueryState } from "@/components/ui/query-state";
+import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import { useGenres } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
@@ -55,7 +57,6 @@ const styles = StyleSheet.create({
 		left: 0,
 		right: 0,
 		bottom: 0,
-		gap: spacing.sm,
 		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xl,
 	},
@@ -68,29 +69,15 @@ const styles = StyleSheet.create({
 		textAlign: "center",
 	},
 	metaRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: spacing.lg,
-	},
-	rating: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.xs,
+		...rowStyle({ gap: "lg", align: "center", justify: "center" }),
 	},
 	filterRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: spacing.xl,
 		minHeight: layout.touchTarget,
 		marginTop: layout.sectionGap,
 		marginBottom: spacing.md,
 	},
 	filterItem: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.xs,
+		...rowStyle({ gap: "xs", align: "center" }),
 		minHeight: layout.touchTarget,
 	},
 	headerInset: {
@@ -151,7 +138,7 @@ function LibraryHeader({
 					<Image source={{ uri: heroUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
 				) : null}
 				<LinearGradient colors={["transparent", "rgba(12,12,12,0.45)", colors.background]} style={styles.heroGradient} />
-				<View style={styles.heroBottom}>
+				<Stack gap="sm" style={styles.heroBottom}>
 					<AppText variant="heading" color={colors.accent} style={styles.heroLabel}>
 						{t().homeRecentlyAdded()}
 					</AppText>
@@ -166,14 +153,14 @@ function LibraryHeader({
 								<AppText variant="label">{activeSlide.releaseDate.slice(0, 4)}</AppText>
 							) : null}
 							{activeSlide.rating !== undefined ? (
-								<View style={styles.rating}>
+								<Row gap="xs" align="center">
 									<Star size={iconSize.md} color={colors.warning} />
 									<AppText variant="label">{activeSlide.rating.toFixed(1)}</AppText>
-								</View>
+								</Row>
 							) : null}
 						</View>
 					) : null}
-				</View>
+				</Stack>
 			</AppPressable>
 			{slides.length > 0 ? (
 				<PagerDots
@@ -183,7 +170,7 @@ function LibraryHeader({
 					onPress={onDotPress}
 				/>
 			) : null}
-			<View style={styles.filterRow}>
+			<Row gap="xl" align="center" justify="center" style={styles.filterRow}>
 				<AppPressable style={styles.filterItem} onPress={onGenrePress} accessibilityRole="button">
 					<AppText variant="body">{t().genresTitle()}</AppText>
 					{selectedGenre !== undefined ? (
@@ -199,7 +186,7 @@ function LibraryHeader({
 						{sortLabel(sort)}
 					</AppText>
 				</AppPressable>
-			</View>
+			</Row>
 		</View>
 	);
 }

@@ -10,7 +10,9 @@ import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
+import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
@@ -30,15 +32,12 @@ function dotColor(state: Reachability, colors: { online: string; offline: string
 const createStyles = (colors: { surface: string }) =>
 	StyleSheet.create({
 		content: {
-			gap: spacing.lg,
 			paddingHorizontal: layout.screenX,
 		},
 		row: {
-			flexDirection: "row",
-			alignItems: "center",
-			gap: spacing.md,
+			...rowStyle({ gap: "md", align: "center" }),
 			padding: spacing.lg,
-			minHeight: 56,
+			minHeight: layout.listRowMinHeight,
 			borderRadius: radius.lg,
 			backgroundColor: colors.surface,
 		},
@@ -50,8 +49,8 @@ const createStyles = (colors: { surface: string }) =>
 			gap: spacing.xs,
 		},
 		dot: {
-			width: 8,
-			height: 8,
+			width: spacing.sm,
+			height: spacing.sm,
 			borderRadius: radius.sm,
 			marginRight: spacing.sm,
 		},
@@ -59,9 +58,7 @@ const createStyles = (colors: { surface: string }) =>
 			padding: spacing.sm,
 		},
 		empty: {
-			alignItems: "center",
 			paddingVertical: spacing.xxl,
-			gap: spacing.sm,
 		},
 	});
 
@@ -133,11 +130,11 @@ export default function ServersScreen() {
 	return (
 		<Screen scroll>
 			<AppBar title={t().serversTitle()} onBack={() => router.back()} />
-			<View style={styles.content}>
+			<Stack gap="lg" style={styles.content}>
 				{servers.length === 0 ? (
-					<View style={styles.empty}>
+					<Stack gap="sm" align="center" style={styles.empty}>
 						<AppText>{t().serversEmpty()}</AppText>
-					</View>
+					</Stack>
 				) : null}
 				{servers.map((server) => {
 					const state = reachability[server.id] ?? "checking";
@@ -177,7 +174,7 @@ export default function ServersScreen() {
 				/>
 				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
 				{switchingId !== undefined ? <AppText variant="caption">{t().loadingGeneric()}</AppText> : null}
-			</View>
+			</Stack>
 			<ConfirmDialog
 				visible={removalTarget !== undefined}
 				title={t().serversRemoveConfirmTitle()}

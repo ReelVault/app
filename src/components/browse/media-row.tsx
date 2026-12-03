@@ -3,7 +3,8 @@ import { type ReactNode, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { MediaCard, type MediaCardModel } from "@/components/browse/media-card";
 import { SectionTitle } from "@/components/ui/section-title";
-import { layout, spacing } from "@/lib/theme";
+import { Stack } from "@/components/ui/stack";
+import { layout } from "@/lib/theme";
 
 interface MediaRowProps {
 	title: string;
@@ -12,9 +13,6 @@ interface MediaRowProps {
 }
 
 const styles = StyleSheet.create({
-	container: {
-		gap: spacing.md,
-	},
 	separator: {
 		width: layout.cardGap,
 	},
@@ -32,7 +30,7 @@ export function MediaRow({ title, items, onPressItem }: MediaRowProps) {
 	if (cards.length === 0) return null;
 
 	return (
-		<View style={styles.container}>
+		<Stack gap="md">
 			<SectionTitle>{title}</SectionTitle>
 			<FlashList
 				horizontal
@@ -43,6 +41,6 @@ export function MediaRow({ title, items, onPressItem }: MediaRowProps) {
 				showsHorizontalScrollIndicator={false}
 				keyExtractor={(item) => item.id}
 			/>
-		</View>
+		</Stack>
 	);
 }

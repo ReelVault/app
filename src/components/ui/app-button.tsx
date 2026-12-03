@@ -1,4 +1,5 @@
-import { ActivityIndicator, type PressableProps, type StyleProp, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, type PressableProps, type StyleProp, StyleSheet, Text, type ViewStyle } from "react-native";
+import { Row, rowStyle } from "@/components/ui/row";
 import { fontFamily } from "@/lib/fonts";
 import { layout, radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -16,23 +17,14 @@ interface AppButtonProps extends Omit<PressableProps, "style"> {
 
 const styles = StyleSheet.create({
 	base: {
+		...rowStyle({ gap: "sm", align: "center", justify: "center" }),
 		minHeight: layout.touchTarget,
 		borderRadius: radius.full,
-		alignItems: "center",
-		justifyContent: "center",
 		paddingHorizontal: spacing.xl,
-		borderWidth: 1.5,
-		flexDirection: "row",
-		gap: spacing.sm,
+		borderWidth: layout.borderStrong,
 	},
 	disabled: {
 		opacity: 0.45,
-	},
-	content: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: spacing.sm,
 	},
 	label: {
 		fontSize: typography.body,
@@ -61,12 +53,12 @@ export function AppButton({ label, loading = false, variant = "primary", disable
 			{loading ? (
 				<ActivityIndicator color={palette.text} />
 			) : (
-				<View style={styles.content}>
+				<Row gap="sm" align="center" justify="center">
 					{icon}
 					<Text style={[styles.label, { color: palette.text }]} numberOfLines={1}>
 						{label}
 					</Text>
-				</View>
+				</Row>
 			)}
 		</AppPressable>
 	);

@@ -10,6 +10,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
+import { Row, rowStyle } from "@/components/ui/row";
+import { Stack } from "@/components/ui/stack";
 import { offlineFileFor } from "@/features/downloads/offline-files";
 import { VideoEngine } from "@/features/player/video-engine";
 import type { EngineVideoRef } from "@/features/player/video-engine-types";
@@ -41,23 +43,16 @@ const styles = StyleSheet.create({
 		top: 0,
 		left: 0,
 		right: 0,
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "flex-start",
-		gap: spacing.md,
 		paddingHorizontal: spacing.lg,
 		paddingBottom: spacing.md,
 	},
 	center: {
+		...rowStyle({ gap: "xl", align: "center", justify: "center" }),
 		position: "absolute",
 		top: 0,
 		left: 0,
 		right: 0,
 		bottom: 0,
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: spacing.xl,
 	},
 	bottomBar: {
 		position: "absolute",
@@ -106,10 +101,10 @@ export default function OfflinePlayerScreen() {
 	};
 
 	const renderMessage = (text: string): ReactNode => (
-		<View style={styles.message}>
+		<Stack gap="lg" align="center" justify="center" style={styles.message}>
 			<AppText variant="heading">{text}</AppText>
 			<AppButton label={t().offlineBack()} variant="tonal" onPress={() => router.back()} />
-		</View>
+		</Stack>
 	);
 
 	if (!available) return <View style={styles.root}>{renderMessage(t().offlineMissing())}</View>;
@@ -135,7 +130,13 @@ export default function OfflinePlayerScreen() {
 			<AppPressable style={styles.fill} onPress={() => setControlsVisible((visible) => !visible)} accessibilityRole="button" />
 			{controlsVisible ? (
 				<>
-					<View style={[styles.topBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
+					<Row
+						gap="md"
+						align="center"
+						justify="flex-start"
+						style={[styles.topBar, { paddingTop: insets.top + 12 }]}
+						pointerEvents="box-none"
+					>
 						<AppPressable
 							style={styles.round}
 							onPress={() => router.back()}
@@ -145,7 +146,7 @@ export default function OfflinePlayerScreen() {
 							<X size={iconSize.lg} color={colors.textPrimary} />
 						</AppPressable>
 						<AppText variant="label">{t().offlineBadge()}</AppText>
-					</View>
+					</Row>
 					<View style={styles.center} pointerEvents="box-none">
 						<AppPressable
 							style={styles.round}

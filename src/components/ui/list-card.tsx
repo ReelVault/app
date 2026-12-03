@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { rowStyle } from "@/components/ui/row";
+import { Stack } from "@/components/ui/stack";
 import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppPressable } from "./app-pressable";
@@ -7,9 +9,7 @@ import { AppText } from "./app-text";
 
 const styles = StyleSheet.create({
 	card: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.md,
+		...rowStyle({ gap: "md", align: "center" }),
 		minHeight: layout.touchTarget,
 		padding: spacing.lg,
 		borderRadius: radius.lg,
@@ -23,7 +23,6 @@ const styles = StyleSheet.create({
 	},
 	text: {
 		flex: 1,
-		gap: spacing.xs,
 	},
 });
 
@@ -39,10 +38,10 @@ export function ListCard({ title, subtitle, leading, onPress }: ListCardProps) {
 	return (
 		<AppPressable style={[styles.card, { backgroundColor: colors.surface }]} onPress={onPress}>
 			{leading ? <View style={[styles.tile, { backgroundColor: colors.surfaceElevated }]}>{leading}</View> : null}
-			<View style={styles.text}>
+			<Stack gap="xs" style={styles.text}>
 				<AppText variant="body">{title}</AppText>
 				{subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
-			</View>
+			</Stack>
 		</AppPressable>
 	);
 }

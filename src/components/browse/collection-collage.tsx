@@ -2,6 +2,8 @@ import type { CollectionWithRelations } from "@reelvault/sdk/common";
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { Row } from "@/components/ui/row";
+import { Stack } from "@/components/ui/stack";
 import { resolveImageUrl } from "@/lib/media-images";
 import { radius } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -10,23 +12,15 @@ type PosterImage = CollectionWithRelations["posterImages"][number];
 
 const SLOTS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
 const MAX_TILES = SLOTS.length;
-const TILE_GAP = 2;
 
 const styles = StyleSheet.create({
 	frame: {
 		aspectRatio: 2 / 3,
-		gap: TILE_GAP,
 		borderRadius: radius.md,
 		overflow: "hidden",
 	},
-	row: {
+	fill: {
 		flex: 1,
-		flexDirection: "row",
-		gap: TILE_GAP,
-	},
-	column: {
-		flex: 1,
-		gap: TILE_GAP,
 	},
 	tile: {
 		flex: 1,
@@ -57,28 +51,33 @@ function Tile({
 }
 
 function arrange(tiles: ReactNode[]): ReactNode {
-	if (tiles.length <= 2) return <View style={styles.row}>{tiles}</View>;
+	if (tiles.length <= 2)
+		return (
+			<Row gap="xs" style={styles.fill}>
+				{tiles}
+			</Row>
+		);
 	if (tiles.length === 3) {
 		return (
-			<View style={styles.row}>
+			<Row gap="xs" style={styles.fill}>
 				{tiles[0]}
-				<View style={styles.column}>
+				<Stack gap="xs" style={styles.fill}>
 					{tiles[1]}
 					{tiles[2]}
-				</View>
-			</View>
+				</Stack>
+			</Row>
 		);
 	}
 	return (
 		<>
-			<View style={styles.row}>
+			<Row gap="xs" style={styles.fill}>
 				{tiles[0]}
 				{tiles[1]}
-			</View>
-			<View style={styles.row}>
+			</Row>
+			<Row gap="xs" style={styles.fill}>
 				{tiles[2]}
 				{tiles[3]}
-			</View>
+			</Row>
 		</>
 	);
 }
@@ -94,5 +93,9 @@ export function CollectionCollage({ images, serverUrl }: CollectionCollageProps)
 	const tiles = SLOTS.slice(0, count).map((slot, index) => (
 		<Tile key={slot} poster={images[index]} serverUrl={serverUrl} backgroundColor={colors.surface} />
 	));
-	return <View style={[styles.frame, { backgroundColor: colors.surfaceElevated }]}>{arrange(tiles)}</View>;
+	return (
+		<Stack gap="xs" style={[styles.frame, { backgroundColor: colors.surfaceElevated }]}>
+			{arrange(tiles)}
+		</Stack>
+	);
 }

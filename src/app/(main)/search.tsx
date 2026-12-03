@@ -13,6 +13,7 @@ import { AppTextInput } from "@/components/ui/app-text-input";
 import { Chip, ChipGroup } from "@/components/ui/chip";
 import { IconButton } from "@/components/ui/icon-button";
 import { QueryState } from "@/components/ui/query-state";
+import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { useGenres } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
@@ -27,6 +28,20 @@ const DEBOUNCE_MS = 300;
 
 type TitleResult = SearchResult & { type: "movie" | "tv_show" };
 
+function groupSearchResults(results: readonly SearchResult[]) {
+	const titles: TitleResult[] = [];
+	const people: SearchResult[] = [];
+	const collections: SearchResult[] = [];
+	const genres: SearchResult[] = [];
+	for (const result of results) {
+		if (result.type === "movie" || result.type === "tv_show") titles.push({ ...result, type: result.type });
+		else if (result.type === "person") people.push(result);
+		else if (result.type === "collection") collections.push(result);
+		else if (result.type === "genre") genres.push(result);
+	}
+	return { titles, people, collections, genres };
+}
+
 const styles = StyleSheet.create({
 	container: {
 		paddingHorizontal: layout.screenX,
@@ -37,18 +52,10 @@ const styles = StyleSheet.create({
 		gap: spacing.sm,
 	},
 	posterGrid: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		justifyContent: "space-between",
 		rowGap: layout.cardGap,
 	},
 	posterCell: {
 		width: "32%",
-	},
-	inputRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
 	},
 	inputGrow: {
 		flex: 1,
@@ -93,7 +100,7 @@ function TitleResults({
 	return (
 		<View style={styles.section}>
 			<AppText variant="heading">{t().searchTitles()}</AppText>
-			<View style={styles.posterGrid}>
+			<Row justify="space-between" wrap style={styles.posterGrid}>
 				{results.map((result) => (
 					<View key={result.id} style={styles.posterCell}>
 						<MediaCard
@@ -108,7 +115,7 @@ function TitleResults({
 						/>
 					</View>
 				))}
-			</View>
+			</Row>
 		</View>
 	);
 }
@@ -146,10 +153,7 @@ function SearchResultSections({
 	fetchNextPage: () => Promise<unknown>;
 }): ReactNode {
 	const router = useRouter();
-	const titles = results.filter((result): result is TitleResult => result.type === "movie" || result.type === "tv_show");
-	const people = results.filter((result) => result.type === "person");
-	const collections = results.filter((result) => result.type === "collection");
-	const genres = results.filter((result) => result.type === "genre");
+	const { titles, people, collections, genres } = groupSearchResults(results);
 	const openResult = (result: SearchResult): void => {
 		if (result.type === "person") router.push(`/person/${result.id}`);
 		else if (result.type === "collection") router.push(`/collections/${result.id}`);
@@ -197,7 +201,7 @@ export default function SearchScreen() {
 		<Screen scroll>
 			<AppBar title={t().searchTitle()} />
 			<View style={styles.container}>
-				<View style={styles.inputRow}>
+				<Row gap="sm" align="center">
 					<View style={styles.inputGrow}>
 						<AppTextInput
 							value={input}
@@ -214,7 +218,7 @@ export default function SearchScreen() {
 							<X size={iconSize.md} color={colors.textPrimary} />
 						</IconButton>
 					) : null}
-				</View>
+				</Row>
 				{hasQuery ? (
 					<QueryState
 						loading={isLoading}

@@ -1,4 +1,5 @@
 import { FlatList, StyleSheet } from "react-native";
+import { rowStyle } from "@/components/ui/row";
 import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppPressable } from "./app-pressable";
@@ -10,10 +11,7 @@ const styles = StyleSheet.create({
 		maxHeight: 420,
 	},
 	option: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		gap: spacing.md,
+		...rowStyle({ gap: "md", align: "center", justify: "space-between" }),
 		minHeight: layout.touchTarget,
 		paddingHorizontal: spacing.md,
 		borderRadius: radius.md,

@@ -20,7 +20,9 @@ import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
+import { Stack } from "@/components/ui/stack";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -34,13 +36,10 @@ const styles = StyleSheet.create({
 		gap: layout.cardGap,
 	},
 	header: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.lg,
+		...rowStyle({ gap: "lg", align: "center" }),
 	},
 	info: {
 		flex: 1,
-		gap: spacing.xs,
 	},
 	menu: {
 		gap: spacing.md,
@@ -104,16 +103,16 @@ export default function ProfileScreen() {
 			<View style={styles.container}>
 				<View style={styles.header}>
 					<Avatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={activeProfile?.name ?? "?"} size={72} />
-					<View style={styles.info}>
+					<Stack gap="xs" style={styles.info}>
 						<AppText variant="title">{activeProfile?.name ?? "—"}</AppText>
-						{activeProfile?.kids === true ? (
+						{activeProfile?.policy.name ? (
 							<AppText variant="caption" color={colors.accent}>
-								{t().kidsBadge()}
+								{activeProfile.policy.name}
 							</AppText>
 						) : null}
 						<AppText variant="caption">{user?.email ?? ""}</AppText>
 						<AppText variant="caption">{serverUrl ? t().serverLabel(serverUrl) : null}</AppText>
-					</View>
+					</Stack>
 				</View>
 				{sections.map((section) => (
 					<View key={section.title} style={styles.menu}>

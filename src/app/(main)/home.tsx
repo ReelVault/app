@@ -27,9 +27,11 @@ import { Chip } from "@/components/ui/chip";
 import { Dialog } from "@/components/ui/dialog";
 import { PagerDots } from "@/components/ui/pager-dots";
 import { QueryState } from "@/components/ui/query-state";
+import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { SkeletonHero, SkeletonRail } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import { useAnnouncement } from "@/features/announcement/use-announcement";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/features/browse/hooks";
 import { useSessionStore } from "@/features/session/session-store";
@@ -75,21 +77,17 @@ const styles = StyleSheet.create({
 		flex: 1,
 	},
 	chipRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
+		...rowStyle({ gap: "sm", align: "center" }),
 	},
 	root: {
 		flex: 1,
 	},
 	announcement: {
-		flexDirection: "row",
-		alignItems: "flex-start",
-		gap: spacing.sm,
+		...rowStyle({ gap: "sm", align: "flex-start" }),
 		marginHorizontal: layout.screenX,
 		marginBottom: spacing.sm,
 		padding: spacing.md,
-		borderWidth: 1,
+		borderWidth: layout.hairline,
 		borderRadius: radius.md,
 	},
 	announcementBody: {
@@ -135,7 +133,6 @@ const styles = StyleSheet.create({
 		left: 0,
 		right: 0,
 		bottom: 0,
-		gap: spacing.sm,
 		paddingBottom: layout.tabBarHeight + spacing.xl,
 		paddingHorizontal: layout.screenX,
 	},
@@ -149,26 +146,16 @@ const styles = StyleSheet.create({
 		color: overlay.white,
 	},
 	metaRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: spacing.md,
+		...rowStyle({ gap: "md", align: "center", justify: "center" }),
 	},
 	heroActions: {
 		position: "absolute",
 		left: layout.screenX,
 		right: layout.screenX,
 		bottom: spacing.lg,
-		flexDirection: "row",
-		gap: spacing.sm,
 	},
 	heroActionFlex: {
 		flex: 1,
-	},
-	metaItem: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
 	},
 	section: {
 		gap: spacing.lg,
@@ -192,8 +179,8 @@ const styles = StyleSheet.create({
 		right: spacing.sm,
 	},
 	playCircle: {
-		width: 44,
-		height: 44,
+		width: layout.touchTarget,
+		height: layout.touchTarget,
 		borderRadius: radius.full,
 		backgroundColor: overlay.soft,
 		alignItems: "center",
@@ -212,12 +199,12 @@ const styles = StyleSheet.create({
 	},
 	cwProgressTrack: {
 		marginTop: spacing.xs,
-		height: 3,
+		height: layout.progressHeight,
 		borderRadius: radius.full,
 		overflow: "hidden",
 	},
 	cwProgressFill: {
-		height: 3,
+		height: layout.progressHeight,
 	},
 	railContent: {
 		paddingHorizontal: layout.screenX,
@@ -519,7 +506,7 @@ function HomeHero({
 							style={styles.heroTop}
 						/>
 						<LinearGradient colors={["transparent", withAlpha(colors.background, 0.7), colors.background]} style={styles.heroFade} />
-						<View style={styles.heroBottom}>
+						<Stack gap="sm" style={styles.heroBottom}>
 							<AppText variant="label" color={colors.accent} style={styles.heroKicker}>
 								{t().homeRecommendedFor()}
 							</AppText>
@@ -528,12 +515,12 @@ function HomeHero({
 							</AppText>
 							<View style={styles.metaRow}>
 								{slide.rating !== undefined ? (
-									<View style={styles.metaItem}>
+									<Row gap="sm" align="center">
 										<Star size={iconSize.xs} color={colors.warning} />
 										<AppText variant="label" color={colors.textMuted}>
 											{slide.rating.toFixed(1)}
 										</AppText>
-									</View>
+									</Row>
 								) : null}
 								{slide.releaseDate !== undefined ? (
 									<AppText variant="label" color={colors.textMuted}>
@@ -541,16 +528,16 @@ function HomeHero({
 									</AppText>
 								) : null}
 								{slide.seasonsLabel !== undefined ? (
-									<View style={styles.metaItem}>
+									<Row gap="sm" align="center">
 										<Clock size={iconSize.xs} color={colors.textMuted} />
 										<AppText variant="label" color={colors.textMuted}>
 											{slide.seasonsLabel}
 										</AppText>
-									</View>
+									</Row>
 								) : null}
 							</View>
-						</View>
-						<View style={styles.heroActions}>
+						</Stack>
+						<Row gap="sm" style={styles.heroActions}>
 							<AppButton
 								label={t().heroPlay()}
 								icon={<Play size={iconSize.md} color={colors.accent} fill={colors.accent} />}
@@ -564,7 +551,7 @@ function HomeHero({
 								onPress={() => onOpenDetails(slide.metadataId)}
 								style={styles.heroActionFlex}
 							/>
-						</View>
+						</Row>
 					</AppPressable>
 				)}
 			/>

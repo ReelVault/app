@@ -10,31 +10,26 @@ import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
 import { PageBody } from "@/components/ui/page-body";
+import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SettingsBlock, SettingsSection } from "@/components/ui/settings-controls";
+import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
 import { useAuthSessions, useChangePassword, useRevokeSession } from "@/features/settings/hooks";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
-import { spacing, typography } from "@/lib/theme";
+import { layout, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
 	sessionRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		gap: spacing.md,
 		padding: spacing.lg,
-		minHeight: 56,
+		minHeight: layout.listRowMinHeight,
 	},
 	sessionInfo: {
 		flex: 1,
-		gap: spacing.xs,
-	},
-	codes: {
 		gap: spacing.xs,
 	},
 	codesList: {
@@ -172,10 +167,10 @@ export default function SecurityScreen() {
 					<AppButton label={t().securityTwoFactorDisable()} variant="danger" loading={busy} onPress={() => disable()} />
 					<AppButton label={t().securityGenerateBackupCodes()} variant="tonal" loading={busy} onPress={() => generateCodes()} />
 					{backupCodes ? (
-						<View style={styles.codes}>
+						<Stack gap="xs">
 							<AppText variant="caption">{t().securityBackupCodes()}</AppText>
 							<AppText style={[styles.codesList, { color: colors.textPrimary }]}>{backupCodes.join("\n")}</AppText>
-						</View>
+						</Stack>
 					) : null}
 				</SettingsBlock>
 			);
@@ -188,10 +183,10 @@ export default function SecurityScreen() {
 						{totpUri}
 					</AppText>
 					{backupCodes ? (
-						<View style={styles.codes}>
+						<Stack gap="xs">
 							<AppText variant="caption">{t().securityBackupCodes()}</AppText>
 							<AppText style={[styles.codesList, { color: colors.textPrimary }]}>{backupCodes.join("\n")}</AppText>
-						</View>
+						</Stack>
 					) : null}
 					<AppTextInput label={t().totpLabel()} value={totpCode} onChangeText={setTotpCode} keyboardType="number-pad" maxLength={8} />
 					<AppButton label={t().verifyButton()} loading={busy} onPress={() => verify()} />
@@ -225,7 +220,7 @@ export default function SecurityScreen() {
 					{(sessions?.data ?? []).map((session) => {
 						const sessionMeta = `${ipLabel(session.ipAddress)} • ${new Date(session.createdAt).toLocaleDateString()}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
 						return (
-							<View key={session.id} style={styles.sessionRow}>
+							<Row gap="md" align="center" justify="space-between" key={session.id} style={styles.sessionRow}>
 								<View style={styles.sessionInfo}>
 									<AppText variant="body" numberOfLines={1}>
 										{deviceLabel(session.userAgent)}
@@ -235,7 +230,7 @@ export default function SecurityScreen() {
 								{session.isCurrent ? null : (
 									<AppButton label={t().securityRevoke()} variant="ghost" onPress={() => revoke.mutate(session.id)} />
 								)}
-							</View>
+							</Row>
 						);
 					})}
 					<SettingsBlock>

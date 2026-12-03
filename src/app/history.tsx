@@ -10,6 +10,7 @@ import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QueryState } from "@/components/ui/query-state";
+import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { showToast } from "@/components/ui/toast-store";
 import { useServerUrl } from "@/features/browse/hooks";
@@ -27,9 +28,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: layout.screenX,
 	},
 	row: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.md,
+		...rowStyle({ gap: "md", align: "center" }),
 		paddingVertical: spacing.sm,
 		minHeight: 68,
 	},
@@ -61,11 +60,9 @@ export default function HistoryScreen() {
 
 	return (
 		<Screen>
-			<AppBar
-				title={title}
-				onBack={() => router.back()}
-				actions={<AppButton label={t().historyClear()} variant="ghost" onPress={() => setClearVisible(true)} />}
-			/>
+			<AppBar title={title} onBack={() => router.back()}>
+				<AppButton label={t().historyClear()} variant="ghost" onPress={() => setClearVisible(true)} />
+			</AppBar>
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError && items.length === 0}

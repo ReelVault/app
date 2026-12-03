@@ -14,9 +14,11 @@ import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { QueryState } from "@/components/ui/query-state";
+import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SwitchRow } from "@/components/ui/settings-controls";
 import { SkeletonGrid } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import {
 	useDeleteNotification,
 	useMarkAllNotificationsRead,
@@ -31,17 +33,12 @@ import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
 	header: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
 		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.md,
 	},
-	filter: {
-		flex: 1,
-	},
 	markAllButton: {
-		minHeight: 40,
+		alignSelf: "flex-start",
+		minHeight: layout.iconButton,
 		paddingHorizontal: spacing.md,
 	},
 	list: {
@@ -49,26 +46,21 @@ const styles = StyleSheet.create({
 		paddingBottom: spacing.xxl,
 	},
 	row: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.md,
 		padding: spacing.md,
 		minHeight: 72,
 		borderRadius: radius.md,
 		marginBottom: spacing.sm,
 	},
 	content: {
+		...rowStyle({ gap: "md", align: "center" }),
 		flex: 1,
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.md,
 	},
 	pressed: {
 		opacity: 0.7,
 	},
 	iconBox: {
-		width: 40,
-		height: 40,
+		width: layout.iconButton,
+		height: layout.iconButton,
 		borderRadius: radius.md,
 		alignItems: "center",
 		justifyContent: "center",
@@ -78,16 +70,14 @@ const styles = StyleSheet.create({
 		gap: spacing.xs,
 	},
 	titleRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
+		...rowStyle({ gap: "sm", align: "center" }),
 	},
 	title: {
 		flex: 1,
 	},
 	unreadDot: {
-		width: 8,
-		height: 8,
+		width: spacing.sm,
+		height: spacing.sm,
 		borderRadius: radius.full,
 	},
 	meta: {
@@ -98,8 +88,8 @@ const styles = StyleSheet.create({
 		textAlign: "right",
 	},
 	deleteButton: {
-		width: 40,
-		height: 40,
+		width: layout.iconButton,
+		height: layout.iconButton,
 		alignItems: "center",
 		justifyContent: "center",
 	},
@@ -129,7 +119,7 @@ export default function NotificationsScreen() {
 		const Icon = iconForType(item.type);
 		const title = translateNotificationText(item.title, messages);
 		return (
-			<View style={[styles.row, { backgroundColor: item.readAt === null ? colors.surface : colors.background }]}>
+			<Row gap="md" align="center" style={[styles.row, { backgroundColor: item.readAt === null ? colors.surface : colors.background }]}>
 				<AppPressable
 					style={({ pressed }) => [styles.content, pressed && styles.pressed]}
 					accessibilityRole="button"
@@ -141,7 +131,7 @@ export default function NotificationsScreen() {
 					<View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
 						<Icon size={iconSize.md} color={colors.textMuted} />
 					</View>
-					<View style={styles.body}>
+					<Stack gap="xs" style={styles.body}>
 						<View style={styles.titleRow}>
 							<AppText variant="body" numberOfLines={1} style={styles.title}>
 								{title}
@@ -153,9 +143,9 @@ export default function NotificationsScreen() {
 								{translateNotificationText(item.message, messages)}
 							</AppText>
 						) : null}
-					</View>
+					</Stack>
 				</AppPressable>
-				<View style={styles.meta}>
+				<Stack gap="sm" align="flex-end">
 					<AppText variant="caption" color={colors.textMuted} style={styles.date}>
 						{new Date(item.createdAt).toLocaleDateString()}
 					</AppText>
@@ -168,18 +158,16 @@ export default function NotificationsScreen() {
 					>
 						<Trash2 size={iconSize.md} color={colors.textMuted} />
 					</AppPressable>
-				</View>
-			</View>
+				</Stack>
+			</Row>
 		);
 	};
 
 	return (
 		<Screen>
 			<AppBar title={t().notificationsTitle()} onBack={() => router.back()} />
-			<View style={styles.header}>
-				<View style={styles.filter}>
-					<SwitchRow label={t().notificationsUnreadOnly()} value={unreadOnly} onChange={setUnreadOnly} />
-				</View>
+			<Stack gap="sm" style={styles.header}>
+				<SwitchRow label={t().notificationsUnreadOnly()} value={unreadOnly} onChange={setUnreadOnly} />
 				<AppButton
 					label={t().notificationsMarkAllRead()}
 					variant="ghost"
@@ -187,7 +175,7 @@ export default function NotificationsScreen() {
 					disabled={markAllRead.isPending}
 					onPress={() => markAllRead.mutate()}
 				/>
-			</View>
+			</Stack>
 			<QueryState
 				loading={query.isPending}
 				failed={query.isError && items.length === 0}

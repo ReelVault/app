@@ -1,5 +1,5 @@
 import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
-import { radius, spacing, typography } from "@/lib/theme";
+import { layout, radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppText } from "./app-text";
 
@@ -9,9 +9,9 @@ const styles = StyleSheet.create({
 		fontSize: typography.label,
 	},
 	input: {
-		height: 52,
+		height: layout.inputHeight,
 		borderRadius: radius.full,
-		borderWidth: 1.5,
+		borderWidth: layout.borderStrong,
 		paddingHorizontal: spacing.lg,
 		fontSize: typography.body,
 	},

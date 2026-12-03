@@ -1,21 +1,18 @@
-import { StyleSheet, View } from "react-native";
-import { radius, spacing } from "@/lib/theme";
+import { StyleSheet } from "react-native";
+import { Row } from "@/components/ui/row";
+import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppPressable } from "./app-pressable";
 
 const styles = StyleSheet.create({
 	row: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: spacing.sm,
 		marginTop: spacing.md,
 	},
 	dot: {
 		width: 22,
-		height: 8,
+		height: spacing.sm,
 		borderRadius: radius.full,
-		borderWidth: 1,
+		borderWidth: layout.hairline,
 	},
 	dotActive: {
 		width: 24,
@@ -32,7 +29,7 @@ interface PagerDotsProps {
 export function PagerDots({ count, activeIndex, labelFor, onPress }: PagerDotsProps) {
 	const { colors } = useTheme();
 	return (
-		<View style={styles.row}>
+		<Row gap="sm" align="center" justify="center" style={styles.row}>
 			{Array.from({ length: count }, (_, index) => {
 				const active = index === activeIndex;
 				return (
@@ -50,6 +47,6 @@ export function PagerDots({ count, activeIndex, labelFor, onPress }: PagerDotsPr
 					/>
 				);
 			})}
-		</View>
+		</Row>
 	);
 }

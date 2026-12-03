@@ -1,6 +1,8 @@
 import { type ReactNode, useMemo } from "react";
 import { type StyleProp, StyleSheet, Switch, View, type ViewStyle } from "react-native";
 import { AppPressable } from "@/components/ui/app-pressable";
+import { Row, rowStyle } from "@/components/ui/row";
+import { Stack } from "@/components/ui/stack";
 import type { ThemeColors } from "@/lib/theme";
 import { layout, radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -17,14 +19,10 @@ const createStyles = (colors: ThemeColors) =>
 			overflow: "hidden",
 		},
 		block: {
-			gap: spacing.md,
 			padding: spacing.lg,
 		},
 		row: {
-			flexDirection: "row",
-			alignItems: "center",
-			justifyContent: "space-between",
-			gap: spacing.md,
+			...rowStyle({ gap: "md", align: "center", justify: "space-between" }),
 			paddingHorizontal: spacing.lg,
 			paddingVertical: spacing.md,
 			minHeight: layout.rowMinHeight,
@@ -34,11 +32,6 @@ const createStyles = (colors: ThemeColors) =>
 		},
 		rowLabel: {
 			flex: 1,
-		},
-		stepper: {
-			flexDirection: "row",
-			alignItems: "center",
-			gap: spacing.md,
 		},
 		stepperButton: {
 			width: 36,
@@ -83,7 +76,11 @@ export function SettingsSection({ title, children, style }: SectionProps) {
 export function SettingsBlock({ children }: { children: ReactNode }) {
 	const { colors } = useTheme();
 	const styles = useMemoStyles(colors);
-	return <View style={styles.block}>{children}</View>;
+	return (
+		<Stack gap="md" style={styles.block}>
+			{children}
+		</Stack>
+	);
 }
 
 interface SwitchRowProps {
@@ -157,7 +154,7 @@ export function StepperRow({ label, value, min, max, step, format, onChange }: S
 	return (
 		<View style={styles.row}>
 			<AppText style={styles.rowLabel}>{label}</AppText>
-			<View style={styles.stepper}>
+			<Row gap="md" align="center">
 				<AppPressable
 					style={styles.stepperButton}
 					hitSlop={8}
@@ -183,7 +180,7 @@ export function StepperRow({ label, value, min, max, step, format, onChange }: S
 				>
 					<AppText style={styles.stepperLabel}>{PLUS_GLYPH}</AppText>
 				</AppPressable>
-			</View>
+			</Row>
 		</View>
 	);
 }

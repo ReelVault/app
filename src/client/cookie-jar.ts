@@ -64,13 +64,9 @@ export function deserializeJar(record: Record<string, string>): CookieJar {
 	return new Map(Object.entries(record));
 }
 
-type MaybeSetCookieHeaders = Omit<Headers, "getSetCookie"> & { getSetCookie?: (() => string[]) | undefined };
-
 export function extractSetCookies(headers: Headers): string[] {
-	const extended = headers as MaybeSetCookieHeaders;
-	const getSetCookie = extended.getSetCookie?.bind(extended);
-	if (getSetCookie !== undefined) return getSetCookie();
-	const combined = extended.get("set-cookie");
+	if (typeof headers.getSetCookie === "function") return headers.getSetCookie();
+	const combined = headers.get("set-cookie");
 	if (combined === null) return [];
 	return combined.split(MULTI_COOKIE_SPLIT_REGEX);
 }

@@ -9,6 +9,7 @@ import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { ListCard } from "@/components/ui/list-card";
 import { QueryState } from "@/components/ui/query-state";
+import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { useLibraries } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
@@ -24,11 +25,6 @@ const styles = StyleSheet.create({
 	},
 	list: {
 		gap: spacing.md,
-	},
-	links: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		gap: spacing.sm,
 	},
 });
 
@@ -74,7 +70,7 @@ export default function LibrariesScreen() {
 						))}
 					</View>
 				</QueryState>
-				<View style={styles.links}>
+				<Row gap="sm" wrap>
 					<AppButton
 						label={t().genresTitle()}
 						variant="ghost"
@@ -87,7 +83,7 @@ export default function LibrariesScreen() {
 						icon={<FolderOpen size={iconSize.md} color={colors.accent} />}
 						onPress={() => router.push("/collections")}
 					/>
-				</View>
+				</Row>
 			</View>
 		</Screen>
 	);

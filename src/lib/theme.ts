@@ -95,6 +95,11 @@ export const layout = {
 	headerTop: 8,
 	headerBottom: 12,
 	focusRing: 2,
+	hairline: 1,
+	progressHeight: 3,
+	borderStrong: 1.5,
+	listRowMinHeight: 56,
+	inputHeight: 52,
 } as const;
 
 export type ThemeScheme = "light" | "dark";

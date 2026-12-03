@@ -7,6 +7,7 @@ import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
 import { AuthLayout } from "@/components/ui/auth-layout";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
@@ -21,13 +22,11 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 	},
 	footer: {
+		...rowStyle({ gap: "sm", justify: "center" }),
 		position: "absolute",
 		bottom: spacing.xxl,
 		left: 0,
 		right: 0,
-		flexDirection: "row",
-		justifyContent: "center",
-		gap: spacing.sm,
 	},
 });
 

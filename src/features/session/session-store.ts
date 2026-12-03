@@ -60,8 +60,8 @@ function describeError(error: unknown): string {
 			if (typeof attempts === "number") return t().pinIncorrectAttempts(attempts);
 			return t().pinIncorrect();
 		}
-		if (error.code === "profile.kids_switch_locked") {
-			return t().kidsSwitchLocked();
+		if (error.code === "profile.switch_locked") {
+			return t().profileSwitchLocked();
 		}
 		const details = error.data;
 		if (typeof details === "object" && details !== null && "message" in details && typeof details.message === "string") {
@@ -250,8 +250,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		set({ errorMessage: undefined });
 		try {
 			const response = await reelvault.profiles.switch(pin !== undefined && pin.length > 0 ? { profileId, pin } : { profileId });
-			const widened = response as typeof response & { unlockToken?: string | undefined };
-			await sessionController.setProfile(profileId, widened.unlockToken);
+			await sessionController.setProfile(profileId, response.unlockToken);
 			resetQueryCache();
 			const derived = await deriveSessionState();
 			set(derived);

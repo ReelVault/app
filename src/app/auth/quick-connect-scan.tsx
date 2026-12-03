@@ -1,11 +1,12 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
+import { Stack } from "@/components/ui/stack";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
@@ -15,7 +16,6 @@ import { spacing } from "@/lib/theme";
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		gap: spacing.md,
 	},
 	camera: {
 		flex: 1,
@@ -66,7 +66,7 @@ export default function QuickConnectScanScreen() {
 
 	return (
 		<Screen>
-			<View style={styles.container}>
+			<Stack gap="md" style={styles.container}>
 				<AppBar title={t().scanQrButton()} onBack={() => router.back()} />
 				<AppText variant="body">{t().scanQrIntro()}</AppText>
 				{permission?.granted ? (
@@ -77,10 +77,10 @@ export default function QuickConnectScanScreen() {
 					/>
 				) : null}
 				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
-				<View style={styles.actions}>
+				<Stack gap="sm">
 					<AppButton label={t().backToLoginButton()} variant="ghost" loading={busy} onPress={() => router.back()} />
-				</View>
-			</View>
+				</Stack>
+			</Stack>
 		</Screen>
 	);
 }

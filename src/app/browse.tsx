@@ -9,6 +9,7 @@ import { PosterGrid } from "@/components/ui/poster-grid";
 import { QueryState } from "@/components/ui/query-state";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import {
 	type BrowseFilters,
 	type BrowseType,
@@ -26,7 +27,6 @@ const ALL = "all";
 
 const styles = StyleSheet.create({
 	filters: {
-		gap: spacing.md,
 		paddingBottom: spacing.md,
 	},
 	grid: {
@@ -63,7 +63,7 @@ export default function BrowseScreen() {
 	return (
 		<Screen>
 			<AppBar title={t().browseTitle()} onBack={() => router.back()} />
-			<View style={styles.filters}>
+			<Stack gap="md" style={styles.filters}>
 				<ChoiceRow<BrowseType>
 					label={t().browseType()}
 					options={typeChoices()}
@@ -82,7 +82,7 @@ export default function BrowseScreen() {
 					selected={filters.decade === undefined ? ALL : String(filters.decade)}
 					onSelect={(key) => setFilters((current) => ({ ...current, decade: key === ALL ? undefined : Number(key) }))}
 				/>
-			</View>
+			</Stack>
 			<View style={styles.grid}>
 				<PosterGrid
 					items={items}

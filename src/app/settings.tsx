@@ -9,8 +9,10 @@ import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { Avatar } from "@/components/ui/avatar";
 import { PageBody } from "@/components/ui/page-body";
+import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { OptionsRow, SettingsSection, StepperRow, SwitchRow } from "@/components/ui/settings-controls";
+import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
 import { useProfilePreferences, useUpdatePreferences } from "@/features/settings/hooks";
@@ -24,14 +26,8 @@ import { spacing } from "@/lib/theme";
 import { themeStore } from "@/lib/theme-store";
 
 const styles = StyleSheet.create({
-	profileRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.lg,
-	},
 	profileInfo: {
 		flex: 1,
-		gap: spacing.sm,
 	},
 	links: {
 		gap: spacing.md,
@@ -187,14 +183,14 @@ export default function SettingsScreen() {
 			<AppBar title={t().settingsTitle()} onBack={() => router.back()} />
 			<PageBody>
 				{update.isError ? <AppText variant="error">{t().settingsSaveFailed()}</AppText> : null}
-				<View style={styles.profileRow}>
+				<Row gap="lg" align="center">
 					<Avatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={activeProfile?.name ?? "?"} size={72} />
-					<View style={styles.profileInfo}>
+					<Stack gap="sm" style={styles.profileInfo}>
 						<AppText variant="subtitle">{activeProfile?.name ?? "—"}</AppText>
 						<AppText variant="caption">{user?.email ?? ""}</AppText>
 						<AppButton label={t().changeAvatarButton()} variant="ghost" loading={uploadingAvatar} onPress={() => detach(pickAvatar())} />
-					</View>
-				</View>
+					</Stack>
+				</Row>
 				{preferences ? (
 					<>
 						<SettingsSection title={t().settingsPlaybackSection()}>

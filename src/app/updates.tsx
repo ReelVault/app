@@ -11,7 +11,9 @@ import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { QueryState } from "@/components/ui/query-state";
+import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
+import { Stack } from "@/components/ui/stack";
 import { StateView } from "@/components/ui/state-view";
 import type { AppRelease } from "@/features/app-update/release";
 import { isUpdateAvailable } from "@/features/app-update/release";
@@ -23,7 +25,6 @@ import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
 	content: {
-		gap: spacing.lg,
 		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 	},
@@ -31,11 +32,6 @@ const styles = StyleSheet.create({
 		gap: spacing.md,
 		padding: spacing.lg,
 		borderRadius: radius.lg,
-	},
-	statusRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.md,
 	},
 	statusText: {
 		flex: 1,
@@ -72,16 +68,16 @@ function UpdateStatusCard({
 	const { colors } = useTheme();
 	return (
 		<View style={[styles.card, { backgroundColor: colors.surface }]}>
-			<View style={styles.statusRow}>
+			<Row gap="md" align="center">
 				{available ? <Download size={iconSize.xl} color={colors.accent} /> : <CircleCheck size={iconSize.xl} color={colors.online} />}
-				<View style={styles.statusText}>
+				<Stack gap="xs" style={styles.statusText}>
 					<AppText variant="heading">
 						{availableRelease !== undefined ? t().updatesAvailableTitle(availableRelease.version) : t().updatesUpToDate()}
 					</AppText>
 					<AppText variant="caption">{t().updatesInstalledVersion(installedVersion)}</AppText>
 					{publishedLabel !== undefined ? <AppText variant="caption">{publishedLabel}</AppText> : null}
-				</View>
-			</View>
+				</Stack>
+			</Row>
 			{available && apkUrl === undefined ? <AppText variant="caption">{t().updatesNoApk()}</AppText> : null}
 		</View>
 	);
@@ -91,12 +87,12 @@ function UpdateChangelog({ release }: { release: AppRelease | undefined }): Reac
 	const { colors } = useTheme();
 	if (release === undefined) return null;
 	return (
-		<View style={styles.changelog}>
+		<Stack gap="sm">
 			<AppText variant="label" color={colors.textMuted}>
 				{t().updatesChangelog()}
 			</AppText>
 			<AppText variant="body">{release.notes.length > 0 ? release.notes : t().updatesNoChangelog()}</AppText>
-		</View>
+		</Stack>
 	);
 }
 
@@ -178,7 +174,7 @@ function UpdateContent({
 				</View>
 			}
 		>
-			<View style={styles.content}>
+			<Stack gap="lg" style={styles.content}>
 				<UpdateStatusCard
 					available={available}
 					availableRelease={availableRelease}
@@ -188,7 +184,7 @@ function UpdateContent({
 				/>
 				<UpdateChangelog release={release} />
 				<UpdateActions available={available} apkUrl={apkUrl} release={release} onCheckAgain={refetch} />
-			</View>
+			</Stack>
 		</QueryState>
 	);
 }

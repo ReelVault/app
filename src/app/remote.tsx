@@ -13,8 +13,10 @@ import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { QueryState } from "@/components/ui/query-state";
+import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
+import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
@@ -28,16 +30,11 @@ const styles = StyleSheet.create({
 	content: {
 		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
-		gap: spacing.lg,
 	},
 	card: {
 		padding: spacing.lg,
 		borderRadius: radius.lg,
 		gap: spacing.md,
-	},
-	controls: {
-		flexDirection: "row",
-		gap: spacing.sm,
 	},
 	control: {
 		flex: 1,
@@ -80,7 +77,7 @@ export default function RemoteScreen() {
 				emptyMessage={t().remoteEmptyHint()}
 				skeleton={<SkeletonGrid rows={1} />}
 			>
-				<View style={styles.content}>
+				<Stack gap="lg" style={styles.content}>
 					{sessions.map((session) => {
 						const busy = command.isPending;
 						return (
@@ -89,7 +86,7 @@ export default function RemoteScreen() {
 									{session.title}
 								</AppText>
 								<AppText variant="caption">{sessionStatus(session.paused, session.positionSeconds)}</AppText>
-								<View style={styles.controls}>
+								<Row gap="sm">
 									<AppButton
 										label={`-${SEEK_STEP_SECONDS}s`}
 										variant="ghost"
@@ -128,11 +125,11 @@ export default function RemoteScreen() {
 										style={styles.control}
 										onPress={() => command.mutate({ sessionId: session.sessionId, body: { type: "stop" } })}
 									/>
-								</View>
+								</Row>
 							</View>
 						);
 					})}
-				</View>
+				</Stack>
 			</QueryState>
 		</Screen>
 	);

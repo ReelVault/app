@@ -1,6 +1,7 @@
 export const queryKeys = {
 	me: ["me"] as const,
 	profiles: ["profiles"] as const,
+	profilePolicies: ["profile-policies"] as const,
 	discover: ["discover"] as const,
 	continueWatching: ["continue-watching"] as const,
 	libraries: ["libraries"] as const,

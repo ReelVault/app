@@ -8,6 +8,7 @@ import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Screen } from "@/components/ui/screen";
+import { Stack } from "@/components/ui/stack";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
@@ -19,7 +20,6 @@ const styles = StyleSheet.create({
 		width: "100%",
 		maxWidth: layout.formWidth,
 		alignSelf: "center",
-		gap: spacing.lg,
 		paddingHorizontal: layout.screenX,
 	},
 	brand: {
@@ -55,7 +55,7 @@ export default function ConnectScreen() {
 
 	return (
 		<Screen scroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
-			<View style={styles.container}>
+			<Stack gap="lg" style={styles.container}>
 				<View style={styles.brand}>
 					<BrandLogo size={26} />
 					<AppText variant="body">{t().connectSubtitle()}</AppText>
@@ -80,7 +80,7 @@ export default function ConnectScreen() {
 						onPress={() => router.push("/servers")}
 					/>
 				) : null}
-			</View>
+			</Stack>
 		</Screen>
 	);
 }
