@@ -18,7 +18,7 @@ export interface TvGridItem {
 	progressPercent?: number;
 }
 
-export type TvGridVariant = "poster" | "tile";
+type TvGridVariant = "poster" | "tile";
 
 export function metadataGridItem(serverUrl: string | undefined, metadata: MediaCardLike): TvGridItem {
 	const card = toMediaCardItem(serverUrl, metadata);
@@ -30,7 +30,7 @@ export function metadataGridItem(serverUrl: string | undefined, metadata: MediaC
 	};
 }
 
-export interface TvSortOption<T extends string> {
+interface TvSortOption<T extends string> {
 	value: T;
 	label: string;
 }
@@ -246,7 +246,7 @@ function TvTile({ item, width, onPress }: { item: TvGridItem; width: number; onP
 	);
 }
 
-export function TvTileGrid<T extends TvGridItem>({
+function TvTileGrid<T extends TvGridItem>({
 	items,
 	onSelect,
 	onEndReached,

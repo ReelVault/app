@@ -3,8 +3,8 @@
 	"main": "expo-router/entry",
 	"version": "0.2.0",
 	"private": true,
-	"prepare": "lefthook install",
 	"scripts": {
+		"prepare": "lefthook install",
 		"start": "expo start",
 		"android": "bun scripts/android-build.ts run",
 		"ios": "expo run:ios",

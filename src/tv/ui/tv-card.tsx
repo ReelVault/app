@@ -7,7 +7,7 @@ import { tvColors, tvMetrics } from "./tv-theme";
 
 export type TvCardShape = "poster" | "landscape";
 
-export type TvCardItem = Pick<MediaCardModel, "id" | "title" | "posterUrl" | "backdropUrl" | "progressPercent"> & {
+type TvCardItem = Pick<MediaCardModel, "id" | "title" | "posterUrl" | "backdropUrl" | "progressPercent"> & {
 	subtitle?: string;
 };
 
@@ -19,7 +19,7 @@ export interface TvCardProps {
 	showTitle?: boolean;
 }
 
-export function tvCardSize(shape: TvCardShape) {
+function tvCardSize(shape: TvCardShape) {
 	return shape === "poster"
 		? { width: tvMetrics.posterWidth, height: tvMetrics.posterHeight }
 		: { width: tvMetrics.landscapeWidth, height: tvMetrics.landscapeHeight };
