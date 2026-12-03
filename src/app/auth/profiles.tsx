@@ -129,7 +129,7 @@ function PolicyPicker({
 		{ key: NO_POLICY, label: t().profilePolicyNone() },
 		...policies.map((policy) => ({ key: policy.id, label: policy.name })),
 	];
-	return <ChoiceRow label={t().profilePolicyLabel()} options={options} selected={value} onSelect={onChange} flush />;
+	return <ChoiceRow label={t().profilePolicyLabel()} options={options} selected={value} onSelect={onChange} />;
 }
 
 function PinDialog({ profile, onClose, onSelected }: { profile: Profile; onClose: () => void; onSelected: () => void }): ReactNode {

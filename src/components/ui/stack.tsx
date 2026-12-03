@@ -1,24 +1,8 @@
 import { View, type ViewProps } from "react-native";
-import { spacing } from "@/lib/theme";
+import { type FlexOptions, flexStyle } from "@/components/ui/flex-style";
 
-interface StackProps extends ViewProps {
-	gap?: keyof typeof spacing;
-	align?: "flex-start" | "center" | "flex-end" | "stretch" | "baseline";
-	justify?: "flex-start" | "center" | "flex-end" | "space-between";
-}
+type StackProps = ViewProps & Pick<FlexOptions, "gap" | "align" | "justify">;
 
 export function Stack({ gap, align, justify, style, ...props }: StackProps) {
-	return (
-		<View
-			style={[
-				{
-					gap: gap === undefined ? undefined : spacing[gap],
-					alignItems: align,
-					justifyContent: justify,
-				},
-				style,
-			]}
-			{...props}
-		/>
-	);
+	return <View style={[flexStyle({ gap, align, justify }), style]} {...props} />;
 }

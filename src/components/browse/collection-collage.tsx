@@ -53,15 +53,15 @@ function Tile({
 function arrange(tiles: ReactNode[]): ReactNode {
 	if (tiles.length <= 2)
 		return (
-			<Row gap="xs" style={styles.fill}>
+			<Row gap="hairline" style={styles.fill}>
 				{tiles}
 			</Row>
 		);
 	if (tiles.length === 3) {
 		return (
-			<Row gap="xs" style={styles.fill}>
+			<Row gap="hairline" style={styles.fill}>
 				{tiles[0]}
-				<Stack gap="xs" style={styles.fill}>
+				<Stack gap="hairline" style={styles.fill}>
 					{tiles[1]}
 					{tiles[2]}
 				</Stack>
@@ -70,11 +70,11 @@ function arrange(tiles: ReactNode[]): ReactNode {
 	}
 	return (
 		<>
-			<Row gap="xs" style={styles.fill}>
+			<Row gap="hairline" style={styles.fill}>
 				{tiles[0]}
 				{tiles[1]}
 			</Row>
-			<Row gap="xs" style={styles.fill}>
+			<Row gap="hairline" style={styles.fill}>
 				{tiles[2]}
 				{tiles[3]}
 			</Row>
@@ -94,7 +94,7 @@ export function CollectionCollage({ images, serverUrl }: CollectionCollageProps)
 		<Tile key={slot} poster={images[index]} serverUrl={serverUrl} backgroundColor={colors.surface} />
 	));
 	return (
-		<Stack gap="xs" style={[styles.frame, { backgroundColor: colors.surfaceElevated }]}>
+		<Stack gap="hairline" style={[styles.frame, { backgroundColor: colors.surfaceElevated }]}>
 			{arrange(tiles)}
 		</Stack>
 	);

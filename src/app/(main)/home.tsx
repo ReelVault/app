@@ -26,6 +26,7 @@ import { AppText } from "@/components/ui/app-text";
 import { Chip } from "@/components/ui/chip";
 import { Dialog } from "@/components/ui/dialog";
 import { PagerDots } from "@/components/ui/pager-dots";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { QueryState } from "@/components/ui/query-state";
 import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
@@ -197,14 +198,8 @@ const styles = StyleSheet.create({
 		borderLeftColor: overlay.white,
 		marginLeft: spacing.xs,
 	},
-	cwProgressTrack: {
+	cwProgress: {
 		marginTop: spacing.xs,
-		height: layout.progressHeight,
-		borderRadius: radius.full,
-		overflow: "hidden",
-	},
-	cwProgressFill: {
-		height: layout.progressHeight,
 	},
 	railContent: {
 		paddingHorizontal: layout.screenX,
@@ -356,8 +351,8 @@ function ContinueCard({
 					</View>
 				) : null}
 			</View>
-			<View style={[styles.cwProgressTrack, { backgroundColor: colors.border }]}>
-				<View style={[styles.cwProgressFill, { width: `${item.progressPercent}%`, backgroundColor: colors.accent }]} />
+			<View style={styles.cwProgress}>
+				<ProgressBar percent={item.progressPercent} height={layout.progressHeight} />
 			</View>
 			<AppText variant="body" numberOfLines={1}>
 				{item.metadata.title}

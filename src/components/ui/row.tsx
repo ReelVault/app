@@ -1,23 +1,10 @@
 import { View, type ViewProps, type ViewStyle } from "react-native";
-import { spacing } from "@/lib/theme";
+import { type FlexOptions, flexStyle } from "@/components/ui/flex-style";
 
-interface RowOptions {
-	gap?: keyof typeof spacing;
-	align?: "flex-start" | "center" | "flex-end" | "stretch" | "baseline";
-	justify?: "flex-start" | "center" | "flex-end" | "space-between";
-	wrap?: boolean;
-}
+type RowProps = ViewProps & FlexOptions;
 
-interface RowProps extends ViewProps, RowOptions {}
-
-export function rowStyle({ gap, align, justify, wrap = false }: RowOptions): ViewStyle {
-	return {
-		flexDirection: "row",
-		gap: gap === undefined ? undefined : spacing[gap],
-		alignItems: align,
-		justifyContent: justify,
-		flexWrap: wrap ? "wrap" : undefined,
-	};
+export function rowStyle(options: FlexOptions): ViewStyle {
+	return { flexDirection: "row", ...flexStyle(options) };
 }
 
 export function Row({ gap, align, justify, wrap, style, ...props }: RowProps) {

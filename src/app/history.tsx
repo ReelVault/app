@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import History from "lucide-react-native/icons/history";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
@@ -12,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QueryState } from "@/components/ui/query-state";
 import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
+import { ScreenHeader } from "@/components/ui/screen-header";
 import { showToast } from "@/components/ui/toast-store";
 import { useServerUrl } from "@/features/browse/hooks";
 import { useClearWatchedHistory, useWatchedHistory } from "@/features/settings/hooks";
@@ -60,9 +60,9 @@ export default function HistoryScreen() {
 
 	return (
 		<Screen>
-			<AppBar title={title} onBack={() => router.back()}>
+			<ScreenHeader title={title} onBack={() => router.back()}>
 				<AppButton label={t().historyClear()} variant="ghost" onPress={() => setClearVisible(true)} />
-			</AppBar>
+			</ScreenHeader>
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError && items.length === 0}

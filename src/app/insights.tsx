@@ -152,7 +152,6 @@ export default function InsightsScreen() {
 					options={RANGES.map((option) => ({ key: option, label: RANGE_LABELS[option]() }))}
 					selected={range}
 					onSelect={setRange}
-					flush
 				/>
 				<Row gap="md" wrap>
 					<StatCard
@@ -257,9 +256,7 @@ export default function InsightsScreen() {
 					loading={query.isLoading}
 					failed={query.isError}
 					onRetry={() => detach(query.refetch())}
-					empty={false}
 					icon={Activity}
-					emptyTitle=""
 					skeleton={<SkeletonGrid rows={2} />}
 				>
 					{renderBody()}

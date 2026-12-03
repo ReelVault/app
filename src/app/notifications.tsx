@@ -7,7 +7,7 @@ import Film from "lucide-react-native/icons/film";
 import Info from "lucide-react-native/icons/info";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
@@ -69,9 +69,6 @@ const styles = StyleSheet.create({
 		flex: 1,
 		gap: spacing.xs,
 	},
-	titleRow: {
-		...rowStyle({ gap: "sm", align: "center" }),
-	},
 	title: {
 		flex: 1,
 	},
@@ -98,6 +95,8 @@ const styles = StyleSheet.create({
 	},
 });
 
+const DATE_FORMAT = new Intl.DateTimeFormat();
+
 function iconForType(type: string): LucideIcon {
 	if (type.includes("playback")) return Film;
 	if (type.includes("system")) return Info;
@@ -110,58 +109,61 @@ export default function NotificationsScreen() {
 	const messages = t();
 	const [unreadOnly, setUnreadOnly] = useState(false);
 	const query = useNotificationsPage({ page: 1, unreadOnly });
-	const markRead = useMarkNotificationRead();
+	const { mutate: markRead } = useMarkNotificationRead();
 	const markAllRead = useMarkAllNotificationsRead();
-	const remove = useDeleteNotification();
+	const { mutate: remove } = useDeleteNotification();
 	const items = (query.data?.pages ?? []).flatMap((page) => page.data);
 
-	const renderItem = ({ item }: { item: Notification }): ReactElement => {
-		const Icon = iconForType(item.type);
-		const title = translateNotificationText(item.title, messages);
-		return (
-			<Row gap="md" align="center" style={[styles.row, { backgroundColor: item.readAt === null ? colors.surface : colors.background }]}>
-				<AppPressable
-					style={({ pressed }) => [styles.content, pressed && styles.pressed]}
-					accessibilityRole="button"
-					accessibilityLabel={title}
-					onPress={() => {
-						if (item.readAt === null) markRead.mutate(item.id);
-					}}
-				>
-					<View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
-						<Icon size={iconSize.md} color={colors.textMuted} />
-					</View>
-					<Stack gap="xs" style={styles.body}>
-						<View style={styles.titleRow}>
-							<AppText variant="body" numberOfLines={1} style={styles.title}>
-								{title}
-							</AppText>
-							{item.readAt === null ? <View style={[styles.unreadDot, { backgroundColor: colors.accent }]} /> : null}
-						</View>
-						{item.message ? (
-							<AppText variant="label" color={colors.textMuted} numberOfLines={2}>
-								{translateNotificationText(item.message, messages)}
-							</AppText>
-						) : null}
-					</Stack>
-				</AppPressable>
-				<Stack gap="sm" align="flex-end">
-					<AppText variant="caption" color={colors.textMuted} style={styles.date}>
-						{new Date(item.createdAt).toLocaleDateString()}
-					</AppText>
+	const renderItem = useCallback(
+		({ item }: { item: Notification }): ReactElement => {
+			const Icon = iconForType(item.type);
+			const title = translateNotificationText(item.title, messages);
+			return (
+				<Row gap="md" align="center" style={[styles.row, { backgroundColor: item.readAt === null ? colors.surface : colors.background }]}>
 					<AppPressable
-						style={styles.deleteButton}
-						hitSlop={8}
+						style={({ pressed }) => [styles.content, pressed && styles.pressed]}
 						accessibilityRole="button"
-						accessibilityLabel={t().notificationsDelete()}
-						onPress={() => remove.mutate(item.id)}
+						accessibilityLabel={title}
+						onPress={() => {
+							if (item.readAt === null) markRead(item.id);
+						}}
 					>
-						<Trash2 size={iconSize.md} color={colors.textMuted} />
+						<View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
+							<Icon size={iconSize.md} color={colors.textMuted} />
+						</View>
+						<Stack gap="xs" style={styles.body}>
+							<Row gap="sm" align="center">
+								<AppText variant="body" numberOfLines={1} style={styles.title}>
+									{title}
+								</AppText>
+								{item.readAt === null ? <View style={[styles.unreadDot, { backgroundColor: colors.accent }]} /> : null}
+							</Row>
+							{item.message ? (
+								<AppText variant="label" color={colors.textMuted} numberOfLines={2}>
+									{translateNotificationText(item.message, messages)}
+								</AppText>
+							) : null}
+						</Stack>
 					</AppPressable>
-				</Stack>
-			</Row>
-		);
-	};
+					<Stack gap="sm" align="flex-end">
+						<AppText variant="caption" color={colors.textMuted} style={styles.date}>
+							{DATE_FORMAT.format(new Date(item.createdAt))}
+						</AppText>
+						<AppPressable
+							style={styles.deleteButton}
+							hitSlop={8}
+							accessibilityRole="button"
+							accessibilityLabel={t().notificationsDelete()}
+							onPress={() => remove(item.id)}
+						>
+							<Trash2 size={iconSize.md} color={colors.textMuted} />
+						</AppPressable>
+					</Stack>
+				</Row>
+			);
+		},
+		[colors, messages, markRead, remove],
+	);
 
 	return (
 		<Screen>
