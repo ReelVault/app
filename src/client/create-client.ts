@@ -1,0 +1,36 @@
+import { ReelVaultClient } from "@reelvault/sdk/client";
+import type { Fetcher } from "./session-fetch";
+
+export interface CreateClientOptions {
+	fetcher: Fetcher;
+	getServerUrl: () => string;
+	credentials: RequestCredentials;
+	onUnauthorized?: (() => void) | undefined;
+}
+
+export function createReelVaultClient(options: CreateClientOptions): ReelVaultClient {
+	return new ReelVaultClient({
+		baseUrl: options.getServerUrl,
+		fetcher: options.fetcher,
+		headers: { "x-client-shell": "native" },
+		credentials: options.credentials,
+		enableCache: false,
+		responseInterceptors: [
+			async (response) => {
+				const isAuthPath = response.url.includes("/v1/auth/");
+				if (response.status === 401 && !isAuthPath && options.onUnauthorized) {
+					let isProfileRequired = false;
+					try {
+						const problem: unknown = await response.clone().json();
+						isProfileRequired =
+							typeof problem === "object" && problem !== null && "code" in problem && problem.code === "auth.profile_required";
+					} catch {
+						isProfileRequired = false;
+					}
+					if (!isProfileRequired) options.onUnauthorized();
+				}
+				return response;
+			},
+		],
+	});
+}

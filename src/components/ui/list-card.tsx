@@ -1,0 +1,48 @@
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import { layout, radius, spacing } from "@/lib/theme";
+import { useTheme } from "@/lib/theme-context";
+import { AppPressable } from "./app-pressable";
+import { AppText } from "./app-text";
+
+const styles = StyleSheet.create({
+	card: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md,
+		minHeight: layout.touchTarget,
+		padding: spacing.lg,
+		borderRadius: radius.lg,
+	},
+	tile: {
+		width: layout.touchTarget,
+		height: layout.touchTarget,
+		borderRadius: radius.md,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	text: {
+		flex: 1,
+		gap: spacing.xs,
+	},
+});
+
+interface ListCardProps {
+	title: string;
+	subtitle?: string;
+	leading?: ReactNode;
+	onPress: () => void;
+}
+
+export function ListCard({ title, subtitle, leading, onPress }: ListCardProps) {
+	const { colors } = useTheme();
+	return (
+		<AppPressable style={[styles.card, { backgroundColor: colors.surface }]} onPress={onPress}>
+			{leading ? <View style={[styles.tile, { backgroundColor: colors.surfaceElevated }]}>{leading}</View> : null}
+			<View style={styles.text}>
+				<AppText variant="body">{title}</AppText>
+				{subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
+			</View>
+		</AppPressable>
+	);
+}

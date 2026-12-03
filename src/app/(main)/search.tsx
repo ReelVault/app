@@ -1,0 +1,254 @@
+import type { SearchResult } from "@reelvault/sdk/common";
+import { useRouter } from "expo-router";
+import CloudOff from "lucide-react-native/icons/cloud-off";
+import SearchX from "lucide-react-native/icons/search-x";
+import X from "lucide-react-native/icons/x";
+import { type ReactNode, useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { MediaCard } from "@/components/browse/media-card";
+import { AppBar } from "@/components/ui/app-bar";
+import { AppButton } from "@/components/ui/app-button";
+import { AppText } from "@/components/ui/app-text";
+import { AppTextInput } from "@/components/ui/app-text-input";
+import { Chip, ChipGroup } from "@/components/ui/chip";
+import { IconButton } from "@/components/ui/icon-button";
+import { QueryState } from "@/components/ui/query-state";
+import { Screen } from "@/components/ui/screen";
+import { useGenres } from "@/features/browse/genre-hooks";
+import { useServerUrl } from "@/features/browse/hooks";
+import { useUniversalSearch } from "@/features/browse/search-hooks";
+import { t } from "@/i18n/messages";
+import { resolveAssetUrl } from "@/lib/asset-url";
+import { detach } from "@/lib/detach";
+import { iconSize, layout, spacing } from "@/lib/theme";
+import { useTheme } from "@/lib/theme-context";
+
+const DEBOUNCE_MS = 300;
+
+type TitleResult = SearchResult & { type: "movie" | "tv_show" };
+
+const styles = StyleSheet.create({
+	container: {
+		paddingHorizontal: layout.screenX,
+		paddingTop: spacing.md,
+		gap: layout.sectionGap,
+	},
+	section: {
+		gap: spacing.sm,
+	},
+	posterGrid: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		justifyContent: "space-between",
+		rowGap: layout.cardGap,
+	},
+	posterCell: {
+		width: "32%",
+	},
+	inputRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.sm,
+	},
+	inputGrow: {
+		flex: 1,
+	},
+	loadMore: {
+		alignSelf: "center",
+	},
+});
+
+function ChipSection({
+	title,
+	results,
+	onOpen,
+}: {
+	title: string;
+	results: SearchResult[];
+	onOpen: (result: SearchResult) => void;
+}): ReactNode {
+	if (results.length === 0) return null;
+	return (
+		<View style={styles.section}>
+			<AppText variant="heading">{title}</AppText>
+			<ChipGroup>
+				{results.map((result) => (
+					<Chip key={result.id} label={result.title} detail={result.subtitle} onPress={() => onOpen(result)} />
+				))}
+			</ChipGroup>
+		</View>
+	);
+}
+
+function TitleResults({
+	results,
+	serverUrl,
+	onOpen,
+}: {
+	results: TitleResult[];
+	serverUrl: string | undefined;
+	onOpen: (id: string) => void;
+}): ReactNode {
+	if (results.length === 0) return null;
+	return (
+		<View style={styles.section}>
+			<AppText variant="heading">{t().searchTitles()}</AppText>
+			<View style={styles.posterGrid}>
+				{results.map((result) => (
+					<View key={result.id} style={styles.posterCell}>
+						<MediaCard
+							item={{
+								id: result.id,
+								title: result.title,
+								type: result.type,
+								releaseDate: result.year !== undefined ? String(result.year) : undefined,
+								posterUrl: resolveAssetUrl(serverUrl, result.imagePath),
+							}}
+							onPress={() => onOpen(result.id)}
+						/>
+					</View>
+				))}
+			</View>
+		</View>
+	);
+}
+
+function BrowseGenres({ genreList }: { genreList: Array<{ id: string; name: string }> }): ReactNode {
+	const router = useRouter();
+	if (genreList.length === 0) return null;
+	return (
+		<View style={styles.section}>
+			<AppText variant="heading">{t().searchBrowseGenres()}</AppText>
+			<ChipGroup>
+				{genreList.map((genre) => (
+					<Chip
+						key={genre.id}
+						label={genre.name}
+						onPress={() => router.push({ pathname: `/genres/${genre.id}`, params: { name: genre.name } })}
+					/>
+				))}
+			</ChipGroup>
+		</View>
+	);
+}
+
+function SearchResultSections({
+	results,
+	serverUrl,
+	hasNextPage,
+	isFetchingNextPage,
+	fetchNextPage,
+}: {
+	results: SearchResult[];
+	serverUrl: string | undefined;
+	hasNextPage: boolean | undefined;
+	isFetchingNextPage: boolean;
+	fetchNextPage: () => Promise<unknown>;
+}): ReactNode {
+	const router = useRouter();
+	const titles = results.filter((result): result is TitleResult => result.type === "movie" || result.type === "tv_show");
+	const people = results.filter((result) => result.type === "person");
+	const collections = results.filter((result) => result.type === "collection");
+	const genres = results.filter((result) => result.type === "genre");
+	const openResult = (result: SearchResult): void => {
+		if (result.type === "person") router.push(`/person/${result.id}`);
+		else if (result.type === "collection") router.push(`/collections/${result.id}`);
+		else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
+	};
+	return (
+		<>
+			<TitleResults results={titles} serverUrl={serverUrl} onOpen={(id) => router.push(`/details/${id}`)} />
+			<ChipSection title={t().searchPeople()} results={people} onOpen={openResult} />
+			<ChipSection title={t().searchCollections()} results={collections} onOpen={openResult} />
+			<ChipSection title={t().searchGenres()} results={genres} onOpen={openResult} />
+			{hasNextPage ? (
+				<AppButton
+					label={t().searchLoadMore()}
+					variant="ghost"
+					loading={isFetchingNextPage}
+					onPress={() => detach(fetchNextPage())}
+					style={styles.loadMore}
+				/>
+			) : null}
+		</>
+	);
+}
+
+export default function SearchScreen() {
+	const router = useRouter();
+	const { colors } = useTheme();
+	const serverUrl = useServerUrl();
+	const [input, setInput] = useState("");
+	const [debounced, setDebounced] = useState("");
+	const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useUniversalSearch(debounced);
+	const genresQuery = useGenres();
+	const genreList = genresQuery.data?.data ?? [];
+
+	useEffect(() => {
+		const timer = setTimeout(() => setDebounced(input), DEBOUNCE_MS);
+		return () => clearTimeout(timer);
+	}, [input]);
+
+	const hasQuery = debounced.trim().length >= 2;
+	const results = data?.pages.flatMap((page) => page.data) ?? [];
+	const total = data?.pages[0]?.total;
+
+	return (
+		<Screen scroll>
+			<AppBar title={t().searchTitle()} />
+			<View style={styles.container}>
+				<View style={styles.inputRow}>
+					<View style={styles.inputGrow}>
+						<AppTextInput
+							value={input}
+							onChangeText={setInput}
+							placeholder={t().searchPlaceholder()}
+							autoCapitalize="none"
+							autoCorrect={false}
+							returnKeyType="search"
+							accessibilityLabel={t().searchPlaceholder()}
+						/>
+					</View>
+					{input.length > 0 ? (
+						<IconButton label={t().searchClear()} onPress={() => setInput("")}>
+							<X size={iconSize.md} color={colors.textPrimary} />
+						</IconButton>
+					) : null}
+				</View>
+				{hasQuery ? (
+					<QueryState
+						loading={isLoading}
+						failed={isError}
+						onRetry={() => detach(refetch())}
+						empty={total === 0}
+						icon={SearchX}
+						errorIcon={CloudOff}
+						emptyTitle={t().searchNoResults()}
+						skeleton={<ActivityIndicator color={colors.accent} />}
+					>
+						{total !== undefined ? (
+							<AppText variant="body" color={colors.textMuted}>
+								{t().searchResultsCount(total)}
+							</AppText>
+						) : null}
+						<SearchResultSections
+							results={results}
+							serverUrl={serverUrl}
+							hasNextPage={hasNextPage}
+							isFetchingNextPage={isFetchingNextPage}
+							fetchNextPage={fetchNextPage}
+						/>
+					</QueryState>
+				) : (
+					<>
+						<AppText variant="caption">{t().searchHint()}</AppText>
+						<ChipGroup>
+							<Chip label={t().browseEntry()} onPress={() => router.push("/browse")} />
+						</ChipGroup>
+						<BrowseGenres genreList={genreList} />
+					</>
+				)}
+			</View>
+		</Screen>
+	);
+}

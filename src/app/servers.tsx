@@ -1,0 +1,203 @@
+import { useRouter } from "expo-router";
+import Plus from "lucide-react-native/icons/plus";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import { useEffect, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { createProbeClient, sessionController } from "@/client/runtime";
+import type { ServerSummary } from "@/client/session-controller";
+import { AppBar } from "@/components/ui/app-bar";
+import { AppButton } from "@/components/ui/app-button";
+import { AppPressable } from "@/components/ui/app-pressable";
+import { AppText } from "@/components/ui/app-text";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Screen } from "@/components/ui/screen";
+import { showToast } from "@/components/ui/toast-store";
+import { useSessionStore } from "@/features/session/session-store";
+import { t } from "@/i18n/messages";
+import { withCleanup } from "@/lib/async";
+import { detach } from "@/lib/detach";
+import { iconSize, layout, radius, spacing } from "@/lib/theme";
+import { useTheme } from "@/lib/theme-context";
+
+type Reachability = "checking" | "online" | "offline";
+
+function dotColor(state: Reachability, colors: { online: string; offline: string; border: string }): string {
+	if (state === "online") return colors.online;
+	if (state === "offline") return colors.offline;
+	return colors.border;
+}
+
+const createStyles = (colors: { surface: string }) =>
+	StyleSheet.create({
+		content: {
+			gap: spacing.lg,
+			paddingHorizontal: layout.screenX,
+		},
+		row: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: spacing.md,
+			padding: spacing.lg,
+			minHeight: 56,
+			borderRadius: radius.lg,
+			backgroundColor: colors.surface,
+		},
+		rowPressed: {
+			opacity: 0.8,
+		},
+		info: {
+			flex: 1,
+			gap: spacing.xs,
+		},
+		dot: {
+			width: 8,
+			height: 8,
+			borderRadius: radius.sm,
+			marginRight: spacing.sm,
+		},
+		remove: {
+			padding: spacing.sm,
+		},
+		empty: {
+			alignItems: "center",
+			paddingVertical: spacing.xxl,
+			gap: spacing.sm,
+		},
+	});
+
+function announceSwitch(server: ServerSummary): void {
+	const state = useSessionStore.getState();
+	const host = new URL(server.serverUrl).host;
+	if (state.errorMessage !== undefined || state.status === "serverUnreachable") showToast(t().serversSwitchFail(), "error");
+	else if (state.status === "ready") showToast(t().serverConnected(host), "success");
+	else showToast(t().serversSwitchedLogin(host), "info");
+}
+
+function useServersStyles() {
+	const { colors } = useTheme();
+	return useMemo(() => createStyles(colors), [colors]);
+}
+
+export default function ServersScreen() {
+	const router = useRouter();
+	const styles = useServersStyles();
+	const { colors } = useTheme();
+	const switchServer = useSessionStore((state) => state.switchServer);
+	const errorMessage = useSessionStore((state) => state.errorMessage);
+	const activeServerUrl = useSessionStore((state) => state.serverUrl);
+	const [servers, setServers] = useState<ServerSummary[]>(() => sessionController.listServers());
+	const [reachability, setReachability] = useState<Record<string, Reachability>>({});
+	const [removalTarget, setRemovalTarget] = useState<ServerSummary | undefined>();
+	const [switchingId, setSwitchingId] = useState<string | undefined>();
+
+	const refreshList = (): void => {
+		setServers(sessionController.listServers());
+	};
+
+	useEffect(() => {
+		const check = async (): Promise<void> => {
+			const entries = sessionController.listServers();
+			setReachability((previous) => {
+				const next = { ...previous };
+				for (const server of entries) next[server.id] = "checking";
+				return next;
+			});
+			await Promise.all(
+				entries.map(async (server) => {
+					const probe = createProbeClient(server.serverUrl);
+					const reachable = await probe.health.check().then(
+						() => true,
+						() => false,
+					);
+					setReachability((previous) => ({ ...previous, [server.id]: reachable ? "online" : "offline" }));
+				}),
+			);
+		};
+		detach(check());
+	}, []);
+
+	const pick = (server: ServerSummary): void => {
+		if (switchingId !== undefined) return;
+		setSwitchingId(server.id);
+		detach(
+			withCleanup(
+				async () => {
+					await switchServer(server.id);
+					announceSwitch(server);
+				},
+				() => setSwitchingId(undefined),
+			),
+		);
+	};
+
+	return (
+		<Screen scroll>
+			<AppBar title={t().serversTitle()} onBack={() => router.back()} />
+			<View style={styles.content}>
+				{servers.length === 0 ? (
+					<View style={styles.empty}>
+						<AppText>{t().serversEmpty()}</AppText>
+					</View>
+				) : null}
+				{servers.map((server) => {
+					const state = reachability[server.id] ?? "checking";
+					return (
+						<AppPressable key={server.id} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} onPress={() => pick(server)}>
+							<View style={[styles.dot, { backgroundColor: dotColor(state, colors) }]} />
+							<View style={styles.info}>
+								<AppText variant="label" numberOfLines={1}>
+									{new URL(server.serverUrl).host}
+								</AppText>
+								<AppText variant="caption" numberOfLines={1}>
+									{server.userLabel ?? server.serverUrl}
+								</AppText>
+							</View>
+							{server.serverUrl === activeServerUrl ? (
+								<AppText variant="label" color={colors.accent}>
+									{t().serversActive()}
+								</AppText>
+							) : null}
+							<AppPressable
+								style={styles.remove}
+								hitSlop={8}
+								onPress={() => {
+									setRemovalTarget(server);
+								}}
+							>
+								<Trash2 size={iconSize.md} color={colors.textMuted} />
+							</AppPressable>
+						</AppPressable>
+					);
+				})}
+				<AppButton
+					label={t().serversAdd()}
+					variant="tonal"
+					icon={<Plus size={iconSize.md} color={colors.textPrimary} />}
+					onPress={() => router.push("/connect")}
+				/>
+				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
+				{switchingId !== undefined ? <AppText variant="caption">{t().loadingGeneric()}</AppText> : null}
+			</View>
+			<ConfirmDialog
+				visible={removalTarget !== undefined}
+				title={t().serversRemoveConfirmTitle()}
+				message={removalTarget ? new URL(removalTarget.serverUrl).host : undefined}
+				confirmLabel={t().serversRemove()}
+				cancelLabel={t().confirmCancel()}
+				destructive
+				onConfirm={() => {
+					if (removalTarget === undefined) return;
+					detach(
+						(async () => {
+							await sessionController.removeServer(removalTarget.id);
+							refreshList();
+							showToast(t().serversRemoveConfirmTitle(), "info");
+						})(),
+					);
+					setRemovalTarget(undefined);
+				}}
+				onCancel={() => setRemovalTarget(undefined)}
+			/>
+		</Screen>
+	);
+}

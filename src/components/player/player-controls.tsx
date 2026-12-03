@@ -1,0 +1,145 @@
+import AudioLines from "lucide-react-native/icons/audio-lines";
+import Captions from "lucide-react-native/icons/captions";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import type { ReactNode } from "react";
+import { Text, View } from "react-native";
+import type { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppButton } from "@/components/ui/app-button";
+import { AppPressable } from "@/components/ui/app-pressable";
+import { Scrubber } from "@/components/ui/scrubber";
+import { type PlaybackClock, usePlaybackPosition } from "@/features/player/playback-clock";
+import { findActiveMarker, formatTime, type SkipMarker } from "@/features/player/player-logic";
+import { t } from "@/i18n/messages";
+import { iconSize, overlay } from "@/lib/theme";
+import { useTheme } from "@/lib/theme-context";
+import { CenterToggle } from "./center-toggle";
+import { ChaptersControl } from "./chapters-control";
+import { playerStyles } from "./player-styles";
+
+export function PlayerControls({
+	fileId,
+	readCurrentSeconds,
+	onSeek,
+	onBack,
+	onPickSubtitles,
+	onPickAudio,
+	subtitleCount,
+	audioCount,
+	paused,
+	onTogglePause,
+	ended,
+	clock,
+	streamStartTime,
+	markers,
+	onSkipMarker,
+	shownDuration,
+	onSeekCommit,
+	onSeekCancel,
+	insets,
+}: {
+	fileId: string;
+	readCurrentSeconds: () => number;
+	onSeek: (seconds: number) => void;
+	onBack: () => void;
+	onPickSubtitles: () => void;
+	onPickAudio: () => void;
+	subtitleCount: number;
+	audioCount: number;
+	paused: boolean;
+	onTogglePause: () => void;
+	ended: boolean;
+	clock: PlaybackClock;
+	streamStartTime: number;
+	markers: readonly SkipMarker[];
+	onSkipMarker: (marker: SkipMarker) => void;
+	shownDuration: number;
+	onSeekCommit: (target: number) => void;
+	onSeekCancel: () => void;
+	insets: ReturnType<typeof useSafeAreaInsets>;
+}): ReactNode {
+	const { colors } = useTheme();
+	return (
+		<View style={playerStyles.controls} pointerEvents="box-none">
+			<View style={[playerStyles.topControls, { paddingTop: insets.top + 10 }]}>
+				<AppPressable
+					style={[playerStyles.backButton, { backgroundColor: overlay.medium }]}
+					onPress={onBack}
+					accessibilityRole="button"
+					accessibilityLabel={t().goBack()}
+				>
+					<ChevronLeft size={iconSize.lg} color={colors.textPrimary} />
+				</AppPressable>
+				<View style={playerStyles.topSpacer} />
+				<ChaptersControl fileId={fileId} readCurrentSeconds={readCurrentSeconds} onSeek={onSeek} />
+				{subtitleCount > 0 ? (
+					<AppButton
+						label={t().playerSubtitles()}
+						variant="ghost"
+						icon={<Captions size={iconSize.md} color={colors.textPrimary} />}
+						style={playerStyles.iconButton}
+						onPress={onPickSubtitles}
+					/>
+				) : null}
+				{audioCount > 1 ? (
+					<AppButton
+						label={t().playerAudio()}
+						variant="ghost"
+						icon={<AudioLines size={iconSize.md} color={colors.textPrimary} />}
+						style={playerStyles.iconButton}
+						onPress={onPickAudio}
+					/>
+				) : null}
+			</View>
+			{ended ? null : <CenterToggle paused={paused} accent={colors.accent} onPress={onTogglePause} />}
+			<View style={[playerStyles.bottomControls, { paddingBottom: insets.bottom + 12 }]}>
+				<PlaybackTimeline
+					clock={clock}
+					streamStartTime={streamStartTime}
+					markers={markers}
+					shownDuration={shownDuration}
+					ended={ended}
+					onSkipMarker={onSkipMarker}
+					onSeekCommit={onSeekCommit}
+					onSeekCancel={onSeekCancel}
+				/>
+			</View>
+		</View>
+	);
+}
+
+function PlaybackTimeline({
+	clock,
+	streamStartTime,
+	markers,
+	shownDuration,
+	ended,
+	onSkipMarker,
+	onSeekCommit,
+	onSeekCancel,
+}: {
+	clock: PlaybackClock;
+	streamStartTime: number;
+	markers: readonly SkipMarker[];
+	shownDuration: number;
+	ended: boolean;
+	onSkipMarker: (marker: SkipMarker) => void;
+	onSeekCommit: (target: number) => void;
+	onSeekCancel: () => void;
+}): ReactNode {
+	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
+	const activeMarker = findActiveMarker(markers, absolutePosition);
+	return (
+		<>
+			{activeMarker !== null && !ended ? (
+				<View style={playerStyles.skipButton}>
+					<AppButton label={t().playerSkip()} variant="tonal" onPress={() => onSkipMarker(activeMarker)} />
+				</View>
+			) : null}
+			<View style={playerStyles.seekRow}>
+				<Text style={playerStyles.timeLabel}>{formatTime(absolutePosition)}</Text>
+				<Scrubber value={absolutePosition} max={shownDuration} onSeekCommit={onSeekCommit} onSeekCancel={onSeekCancel} />
+				<Text style={playerStyles.timeLabel}>{formatTime(shownDuration)}</Text>
+			</View>
+		</>
+	);
+}

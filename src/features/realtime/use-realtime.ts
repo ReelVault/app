@@ -1,0 +1,194 @@
+import type { RealtimeEnvelope, RealtimeResyncFrame } from "@reelvault/sdk/common";
+import { useEffect } from "react";
+import { queryClient, resetQueryCache } from "@/client/queries/query-client";
+import { queryKeys } from "@/client/queries/query-keys";
+import { reelvault, sessionController } from "@/client/runtime";
+import { createHeaderWebSocket, type RnWebSocket } from "@/features/realtime/socket";
+import { useSessionStore } from "@/features/session/session-store";
+import { detach } from "@/lib/detach";
+import { noop } from "@/lib/noop";
+
+const PING_INTERVAL_MS = 25_000;
+const RECONNECT_BASE_DELAY_MS = 1_000;
+const RECONNECT_MAX_DELAY_MS = 30_000;
+const STABLE_CONNECTION_MS = 5_000;
+const AUTH_CLOSE_CODES = new Set([4001, 4401, 4403]);
+const METADATA_PREFIX = ["metadata"] as const;
+const REALTIME_SCHEMA_VERSION: RealtimeEnvelope["version"] = 1;
+
+function isResyncFrame(value: unknown): value is RealtimeResyncFrame {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"version" in value &&
+		value.version === REALTIME_SCHEMA_VERSION &&
+		"type" in value &&
+		(value.type === "resync.complete" || value.type === "resync.reset") &&
+		"seq" in value &&
+		typeof value.seq === "number"
+	);
+}
+
+function isRealtimeEnvelope(value: unknown): value is RealtimeEnvelope {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"version" in value &&
+		value.version === REALTIME_SCHEMA_VERSION &&
+		"type" in value &&
+		typeof value.type === "string" &&
+		"seq" in value &&
+		typeof value.seq === "number" &&
+		"timestamp" in value &&
+		typeof value.timestamp === "string" &&
+		"data" in value
+	);
+}
+
+function queryKeysForEvent(type: string): ReadonlyArray<readonly string[]> {
+	switch (type) {
+		case "notification:created":
+			return [queryKeys.notifications];
+		case "library:scan:completed":
+			return [queryKeys.discover, queryKeys.libraries, METADATA_PREFIX];
+		case "playback:session:ended":
+		case "playback:session:terminated":
+			return [queryKeys.continueWatching, queryKeys.playbackSessions];
+		case "playback:session:started":
+		case "playback:session:progress":
+		case "playback:session:seeked":
+			return [queryKeys.playbackSessions];
+		case "settings:changed":
+			return [queryKeys.me];
+		default:
+			return [];
+	}
+}
+
+export function useRealtime(): void {
+	const status = useSessionStore((state) => state.status);
+	const profileId = useSessionStore((state) => state.activeProfile?.id);
+
+	useEffect(() => {
+		if (status !== "ready") return noop;
+
+		let socket: RnWebSocket | null = null;
+		let pingTimer: ReturnType<typeof setInterval> | null = null;
+		let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+		let connectedAt = 0;
+		let hasOpened = false;
+		let reconnectAttempts = 0;
+		let disposed = false;
+		let lastSeq: number | undefined;
+
+		function clearTimers(): void {
+			if (pingTimer !== null) clearInterval(pingTimer);
+			if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+			pingTimer = null;
+			reconnectTimer = null;
+		}
+
+		function handleOpen(): void {
+			connectedAt = Date.now();
+			hasOpened = true;
+			reconnectAttempts = 0;
+			pingTimer = setInterval(() => {
+				socket?.send(JSON.stringify({ type: "ping" }));
+			}, PING_INTERVAL_MS);
+		}
+
+		function handleSessionRevoked(): void {
+			detach(sessionController.clearSession());
+			resetQueryCache();
+			useSessionStore.setState({
+				status: "anonymous",
+				user: undefined,
+				activeProfile: undefined,
+				profiles: [],
+				totpRequired: false,
+			});
+		}
+
+		function handleResync(frame: RealtimeResyncFrame): void {
+			lastSeq = frame.seq;
+			if (frame.type === "resync.reset") detach(queryClient.invalidateQueries());
+		}
+
+		function handleEvent(event: RealtimeEnvelope): void {
+			lastSeq = event.seq;
+			if (event.type === "auth:session:revoked") {
+				handleSessionRevoked();
+				return;
+			}
+			for (const key of queryKeysForEvent(event.type)) {
+				detach(queryClient.invalidateQueries({ queryKey: [...key] }));
+			}
+		}
+
+		function handleMessage(event: { data: unknown }): void {
+			if (typeof event.data !== "string") return;
+			let parsed: unknown;
+			try {
+				parsed = JSON.parse(event.data);
+			} catch {
+				return;
+			}
+			if (isResyncFrame(parsed)) {
+				handleResync(parsed);
+			} else if (isRealtimeEnvelope(parsed)) {
+				handleEvent(parsed);
+			}
+		}
+
+		function handleClose(event: { code: number }): void {
+			clearTimers();
+			socket = null;
+			if (AUTH_CLOSE_CODES.has(event.code)) {
+				handleSessionRevoked();
+				return;
+			}
+			scheduleReconnect();
+		}
+
+		function handleError(): void {
+			socket?.close();
+		}
+
+		function scheduleReconnect(): void {
+			if (disposed) return;
+			if (hasOpened && Date.now() - connectedAt >= STABLE_CONNECTION_MS) reconnectAttempts = 0;
+			const delay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** reconnectAttempts, RECONNECT_MAX_DELAY_MS);
+			reconnectAttempts += 1;
+			reconnectTimer = setTimeout(connect, delay);
+		}
+
+		function connect(): void {
+			if (disposed) return;
+			connectedAt = 0;
+			hasOpened = false;
+			const url = reelvault.events.getWebSocketUrl({ profileId, since: lastSeq });
+			const cookie = sessionController.getCookieHeader();
+			const headers: Record<string, string> = cookie ? { Cookie: cookie } : {};
+			socket = createHeaderWebSocket(url, headers);
+			socket.addEventListener("open", handleOpen);
+			socket.addEventListener("message", handleMessage);
+			socket.addEventListener("close", handleClose);
+			socket.addEventListener("error", handleError);
+		}
+
+		connect();
+
+		return () => {
+			disposed = true;
+			clearTimers();
+			if (socket !== null) {
+				socket.removeEventListener("open", handleOpen);
+				socket.removeEventListener("message", handleMessage);
+				socket.removeEventListener("close", handleClose);
+				socket.removeEventListener("error", handleError);
+				socket.close();
+			}
+			socket = null;
+		};
+	}, [status, profileId]);
+}

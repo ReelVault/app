@@ -1,0 +1,48 @@
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { metadataCardFields } from "@/client/queries/fields";
+import { reelvault } from "@/client/runtime";
+
+export type GenreSort = "createdAt" | "sortTitle";
+
+const PAGE_SIZE = 36;
+const GENRES_STALE_TIME = 600_000;
+
+export function useGenres() {
+	return useQuery({
+		queryKey: ["genres", "list"],
+		queryFn: () => reelvault.genres.getAll({ limit: 100, sortBy: "name", sortOrder: "asc" }),
+		staleTime: GENRES_STALE_TIME,
+	});
+}
+
+export function useGenre(genreId: string) {
+	return useQuery({
+		queryKey: ["genres", "detail", genreId],
+		queryFn: () => reelvault.genres.getById(genreId),
+		enabled: genreId.length > 0,
+		staleTime: GENRES_STALE_TIME,
+	});
+}
+
+function fetchGenrePage(genreId: string, sort: GenreSort, page: number) {
+	return reelvault.metadata.getAll({
+		genreIds: genreId,
+		fields: metadataCardFields,
+		sortBy: sort,
+		sortOrder: sort === "createdAt" ? "desc" : "asc",
+		limit: PAGE_SIZE,
+		page,
+	});
+}
+
+type GenrePage = Awaited<ReturnType<typeof fetchGenrePage>>;
+
+export function useGenreItems(genreId: string, sort: GenreSort) {
+	return useInfiniteQuery({
+		queryKey: ["metadata", "genre", genreId, sort],
+		initialPageParam: 1,
+		getNextPageParam: (last: GenrePage, allPages: GenrePage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchGenrePage(genreId, sort, pageParam),
+		enabled: genreId.length > 0,
+	});
+}

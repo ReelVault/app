@@ -1,0 +1,64 @@
+export interface SubtitleCue {
+	startMs: number;
+	endMs: number;
+	text: string;
+}
+
+const TIMESTAMP_REGEX = /^(\d+):(\d{1,2}):(\d{1,2})[.,](\d{1,3})$/;
+const SHORT_TIMESTAMP_REGEX = /^\d{1,2}:\d{1,2}[.,]/;
+const CRLF_REGEX = /\r\n/g;
+const BLOCK_SPLIT_REGEX = /\n{2,}/;
+const HTML_TAG_REGEX = /<\/?[^>]+>/g;
+const WHITESPACE_SPLIT_REGEX = /\s+/;
+const LINE_SPLIT_REGEX = /\n/;
+
+function parseTimestamp(value: string): number | undefined {
+	const normalized = value.trim();
+	const withHours = SHORT_TIMESTAMP_REGEX.test(normalized) ? `00:${normalized}` : normalized;
+	const match = TIMESTAMP_REGEX.exec(withHours);
+	if (!match) return undefined;
+	const hours = Number.parseInt(match[1], 10);
+	const minutes = Number.parseInt(match[2], 10);
+	const seconds = Number.parseInt(match[3], 10);
+	const millis = Number.parseInt(match[4].padEnd(3, "0"), 10);
+	return hours * 3_600_000 + minutes * 60_000 + seconds * 1000 + millis;
+}
+
+export function parseSubtitleTrack(content: string): SubtitleCue[] {
+	const cues: SubtitleCue[] = [];
+	const blocks = content.replace(CRLF_REGEX, "\n").trim().split(BLOCK_SPLIT_REGEX);
+	for (const block of blocks) {
+		const lines = block.split(LINE_SPLIT_REGEX).filter((line) => line.trim().length > 0);
+		const separatorIndex = lines.findIndex((line) => line.includes("-->"));
+		if (separatorIndex < 0) continue;
+		const [startRaw, endRaw] = lines[separatorIndex].split("-->");
+		const startMs = parseTimestamp(startRaw);
+		const endMs = parseTimestamp(endRaw.trim().split(WHITESPACE_SPLIT_REGEX)[0]);
+		if (startMs === undefined || endMs === undefined) continue;
+		const text = lines
+			.slice(separatorIndex + 1)
+			.join("\n")
+			.replace(HTML_TAG_REGEX, "")
+			.trim();
+		if (text.length === 0) continue;
+		cues.push({ startMs, endMs, text });
+	}
+	return cues.sort((a, b) => a.startMs - b.startMs);
+}
+
+export function findCueAt(cues: readonly SubtitleCue[], positionMs: number): SubtitleCue | undefined {
+	let low = 0;
+	let high = cues.length - 1;
+	while (low <= high) {
+		const mid = Math.floor((low + high) / 2);
+		const cue = cues[mid];
+		if (positionMs < cue.startMs) {
+			high = mid - 1;
+		} else if (positionMs >= cue.endMs) {
+			low = mid + 1;
+		} else {
+			return cue;
+		}
+	}
+	return undefined;
+}

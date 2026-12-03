@@ -1,0 +1,78 @@
+import type { ChangePasswordRequest, UpdateProfilePreferences } from "@reelvault/sdk/common";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/client/queries/query-client";
+import { queryKeys } from "@/client/queries/query-keys";
+import { reelvault } from "@/client/runtime";
+import { useSessionStore } from "@/features/session/session-store";
+import { detach } from "@/lib/detach";
+
+const HISTORY_PAGE_SIZE = 30;
+
+export function useProfilePreferences() {
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
+	return useQuery({
+		queryKey: [...queryKeys.me, "preferences", activeProfileId ?? ""],
+		queryFn: () => reelvault.profiles.getPreferences(activeProfileId ?? ""),
+		enabled: activeProfileId !== undefined,
+	});
+}
+
+export function useUpdatePreferences() {
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
+	return useMutation({
+		mutationFn: (delta: UpdateProfilePreferences) => reelvault.profiles.updatePreferences(activeProfileId ?? "", delta),
+		onSuccess: (preferences) => {
+			queryClient.setQueryData([...queryKeys.me, "preferences", activeProfileId ?? ""], preferences);
+		},
+	});
+}
+
+export function useAuthSessions() {
+	return useQuery({
+		queryKey: [...queryKeys.me, "sessions"],
+		queryFn: () => reelvault.auth.listSessions(),
+	});
+}
+
+export function useRevokeSession() {
+	return useMutation({
+		mutationFn: (sessionId: string) => reelvault.auth.revokeSession(sessionId),
+		onSuccess: () => {
+			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
+		},
+	});
+}
+
+type HistoryPage = Awaited<ReturnType<typeof fetchHistoryPage>>;
+
+function fetchHistoryPage(page: number) {
+	return reelvault.me.getWatchedHistory({ page, limit: HISTORY_PAGE_SIZE });
+}
+
+export function useWatchedHistory() {
+	return useInfiniteQuery({
+		queryKey: [...queryKeys.me, "history"],
+		initialPageParam: 1,
+		getNextPageParam: (last: HistoryPage, allPages: HistoryPage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchHistoryPage(pageParam),
+	});
+}
+
+export function useClearWatchedHistory() {
+	return useMutation({
+		mutationFn: () => reelvault.me.clearWatchedHistory(),
+		onSuccess: () => {
+			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "history"] }));
+			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
+		},
+	});
+}
+
+export function useChangePassword() {
+	return useMutation({
+		mutationFn: (body: ChangePasswordRequest) => reelvault.auth.changePassword(body),
+		onSuccess: () => {
+			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
+		},
+	});
+}

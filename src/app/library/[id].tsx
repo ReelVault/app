@@ -1,0 +1,357 @@
+import type { Genre } from "@reelvault/sdk/common";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import CloudOff from "lucide-react-native/icons/cloud-off";
+import Popcorn from "lucide-react-native/icons/popcorn";
+import Star from "lucide-react-native/icons/star";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { metadataCardFields } from "@/client/queries/fields";
+import { reelvault } from "@/client/runtime";
+import { AppBar } from "@/components/ui/app-bar";
+import { AppPressable } from "@/components/ui/app-pressable";
+import { AppText } from "@/components/ui/app-text";
+import { OptionSheet, type SheetOption } from "@/components/ui/option-sheet";
+import { PagerDots } from "@/components/ui/pager-dots";
+import { PosterGrid } from "@/components/ui/poster-grid";
+import { QueryState } from "@/components/ui/query-state";
+import { Screen } from "@/components/ui/screen";
+import { SkeletonGrid } from "@/components/ui/skeleton";
+import { useGenres } from "@/features/browse/genre-hooks";
+import { useServerUrl } from "@/features/browse/hooks";
+import { t } from "@/i18n/messages";
+import { detach } from "@/lib/detach";
+import { fontFamily } from "@/lib/fonts";
+import { type MediaCardItem, toCardItem } from "@/lib/media-images";
+import { iconSize, layout, spacing, typography } from "@/lib/theme";
+import { useTheme } from "@/lib/theme-context";
+
+const PAGE_SIZE = 36;
+const HERO_ROTATION_MS = 6000;
+const HERO_SLIDES_MAX = 5;
+const GRID_GUTTER = 6;
+
+const SORTS = ["createdAt", "sortTitle"] as const;
+type SortKey = (typeof SORTS)[number];
+type FilterKind = "genre" | "sort";
+
+const styles = StyleSheet.create({
+	hero: {
+		width: "100%",
+		aspectRatio: 1.2,
+	},
+	heroGradient: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		bottom: 0,
+	},
+	heroBottom: {
+		position: "absolute",
+		left: 0,
+		right: 0,
+		bottom: 0,
+		gap: spacing.sm,
+		paddingHorizontal: layout.screenX,
+		paddingBottom: spacing.xl,
+	},
+	heroLabel: {
+		textAlign: "center",
+	},
+	heroTitle: {
+		fontSize: typography.display,
+		fontFamily: fontFamily.title,
+		textAlign: "center",
+	},
+	metaRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		gap: spacing.lg,
+	},
+	rating: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.xs,
+	},
+	filterRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		gap: spacing.xl,
+		minHeight: layout.touchTarget,
+		marginTop: layout.sectionGap,
+		marginBottom: spacing.md,
+	},
+	filterItem: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.xs,
+		minHeight: layout.touchTarget,
+	},
+	headerInset: {
+		paddingHorizontal: GRID_GUTTER,
+	},
+});
+
+function sortLabel(sort: SortKey): string {
+	return sort === "createdAt" ? t().sortNewest() : t().sortTitle();
+}
+
+function fetchLibraryPage(libraryId: string, sort: SortKey, page: number, genreId?: string) {
+	return reelvault.metadata.getAll({
+		libraryIds: libraryId,
+		...(genreId !== undefined ? { genreIds: genreId } : {}),
+		fields: metadataCardFields,
+		sortBy: sort,
+		sortOrder: sort === "createdAt" ? "desc" : "asc",
+		limit: PAGE_SIZE,
+		page,
+	});
+}
+
+type LibraryPage = Awaited<ReturnType<typeof fetchLibraryPage>>;
+
+interface LibraryHeaderProps {
+	slides: readonly MediaCardItem[];
+	heroIndex: number;
+	sort: SortKey;
+	genres: readonly Genre[];
+	genreId: string | undefined;
+	onGenrePress: () => void;
+	onSortPress: () => void;
+	onHeroPress: () => void;
+	onDotPress: (index: number) => void;
+}
+
+function LibraryHeader({
+	slides,
+	heroIndex,
+	sort,
+	genres,
+	genreId,
+	onGenrePress,
+	onSortPress,
+	onHeroPress,
+	onDotPress,
+}: LibraryHeaderProps): ReactNode {
+	const { colors } = useTheme();
+	const activeIndex = slides.length === 0 ? 0 : heroIndex % slides.length;
+	const activeSlide = slides.at(activeIndex);
+	const heroUri = activeSlide?.backdropUrl ?? activeSlide?.posterUrl;
+	const selectedGenre = genres.find((genre) => genre.id === genreId);
+	return (
+		<View>
+			<AppPressable style={styles.hero} onPress={onHeroPress} accessibilityRole="button">
+				{heroUri !== undefined ? (
+					<Image source={{ uri: heroUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+				) : null}
+				<LinearGradient colors={["transparent", "rgba(12,12,12,0.45)", colors.background]} style={styles.heroGradient} />
+				<View style={styles.heroBottom}>
+					<AppText variant="heading" color={colors.accent} style={styles.heroLabel}>
+						{t().homeRecentlyAdded()}
+					</AppText>
+					{activeSlide !== undefined ? (
+						<AppText style={styles.heroTitle} color={colors.accent} numberOfLines={1}>
+							{activeSlide.title}
+						</AppText>
+					) : null}
+					{activeSlide !== undefined ? (
+						<View style={styles.metaRow}>
+							{activeSlide.releaseDate !== undefined && activeSlide.releaseDate !== null ? (
+								<AppText variant="label">{activeSlide.releaseDate.slice(0, 4)}</AppText>
+							) : null}
+							{activeSlide.rating !== undefined ? (
+								<View style={styles.rating}>
+									<Star size={iconSize.md} color={colors.warning} />
+									<AppText variant="label">{activeSlide.rating.toFixed(1)}</AppText>
+								</View>
+							) : null}
+						</View>
+					) : null}
+				</View>
+			</AppPressable>
+			{slides.length > 0 ? (
+				<PagerDots
+					count={slides.length}
+					activeIndex={activeIndex}
+					labelFor={(index) => `${t().homeRecentlyAdded()} ${index + 1}`}
+					onPress={onDotPress}
+				/>
+			) : null}
+			<View style={styles.filterRow}>
+				<AppPressable style={styles.filterItem} onPress={onGenrePress} accessibilityRole="button">
+					<AppText variant="body">{t().genresTitle()}</AppText>
+					{selectedGenre !== undefined ? (
+						<AppText variant="body" color={colors.accent}>
+							{selectedGenre.name}
+						</AppText>
+					) : null}
+					<ChevronDown size={iconSize.md} color={colors.textPrimary} />
+				</AppPressable>
+				<AppPressable style={styles.filterItem} onPress={onSortPress} accessibilityRole="button">
+					<AppText variant="body">{t().filterSort()}</AppText>
+					<AppText variant="body" color={colors.accent}>
+						{sortLabel(sort)}
+					</AppText>
+				</AppPressable>
+			</View>
+		</View>
+	);
+}
+
+interface FilterSheetProps {
+	kind: FilterKind;
+	genres: readonly Genre[];
+	genreId: string | undefined;
+	sort: SortKey;
+	onGenre: (genreId?: string) => void;
+	onSort: (sort: SortKey) => void;
+	onClose: () => void;
+}
+
+function FilterSheet({ kind, genres, genreId, sort, onGenre, onSort, onClose }: FilterSheetProps): ReactNode {
+	const options: SheetOption[] =
+		kind === "genre"
+			? [
+					{
+						key: "all",
+						label: t().genreAll(),
+						selected: genreId === undefined,
+						onPress: () => {
+							onGenre();
+							onClose();
+						},
+					},
+					...genres.map((genre) => ({
+						key: genre.id,
+						label: genre.name,
+						selected: genre.id === genreId,
+						onPress: () => {
+							onGenre(genre.id);
+							onClose();
+						},
+					})),
+				]
+			: SORTS.map((value) => ({
+					key: value,
+					label: sortLabel(value),
+					selected: value === sort,
+					onPress: () => {
+						onSort(value);
+						onClose();
+					},
+				}));
+	return <OptionSheet title={kind === "genre" ? t().genresTitle() : t().filterSort()} options={options} onClose={onClose} />;
+}
+
+export default function LibraryScreen() {
+	const router = useRouter();
+	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+	const libraryId = typeof id === "string" ? id : "";
+	const libraryName = typeof name === "string" ? name : t().librariesTitle();
+	const serverUrl = useServerUrl();
+	const [sort, setSort] = useState<SortKey>("createdAt");
+	const [genreId, setGenreId] = useState<string | undefined>();
+	const [sheet, setSheet] = useState<FilterKind | null>(null);
+	const [heroIndex, setHeroIndex] = useState(0);
+	const rotationRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const genresQuery = useGenres();
+	const queryKey = ["metadata", "library", libraryId, sort, genreId] as const;
+
+	const query = useInfiniteQuery({
+		queryKey,
+		initialPageParam: 1,
+		getNextPageParam: (last: LibraryPage, allPages: LibraryPage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchLibraryPage(libraryId, sort, pageParam, genreId),
+		enabled: libraryId.length > 0,
+	});
+
+	const items = (query.data?.pages ?? []).flatMap((page) => page.data.map((item) => toCardItem(serverUrl, item)));
+	const slides = items.slice(0, HERO_SLIDES_MAX);
+	const gridItems = items.slice(slides.length);
+	const activeIndex = slides.length === 0 ? 0 : heroIndex % slides.length;
+	const activeSlide = slides.at(activeIndex);
+
+	const startRotation = useCallback(() => {
+		if (rotationRef.current !== null) clearInterval(rotationRef.current);
+		if (slides.length < 2) return;
+		rotationRef.current = setInterval(() => {
+			setHeroIndex((index) => index + 1);
+		}, HERO_ROTATION_MS);
+	}, [slides.length]);
+
+	useEffect(() => {
+		startRotation();
+		return () => {
+			if (rotationRef.current !== null) clearInterval(rotationRef.current);
+		};
+	}, [startRotation]);
+
+	const onDotPress = useCallback(
+		(index: number) => {
+			setHeroIndex(index);
+			startRotation();
+		},
+		[startRotation],
+	);
+
+	return (
+		<Screen>
+			<AppBar title={libraryName} onBack={() => router.back()} />
+			<PosterGrid
+				items={gridItems}
+				onPressItem={(itemId) => router.push(`/details/${itemId}`)}
+				onEndReached={() => {
+					if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+				}}
+				ListHeaderComponent={
+					<View style={styles.headerInset}>
+						<LibraryHeader
+							slides={slides}
+							heroIndex={heroIndex}
+							sort={sort}
+							genres={genresQuery.data?.data ?? []}
+							genreId={genreId}
+							onGenrePress={() => setSheet("genre")}
+							onSortPress={() => setSheet("sort")}
+							onHeroPress={() => {
+								if (activeSlide !== undefined) router.push(`/details/${activeSlide.id}`);
+							}}
+							onDotPress={onDotPress}
+						/>
+					</View>
+				}
+				ListEmptyComponent={
+					<QueryState
+						loading={query.isLoading}
+						failed={query.isError}
+						onRetry={() => detach(query.refetch())}
+						empty
+						icon={Popcorn}
+						errorIcon={CloudOff}
+						emptyTitle={t().libraryEmpty()}
+						skeleton={<SkeletonGrid rows={2} />}
+					>
+						{null}
+					</QueryState>
+				}
+			/>
+			{sheet !== null ? (
+				<FilterSheet
+					kind={sheet}
+					genres={genresQuery.data?.data ?? []}
+					genreId={genreId}
+					sort={sort}
+					onGenre={(genre) => setGenreId(genre)}
+					onSort={setSort}
+					onClose={() => setSheet(null)}
+				/>
+			) : null}
+		</Screen>
+	);
+}

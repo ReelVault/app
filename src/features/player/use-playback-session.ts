@@ -1,0 +1,355 @@
+import type { PlaybackSession, PlaybackViewResponse } from "@reelvault/sdk/common";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { queryKeys } from "@/client/queries/query-keys";
+import { reelvault, sessionController } from "@/client/runtime";
+import { t } from "@/i18n/messages";
+import { detach } from "@/lib/detach";
+import { noop } from "@/lib/noop";
+import { parseSubtitleTrack, type SubtitleCue } from "@/lib/srt";
+import { safeUuid } from "@/lib/uuid";
+import { NATIVE_CAPABILITIES } from "./native-capabilities";
+
+const HEARTBEAT_INTERVAL_MS = 10_000;
+// Resume inside the closing seconds restarts from zero — same rule as the web player.
+const RESUME_TAIL_SECONDS = 5;
+const WATCHED_FALLBACK_POSITION = Number.MAX_SAFE_INTEGER;
+// The server frees a session slot only after ffmpeg teardown finishes, so a
+// create racing a fresh release (next-episode, quality change) can 409.
+const CREATE_RETRY_DELAYS_MS = [300, 600, 900, 1200];
+// A session the server keeps dropping must not be re-created in a loop; past this the error screen takes over.
+const MAX_SESSION_REVIVALS = 2;
+const NO_CUES: SubtitleCue[] = [];
+
+function pickHttpStatus(error: unknown): number | null {
+	if (typeof error !== "object" || error === null) return null;
+	if ("status" in error && typeof error.status === "number") return error.status;
+	if ("statusCode" in error && typeof error.statusCode === "number") return error.statusCode;
+	return null;
+}
+
+function isConflict(error: unknown): boolean {
+	return pickHttpStatus(error) === 409;
+}
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => {
+		setTimeout(resolve, ms);
+	});
+}
+
+const SESSION_CAPABILITIES = NATIVE_CAPABILITIES;
+
+export interface PlaybackSessionController {
+	view: PlaybackViewResponse | undefined;
+	session: PlaybackSession | undefined;
+	playlistUrl: string | undefined;
+	requestHeaders: Record<string, string>;
+	cues: SubtitleCue[];
+	subtitleDelayMs: number;
+	subtitlesVisible: boolean;
+	embeddedSubtitleStreamIndex: number | null;
+	seekTarget: number;
+	/** Absolute (movie-time) offset of the HLS playlist's t=0 — changes on every server seek. */
+	streamStartTime: number;
+	error: string | undefined;
+	reportPlayback: (positionSeconds: number, durationSeconds: number, paused: boolean) => void;
+	flushProgress: () => void;
+	completePlayback: () => void;
+	changeAudioStream: (streamIndex: number) => void;
+	changeSubtitle: (subtitleId: string | null) => void;
+	/** Server seek to absolute movie time; reloads the playlist unless the buffer already covers the target. */
+	seekAbsolute: (targetSeconds: number) => Promise<{ reusedBuffer: boolean; localOffset: number }>;
+	/** Local offset the new playlist must start at after a reload — null when nothing is pending. */
+	consumePendingSeekOnLoad: () => number | null;
+}
+
+type PlaybackProgressBody = Parameters<typeof reelvault.me.updatePlaybackProgress>[1];
+
+async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
+	try {
+		await reelvault.me.updatePlaybackProgress(mediaFileId, body);
+	} catch {
+		noop();
+	}
+}
+
+async function seekPlaybackSession(sessionId: string, targetSeconds: number, release: () => void) {
+	try {
+		return await reelvault.playbackSessions.seek(sessionId, targetSeconds);
+	} finally {
+		release();
+	}
+}
+
+export function usePlaybackSession(mediaFileId: string): PlaybackSessionController {
+	const [view, setView] = useState<PlaybackViewResponse | undefined>();
+	const [session, setSession] = useState<PlaybackSession | undefined>();
+	const [error, setError] = useState<string | undefined>();
+	const [audioStreamIndex, setAudioStreamIndex] = useState<number | undefined>();
+	const [subtitleOverride, setSubtitleOverride] = useState<string | null | undefined>();
+	const [seekTarget, setSeekTarget] = useState(0);
+	const [streamStartTime, setStreamStartTime] = useState(0);
+	const [playlistRevision, setPlaylistRevision] = useState(0);
+	const positionRef = useRef(0);
+	const durationRef = useRef(0);
+	const pausedRef = useRef(false);
+	const audioIndexRef = useRef<number | null>(null);
+	const subtitleOverrideRef = useRef<{ value: string | null | undefined }>({ value: undefined });
+	const sessionIdRef = useRef<string | null>(null);
+	const endedRef = useRef(false);
+	const streamStartRef = useRef(0);
+	const pendingSeekRef = useRef<number | null>(null);
+	const seekInFlightRef = useRef(false);
+	const createdOnceRef = useRef(false);
+	const revivalsRef = useRef(0);
+
+	useEffect(() => {
+		audioIndexRef.current = audioStreamIndex ?? null;
+	}, [audioStreamIndex]);
+
+	useEffect(() => {
+		subtitleOverrideRef.current.value = subtitleOverride;
+	}, [subtitleOverride]);
+
+	useEffect(() => {
+		const flags = { cancelled: false };
+		const loadView = async (): Promise<void> => {
+			try {
+				const viewData = await reelvault.playbackSessions.getView(mediaFileId);
+				if (flags.cancelled) return;
+				setView(viewData);
+				const progress = viewData.progress;
+				if (
+					progress !== null &&
+					!progress.completed &&
+					progress.position > 1 &&
+					progress.duration > progress.position + RESUME_TAIL_SECONDS
+				) {
+					setSeekTarget(progress.position);
+				}
+				if (typeof progress?.audioStreamIndex === "number") setAudioStreamIndex(progress.audioStreamIndex);
+			} catch (viewError: unknown) {
+				if (!flags.cancelled) {
+					setError(viewError instanceof Error ? viewError.message : t().playerStartFailed());
+				}
+			}
+		};
+		detach(loadView());
+		return () => {
+			flags.cancelled = true;
+		};
+	}, [mediaFileId]);
+
+	const subtitlesEnabledForCreate = subtitleOverride === undefined ? null : subtitleOverride !== null;
+
+	useEffect(() => {
+		if (view === undefined) return noop;
+		const flags = { cancelled: false };
+		if (createdOnceRef.current) {
+			if (positionRef.current > 1) pendingSeekRef.current = positionRef.current;
+			streamStartRef.current = 0;
+			setStreamStartTime(0);
+			setSeekTarget(0);
+		}
+		const release = (sessionId: string): void => {
+			detach(reelvault.playbackSessions.release(sessionId));
+		};
+		const createWithRetry = async (): Promise<PlaybackSession> => {
+			let lastError: unknown = null;
+			for (let attempt = 0; attempt <= CREATE_RETRY_DELAYS_MS.length; attempt += 1) {
+				try {
+					return await reelvault.playbackSessions.create(
+						{
+							mediaFileId,
+							...SESSION_CAPABILITIES,
+							audioStreamIndex: audioStreamIndex ?? null,
+							subtitlesEnabled: subtitlesEnabledForCreate,
+						},
+						{ idempotencyKey: safeUuid() },
+					);
+				} catch (createError: unknown) {
+					lastError = createError;
+					if (!isConflict(createError) || attempt === CREATE_RETRY_DELAYS_MS.length) throw createError;
+					await sleep(CREATE_RETRY_DELAYS_MS[attempt]);
+				}
+			}
+			throw lastError;
+		};
+		const startSession = async (): Promise<void> => {
+			try {
+				const created = await createWithRetry();
+				if (flags.cancelled) {
+					release(created.sessionId);
+					return;
+				}
+				createdOnceRef.current = true;
+				sessionIdRef.current = created.sessionId;
+				setSession(created);
+			} catch (createError: unknown) {
+				if (!flags.cancelled) {
+					setError(createError instanceof Error ? createError.message : t().playerStartFailed());
+				}
+			}
+		};
+		detach(startSession());
+		return () => {
+			flags.cancelled = true;
+			const currentSessionId = sessionIdRef.current;
+			sessionIdRef.current = null;
+			setSession(undefined);
+			if (!endedRef.current) {
+				detach(savePlaybackProgress(mediaFileId, { position: positionRef.current }));
+			}
+			if (currentSessionId !== null) release(currentSessionId);
+		};
+	}, [view, mediaFileId, audioStreamIndex, subtitlesEnabledForCreate]);
+
+	let activeSubtitleId: string | null | undefined;
+	if (subtitleOverride !== undefined) {
+		activeSubtitleId = subtitleOverride;
+	} else if (session?.subtitleType === "external") {
+		activeSubtitleId = session.subtitleId;
+	}
+	const activeSubtitle = activeSubtitleId != null ? (view?.subtitles.find((subtitle) => subtitle.id === activeSubtitleId) ?? null) : null;
+	const externalSubtitleId = activeSubtitle?.type === "external" ? activeSubtitle.id : undefined;
+	const subtitlesQuery = useQuery({
+		queryKey: queryKeys.subtitleContent(externalSubtitleId ?? ""),
+		queryFn: () => reelvault.subtitles.getContent(externalSubtitleId ?? ""),
+		enabled: externalSubtitleId !== undefined,
+	});
+	const cues = useMemo(() => parseSubtitleTrack(subtitlesQuery.data ?? ""), [subtitlesQuery.data]);
+
+	useEffect(() => {
+		const current = session;
+		if (!current) return noop;
+		const beat = async (): Promise<void> => {
+			try {
+				await reelvault.playbackSessions.keepAlive(current.sessionId, {
+					position: positionRef.current,
+					duration: durationRef.current > 0 ? durationRef.current : null,
+					isPaused: pausedRef.current,
+					subtitleId: subtitleOverrideRef.current.value ?? current.subtitleId,
+				});
+			} catch (keepAliveError: unknown) {
+				if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === current.sessionId) {
+					if (revivalsRef.current < MAX_SESSION_REVIVALS) {
+						revivalsRef.current += 1;
+						setView((latest) => (latest === undefined ? latest : { ...latest }));
+					} else {
+						setError(t().playerStartFailed());
+					}
+				}
+			}
+		};
+		const timer = setInterval(() => {
+			if (endedRef.current) return;
+			detach(beat());
+		}, HEARTBEAT_INTERVAL_MS);
+		return () => {
+			clearInterval(timer);
+		};
+	}, [session]);
+
+	const flushProgress = useCallback((): void => {
+		if (endedRef.current) return;
+		const body: { position: number; audioStreamIndex?: number; subtitleId?: string | null } = { position: positionRef.current };
+		const audio = audioIndexRef.current;
+		if (audio !== null) body.audioStreamIndex = audio;
+		const subtitle = subtitleOverrideRef.current.value;
+		if (subtitle !== undefined) body.subtitleId = subtitle;
+		detach(savePlaybackProgress(mediaFileId, body));
+	}, [mediaFileId]);
+
+	const fullDuration = view?.mediaFile.duration ?? 0;
+	const completePlayback = useCallback((): void => {
+		endedRef.current = true;
+		const duration = fullDuration > 0 ? fullDuration : durationRef.current;
+		const finalPosition = duration > 0 ? duration : WATCHED_FALLBACK_POSITION;
+		detach(savePlaybackProgress(mediaFileId, { position: finalPosition }));
+	}, [fullDuration, mediaFileId]);
+
+	const changeAudioStream = useCallback((streamIndex: number): void => {
+		if (audioIndexRef.current === streamIndex) return;
+		setAudioStreamIndex(streamIndex);
+	}, []);
+
+	const changeSubtitle = useCallback(
+		(subtitleId: string | null): void => {
+			setSubtitleOverride(subtitleId);
+			subtitleOverrideRef.current.value = subtitleId;
+			const body: { position: number; subtitleId: string | null; audioStreamIndex?: number } = {
+				position: positionRef.current,
+				subtitleId,
+			};
+			const audio = audioIndexRef.current;
+			if (audio !== null) body.audioStreamIndex = audio;
+			detach(savePlaybackProgress(mediaFileId, body));
+		},
+		[mediaFileId],
+	);
+
+	const seekAbsolute = useCallback(async (targetSeconds: number): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
+		const sessionId = sessionIdRef.current;
+		if (sessionId === null) return { reusedBuffer: true, localOffset: targetSeconds };
+		if (seekInFlightRef.current) return { reusedBuffer: true, localOffset: Math.max(0, targetSeconds - streamStartRef.current) };
+		seekInFlightRef.current = true;
+		const response = await seekPlaybackSession(sessionId, targetSeconds, () => {
+			seekInFlightRef.current = false;
+		});
+		streamStartRef.current = response.startTime;
+		setStreamStartTime(response.startTime);
+		if (response.reusedBuffer) {
+			const localOffset = Math.max(0, response.position - response.startTime);
+			positionRef.current = targetSeconds;
+			return { reusedBuffer: true, localOffset };
+		}
+		pendingSeekRef.current = response.position;
+		positionRef.current = response.position;
+		setPlaylistRevision((revision) => revision + 1);
+		return { reusedBuffer: false, localOffset: Math.max(0, response.position - response.startTime) };
+	}, []);
+
+	const consumePendingSeekOnLoad = useCallback((): number | null => {
+		const pending = pendingSeekRef.current;
+		if (pending === null) return null;
+		pendingSeekRef.current = null;
+		return Math.max(0, pending - streamStartRef.current);
+	}, []);
+
+	const reportPlayback = useCallback((positionSeconds: number, durationSeconds: number, paused: boolean): void => {
+		positionRef.current = positionSeconds;
+		if (durationSeconds > 0) durationRef.current = durationSeconds;
+		pausedRef.current = paused;
+	}, []);
+
+	const cookieHeader = useSyncExternalStore(sessionController.subscribe, () => sessionController.getCookieHeader());
+	const requestHeaders = useMemo<Record<string, string>>(() => {
+		const headers: Record<string, string> = {};
+		if (cookieHeader !== undefined) headers.Cookie = cookieHeader;
+		return headers;
+	}, [cookieHeader]);
+	const subtitlesVisible = subtitleOverride !== undefined ? subtitleOverride !== null : session?.subtitlesEnabled === true;
+	const subtitleDelayMs = view?.subtitleDelayMs ?? 0;
+
+	return {
+		view,
+		session,
+		playlistUrl: session ? `${reelvault.playbackSessions.getPlaylistUrl(session.sessionId)}?revision=${playlistRevision}` : undefined,
+		requestHeaders,
+		cues: subtitlesVisible ? cues : NO_CUES,
+		subtitleDelayMs,
+		subtitlesVisible,
+		embeddedSubtitleStreamIndex: subtitlesVisible && session?.subtitleType === "embedded" ? session.subtitleStreamIndex : null,
+		seekTarget,
+		streamStartTime,
+		error,
+		reportPlayback,
+		flushProgress,
+		completePlayback,
+		changeAudioStream,
+		changeSubtitle,
+		seekAbsolute,
+		consumePendingSeekOnLoad,
+	};
+}

@@ -1,0 +1,256 @@
+name: Release Android
+
+# Publishes the Android APK for a version tag. Bump "version" in package.json on main, merge,
+# then push the matching tag (v1.2.3). The workflow refuses to release unless the tag is on main,
+# matches package.json, is newer than every earlier tag, and CI passed on the tagged commit.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch tags and main
+        run: |
+          set -euo pipefail
+          git fetch --force --tags origin
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+
+      - name: Confirm tagged commit is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG points to a commit that is not on main"
+            exit 1
+          fi
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Check version bump
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bun scripts/release-check.ts "$TAG"
+
+      - name: Resolve version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  # Reuses the CI result for this commit when it exists, and falls back to running the checks when it does not.
+  # A red CI result fails this job, so a tag on a broken commit never produces an APK.
+  gate:
+    name: CI result gate
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      decision: ${{ steps.gate.outputs.decision }}
+    steps:
+      - name: Check CI result for this commit
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          check_name="Code quality and tests"
+          deadline=$(( $(date +%s) + 1800 ))
+          while true; do
+            runs="$(gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+              --jq ".check_runs[] | select(.name == \"$check_name\") | [.status, (.conclusion // \"\")] | @tsv")"
+            if [ -z "$runs" ]; then
+              echo "No CI result for this commit, running the checks as a fallback."
+              echo "decision=missing" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if printf '%s\n' "$runs" | awk -F'\t' '$1 != "completed" { pending = 1 } END { exit !pending }'; then
+              if [ "$(date +%s)" -ge "$deadline" ]; then
+                echo "::error::CI is still running for $GITHUB_SHA after 30 minutes; push the tag again when it finishes."
+                exit 1
+              fi
+              echo "CI is still running for this commit, waiting 30s."
+              sleep 30
+              continue
+            fi
+            failed="$(printf '%s\n' "$runs" | awk -F'\t' '$1 == "completed" && $2 != "success" && $2 != "neutral" && $2 != "skipped" { print $2 }' | sort -u | tr '\n' ' ')"
+            if [ -n "$failed" ]; then
+              echo "::error::CI failed for $GITHUB_SHA ($failed); refusing to build the release."
+              exit 1
+            fi
+            echo "CI passed for $GITHUB_SHA, reusing the result."
+            echo "decision=passed" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+
+  checks:
+    name: Checks
+    needs: gate
+    if: needs.gate.outputs.decision == 'missing'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build APK
+    needs: [verify, gate, checks]
+    # `!cancelled()` still runs when `checks` is skipped, so the gate step below decides.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.gate.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Verify release gate
+        env:
+          GATE: ${{ needs.gate.outputs.decision }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          set -euo pipefail
+          if [ "$GATE" = "passed" ]; then
+            echo "CI already passed for this commit, skipping the fallback checks."
+            exit 0
+          fi
+          if [ "$GATE" = "missing" ] && [ "$CHECKS" = "success" ]; then
+            echo "The fallback checks passed."
+            exit 0
+          fi
+          echo "::error::Release gate is not satisfied (gate='$GATE', fallback checks='$CHECKS')."
+          exit 1
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Generate native Android project
+        run: bun x expo prebuild --platform android --no-install
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_CERT_SHA256: ${{ secrets.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD RELEASE_CERT_SHA256; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Build release APK
+        env:
+          ANDROID_ARCHS: arm64-v8a
+          ORG_GRADLE_PROJECT_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: bun run build:android
+
+      - name: Check APK signing certificate
+        env:
+          RELEASE_CERT_SHA256: ${{ secrets.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          actual="$("$apksigner" verify --print-certs "$apk" 2>/dev/null | awk '/certificate SHA-256 digest/ { print $NF; exit }')"
+          expected="$(printf '%s' "$RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::APK is signed with certificate $actual, expected $expected. Installed copies could not be updated."
+            exit 1
+          fi
+          echo "APK signed with the expected release certificate."
+
+      - name: Stage APK
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: cp android/app/build/outputs/apk/release/app-release.apk "ReelVault-${VERSION}.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: reelvault-apk
+          path: ReelVault-${{ needs.verify.outputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish release
+    needs: [verify, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Configure "Required reviewers" on this environment to approve each release before it is published.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: reelvault-apk
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "ReelVault-${VERSION}.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "ReelVault v${VERSION}" \
+            --generate-notes

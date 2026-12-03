@@ -1,0 +1,83 @@
+import { describe, expect, test } from "bun:test";
+import {
+	clampSeekTarget,
+	findActiveMarker,
+	findChapterIndex,
+	formatTime,
+	isNearEnd,
+	shouldShowNextEpisode,
+	shownDurationFor,
+	takeAutoSkipMarker,
+} from "../src/features/player/player-logic";
+
+const intro = { id: "intro-1", type: "intro", startSeconds: 10, endSeconds: 40 };
+const credits = { id: "credits-1", type: "credits", startSeconds: 600, endSeconds: 700 };
+
+describe("formatTime", () => {
+	test("formats minutes and seconds", () => {
+		expect(formatTime(0)).toBe("00:00");
+		expect(formatTime(75.9)).toBe("01:15");
+	});
+
+	test("adds hours when needed and clamps negatives", () => {
+		expect(formatTime(3725)).toBe("01:02:05");
+		expect(formatTime(-4)).toBe("00:00");
+	});
+});
+
+describe("skip markers", () => {
+	test("finds a marker only inside its range and only for skippable types", () => {
+		expect(findActiveMarker([intro], 10)?.id).toBe("intro-1");
+		expect(findActiveMarker([intro], 40)).toBeNull();
+		expect(findActiveMarker([{ ...intro, type: "other" }], 20)).toBeNull();
+	});
+
+	test("auto-skips a marker once, respecting preferences", () => {
+		const skipped = new Set<string>();
+		const prefs = { intro: true, credits: false, recap: false };
+		expect(takeAutoSkipMarker([intro, credits], 15, skipped, prefs)?.id).toBe("intro-1");
+		expect(takeAutoSkipMarker([intro, credits], 16, skipped, prefs)).toBeNull();
+		expect(takeAutoSkipMarker([credits], 650, skipped, prefs)).toBeNull();
+	});
+});
+
+describe("chapters", () => {
+	test("picks the last chapter that started at or before the position", () => {
+		const chapters = [
+			{ id: "a", startSeconds: 0 },
+			{ id: "b", startSeconds: 120 },
+			{ id: "c", startSeconds: 300 },
+		] as Parameters<typeof findChapterIndex>[0];
+		expect(findChapterIndex(chapters, 0)).toBe(0);
+		expect(findChapterIndex(chapters, 250)).toBe(1);
+		expect(findChapterIndex(chapters, -1)).toBe(-1);
+	});
+});
+
+describe("seek and duration", () => {
+	test("clamps seek targets to the duration", () => {
+		expect(clampSeekTarget(-5, 100)).toBe(0);
+		expect(clampSeekTarget(150, 100)).toBe(100);
+		expect(clampSeekTarget(42, 0)).toBe(42);
+	});
+
+	test("prefers the view duration when it is positive", () => {
+		expect(shownDurationFor(3600, 90)).toBe(3600);
+		expect(shownDurationFor(0, 90)).toBe(90);
+		expect(shownDurationFor(null, 90)).toBe(90);
+	});
+});
+
+describe("next episode", () => {
+	test("is near the end inside the window only when a next episode exists", () => {
+		expect(isNearEnd(1000, { mediaFileId: "next" }, 960)).toBe(true);
+		expect(isNearEnd(1000, { mediaFileId: "next" }, 900)).toBe(false);
+		expect(isNearEnd(1000, null, 990)).toBe(false);
+	});
+
+	test("shows the button only near the end, not after ending, and with controls visible", () => {
+		expect(shouldShowNextEpisode(true, false, true)).toBe(true);
+		expect(shouldShowNextEpisode(true, true, true)).toBe(false);
+		expect(shouldShowNextEpisode(true, false, false)).toBe(false);
+	});
+});

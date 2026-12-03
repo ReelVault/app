@@ -1,0 +1,75 @@
+import { type AndroidManifest, type ConfigPlugin, withAndroidManifest } from "expo/config-plugins";
+
+type ManifestRoot = AndroidManifest["manifest"];
+type Application = NonNullable<ManifestRoot["application"]>[number];
+type Activity = NonNullable<Application["activity"]>[number];
+
+export interface AndroidTvOptions {
+	landscape: boolean;
+}
+
+const TV_FEATURES = ["android.hardware.touchscreen", "android.software.leanback"] as const;
+const LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER";
+const LEANBACK_CATEGORY = "android.intent.category.LEANBACK_LAUNCHER";
+const LANDSCAPE = "landscape";
+
+function addOptionalFeatures(root: ManifestRoot): void {
+	const features = root["uses-feature"] ?? [];
+	for (const name of TV_FEATURES) {
+		if (!features.some((feature) => feature.$["android:name"] === name)) {
+			features.push({ $: { "android:name": name, "android:required": "false" } });
+		}
+	}
+	root["uses-feature"] = features;
+}
+
+function hasCategory(categories: ReadonlyArray<{ $: { "android:name": string } }>, name: string): boolean {
+	return categories.some((category) => category.$["android:name"] === name);
+}
+
+function forEachActivity(root: ManifestRoot, visit: (activity: Activity) => void): void {
+	for (const application of root.application ?? []) {
+		for (const activity of application.activity ?? []) {
+			visit(activity);
+		}
+	}
+}
+
+function addLeanbackLauncher(root: ManifestRoot): void {
+	forEachActivity(root, (activity) => {
+		for (const filter of activity["intent-filter"] ?? []) {
+			const categories = filter.category ?? [];
+			if (hasCategory(categories, LAUNCHER_CATEGORY) && !hasCategory(categories, LEANBACK_CATEGORY)) {
+				filter.category = [...categories, { $: { "android:name": LEANBACK_CATEGORY } }];
+			}
+		}
+	});
+}
+
+function isLauncherActivity(activity: Activity): boolean {
+	return (activity["intent-filter"] ?? []).some((filter) => hasCategory(filter.category ?? [], LAUNCHER_CATEGORY));
+}
+
+function forceLandscapeLauncher(root: ManifestRoot): void {
+	forEachActivity(root, (activity) => {
+		if (isLauncherActivity(activity)) {
+			activity.$["android:screenOrientation"] = LANDSCAPE;
+		}
+	});
+}
+
+export function applyAndroidTv(manifest: AndroidManifest, options: AndroidTvOptions): void {
+	addOptionalFeatures(manifest.manifest);
+	addLeanbackLauncher(manifest.manifest);
+	if (options.landscape) {
+		forceLandscapeLauncher(manifest.manifest);
+	}
+}
+
+const withAndroidTv: ConfigPlugin = (config) =>
+	withAndroidManifest(config, (mod) => {
+		applyAndroidTv(mod.modResults, { landscape: process.env.EXPO_TV === "1" });
+		return mod;
+	});
+
+export default withAndroidTv;

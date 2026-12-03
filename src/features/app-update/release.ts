@@ -1,0 +1,105 @@
+import { isNewerVersion } from "./version";
+
+const REPOSITORY = "ReelVault/app";
+const LATEST_RELEASE_API_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
+const LATEST_RELEASE_PAGE_URL = `https://github.com/${REPOSITORY}/releases/latest`;
+const APK_SUFFIX = ".apk";
+const LEADING_V = /^v/;
+const MARKDOWN_HEADING = /^#{1,6}\s+/;
+const MARKDOWN_BULLET = /^\s*[*-]\s+/;
+const MARKDOWN_BOLD = /\*\*(.+?)\*\*/g;
+const MARKDOWN_CODE = /`([^`]+)`/g;
+
+interface GithubReleaseAsset {
+	name: string;
+	browser_download_url: string;
+}
+
+export interface GithubRelease {
+	tag_name: string;
+	html_url: string;
+	body: string | null;
+	published_at: string | null;
+	draft: boolean;
+	prerelease: boolean;
+	assets: GithubReleaseAsset[];
+}
+
+export interface AppRelease {
+	version: string;
+	releaseUrl: string;
+	apkUrl: string | undefined;
+	notes: string;
+	publishedAt: string | undefined;
+}
+
+type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
+
+function isGithubReleaseAsset(value: unknown): value is GithubReleaseAsset {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"name" in value &&
+		typeof value.name === "string" &&
+		"browser_download_url" in value &&
+		typeof value.browser_download_url === "string"
+	);
+}
+
+function isGithubRelease(value: unknown): value is GithubRelease {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"tag_name" in value &&
+		typeof value.tag_name === "string" &&
+		"html_url" in value &&
+		typeof value.html_url === "string" &&
+		"body" in value &&
+		(typeof value.body === "string" || value.body === null) &&
+		"published_at" in value &&
+		(typeof value.published_at === "string" || value.published_at === null) &&
+		"draft" in value &&
+		typeof value.draft === "boolean" &&
+		"prerelease" in value &&
+		typeof value.prerelease === "boolean" &&
+		"assets" in value &&
+		Array.isArray(value.assets) &&
+		value.assets.every(isGithubReleaseAsset)
+	);
+}
+
+export async function fetchLatestRelease(fetchImpl: FetchLike = fetch): Promise<GithubRelease> {
+	const response = await fetchImpl(LATEST_RELEASE_API_URL, {
+		headers: { Accept: "application/vnd.github+json" },
+	});
+	if (!response.ok) throw new Error(`Latest release lookup failed with HTTP ${response.status}`);
+	const body: unknown = await response.json();
+	if (!isGithubRelease(body)) throw new Error("Latest release payload has an unexpected shape");
+	return body;
+}
+
+export function toAppRelease(release: GithubRelease): AppRelease | null {
+	if (release.draft || release.prerelease) return null;
+	const apk = release.assets.find((asset) => asset.name.endsWith(APK_SUFFIX));
+	return {
+		version: release.tag_name.replace(LEADING_V, ""),
+		releaseUrl: release.html_url || LATEST_RELEASE_PAGE_URL,
+		apkUrl: apk?.browser_download_url,
+		notes: formatChangelog(release.body ?? ""),
+		publishedAt: release.published_at ?? undefined,
+	};
+}
+
+export function isUpdateAvailable(release: AppRelease, installedVersion: string): boolean {
+	return release.apkUrl !== undefined && isNewerVersion(release.version, installedVersion);
+}
+
+export function formatChangelog(markdown: string): string {
+	return markdown
+		.split("\n")
+		.map((line) => line.trimEnd())
+		.map((line) => line.replace(MARKDOWN_HEADING, "").replace(MARKDOWN_BULLET, "• "))
+		.map((line) => line.replace(MARKDOWN_BOLD, "$1").replace(MARKDOWN_CODE, "$1"))
+		.join("\n")
+		.trim();
+}

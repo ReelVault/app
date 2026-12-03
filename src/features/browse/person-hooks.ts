@@ -1,0 +1,38 @@
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { metadataCardFields } from "@/client/queries/fields";
+import { reelvault } from "@/client/runtime";
+
+const PERSON_STALE_TIME = 600_000;
+const CREDITS_PAGE_SIZE = 36;
+
+export function usePerson(personId: string) {
+	return useQuery({
+		queryKey: ["people", personId],
+		queryFn: () => reelvault.people.getById(personId),
+		enabled: personId.length > 0,
+		staleTime: PERSON_STALE_TIME,
+	});
+}
+
+function fetchCredits(personId: string, page: number) {
+	return reelvault.metadata.getAll({
+		personIds: personId,
+		fields: metadataCardFields,
+		sortBy: "popularity",
+		sortOrder: "desc",
+		limit: CREDITS_PAGE_SIZE,
+		page,
+	});
+}
+
+type CreditsPage = Awaited<ReturnType<typeof fetchCredits>>;
+
+export function usePersonCredits(personId: string) {
+	return useInfiniteQuery({
+		queryKey: ["people", personId, "credits"],
+		initialPageParam: 1,
+		getNextPageParam: (last: CreditsPage, allPages: CreditsPage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchCredits(personId, pageParam),
+		enabled: personId.length > 0,
+	});
+}
