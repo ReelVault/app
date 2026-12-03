@@ -1,6 +1,8 @@
 name: Release Android
 
-# Publishes the Android APK for a version tag. Bump "version" in package.json on main, merge,
+# Publishes the Android phone APK (ReelVault-<version>.apk) and the Android TV APK (ReelVault-TV-<version>.apk)
+# for a version tag. The phone APK is always uploaded first, so installs of 0.1.x, which take the first .apk of a
+# release, keep getting the phone build. Bump "version" in package.json on main, merge,
 # then push the matching tag (v1.2.3). The workflow refuses to release unless the tag is on main,
 # matches package.json, is newer than every earlier tag, and CI passed on the tagged commit.
 on:
@@ -114,8 +116,22 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   build:
-    name: Build APK
+    name: Build ${{ matrix.name }} APK
     needs: [verify, gate, checks]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: phone
+            expo_tv: "0"
+            archs: arm64-v8a
+            file_prefix: ReelVault
+            artifact: reelvault-apk-phone
+          - name: TV
+            expo_tv: "1"
+            archs: arm64-v8a,armeabi-v7a
+            file_prefix: ReelVault-TV
+            artifact: reelvault-apk-tv
     # `!cancelled()` still runs when `checks` is skipped, so the gate step below decides.
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.gate.result == 'success' }}
     runs-on: ubuntu-latest
@@ -165,6 +181,8 @@ jobs:
           java-version: 17
 
       - name: Generate native Android project
+        env:
+          EXPO_TV: ${{ matrix.expo_tv }}
         run: bun x expo prebuild --platform android --no-install
 
       - name: Set up Gradle cache
@@ -191,7 +209,8 @@ jobs:
 
       - name: Build release APK
         env:
-          ANDROID_ARCHS: arm64-v8a,armeabi-v7a
+          EXPO_TV: ${{ matrix.expo_tv }}
+          ANDROID_ARCHS: ${{ matrix.archs }}
           ORG_GRADLE_PROJECT_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
           ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -216,13 +235,14 @@ jobs:
       - name: Stage APK
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-        run: cp android/app/build/outputs/apk/release/app-release.apk "ReelVault-${VERSION}.apk"
+          FILE_PREFIX: ${{ matrix.file_prefix }}
+        run: cp android/app/build/outputs/apk/release/app-release.apk "${FILE_PREFIX}-${VERSION}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: reelvault-apk
-          path: ReelVault-${{ needs.verify.outputs.version }}.apk
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.file_prefix }}-${{ needs.verify.outputs.version }}.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -237,10 +257,19 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download APK
+      - name: Download APKs
         uses: actions/download-artifact@v4
         with:
-          name: reelvault-apk
+          pattern: reelvault-apk-*
+          merge-multiple: true
+
+      - name: Checkout changelog
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+          path: source
 
       - name: Create GitHub release
         env:
@@ -249,14 +278,31 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "ReelVault-${VERSION}.apk" \
-              --repo "$GITHUB_REPOSITORY" \
-              --clobber
+          phone="ReelVault-${VERSION}.apk"
+          tv="ReelVault-TV-${VERSION}.apk"
+          for file in "$phone" "$tv"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::Missing release asset $file"
+              exit 1
+            fi
+          done
+          awk -v heading="# v${VERSION}" '
+            $0 == heading { capture = 1; next }
+            capture && /^# v/ { exit }
+            capture { print }
+          ' source/CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then
+            notes=(--notes-file notes.md)
           else
-            gh release create "$TAG" "ReelVault-${VERSION}.apk" \
+            notes=(--generate-notes)
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$phone" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$phone" \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
               --title "ReelVault v${VERSION}" \
-              --generate-notes
+              "${notes[@]}"
           fi
+          gh release upload "$TAG" "$tv" --repo "$GITHUB_REPOSITORY" --clobber

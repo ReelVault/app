@@ -2,10 +2,11 @@ import { useRouter } from "expo-router";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Download from "lucide-react-native/icons/download";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import { ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { isUpdateAvailable } from "@/features/app-update/release";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
 import { t } from "@/i18n/messages";
+import { detach } from "@/lib/detach";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvPage } from "@/tv/ui/tv-page";
 import { TvText } from "@/tv/ui/tv-text";
@@ -79,8 +80,20 @@ export default function TvUpdatesScreen() {
 					>
 						{renderStatus()}
 					</View>
-					<View style={{ alignItems: "flex-start" }}>
-						<TvButton primary label={t().updatesCheckAgain()} icon={RefreshCw} onPress={refetch} />
+					<View style={{ alignItems: "flex-start", gap: 12 }}>
+						{availableRelease?.apkUrl !== undefined ? (
+							<>
+								<TvButton
+									primary
+									label={t().updateDownload()}
+									icon={Download}
+									onPress={() => detach(Linking.openURL(availableRelease.apkUrl ?? availableRelease.releaseUrl))}
+								/>
+								<TvText variant="caption">{availableRelease.apkUrl}</TvText>
+								<TvText variant="caption">{t().updatesTvInstallHint()}</TvText>
+							</>
+						) : null}
+						<TvButton primary={availableRelease === undefined} label={t().updatesCheckAgain()} icon={RefreshCw} onPress={refetch} />
 					</View>
 				</View>
 				<ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>

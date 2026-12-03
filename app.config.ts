@@ -54,7 +54,7 @@ const config: ExpoConfig = {
 			{
 				android: {
 					usesCleartextTraffic: true,
-					buildArchs: ["arm64-v8a", "armeabi-v7a"],
+					buildArchs: isTv ? ["arm64-v8a", "armeabi-v7a"] : ["arm64-v8a"],
 					enableBundleCompression: true,
 					enableMinifyInReleaseBuilds: true,
 					enableShrinkResourcesInReleaseBuilds: true,

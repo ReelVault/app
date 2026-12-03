@@ -3,10 +3,12 @@ import Constants from "expo-constants";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { LocalKvPersistentStore } from "@/client/local-kv";
+import { isTvBuild } from "@/lib/build-variant";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
-import { type AppRelease, fetchLatestRelease, isUpdateAvailable, toAppRelease } from "./release";
+import { type AppPlatform, type AppRelease, fetchLatestRelease, isUpdateAvailable, toAppRelease } from "./release";
 
+const PLATFORM: AppPlatform = isTvBuild ? "android-tv" : "android";
 const DISMISSED_KEY = "app-update.dismissed";
 const STALE_TIME = 21_600_000;
 
@@ -25,8 +27,8 @@ export function useAppUpdate(): {
 	const [dismissedVersion, setDismissedVersion] = useState<string | undefined>();
 
 	const latest = useQuery({
-		queryKey: ["app-update", installedVersion],
-		queryFn: async (): Promise<AppRelease | null> => toAppRelease(await fetchLatestRelease()),
+		queryKey: ["app-update", PLATFORM, installedVersion],
+		queryFn: async (): Promise<AppRelease | null> => toAppRelease(await fetchLatestRelease(), PLATFORM),
 		staleTime: STALE_TIME,
 		retry: 1,
 		enabled: Platform.OS === "android",

@@ -3,7 +3,7 @@ import { isNewerVersion } from "./version";
 const REPOSITORY = "ReelVault/app";
 const LATEST_RELEASE_API_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
 const LATEST_RELEASE_PAGE_URL = `https://github.com/${REPOSITORY}/releases/latest`;
-const APK_SUFFIX = ".apk";
+const TV_ASSET_MARKER = /-tv-/i;
 const LEADING_V = /^v/;
 const MARKDOWN_HEADING = /^#{1,6}\s+/;
 const MARKDOWN_BULLET = /^\s*[*-]\s+/;
@@ -24,6 +24,13 @@ export interface GithubRelease {
 	prerelease: boolean;
 	assets: GithubReleaseAsset[];
 }
+
+export type AppPlatform = "android" | "android-tv";
+
+const PLATFORM_ASSET_MATCHERS: Record<AppPlatform, (assetName: string) => boolean> = {
+	android: (assetName) => assetName.toLowerCase().endsWith(".apk") && !TV_ASSET_MARKER.test(assetName),
+	"android-tv": (assetName) => assetName.toLowerCase().endsWith(".apk") && TV_ASSET_MARKER.test(assetName),
+};
 
 export interface AppRelease {
 	version: string;
@@ -78,9 +85,9 @@ export async function fetchLatestRelease(fetchImpl: FetchLike = fetch): Promise<
 	return body;
 }
 
-export function toAppRelease(release: GithubRelease): AppRelease | null {
+export function toAppRelease(release: GithubRelease, platform: AppPlatform = "android"): AppRelease | null {
 	if (release.draft || release.prerelease) return null;
-	const apk = release.assets.find((asset) => asset.name.endsWith(APK_SUFFIX));
+	const apk = release.assets.find((asset) => PLATFORM_ASSET_MATCHERS[platform](asset.name));
 	return {
 		version: release.tag_name.replace(LEADING_V, ""),
 		releaseUrl: release.html_url || LATEST_RELEASE_PAGE_URL,

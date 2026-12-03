@@ -74,6 +74,33 @@ describe("toAppRelease", () => {
 	});
 });
 
+describe("platform assets", () => {
+	const both = [
+		{ name: "ReelVault-TV-0.2.0.apk", browser_download_url: "https://example.test/ReelVault-TV-0.2.0.apk" },
+		{ name: "ReelVault-0.2.0.apk", browser_download_url: "https://example.test/ReelVault-0.2.0.apk" },
+	];
+
+	test("a phone install never picks the TV APK, whatever the asset order", () => {
+		expect(toAppRelease(release({ assets: both }), "android")?.apkUrl).toBe("https://example.test/ReelVault-0.2.0.apk");
+	});
+
+	test("a TV install picks the TV APK", () => {
+		expect(toAppRelease(release({ assets: both }), "android-tv")?.apkUrl).toBe("https://example.test/ReelVault-TV-0.2.0.apk");
+	});
+
+	test("a release published before TV builds exist offers nothing to a TV install", () => {
+		const legacy = [{ name: "ReelVault-0.1.0.apk", browser_download_url: "https://example.test/ReelVault-0.1.0.apk" }];
+		const mapped = toAppRelease(release({ tag_name: "v0.1.0", assets: legacy }), "android-tv");
+		expect(mapped?.apkUrl).toBeUndefined();
+		expect(mapped === null ? false : isUpdateAvailable(mapped, "0.0.1")).toBe(false);
+	});
+
+	test("a legacy single-APK release still updates a phone install", () => {
+		const legacy = [{ name: "ReelVault-0.1.0.apk", browser_download_url: "https://example.test/ReelVault-0.1.0.apk" }];
+		expect(toAppRelease(release({ assets: legacy }))?.apkUrl).toBe("https://example.test/ReelVault-0.1.0.apk");
+	});
+});
+
 describe("isUpdateAvailable", () => {
 	test("is true for a newer release with an APK", () => {
 		expect(isUpdateAvailable(appRelease(), "0.1.0")).toBe(true);
