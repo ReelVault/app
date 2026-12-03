@@ -1,0 +1,96 @@
+import { Image } from "expo-image";
+import type { ReactNode } from "react";
+import { FlatList, View } from "react-native";
+import type { castMembers } from "@/features/details/details-logic";
+import { t } from "@/i18n/messages";
+import { resolveImageUrl } from "@/lib/media-images";
+import { initialsOf } from "@/tv/details/tv-details-logic";
+import { TvFocusable } from "@/tv/ui/tv-focusable";
+import { TvText } from "@/tv/ui/tv-text";
+import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
+
+type CastEntry = ReturnType<typeof castMembers>[number];
+
+const CAST_SIZE = 120;
+const CAST_WIDTH = 140;
+
+function TvCastCard({
+	entry,
+	serverUrl,
+	onOpen,
+	onFocus,
+}: {
+	entry: CastEntry;
+	serverUrl: string | undefined;
+	onOpen: (personId: string) => void;
+	onFocus: () => void;
+}): ReactNode {
+	const { person, character } = entry;
+	const imageUrl = person.imageId !== null ? resolveImageUrl(serverUrl, person.imageId, { width: 240 }) : undefined;
+	return (
+		<View style={{ width: CAST_WIDTH, alignItems: "center", gap: 8 }}>
+			<TvFocusable
+				borderRadius={CAST_SIZE}
+				scale={1.08}
+				accessibilityLabel={person.name}
+				onFocus={onFocus}
+				onPress={() => onOpen(person.id)}
+			>
+				<View
+					style={{
+						width: CAST_SIZE,
+						height: CAST_SIZE,
+						borderRadius: CAST_SIZE / 2,
+						overflow: "hidden",
+						alignItems: "center",
+						justifyContent: "center",
+						backgroundColor: tvColors.surfaceElevated,
+					}}
+				>
+					{imageUrl !== undefined ? (
+						<Image source={{ uri: imageUrl }} style={{ width: CAST_SIZE, height: CAST_SIZE }} contentFit="cover" transition={150} />
+					) : (
+						<TvText variant="hero">{initialsOf(person.name)}</TvText>
+					)}
+				</View>
+			</TvFocusable>
+			<TvText variant="label" numberOfLines={1} style={{ textAlign: "center" }}>
+				{person.name}
+			</TvText>
+			{character !== null ? (
+				<TvText variant="caption" numberOfLines={1} style={{ textAlign: "center" }}>
+					{character}
+				</TvText>
+			) : null}
+		</View>
+	);
+}
+
+export function TvCastShelf({
+	cast,
+	serverUrl,
+	onOpenPerson,
+	onFocusSection,
+}: {
+	cast: readonly CastEntry[];
+	serverUrl: string | undefined;
+	onOpenPerson: (personId: string) => void;
+	onFocusSection: () => void;
+}): ReactNode {
+	if (cast.length === 0) return null;
+	return (
+		<View style={{ gap: tvMetrics.gap }}>
+			<TvText variant="heading" style={{ paddingHorizontal: tvMetrics.safeX }}>
+				{t().castTitle()}
+			</TvText>
+			<FlatList
+				horizontal
+				showsHorizontalScrollIndicator={false}
+				data={cast}
+				keyExtractor={(entry) => entry.person.id}
+				contentContainerStyle={{ paddingHorizontal: tvMetrics.safeX, paddingVertical: 8, gap: 12 }}
+				renderItem={({ item }) => <TvCastCard entry={item} serverUrl={serverUrl} onOpen={onOpenPerson} onFocus={onFocusSection} />}
+			/>
+		</View>
+	);
+}

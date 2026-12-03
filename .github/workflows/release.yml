@@ -191,7 +191,7 @@ jobs:
 
       - name: Build release APK
         env:
-          ANDROID_ARCHS: arm64-v8a
+          ANDROID_ARCHS: arm64-v8a,armeabi-v7a
           ORG_GRADLE_PROJECT_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
           ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}

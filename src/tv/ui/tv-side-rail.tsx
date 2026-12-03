@@ -1,0 +1,258 @@
+import { usePathname, useRouter } from "expo-router";
+import type { LucideIcon } from "lucide-react-native";
+import House from "lucide-react-native/icons/house";
+import LibraryBig from "lucide-react-native/icons/library-big";
+import ListChecks from "lucide-react-native/icons/list-checks";
+import Search from "lucide-react-native/icons/search";
+import Settings from "lucide-react-native/icons/settings";
+import { type ReactNode, useEffect, useState } from "react";
+import { Animated, StyleSheet, useAnimatedValue, View } from "react-native";
+import { BrandLogo, ClapperIcon } from "@/components/ui/brand-logo";
+import { useSessionStore } from "@/features/session/session-store";
+import { t } from "@/i18n/messages";
+import { resolveAssetUrl } from "@/lib/asset-url";
+import { TvAvatar } from "./tv-avatar";
+import { TvFocusable } from "./tv-focusable";
+import { TvText } from "./tv-text";
+import { tvColors, tvMetrics } from "./tv-theme";
+
+type RailKey = "search" | "home" | "collections" | "watchlist" | "settings" | "profile";
+
+interface RailEntry {
+	key: RailKey;
+	label: string;
+	icon: LucideIcon;
+	active: boolean;
+	onPress: () => void;
+}
+
+const LABEL_CHAR_WIDTH = 8.4;
+const PANEL_RADIUS = 16;
+const LOGO_ICON_SIZE = 36;
+const LOGO_WORDMARK_SIZE = 28;
+const RAIL_INSET = 8;
+const ITEM_HEIGHT = 48;
+const ITEM_RADIUS = 999;
+const ITEM_WIDTH = tvMetrics.railWidth - RAIL_INSET * 2;
+const ICON_SIZE = 20;
+const ICON_INSET = (ITEM_WIDTH - ICON_SIZE) / 2;
+const AVATAR_SIZE = 28;
+const AVATAR_INSET = (ITEM_WIDTH - AVATAR_SIZE) / 2;
+const LABEL_GAP = 12;
+const LABEL_END = 16;
+const ACTIVE_BAR_HEIGHT = 20;
+const ACTIVE_BAR_WIDTH = 3;
+const EXPANSION_MS = 160;
+const ITEM_SCALE = 1.04;
+
+const styles = StyleSheet.create({
+	logo: {
+		position: "absolute",
+		top: tvMetrics.safeTop,
+		left: 0,
+		right: 0,
+		alignItems: "center",
+		height: LOGO_WORDMARK_SIZE,
+		justifyContent: "center",
+	},
+	logoExpanded: {
+		position: "absolute",
+	},
+	rail: {
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		left: 0,
+		zIndex: 10,
+		paddingLeft: RAIL_INSET,
+		paddingRight: RAIL_INSET,
+		paddingTop: tvMetrics.safeTop,
+		paddingBottom: tvMetrics.safeBottom,
+	},
+	scrim: {
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		left: 0,
+		right: 0,
+		backgroundColor: tvColors.surface,
+		borderTopRightRadius: PANEL_RADIUS,
+		borderBottomRightRadius: PANEL_RADIUS,
+	},
+	group: {
+		gap: 4,
+	},
+	centerGroup: {
+		flex: 1,
+		justifyContent: "center",
+	},
+	item: {
+		height: ITEM_HEIGHT,
+		flexDirection: "row",
+		alignItems: "center",
+		borderRadius: ITEM_RADIUS,
+		overflow: "hidden",
+	},
+	activeBar: {
+		position: "absolute",
+		left: 0,
+		top: (ITEM_HEIGHT - ACTIVE_BAR_HEIGHT) / 2,
+		width: ACTIVE_BAR_WIDTH,
+		height: ACTIVE_BAR_HEIGHT,
+		borderRadius: ACTIVE_BAR_WIDTH,
+		backgroundColor: tvColors.accent,
+	},
+	label: {
+		flex: 1,
+		paddingLeft: LABEL_GAP,
+		paddingRight: LABEL_END,
+	},
+});
+
+function railForeground(focused: boolean, active: boolean): string {
+	if (focused) return tvColors.focusText;
+	return active ? tvColors.textPrimary : tvColors.textSecondary;
+}
+
+interface RailItemProps {
+	label: string;
+	active: boolean;
+	inset: number;
+	expansion: Animated.Value;
+	icon?: LucideIcon;
+	leading?: ReactNode;
+	onPress: () => void;
+	onFocus: () => void;
+	onBlur: () => void;
+}
+
+function RailItem({ label, active, inset, expansion, icon: Icon, leading, onPress, onFocus, onBlur }: RailItemProps) {
+	return (
+		<TvFocusable
+			ring={false}
+			scale={ITEM_SCALE}
+			borderRadius={ITEM_RADIUS}
+			accessibilityLabel={label}
+			onPress={onPress}
+			onFocus={onFocus}
+			onBlur={onBlur}
+		>
+			{({ focused }) => {
+				const foreground = railForeground(focused, active);
+				return (
+					<View style={[styles.item, { paddingLeft: inset, backgroundColor: focused ? tvColors.focusFill : "transparent" }]}>
+						{active && !focused ? <View style={styles.activeBar} /> : null}
+						{Icon !== undefined ? <Icon size={ICON_SIZE} color={foreground} /> : leading}
+						<Animated.View style={[styles.label, { opacity: expansion }]}>
+							<TvText variant="label" numberOfLines={1} color={foreground}>
+								{label}
+							</TvText>
+						</Animated.View>
+					</View>
+				);
+			}}
+		</TvFocusable>
+	);
+}
+
+export function TvSideRail() {
+	const router = useRouter();
+	const pathname = usePathname();
+	const activeProfile = useSessionStore((state) => state.activeProfile);
+	const serverUrl = useSessionStore((state) => state.serverUrl);
+	const [focusedKey, setFocusedKey] = useState<RailKey>();
+	const expanded = focusedKey !== undefined;
+	const expansion = useAnimatedValue(0);
+
+	useEffect(() => {
+		Animated.timing(expansion, { toValue: expanded ? 1 : 0, duration: EXPANSION_MS, useNativeDriver: false }).start();
+	}, [expanded, expansion]);
+
+	const mainEntries: readonly RailEntry[] = [
+		{
+			key: "search",
+			label: t().tabSearch(),
+			icon: Search,
+			active: pathname === "/search",
+			onPress: () => router.replace("/(main)/search"),
+		},
+		{ key: "home", label: t().tabHome(), icon: House, active: pathname === "/home", onPress: () => router.replace("/(main)/home") },
+		{
+			key: "collections",
+			label: t().collectionsTitle(),
+			icon: LibraryBig,
+			active: pathname === "/collections",
+			onPress: () => router.push("/collections"),
+		},
+		{
+			key: "watchlist",
+			label: t().tabMyList(),
+			icon: ListChecks,
+			active: pathname === "/watchlist",
+			onPress: () => router.replace("/(main)/watchlist"),
+		},
+	];
+	const profileName = activeProfile?.name ?? "?";
+	const longestLabel = Math.max(
+		...[...mainEntries.map((entry) => entry.label), t().tabSettings(), profileName].map((label) => label.length),
+	);
+	const expandedWidth = RAIL_INSET * 2 + ITEM_WIDTH + LABEL_GAP + Math.ceil(longestLabel * LABEL_CHAR_WIDTH) + LABEL_END;
+	const collapsedLogoOpacity = expansion.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+	const width = expansion.interpolate({ inputRange: [0, 1], outputRange: [tvMetrics.railWidth, expandedWidth] });
+	const avatar = <TvAvatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={profileName} size={AVATAR_SIZE} />;
+
+	const focusHandlers = (key: RailKey) => ({
+		onFocus: () => setFocusedKey(key),
+		onBlur: () => setFocusedKey((current) => (current === key ? undefined : current)),
+	});
+
+	return (
+		<Animated.View style={[styles.rail, { width }]}>
+			<Animated.View pointerEvents="none" style={[styles.scrim, { opacity: expansion }]} />
+			<View pointerEvents="none" style={styles.logo}>
+				<Animated.View style={{ opacity: collapsedLogoOpacity, transform: [{ translateX: 5 }] }}>
+					<ClapperIcon size={LOGO_ICON_SIZE} />
+				</Animated.View>
+				<Animated.View style={[styles.logoExpanded, { opacity: expansion }]}>
+					<BrandLogo size={LOGO_WORDMARK_SIZE} />
+				</Animated.View>
+			</View>
+			<View style={styles.centerGroup}>
+				<View style={styles.group}>
+					{mainEntries.map((entry) => (
+						<RailItem
+							key={entry.key}
+							label={entry.label}
+							active={entry.active}
+							inset={ICON_INSET}
+							expansion={expansion}
+							icon={entry.icon}
+							onPress={entry.onPress}
+							{...focusHandlers(entry.key)}
+						/>
+					))}
+				</View>
+			</View>
+			<View style={styles.group}>
+				<RailItem
+					label={t().tabSettings()}
+					active={pathname === "/settings"}
+					inset={ICON_INSET}
+					expansion={expansion}
+					icon={Settings}
+					onPress={() => router.push("/settings")}
+					{...focusHandlers("settings")}
+				/>
+				<RailItem
+					label={profileName}
+					active={pathname === "/profile"}
+					inset={AVATAR_INSET}
+					expansion={expansion}
+					leading={avatar}
+					onPress={() => router.replace("/(main)/profile")}
+					{...focusHandlers("profile")}
+				/>
+			</View>
+		</Animated.View>
+	);
+}

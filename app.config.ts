@@ -54,7 +54,8 @@ const config: ExpoConfig = {
 			{
 				android: {
 					usesCleartextTraffic: true,
-					buildArchs: ["arm64-v8a"],
+					buildArchs: ["arm64-v8a", "armeabi-v7a"],
+					enableBundleCompression: true,
 					enableMinifyInReleaseBuilds: true,
 					enableShrinkResourcesInReleaseBuilds: true,
 				},
@@ -76,6 +77,10 @@ const config: ExpoConfig = {
 	],
 	experiments: {
 		reactCompiler: true,
+	},
+	extra: {
+		isTv,
+		router: { root: isTv ? "src/tv/app" : "src/app" },
 	},
 };
 

@@ -68,6 +68,7 @@ export function VideoEngine({
 	}, [player, videoRef]);
 
 	useEventListener(player, "sourceLoad", ({ duration }) => {
+		seekPlayer(player, 0);
 		onLoad(duration);
 		if (selectedTextTrackIndex != null) selectSubtitleTrack(player, selectedTextTrackIndex);
 	});
@@ -77,6 +78,7 @@ export function VideoEngine({
 	});
 
 	useEventListener(player, "playToEnd", () => {
+		if (!(player.duration > 0) || player.status !== "readyToPlay") return;
 		onEnd();
 	});
 

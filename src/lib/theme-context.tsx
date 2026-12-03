@@ -1,7 +1,9 @@
 import { createContext, type ReactNode, use, useMemo } from "react";
 import { useColorScheme } from "react-native";
 import { useStore } from "zustand";
+import { isTvBuild } from "@/lib/build-variant";
 import { darkColors, lightColors, type ThemeColors, type ThemePreference, type ThemeScheme } from "@/lib/theme";
+import { resolveScheme } from "@/lib/theme-scheme";
 import { themeStore } from "@/lib/theme-store";
 
 export interface ThemeContextValue {
@@ -16,7 +18,7 @@ export function ThemeProvider({ children, forceScheme }: { children: ReactNode; 
 	const preference = useStore(themeStore, (state) => state.preference);
 	const systemColorScheme = useColorScheme();
 	const systemScheme: ThemeScheme = systemColorScheme === "light" ? "light" : "dark";
-	const scheme: ThemeScheme = forceScheme ?? (preference === "system" ? systemScheme : preference);
+	const scheme = resolveScheme({ forceScheme, preference, systemScheme, isTv: isTvBuild });
 	const value = useMemo<ThemeContextValue>(
 		() => ({ colors: scheme === "dark" ? darkColors : lightColors, scheme, preference }),
 		[scheme, preference],

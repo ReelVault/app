@@ -1,3 +1,7 @@
+import { phoneIconSize, phoneLayout, phoneSpacing, phoneTypography } from "@/design/phone/tokens";
+import { tvIconSize, tvLayout, tvSpacing, tvTypography } from "@/design/tv/tokens";
+import { isTvBuild } from "@/lib/build-variant";
+
 export interface ThemeColors {
 	background: string;
 	surface: string;
@@ -67,13 +71,19 @@ export const lightColors: ThemeColors = {
 	rating: "#B98A0B",
 };
 
-export const spacing = { hairline: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+type Scale<K extends string> = Readonly<Record<K, number>>;
+
+type SpacingKey = "hairline" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
+type TypographyKey = "hero" | "display" | "title" | "heading" | "body" | "label" | "caption";
+type IconSizeKey = "xs" | "sm" | "md" | "lg" | "xl";
+
+export const spacing: Scale<SpacingKey> = isTvBuild ? tvSpacing : phoneSpacing;
 
 export const radius = { sm: 8, md: 12, lg: 16, full: 999 } as const;
 
-export const typography = { hero: 32, display: 28, title: 26, heading: 18, body: 16, label: 14, caption: 12 } as const;
+export const typography: Scale<TypographyKey> = isTvBuild ? tvTypography : phoneTypography;
 
-export const iconSize = { xs: 14, sm: 16, md: 20, lg: 24, xl: 28 } as const;
+export const iconSize: Scale<IconSizeKey> = isTvBuild ? tvIconSize : phoneIconSize;
 
 export const overlay = {
 	soft: "rgba(0, 0, 0, 0.45)",
@@ -83,24 +93,7 @@ export const overlay = {
 	white: "#FFFFFF",
 } as const;
 
-export const layout = {
-	screenX: 20,
-	formWidth: 440,
-	sectionGap: 24,
-	cardGap: 20,
-	rowMinHeight: 48,
-	touchTarget: 44,
-	iconButton: 40,
-	tabBarHeight: 64,
-	headerTop: 8,
-	headerBottom: 12,
-	focusRing: 2,
-	hairline: 1,
-	progressHeight: 3,
-	borderStrong: 1.5,
-	listRowMinHeight: 56,
-	inputHeight: 52,
-} as const;
+export const layout: Readonly<Record<keyof typeof phoneLayout, number>> = isTvBuild ? tvLayout : phoneLayout;
 
 export type ThemeScheme = "light" | "dark";
 export type ThemePreference = "system" | ThemeScheme;

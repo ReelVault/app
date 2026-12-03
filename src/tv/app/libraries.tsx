@@ -1,0 +1,59 @@
+import type { LibraryType } from "@reelvault/sdk/common";
+import { useRouter } from "expo-router";
+import FolderOpen from "lucide-react-native/icons/folder-open";
+import Layers from "lucide-react-native/icons/layers";
+import { StyleSheet, View } from "react-native";
+import { useLibraries } from "@/features/browse/hooks";
+import { t } from "@/i18n/messages";
+import { detach } from "@/lib/detach";
+import { TvButton } from "@/tv/ui/tv-button";
+import { TvGridScreen } from "@/tv/ui/tv-grid-screen";
+
+const LIBRARY_COLUMNS = 3;
+
+const styles = StyleSheet.create({
+	shortcuts: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		gap: 12,
+		paddingBottom: 12,
+	},
+});
+
+function libraryTypeLabel(type: LibraryType): string {
+	if (type === "movies") return t().libraryTypeMovies();
+	if (type === "local_videos") return t().libraryTypeLocalVideos();
+	return t().libraryTypeTvShows();
+}
+
+export default function TvLibrariesScreen() {
+	const router = useRouter();
+	const query = useLibraries();
+	const libraries = query.data?.data ?? [];
+	const items = libraries.map((library) => ({
+		id: library.id,
+		title: library.name,
+		subtitle: libraryTypeLabel(library.type),
+	}));
+
+	return (
+		<TvGridScreen
+			title={t().librariesTitle()}
+			variant="tile"
+			columns={LIBRARY_COLUMNS}
+			items={items}
+			header={
+				<View style={styles.shortcuts}>
+					<TvButton label={t().genresTitle()} icon={Layers} onPress={() => router.push("/genres")} />
+					<TvButton label={t().collectionsTitle()} icon={FolderOpen} onPress={() => router.push("/collections")} />
+				</View>
+			}
+			onSelect={(item) => router.push({ pathname: `/library/${item.id}`, params: { name: item.title } })}
+			loading={query.isLoading}
+			failed={query.isError}
+			onRetry={() => detach(query.refetch())}
+			emptyMessage={t().libraryEmpty()}
+			onBack={() => router.back()}
+		/>
+	);
+}

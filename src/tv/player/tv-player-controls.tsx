@@ -1,0 +1,279 @@
+import { LinearGradient } from "expo-linear-gradient";
+import AudioLines from "lucide-react-native/icons/audio-lines";
+import Captions from "lucide-react-native/icons/captions";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import FastForward from "lucide-react-native/icons/fast-forward";
+import Pause from "lucide-react-native/icons/pause";
+import Play from "lucide-react-native/icons/play";
+import Rewind from "lucide-react-native/icons/rewind";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
+import SkipForward from "lucide-react-native/icons/skip-forward";
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import { type PlaybackClock, usePlaybackPosition } from "@/features/player/playback-clock";
+import { formatTime, type SkipMarker } from "@/features/player/player-logic";
+import { t } from "@/i18n/messages";
+import { TvText } from "@/tv/ui/tv-text";
+import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
+import { TvPlayerPillButton, TvPlayerRoundButton } from "./tv-player-buttons";
+import { TV_FOCUS } from "./tv-player-focus";
+
+const TRACK_IDLE_HEIGHT = 4;
+const TRACK_FOCUSED_HEIGHT = 8;
+const TRACK_HIT_HEIGHT = 32;
+const TIME_LABEL_WIDTH = 84;
+const MARKER_COLOR = "rgba(255,255,255,0.4)";
+const TRACK_COLOR = "rgba(255,255,255,0.25)";
+const TOP_SCRIM = ["rgba(11,13,16,0.9)", "rgba(11,13,16,0)"] as const;
+const BOTTOM_SCRIM = ["rgba(11,13,16,0)", "rgba(11,13,16,0.94)"] as const;
+const SCRIM_START = { x: 0, y: 0 };
+const SCRIM_END = { x: 0, y: 1 };
+
+const styles = StyleSheet.create({
+	topScrim: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		height: 180,
+	},
+	bottomScrim: {
+		position: "absolute",
+		bottom: 0,
+		left: 0,
+		right: 0,
+		height: 260,
+	},
+	titleBlock: {
+		position: "absolute",
+		top: tvMetrics.safeTop,
+		left: tvMetrics.safeX,
+		right: tvMetrics.safeX,
+		gap: 4,
+	},
+	endCard: {
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		left: 0,
+		right: 0,
+		alignItems: "center",
+		justifyContent: "center",
+		gap: 20,
+	},
+	endActions: {
+		flexDirection: "row",
+		gap: tvMetrics.gap,
+	},
+	bottomBlock: {
+		position: "absolute",
+		left: tvMetrics.safeX,
+		right: tvMetrics.safeX,
+		bottom: tvMetrics.safeBottom,
+		gap: 20,
+	},
+	progressRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 16,
+	},
+	timeStart: {
+		width: TIME_LABEL_WIDTH,
+		textAlign: "left",
+	},
+	timeEnd: {
+		width: TIME_LABEL_WIDTH,
+		textAlign: "right",
+	},
+	progressHit: {
+		flex: 1,
+		height: TRACK_HIT_HEIGHT,
+		justifyContent: "center",
+	},
+	track: {
+		width: "100%",
+		borderRadius: 999,
+		overflow: "hidden",
+		backgroundColor: TRACK_COLOR,
+	},
+	fill: {
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		left: 0,
+		borderRadius: 999,
+		backgroundColor: tvColors.accent,
+	},
+	marker: {
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		backgroundColor: MARKER_COLOR,
+	},
+	buttonRow: {
+		flexDirection: "row",
+		alignItems: "flex-start",
+		gap: 24,
+	},
+	toastAnchor: {
+		position: "absolute",
+		top: tvMetrics.safeTop * 2,
+		left: 0,
+		right: 0,
+		alignItems: "center",
+	},
+	toast: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 16,
+		paddingHorizontal: 24,
+		paddingVertical: 12,
+		borderRadius: 999,
+		backgroundColor: "rgba(11,13,16,0.82)",
+	},
+});
+
+function percentOf(seconds: number, totalSeconds: number): `${number}%` {
+	return totalSeconds > 0 ? `${(seconds / totalSeconds) * 100}%` : "0%";
+}
+
+interface TvProgressRowProps {
+	clock: PlaybackClock;
+	streamStartTime: number;
+	shownDuration: number;
+	markers: readonly SkipMarker[];
+	focused: boolean;
+}
+
+function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused }: TvProgressRowProps): ReactNode {
+	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
+	const remainingLabel = `-${formatTime(Math.max(0, shownDuration - absolutePosition))}`;
+	const fraction = shownDuration > 0 ? Math.min(1, Math.max(0, absolutePosition / shownDuration)) : 0;
+	return (
+		<View style={styles.progressRow}>
+			<TvText variant="label" color={tvColors.textPrimary} style={styles.timeStart}>
+				{formatTime(absolutePosition)}
+			</TvText>
+			<View style={styles.progressHit}>
+				<View style={[styles.track, { height: focused ? TRACK_FOCUSED_HEIGHT : TRACK_IDLE_HEIGHT }]}>
+					{markers.map((marker) => (
+						<View
+							key={marker.id}
+							style={[
+								styles.marker,
+								{
+									left: percentOf(marker.startSeconds, shownDuration),
+									width: percentOf(marker.endSeconds - marker.startSeconds, shownDuration),
+								},
+							]}
+						/>
+					))}
+					<View style={[styles.fill, { width: `${fraction * 100}%` }]} />
+				</View>
+			</View>
+			<TvText variant="label" color={tvColors.textPrimary} style={styles.timeEnd}>
+				{remainingLabel}
+			</TvText>
+		</View>
+	);
+}
+
+export interface TvPlayerControlsProps {
+	title: string | null;
+	episodeLabel: string | null;
+	paused: boolean;
+	ended: boolean;
+	clock: PlaybackClock;
+	streamStartTime: number;
+	shownDuration: number;
+	markers: readonly SkipMarker[];
+	showSubtitles: boolean;
+	showAudio: boolean;
+	hasNext: boolean;
+	focusedId: string | null;
+}
+
+export function TvPlayerControls({
+	title,
+	episodeLabel,
+	paused,
+	ended,
+	clock,
+	streamStartTime,
+	shownDuration,
+	markers,
+	showSubtitles,
+	showAudio,
+	hasNext,
+	focusedId,
+}: TvPlayerControlsProps): ReactNode {
+	return (
+		<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+			<LinearGradient colors={TOP_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.topScrim} pointerEvents="none" />
+			<LinearGradient colors={BOTTOM_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.bottomScrim} pointerEvents="none" />
+			{title !== null || episodeLabel !== null ? (
+				<View pointerEvents="none" style={styles.titleBlock}>
+					{title !== null ? (
+						<TvText variant="title" numberOfLines={1}>
+							{title}
+						</TvText>
+					) : null}
+					{episodeLabel !== null ? (
+						<TvText variant="body" color={tvColors.textPrimary} numberOfLines={1}>
+							{episodeLabel}
+						</TvText>
+					) : null}
+				</View>
+			) : null}
+			{ended ? (
+				<View pointerEvents="box-none" style={styles.endCard}>
+					<TvText variant="heading">{hasNext ? t().playerEndedTitle() : t().playerEndedMovie()}</TvText>
+					<View style={styles.endActions}>
+						{hasNext ? (
+							<TvPlayerPillButton primary focused={focusedId === TV_FOCUS.endPrimary} icon={SkipForward} label={t().playerNextEpisode()} />
+						) : (
+							<TvPlayerPillButton primary focused={focusedId === TV_FOCUS.endPrimary} icon={RotateCcw} label={t().playerReplay()} />
+						)}
+						<TvPlayerPillButton focused={focusedId === TV_FOCUS.endBack} icon={ChevronLeft} label={t().goBack()} />
+					</View>
+				</View>
+			) : null}
+			<View pointerEvents="none" style={styles.bottomBlock}>
+				<TvProgressRow
+					clock={clock}
+					streamStartTime={streamStartTime}
+					shownDuration={shownDuration}
+					markers={markers}
+					focused={focusedId === TV_FOCUS.bar}
+				/>
+				<View style={styles.buttonRow}>
+					{ended ? null : <TvPlayerRoundButton primary focused={focusedId === TV_FOCUS.play} icon={paused ? Play : Pause} />}
+					{ended ? null : <TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekBack} icon={Rewind} label={t().playerSeekBack()} />}
+					{ended ? null : (
+						<TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekForward} icon={FastForward} label={t().playerSeekForward()} />
+					)}
+					{showSubtitles ? (
+						<TvPlayerRoundButton focused={focusedId === TV_FOCUS.subtitles} icon={Captions} label={t().playerSubtitles()} />
+					) : null}
+					{showAudio ? <TvPlayerRoundButton focused={focusedId === TV_FOCUS.audio} icon={AudioLines} label={t().playerAudio()} /> : null}
+					{hasNext && !ended ? (
+						<TvPlayerRoundButton focused={focusedId === TV_FOCUS.nextEpisode} icon={SkipForward} label={t().playerNextEpisode()} />
+					) : null}
+				</View>
+			</View>
+		</View>
+	);
+}
+
+export function TvSeekToast({ label, time }: { label: string; time: string }): ReactNode {
+	return (
+		<View pointerEvents="none" style={styles.toastAnchor}>
+			<View style={styles.toast}>
+				<TvText variant="heading">{label}</TvText>
+				<TvText variant="body" color={tvColors.textPrimary}>
+					{time}
+				</TvText>
+			</View>
+		</View>
+	);
+}
