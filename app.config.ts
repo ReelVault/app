@@ -12,7 +12,7 @@ const phonePlugins: NonNullable<ExpoConfig["plugins"]> = isTv
 				"expo-notifications",
 				{
 					icon: "./assets/images/notification-icon.png",
-					color: "#00E676",
+					color: "#50F483",
 					defaultChannel: "system",
 				},
 			],
@@ -42,7 +42,7 @@ const config: ExpoConfig = {
 		package: isTv ? "app.reelvault.tv" : "app.reelvault.mobile",
 		versionCode: major * 10000 + minor * 100 + patch,
 		adaptiveIcon: {
-			backgroundColor: "#FFFFFF",
+			backgroundColor: "#060606",
 			foregroundImage: "./assets/images/android-icon-foreground.png",
 			monochromeImage: "./assets/images/android-icon-monochrome.png",
 		},
@@ -62,7 +62,7 @@ const config: ExpoConfig = {
 		[
 			"expo-splash-screen",
 			{
-				backgroundColor: "#0C0C0C",
+				backgroundColor: "#060606",
 				image: "./assets/images/splash-icon.png",
 				imageWidth: 240,
 			},
