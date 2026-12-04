@@ -644,10 +644,10 @@ export default function HomeScreen() {
 						<CwRail items={cwItems} serverUrl={serverUrl} onPlay={(item) => openPlayer(item.mediaFileId)} onLongPress={setCwMenuItem} />
 					</View>
 				) : null}
+				{mediaSection(t().homePopular(), popularItems)}
+				{mediaSection(t().homeRecommendations(), forYou)}
 				{mediaSection(t().homeRecentlyAddedMovies(), recentlyMovies)}
 				{mediaSection(t().homeRecentlyAddedShows(), recentlyShows)}
-				{mediaSection(t().homeRecommendations(), forYou)}
-				{mediaSection(t().homePopular(), popularItems)}
 			</>
 		);
 	};
@@ -693,7 +693,7 @@ export default function HomeScreen() {
 		>
 			<View style={styles.root}>
 				<View style={styles.headerOverlay} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
-					<ScreenHeader title={t().homeHeaderTitle()} logo logoSize={44}>
+					<ScreenHeader title={t().homeHeaderTitle()} brandLogo>
 						<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipRow}>
 							<Chip
 								label={t().homeSubCategories()}
