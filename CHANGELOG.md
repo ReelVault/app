@@ -7,9 +7,21 @@
 - **Quick Connect links are read in full** — a scanned or pasted link is checked for its code, its kind and an optional server address. Links with another path, without an http or https address, with more than one code, or with a server address that has a path, a query or user details are refused. A link for another server is reported as such and its code is never tried on the current server.
 - **Offline start** — when the server cannot be reached, the unreachable screen offers saved downloads and the cached library, and Downloads lists the copies saved on the phone.
 - **Confirmation for remote stop and phone removal** — stopping playback on another device from Remote and removing a copy from the phone now ask for confirmation first.
+- **Unread count on Notifications** — the Notifications row in the profile shows how many notifications are unread.
+- **Topics removed from the profile** — the Topics entry is gone, because nobody searches by topic and the list would grow very large.
 
 ### Fixes
 
+- **Library banner swipes** — the banner at the top of a library now swipes between titles, like the home banner.
+- **Home header logo** — the home header shows the full ReelVault logo instead of a small icon next to the title.
+- **Home rail order** — Popular and Recommended now come before Recently added movies and shows.
+- **Cast names readable** — cast names and roles wrap onto two lines instead of being cut off.
+- **Poster badges bold** — the "Recently added" and "New season" labels use a heavier font.
+- **Poster spacing** — the gaps between posters in library grids and on the statistics page match the home rails.
+- **App icon and logos** — the app icon is smaller on the app's dark background, and every ReelVault logo in the app uses the same yellow as the website.
+- **Website colour scheme** — light and dark palettes now match the website one to one (backgrounds, surfaces, text, accent and status colours), including the icon background, notification accent and the TV interface.
+- **Library order without restart** — the Libraries list refetches when it opens, so a reordered library list shows its new order at once.
+- **Library images** — the Libraries list shows each library's uploaded image, with the type icon as the fallback.
 - **Quick Connect countdown** — the show-code screen displayed "expired" for the first second. The remaining time now shows at once, in seconds under a minute.
 - **Scanner stopped after one scan** — a failed scan no longer locks the camera. The same code can be scanned again after a few seconds.
 - **Signed-in phone sent out of the scanner** — the scanner no longer redirects a signed-in phone to the home screen, and a login code can no longer replace the active session.
