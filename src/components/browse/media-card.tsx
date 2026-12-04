@@ -5,6 +5,7 @@ import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { t } from "@/i18n/messages";
+import { fontFamily } from "@/lib/fonts";
 import type { MediaCardItem } from "@/lib/media-images";
 import { radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -14,14 +15,25 @@ const CARD_HEIGHT = 174;
 
 const styles = StyleSheet.create({
 	container: {
-		width: CARD_WIDTH,
 		gap: spacing.xs,
 	},
-	posterWrap: {
+	containerFixed: {
 		width: CARD_WIDTH,
-		height: CARD_HEIGHT,
+	},
+	containerFluid: {
+		width: "100%",
+	},
+	posterWrap: {
 		borderRadius: radius.sm,
 		overflow: "hidden",
+	},
+	posterFixed: {
+		width: CARD_WIDTH,
+		height: CARD_HEIGHT,
+	},
+	posterFluid: {
+		width: "100%",
+		aspectRatio: CARD_WIDTH / CARD_HEIGHT,
 	},
 	posterFallback: {
 		flex: 1,
@@ -46,6 +58,9 @@ const styles = StyleSheet.create({
 		right: 0,
 		alignItems: "center",
 	},
+	badgeText: {
+		fontFamily: fontFamily.strong,
+	},
 	badgeChip: {
 		paddingHorizontal: spacing.sm,
 		paddingVertical: spacing.xs,
@@ -68,6 +83,7 @@ export interface MediaCardModel extends MediaCardItem {
 interface MediaCardProps {
 	item: MediaCardModel;
 	onPress: () => void;
+	fluid?: boolean;
 }
 
 function newContentLabel(kind: MediaCardItem["newContent"]): string | null {
@@ -76,7 +92,7 @@ function newContentLabel(kind: MediaCardItem["newContent"]): string | null {
 	return null;
 }
 
-export function MediaCard({ item, onPress }: MediaCardProps) {
+export function MediaCard({ item, onPress, fluid = false }: MediaCardProps) {
 	const { colors } = useTheme();
 	const isCurrent = item.isCurrent === true;
 	const badgeLabel = newContentLabel(item.newContent);
@@ -85,12 +101,17 @@ export function MediaCard({ item, onPress }: MediaCardProps) {
 	const year = item.releaseDate ? item.releaseDate.slice(0, 4) : null;
 	return (
 		<AppPressable
-			style={({ pressed }) => [styles.container, pressed && styles.pressed, isCurrent && styles.dimmed]}
+			style={({ pressed }) => [
+				styles.container,
+				fluid ? styles.containerFluid : styles.containerFixed,
+				pressed && styles.pressed,
+				isCurrent && styles.dimmed,
+			]}
 			onPress={onPress}
 			accessibilityRole="button"
 			accessibilityLabel={`${item.title}${year ? `, ${year}` : ""}`}
 		>
-			<View style={[styles.posterWrap, { backgroundColor: colors.surfaceElevated }]}>
+			<View style={[styles.posterWrap, fluid ? styles.posterFluid : styles.posterFixed, { backgroundColor: colors.surfaceElevated }]}>
 				{item.posterUrl && !failed ? (
 					<Image
 						source={{ uri: item.posterUrl }}
@@ -110,7 +131,7 @@ export function MediaCard({ item, onPress }: MediaCardProps) {
 				{badgeLabel !== null ? (
 					<View style={styles.badge}>
 						<View style={[styles.badgeChip, { backgroundColor: colors.accent }]}>
-							<AppText variant="caption" color={colors.onAccent}>
+							<AppText variant="caption" color={colors.onAccent} style={styles.badgeText}>
 								{badgeLabel}
 							</AppText>
 						</View>

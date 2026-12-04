@@ -65,8 +65,8 @@ const styles = StyleSheet.create({
 		height: "100%",
 		borderRadius: radius.full,
 	},
-	posterRail: {
-		gap: spacing.md,
+	posterGap: {
+		width: layout.cardGap,
 	},
 	poster: {
 		width: POSTER_WIDTH,
@@ -90,6 +90,10 @@ const RANGE_LABELS: Record<InsightsRange, () => string> = {
 	"1y": () => t().insightsRange1y(),
 	all: () => t().insightsRangeAll(),
 };
+
+function PosterGap(): ReactNode {
+	return <View style={styles.posterGap} />;
+}
 
 function genreShare(genre: { percentage: number; minutes: number }): string {
 	return `${Math.round(genre.percentage)}% · ${formatMinutes(genre.minutes)}`;
@@ -211,7 +215,7 @@ export default function InsightsScreen() {
 						<FlashList
 							horizontal
 							showsHorizontalScrollIndicator={false}
-							contentContainerStyle={styles.posterRail}
+							ItemSeparatorComponent={PosterGap}
 							data={topTitles}
 							keyExtractor={(item) => item.id}
 							renderItem={({ item }) => {

@@ -2,16 +2,16 @@ import { FlashList } from "@shopify/flash-list";
 import type { ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
 import { MediaCard, type MediaCardModel } from "@/components/browse/media-card";
-import { layout, spacing } from "@/lib/theme";
+import { layout } from "@/lib/theme";
 
-const GRID_GUTTER = spacing.xs + 2;
+export const POSTER_GRID_INSET = layout.cardGap / 2;
 
 const styles = StyleSheet.create({
 	content: {
-		paddingHorizontal: layout.screenX - GRID_GUTTER,
+		paddingHorizontal: layout.screenX - POSTER_GRID_INSET,
 	},
 	item: {
-		paddingHorizontal: GRID_GUTTER,
+		paddingHorizontal: POSTER_GRID_INSET,
 		marginBottom: layout.cardGap,
 	},
 });
@@ -39,7 +39,7 @@ export function PosterGrid({
 			numColumns={3}
 			renderItem={({ item }) => (
 				<View style={styles.item}>
-					<MediaCard item={item} onPress={() => onPressItem(item.id)} />
+					<MediaCard item={item} onPress={() => onPressItem(item.id)} fluid />
 				</View>
 			)}
 			keyExtractor={(item) => item.id}
