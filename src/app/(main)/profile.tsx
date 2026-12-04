@@ -12,7 +12,6 @@ import LogOut from "lucide-react-native/icons/log-out";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
 import Shield from "lucide-react-native/icons/shield";
-import Tags from "lucide-react-native/icons/tags";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { AppBar } from "@/components/ui/app-bar";
@@ -23,12 +22,16 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
+import { useUnreadNotificationCount } from "@/features/notifications/hooks";
+import { formatUnreadBadge } from "@/features/notifications/unread-badge";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
-import { iconSize, layout, spacing } from "@/lib/theme";
+import { iconSize, layout, overlay, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
+
+const MENU_BADGE_SIZE = 20;
 
 const styles = StyleSheet.create({
 	container: {
@@ -50,10 +53,39 @@ const styles = StyleSheet.create({
 		justifyContent: "flex-start",
 		paddingHorizontal: spacing.lg,
 	},
+	menuBadgeSlot: {
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		right: spacing.lg,
+		justifyContent: "center",
+	},
+	menuBadge: {
+		minWidth: MENU_BADGE_SIZE,
+		height: MENU_BADGE_SIZE,
+		paddingHorizontal: spacing.xs,
+		borderRadius: radius.full,
+		alignItems: "center",
+		justifyContent: "center",
+	},
 });
 
-function MenuRow({ label, icon, onPress }: { label: string; icon: ReactNode; onPress: () => void }): ReactNode {
-	return <AppButton label={label} variant="tonal" icon={icon} onPress={onPress} style={styles.menuButton} />;
+function MenuRow({ label, icon, badge, onPress }: { label: string; icon: ReactNode; badge?: string; onPress: () => void }): ReactNode {
+	const { colors } = useTheme();
+	return (
+		<View>
+			<AppButton label={label} variant="tonal" icon={icon} onPress={onPress} style={styles.menuButton} />
+			{badge !== undefined ? (
+				<View pointerEvents="none" style={styles.menuBadgeSlot}>
+					<View style={[styles.menuBadge, { backgroundColor: colors.danger }]}>
+						<AppText variant="caption" color={overlay.white}>
+							{badge}
+						</AppText>
+					</View>
+				</View>
+			) : null}
+		</View>
+	);
 }
 
 export default function ProfileScreen() {
@@ -63,17 +95,25 @@ export default function ProfileScreen() {
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const logout = useSessionStore((state) => state.logout);
+	const status = useSessionStore((state) => state.status);
 	const [loggingOut, setLoggingOut] = useState(false);
 	const [logoutVisible, setLogoutVisible] = useState(false);
+	const unreadNotifications = useUnreadNotificationCount(status === "ready");
+	const notificationsBadge = formatUnreadBadge(unreadNotifications.data?.count);
 
-	const sections: Array<{ title: string; items: Array<{ label: string; icon: ReactNode; path: string }> }> = [
+	const sections: Array<{ title: string; items: Array<{ label: string; icon: ReactNode; path: string; badge?: string }> }> = [
 		{
 			title: t().profileSectionAccount(),
 			items: [
 				{ label: t().settingsTitle(), icon: <Settings size={iconSize.md} color={colors.textPrimary} />, path: "/settings" },
 				{ label: t().settingsSecurity(), icon: <Shield size={iconSize.md} color={colors.textPrimary} />, path: "/security" },
 				{ label: t().sessionExpiredServers(), icon: <Server size={iconSize.md} color={colors.textPrimary} />, path: "/servers" },
-				{ label: t().notificationsTitle(), icon: <Bell size={iconSize.md} color={colors.textPrimary} />, path: "/notifications" },
+				{
+					label: t().notificationsTitle(),
+					icon: <Bell size={iconSize.md} color={colors.textPrimary} />,
+					path: "/notifications",
+					badge: notificationsBadge,
+				},
 			],
 		},
 		{
@@ -82,7 +122,6 @@ export default function ProfileScreen() {
 				{ label: t().settingsHistory(), icon: <History size={iconSize.md} color={colors.textPrimary} />, path: "/history" },
 				{ label: t().collectionsTitle(), icon: <Layers size={iconSize.md} color={colors.textPrimary} />, path: "/collections" },
 				{ label: t().companiesTitle(), icon: <Clapperboard size={iconSize.md} color={colors.textPrimary} />, path: "/companies" },
-				{ label: t().keywordsTitle(), icon: <Tags size={iconSize.md} color={colors.textPrimary} />, path: "/keywords" },
 				{ label: t().upcomingTitle(), icon: <CalendarClock size={iconSize.md} color={colors.textPrimary} />, path: "/upcoming" },
 				{ label: t().insightsTitle(), icon: <Activity size={iconSize.md} color={colors.textPrimary} />, path: "/insights" },
 			],
@@ -120,7 +159,7 @@ export default function ProfileScreen() {
 							{section.title}
 						</AppText>
 						{section.items.map((item) => (
-							<MenuRow key={item.path} label={item.label} icon={item.icon} onPress={() => router.push(item.path)} />
+							<MenuRow key={item.path} label={item.label} icon={item.icon} badge={item.badge} onPress={() => router.push(item.path)} />
 						))}
 					</View>
 				))}

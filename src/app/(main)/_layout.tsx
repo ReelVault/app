@@ -6,6 +6,7 @@ import { type ReactNode, useEffect } from "react";
 import type { ColorValue } from "react-native";
 import { Avatar } from "@/components/ui/avatar";
 import { useUnreadNotificationCount } from "@/features/notifications/hooks";
+import { formatUnreadBadge } from "@/features/notifications/unread-badge";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -20,11 +21,6 @@ const TAB_ICONS = {
 } as const;
 
 type TabName = keyof typeof TAB_ICONS | "profile";
-
-function formatUnreadBadge(count: number | undefined): string | undefined {
-	if (count === undefined || count <= 0) return undefined;
-	return count > 99 ? "99+" : String(count);
-}
 
 function TabIcon({ name, color }: { name: keyof typeof TAB_ICONS; color: ColorValue }): ReactNode {
 	const Icon = TAB_ICONS[name];
