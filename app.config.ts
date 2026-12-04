@@ -80,6 +80,10 @@ const config: ExpoConfig = {
 					enableBundleCompression: true,
 					enableMinifyInReleaseBuilds: true,
 					enableShrinkResourcesInReleaseBuilds: true,
+					extraProguardRules: [
+						"-keep class * extends androidx.room.RoomDatabase { <init>(); }",
+						"-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }",
+					].join("\n"),
 				},
 			},
 		],
