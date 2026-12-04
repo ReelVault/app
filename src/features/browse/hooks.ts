@@ -60,6 +60,7 @@ export function useLibraries() {
 		queryKey: queryKeys.libraries,
 		queryFn: () => reelvault.libraries.getAll({ fields: libraryFields }),
 		enabled: ready,
+		refetchOnMount: "always",
 	});
 }
 

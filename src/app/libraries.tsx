@@ -1,4 +1,5 @@
 import type { LibraryType } from "@reelvault/sdk/common";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import Film from "lucide-react-native/icons/film";
 import FolderOpen from "lucide-react-native/icons/folder-open";
@@ -12,9 +13,11 @@ import { QueryState } from "@/components/ui/query-state";
 import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { useLibraries } from "@/features/browse/hooks";
+import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { iconSize, layout, spacing } from "@/lib/theme";
+import { resolveImageUrl } from "@/lib/media-images";
+import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
@@ -26,12 +29,26 @@ const styles = StyleSheet.create({
 	list: {
 		gap: spacing.md,
 	},
+	image: {
+		position: "absolute",
+		top: 0,
+		right: 0,
+		bottom: 0,
+		left: 0,
+		borderRadius: radius.sm,
+	},
 });
 
 function libraryIcon(type: LibraryType, color: string) {
 	if (type === "movies") return <Film size={iconSize.md} color={color} />;
 	if (type === "local_videos") return <FolderOpen size={iconSize.md} color={color} />;
 	return <Tv size={iconSize.md} color={color} />;
+}
+
+function libraryLeading(library: { type: LibraryType; imageId: string | null }, serverUrl: string | undefined, color: string) {
+	const imageUri = library.imageId ? resolveImageUrl(serverUrl, library.imageId, { width: 96 }) : undefined;
+	if (imageUri) return <Image source={{ uri: imageUri }} style={styles.image} contentFit="cover" transition={150} />;
+	return libraryIcon(library.type, color);
 }
 
 function libraryTypeLabel(type: LibraryType) {
@@ -44,6 +61,7 @@ export default function LibrariesScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const query = useLibraries();
+	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const libraries = query.data?.data ?? [];
 
 	return (
@@ -64,7 +82,7 @@ export default function LibrariesScreen() {
 								key={library.id}
 								title={library.name}
 								subtitle={libraryTypeLabel(library.type)}
-								leading={libraryIcon(library.type, colors.accent)}
+								leading={libraryLeading(library, serverUrl, colors.accent)}
 								onPress={() => router.push({ pathname: `/library/${library.id}`, params: { name: library.name } })}
 							/>
 						))}

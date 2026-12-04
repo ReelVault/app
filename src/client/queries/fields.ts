@@ -19,7 +19,7 @@ export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 
 export const watchlistFields = defineFields<Watchlist>()("id", "metadataId", "createdAt");
 
-export const libraryFields = defineFields<LibraryWithRelations>()("id", "name", "type");
+export const libraryFields = defineFields<LibraryWithRelations>()("id", "name", "type", "imageId");
 
 export const collectionListFields = defineFields<CollectionWithRelations>()(
 	"id",
