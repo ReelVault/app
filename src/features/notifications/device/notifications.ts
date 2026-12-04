@@ -21,7 +21,7 @@ const UPDATE_CHANNEL_ID = "updates";
 const LIBRARY_CHANNEL_ID = "library";
 const SYSTEM_CHANNEL_ID = "system";
 const SECURITY_CHANNEL_ID = "security";
-const LIGHT_COLOR = "#00E676";
+const LIGHT_COLOR = "#50F483";
 const DELIVERED_PREFIX = "device-notification.delivered.";
 const deliveredStore = new LocalKvPersistentStore();
 

@@ -9,7 +9,7 @@ const TRACK_HEIGHT = 30;
 const KNOB_SIZE = 24;
 const KNOB_INSET = 3;
 const TRACK_IDLE = "rgba(255,255,255,0.18)";
-const TRACK_FOCUS_OFF = "rgba(11,13,16,0.35)";
+const TRACK_FOCUS_OFF = "rgba(6,6,6,0.35)";
 
 export interface TvListRowProps extends Omit<TvFocusableProps, "children" | "style" | "ring"> {
 	label: string;

@@ -36,7 +36,7 @@ export function DetailsBackdrop({
 			<View style={[detailsStyles.backdrop, { height: windowHeight * 0.45 }]}>
 				<Image source={{ uri: backdropUrl ?? posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
 				<LinearGradient
-					colors={["rgba(12,12,12,0.3)", "rgba(12,12,12,0.15)", "rgba(12,12,12,0.7)", colors.background]}
+					colors={["rgba(6,6,6,0.3)", "rgba(6,6,6,0.15)", "rgba(6,6,6,0.7)", colors.background]}
 					locations={[0, 0.35, 0.7, 1]}
 					style={detailsStyles.backdropGradient}
 				/>

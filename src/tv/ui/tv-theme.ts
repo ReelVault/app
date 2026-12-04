@@ -2,13 +2,10 @@ import { darkColors } from "@/lib/theme";
 
 export const tvColors = {
 	...darkColors,
-	background: "#0B0D10",
-	surface: "#14181D",
-	surfaceElevated: "#1D232B",
-	focusFill: "#F2F5F7",
-	focusText: "#0B0D10",
-	textSecondary: "#B4BCC6",
-	navScrim: "rgba(11,13,16,0.92)",
+	focusFill: "#EEEEEE",
+	focusText: "#060606",
+	textSecondary: "#9E9E9E",
+	navScrim: "rgba(6,6,6,0.92)",
 } as const;
 
 export const tvMetrics = {

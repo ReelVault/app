@@ -23,14 +23,14 @@ export function TvDetailsHero({ height, backdropUrl, title, rating, metaParts, o
 				<Image source={{ uri: backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
 			) : null}
 			<LinearGradient
-				colors={["rgba(11,13,16,0.95)", "rgba(11,13,16,0.6)", "rgba(11,13,16,0)"]}
+				colors={["rgba(6,6,6,0.95)", "rgba(6,6,6,0.6)", "rgba(6,6,6,0)"]}
 				locations={[0, 0.5, 1]}
 				start={{ x: 0, y: 0.5 }}
 				end={{ x: 1, y: 0.5 }}
 				style={StyleSheet.absoluteFill}
 			/>
 			<LinearGradient
-				colors={["rgba(11,13,16,0)", "rgba(11,13,16,0.4)", tvColors.background]}
+				colors={["rgba(6,6,6,0)", "rgba(6,6,6,0.4)", tvColors.background]}
 				locations={[0.4, 0.75, 1]}
 				style={StyleSheet.absoluteFill}
 			/>

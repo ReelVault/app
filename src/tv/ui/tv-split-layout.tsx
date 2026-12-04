@@ -29,7 +29,7 @@ export function TvSplitLayout({ brand, children }: TvSplitLayoutProps) {
 				>
 					<View pointerEvents="none" style={StyleSheet.absoluteFill}>
 						<LinearGradient
-							colors={["rgba(0,230,118,0.22)", "rgba(11,13,16,0)"]}
+							colors={["rgba(80,244,131,0.22)", "rgba(6,6,6,0)"]}
 							start={{ x: 0, y: 0 }}
 							end={{ x: 1, y: 1 }}
 							style={StyleSheet.absoluteFill}

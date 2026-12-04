@@ -24,8 +24,8 @@ const TRACK_HIT_HEIGHT = 32;
 const TIME_LABEL_WIDTH = 84;
 const MARKER_COLOR = "rgba(255,255,255,0.4)";
 const TRACK_COLOR = "rgba(255,255,255,0.25)";
-const TOP_SCRIM = ["rgba(11,13,16,0.9)", "rgba(11,13,16,0)"] as const;
-const BOTTOM_SCRIM = ["rgba(11,13,16,0)", "rgba(11,13,16,0.94)"] as const;
+const TOP_SCRIM = ["rgba(6,6,6,0.9)", "rgba(6,6,6,0)"] as const;
+const BOTTOM_SCRIM = ["rgba(6,6,6,0)", "rgba(6,6,6,0.94)"] as const;
 const SCRIM_START = { x: 0, y: 0 };
 const SCRIM_END = { x: 0, y: 1 };
 
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 24,
 		paddingVertical: 12,
 		borderRadius: 999,
-		backgroundColor: "rgba(11,13,16,0.82)",
+		backgroundColor: "rgba(6,6,6,0.82)",
 	},
 });
 

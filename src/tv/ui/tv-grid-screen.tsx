@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
 		bottom: 0,
 		paddingHorizontal: 12,
 		paddingVertical: 8,
-		backgroundColor: "rgba(11,13,16,0.72)",
+		backgroundColor: "rgba(6,6,6,0.72)",
 	},
 	fill: {
 		position: "absolute",

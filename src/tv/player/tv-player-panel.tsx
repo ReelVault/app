@@ -6,7 +6,7 @@ import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 import { optionFocusId } from "./tv-player-focus";
 
 const PANEL_WIDTH = 340;
-const PANEL_BACKGROUND = "rgba(20,24,29,0.97)";
+const PANEL_BACKGROUND = "rgba(13,13,13,0.97)";
 const ROW_MIN_HEIGHT = 56;
 const CHECK_SIZE = 22;
 

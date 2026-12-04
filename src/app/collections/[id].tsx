@@ -47,7 +47,7 @@ function CollectionHero({ name, count, posterUrl }: { name: string; count: strin
 				<Image source={{ uri: posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
 			) : null}
 			<LinearGradient
-				colors={["rgba(12,12,12,0.1)", "rgba(12,12,12,0.55)", colors.background]}
+				colors={["rgba(6,6,6,0.1)", "rgba(6,6,6,0.55)", colors.background]}
 				locations={[0, 0.5, 1]}
 				style={StyleSheet.absoluteFill}
 			/>
