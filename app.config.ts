@@ -64,7 +64,7 @@ const config: ExpoConfig = {
 			{
 				backgroundColor: "#060606",
 				image: "./assets/images/splash-icon.png",
-				imageWidth: 240,
+				imageWidth: 133,
 			},
 		],
 		"expo-secure-store",

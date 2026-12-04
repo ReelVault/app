@@ -10,6 +10,7 @@
 - **Unread count on Notifications** — the Notifications row in the profile shows how many notifications are unread.
 - **Topics removed from the profile** — the Topics entry is gone, because nobody searches by topic and the list would grow very large.
 - **Topics removed from the TV app** — the keyword browser is gone from the TV build too, matching the phone app.
+- **Animated launch screen** — the app starts with the vault icon, which slides into place while the rest of the ReelVault logo is revealed outward from it on both sides, then lifts and fades into the app. The system splash now shows only the icon, so the hand-off has no jump. With reduced motion turned on, the logo appears without animation.
 
 ### Fixes
 

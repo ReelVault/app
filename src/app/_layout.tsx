@@ -1,10 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
-import { hideAsync, preventAutoHideAsync } from "expo-splash-screen";
+import { preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { AppState, StyleSheet } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@/client/queries/query-client";
@@ -16,6 +16,7 @@ import { DeviceNotificationHost } from "@/features/notifications/device/notifica
 import { useRealtime } from "@/features/realtime/use-realtime";
 import { useSessionStore } from "@/features/session/session-store";
 import { useAppRevalidation } from "@/features/session/use-app-revalidation";
+import { SplashHost } from "@/features/splash/splash-overlay";
 import { installArrayPolyfills } from "@/lib/array-polyfills";
 import { isTvBuild } from "@/lib/build-variant";
 import { detach } from "@/lib/detach";
@@ -43,22 +44,21 @@ export default function RootLayout() {
 		detach(useSessionStore.getState().hydrate());
 	}, []);
 
-	useEffect(() => {
-		if (ready) detach(hideAsync());
-	}, [ready]);
-
-	if (!ready) return null;
-
 	return (
-		<ThemeProvider>
-			<GestureHandlerRootView style={styles.flex}>
-				<SafeAreaProvider>
-					<QueryClientProvider client={queryClient}>
-						<ThemedRoot />
-					</QueryClientProvider>
-				</SafeAreaProvider>
-			</GestureHandlerRootView>
-		</ThemeProvider>
+		<View style={styles.flex}>
+			{ready ? (
+				<ThemeProvider>
+					<GestureHandlerRootView style={styles.flex}>
+						<SafeAreaProvider>
+							<QueryClientProvider client={queryClient}>
+								<ThemedRoot />
+							</QueryClientProvider>
+						</SafeAreaProvider>
+					</GestureHandlerRootView>
+				</ThemeProvider>
+			) : null}
+			<SplashHost ready={ready} />
+		</View>
 	);
 }
 
