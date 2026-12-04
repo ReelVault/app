@@ -9,6 +9,7 @@
 - **Confirmation for remote stop and phone removal** — stopping playback on another device from Remote and removing a copy from the phone now ask for confirmation first.
 - **Unread count on Notifications** — the Notifications row in the profile shows how many notifications are unread.
 - **Topics removed from the profile** — the Topics entry is gone, because nobody searches by topic and the list would grow very large.
+- **Topics removed from the TV app** — the keyword browser is gone from the TV build too, matching the phone app.
 
 ### Fixes
 
