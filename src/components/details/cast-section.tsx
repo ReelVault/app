@@ -37,11 +37,11 @@ export function CastSection({
 							size={64}
 							uri={person.imageId !== null ? resolveImageUrl(serverUrl, person.imageId, { width: 200 }) : undefined}
 						/>
-						<AppText variant="caption" numberOfLines={1}>
+						<AppText variant="caption" numberOfLines={2} style={detailsStyles.castText}>
 							{person.name}
 						</AppText>
 						{character !== null ? (
-							<AppText variant="caption" numberOfLines={1} color={colors.textMuted}>
+							<AppText variant="caption" numberOfLines={2} color={colors.textMuted} style={detailsStyles.castText}>
 								{character}
 							</AppText>
 						) : null}

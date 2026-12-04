@@ -112,9 +112,12 @@ export const detailsStyles = StyleSheet.create({
 		gap: spacing.md,
 	},
 	castItem: {
-		width: 76,
+		width: 104,
 		gap: spacing.xs,
 		alignItems: "center",
+	},
+	castText: {
+		textAlign: "center",
 	},
 	seasonChips: {
 		flexGrow: 0,
