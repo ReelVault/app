@@ -106,6 +106,7 @@ function ServerRow({ server, state, active, onPick, onRemove }: ServerRowProps) 
 export default function TvServersScreen() {
 	const router = useRouter();
 	const switchServer = useSessionStore((state) => state.switchServer);
+	const removeServer = useSessionStore((state) => state.removeServer);
 	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const activeServerUrl = useSessionStore((state) => state.serverUrl);
 	const [servers, setServers] = useState<ServerSummary[]>(() => sessionController.listServers());
@@ -155,7 +156,7 @@ export default function TvServersScreen() {
 		setRemovalTarget(undefined);
 		detach(
 			(async () => {
-				await sessionController.removeServer(target.id);
+				await removeServer(target.id);
 				setServers(sessionController.listServers());
 				showToast(t().serversRemoveConfirmTitle(), "info");
 			})(),

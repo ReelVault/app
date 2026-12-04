@@ -6,12 +6,14 @@ import Play from "lucide-react-native/icons/play";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Square from "lucide-react-native/icons/square";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QueryState } from "@/components/ui/query-state";
 import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
@@ -54,6 +56,7 @@ export default function RemoteScreen() {
 		queryFn: () => reelvault.playbackSessions.listMine(),
 	});
 	const sessions = query.data?.data ?? [];
+	const [stopSessionId, setStopSessionId] = useState<string | null>(null);
 
 	const command = useMutation({
 		mutationFn: ({ sessionId, body }: { sessionId: string; body: Parameters<typeof reelvault.playbackSessions.sendCommand>[1] }) =>
@@ -123,7 +126,7 @@ export default function RemoteScreen() {
 										icon={<Square size={iconSize.md} color={colors.textPrimary} />}
 										disabled={busy}
 										style={styles.control}
-										onPress={() => command.mutate({ sessionId: session.sessionId, body: { type: "stop" } })}
+										onPress={() => setStopSessionId(session.sessionId)}
 									/>
 								</Row>
 							</View>
@@ -131,6 +134,19 @@ export default function RemoteScreen() {
 					})}
 				</Stack>
 			</QueryState>
+			<ConfirmDialog
+				visible={stopSessionId !== null}
+				title={t().remoteStopTitle()}
+				message={t().remoteStopMessage()}
+				confirmLabel={t().remoteStop()}
+				cancelLabel={t().confirmCancel()}
+				destructive
+				onConfirm={() => {
+					if (stopSessionId !== null) command.mutate({ sessionId: stopSessionId, body: { type: "stop" } });
+					setStopSessionId(null);
+				}}
+				onCancel={() => setStopSessionId(null)}
+			/>
 		</Screen>
 	);
 }

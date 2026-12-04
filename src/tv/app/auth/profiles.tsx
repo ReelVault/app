@@ -6,6 +6,7 @@ import { ScrollView, View } from "react-native";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { useSessionStore } from "@/features/session/session-store";
+import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { withBusy } from "@/lib/async";
@@ -116,7 +117,7 @@ function CreateProfileForm({
 					await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
 					onDone();
 				} catch (createError) {
-					setError(createError instanceof Error ? createError.message : t().errorGeneric());
+					setError(translateError(createError));
 				}
 			}),
 		);

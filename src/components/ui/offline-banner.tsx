@@ -1,9 +1,12 @@
-import { onlineManager } from "@tanstack/react-query";
 import WifiOff from "lucide-react-native/icons/wifi-off";
-import { type ReactNode, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { hasSavedLibrary } from "@/client/queries/query-persister";
 import { Row } from "@/components/ui/row";
+import { offlineBannerVisible } from "@/features/session/offline-view";
+import { useSessionStore } from "@/features/session/session-store";
+import { useOnline } from "@/features/session/use-online";
 import { t } from "@/i18n/messages";
 import { fontFamily } from "@/lib/fonts";
 import { iconSize, radius, spacing, typography } from "@/lib/theme";
@@ -25,19 +28,13 @@ const styles = StyleSheet.create({
 	},
 });
 
-function subscribe(callback: () => void): () => void {
-	return onlineManager.subscribe(callback);
-}
-
-function isOnline(): boolean {
-	return onlineManager.isOnline();
-}
-
 export function OfflineBanner(): ReactNode | null {
 	const { colors } = useTheme();
 	const insets = useSafeAreaInsets();
-	const online = useSyncExternalStore(subscribe, isOnline, isOnline);
-	if (online) return null;
+	const online = useOnline();
+	const serverUnreachable = useSessionStore((state) => state.status === "serverUnreachable");
+	const visible = offlineBannerVisible({ online, serverUnreachable, savedLibrary: serverUnreachable && hasSavedLibrary() });
+	if (!visible) return null;
 	return (
 		<Row gap="sm" align="center" justify="center" style={[styles.banner, { backgroundColor: colors.warning, bottom: insets.bottom + 56 }]}>
 			<WifiOff size={iconSize.xs} color={colors.background} />

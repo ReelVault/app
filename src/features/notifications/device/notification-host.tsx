@@ -7,13 +7,17 @@ import {
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { useUpdateBackgroundCheck } from "@/features/app-update/background";
+import { inAppRouteFromPushLink } from "@/features/notifications/push/push-link";
+import { usePushRegistration } from "@/features/notifications/push/use-push-registration";
 import { isTvBuild } from "@/lib/build-variant";
 import { detach } from "@/lib/detach";
 import { ensureNotificationChannels } from "./notifications";
 
 function notificationUrl(response: NotificationResponse): string | undefined {
-	const url = response.notification.request.content.data?.url;
-	return typeof url === "string" && url.startsWith("/") ? url : undefined;
+	const data = response.notification.request.content.data;
+	const url = data?.url;
+	if (typeof url === "string" && url.startsWith("/")) return url;
+	return inAppRouteFromPushLink(data?.link);
 }
 
 function useNotificationRouting(): void {
@@ -34,6 +38,7 @@ function useNotificationRouting(): void {
 function PhoneNotificationHost(): ReactNode {
 	useNotificationRouting();
 	useUpdateBackgroundCheck();
+	usePushRegistration();
 	useEffect(() => {
 		detach(ensureNotificationChannels());
 	}, []);

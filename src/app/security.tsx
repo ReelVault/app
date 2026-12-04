@@ -17,6 +17,7 @@ import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
 import { useAuthSessions, useChangePassword, useRevokeSession } from "@/features/settings/hooks";
+import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
@@ -84,7 +85,7 @@ export default function SecurityScreen() {
 			try {
 				await action();
 			} catch (actionError) {
-				setError(actionError instanceof Error ? actionError.message : t().errorGeneric());
+				setError(translateError(actionError));
 			}
 		});
 	};
@@ -109,7 +110,7 @@ export default function SecurityScreen() {
 					showToast(t().securityPasswordChanged(), "success");
 				},
 				onError: (mutationError) => {
-					setError(mutationError instanceof Error ? mutationError.message : t().errorGeneric());
+					setError(translateError(mutationError));
 				},
 			},
 		);

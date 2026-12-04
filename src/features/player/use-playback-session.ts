@@ -3,12 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault, sessionController } from "@/client/runtime";
+import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 import { parseSubtitleTrack, type SubtitleCue } from "@/lib/srt";
 import { safeUuid } from "@/lib/uuid";
 import { NATIVE_CAPABILITIES } from "./native-capabilities";
+import { pickHttpStatus, releasePlaybackSession } from "./player-logic";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 // Resume inside the closing seconds restarts from zero — same rule as the web player.
@@ -20,13 +22,6 @@ const CREATE_RETRY_DELAYS_MS = [300, 600, 900, 1200];
 // A session the server keeps dropping must not be re-created in a loop; past this the error screen takes over.
 const MAX_SESSION_REVIVALS = 2;
 const NO_CUES: SubtitleCue[] = [];
-
-function pickHttpStatus(error: unknown): number | null {
-	if (typeof error !== "object" || error === null) return null;
-	if ("status" in error && typeof error.status === "number") return error.status;
-	if ("statusCode" in error && typeof error.statusCode === "number") return error.statusCode;
-	return null;
-}
 
 function isConflict(error: unknown): boolean {
 	return pickHttpStatus(error) === 409;
@@ -131,7 +126,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				if (typeof progress?.audioStreamIndex === "number") setAudioStreamIndex(progress.audioStreamIndex);
 			} catch (viewError: unknown) {
 				if (!flags.cancelled) {
-					setError(viewError instanceof Error ? viewError.message : t().playerStartFailed());
+					setError(translateError(viewError, t().playerStartFailed()));
 				}
 			}
 		};
@@ -153,7 +148,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 			setSeekTarget(0);
 		}
 		const release = (sessionId: string): void => {
-			detach(reelvault.playbackSessions.release(sessionId));
+			detach(releasePlaybackSession(() => reelvault.playbackSessions.release(sessionId)));
 		};
 		const createWithRetry = async (): Promise<PlaybackSession> => {
 			let lastError: unknown = null;
@@ -188,7 +183,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				setSession(created);
 			} catch (createError: unknown) {
 				if (!flags.cancelled) {
-					setError(createError instanceof Error ? createError.message : t().playerStartFailed());
+					setError(translateError(createError, t().playerStartFailed()));
 				}
 			}
 		};

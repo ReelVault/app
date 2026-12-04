@@ -10,8 +10,10 @@ import { AppTextInput } from "@/components/ui/app-text-input";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
+import { useLanDiscovery } from "@/features/discovery/use-lan-discovery";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
+import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { iconSize, layout, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -40,6 +42,7 @@ export default function ConnectScreen() {
 	const connect = useSessionStore((state) => state.connect);
 	const [url, setUrl] = useState("");
 	const [connecting, setConnecting] = useState(false);
+	const discovery = useLanDiscovery();
 	const hasSavedServers = sessionController.listServers().length > 0;
 
 	useEffect(() => {
@@ -48,11 +51,10 @@ export default function ConnectScreen() {
 		else if (status === "ready") router.replace("/(main)/home");
 	}, [status, router]);
 
-	const submit = async (): Promise<void> => {
-		setConnecting(true);
-		await connect(url);
-		setConnecting(false);
-	};
+	const submit = (): Promise<void> =>
+		withBusy(setConnecting, async () => {
+			await connect(url);
+		});
 
 	return (
 		<Screen scroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
@@ -73,6 +75,17 @@ export default function ConnectScreen() {
 					placeholder="http://192.168.1.10:3030"
 				/>
 				<AppButton label={t().connectButton()} style={styles.connectButton} loading={connecting} onPress={() => detach(submit())} />
+				{discovery.available ? (
+					<Stack gap="sm">
+						<AppButton label={t().discoveryScan()} variant="ghost" loading={discovery.scanning} onPress={() => detach(discovery.scan())} />
+						{discovery.servers.map((server) => (
+							<AppButton key={server.id} label={server.url} variant="ghost" onPress={() => setUrl(server.url)} />
+						))}
+						{discovery.scanned && !discovery.scanning && discovery.servers.length === 0 ? (
+							<AppText variant="caption">{t().discoveryNone()}</AppText>
+						) : null}
+					</Stack>
+				) : null}
 				{hasSavedServers ? (
 					<AppButton
 						label={t().sessionExpiredServers()}

@@ -80,6 +80,7 @@ export default function ServersScreen() {
 	const styles = useServersStyles();
 	const { colors } = useTheme();
 	const switchServer = useSessionStore((state) => state.switchServer);
+	const removeServer = useSessionStore((state) => state.removeServer);
 	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const activeServerUrl = useSessionStore((state) => state.serverUrl);
 	const [servers, setServers] = useState<ServerSummary[]>(() => sessionController.listServers());
@@ -186,9 +187,10 @@ export default function ServersScreen() {
 					if (removalTarget === undefined) return;
 					detach(
 						(async () => {
-							await sessionController.removeServer(removalTarget.id);
+							await removeServer(removalTarget.id);
 							refreshList();
 							showToast(t().serversRemoveConfirmTitle(), "info");
+							if (useSessionStore.getState().status === "onboarding") router.replace("/");
 						})(),
 					);
 					setRemovalTarget(undefined);

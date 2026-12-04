@@ -62,7 +62,7 @@ export default function MainLayout() {
 
 	useEffect(() => {
 		if (status === "boot") return;
-		if (status !== "ready") router.replace("/");
+		if (status !== "ready" && status !== "serverUnreachable") router.replace("/");
 	}, [status, router]);
 
 	return (

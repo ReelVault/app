@@ -1,0 +1,542 @@
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+
+const keychain = new Map<string, string>();
+const kvEntries = new Map<string, string>();
+
+interface RecordedRequest {
+	method: string;
+	url: string;
+	cookie: string | null;
+}
+
+const requests: RecordedRequest[] = [];
+const requestBodies: string[] = [];
+let respond: (request: RecordedRequest) => Response = () => Response.json({ code: "not.found" }, { status: 404 });
+let stalled = false;
+
+function urlOf(input: RequestInfo | URL): string {
+	if (typeof input === "string") return input;
+	if (input instanceof URL) return input.href;
+	return input.url;
+}
+
+const originalFetch = globalThis.fetch;
+globalThis.fetch = Object.assign(
+	(input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+		new Promise<Response>((resolve, reject) => {
+			const request: RecordedRequest = {
+				method: init?.method ?? "GET",
+				url: urlOf(input),
+				cookie: new Headers(init?.headers).get("cookie"),
+			};
+			requests.push(request);
+			requestBodies.push(typeof init?.body === "string" ? init.body : "");
+			if (stalled) {
+				init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+				return;
+			}
+			resolve(respond(request));
+		}),
+	{ preconnect: () => undefined },
+);
+
+await mock.module("expo-secure-store", () => ({
+	WHEN_UNLOCKED_THIS_DEVICE_ONLY: "whenUnlockedThisDeviceOnly",
+	getItemAsync: (key: string) => Promise.resolve(keychain.get(key) ?? null),
+	setItemAsync: (key: string, value: string) => {
+		keychain.set(key, value);
+		return Promise.resolve();
+	},
+	deleteItemAsync: (key: string) => {
+		keychain.delete(key);
+		return Promise.resolve();
+	},
+}));
+
+await mock.module("react-native-mmkv", () => ({
+	createMMKV: () => ({
+		getString: (key: string) => kvEntries.get(key),
+		set: (key: string, value: string) => {
+			kvEntries.set(key, value);
+		},
+		remove: (key: string) => {
+			kvEntries.delete(key);
+		},
+		getAllKeys: () => [...kvEntries.keys()],
+	}),
+}));
+
+await mock.module("expo-localization", () => ({
+	getLocales: () => [{ languageCode: "pl" }],
+}));
+
+const { reelvault, sessionController } = await import("@/client/runtime");
+const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/features/session/session-store");
+const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/features/session/quick-connect-payload");
+const { attachPushRegistrar } = await import("@/features/notifications/push/push-registrar");
+const { t } = await import("@/i18n/messages");
+
+const SERVER_A = "http://192.168.1.10:3030";
+const SERVER_B = "http://192.168.1.11:3030";
+
+afterAll(() => {
+	globalThis.fetch = originalFetch;
+});
+
+function answering(bodies: Record<string, unknown>): (request: RecordedRequest) => Response {
+	return (request) => {
+		const body = bodies[request.url];
+		return body === undefined ? Response.json({ code: "not.found" }, { status: 404 }) : Response.json(body);
+	};
+}
+
+function sessionFor(userId: string, profileId: string, profileName: string): Record<string, unknown> {
+	return { user: { id: userId, email: `${userId}@example.test` }, profile: { id: profileId, name: profileName } };
+}
+
+async function signIn(serverUrl: string, token: string): Promise<string> {
+	const id = await sessionController.addServer(serverUrl);
+	if (id === undefined) throw new Error("addServer rejected the URL");
+	await sessionController.applySetCookie(`better-auth.session_token=${token}; Path=/`);
+	return id;
+}
+
+async function resetAll(): Promise<void> {
+	for (const server of sessionController.listServers()) {
+		await sessionController.removeServer(server.id);
+	}
+	requests.length = 0;
+	requestBodies.length = 0;
+	respond = () => Response.json({ code: "not.found" }, { status: 404 });
+	stalled = false;
+	useSessionStore.setState({
+		status: "boot",
+		hydrated: false,
+		serverUrl: undefined,
+		user: undefined,
+		profiles: [],
+		activeProfile: undefined,
+		totpRequired: false,
+		errorMessage: undefined,
+	});
+}
+
+beforeEach(resetAll);
+
+describe("removeServer", () => {
+	test("removing the active server switches the store to the remaining server and its profile", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+			[`${SERVER_B}/v1/me`]: sessionFor("user-b", "profile-b", "Bo"),
+		});
+		await useSessionStore.getState().switchServer(idA);
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+		expect(idB).toBe(SERVER_B);
+
+		await useSessionStore.getState().removeServer(idA);
+
+		const state = useSessionStore.getState();
+		expect(state.serverUrl).toBe(SERVER_B);
+		expect(state.status).toBe("ready");
+		expect(state.user?.id).toBe("user-b");
+		expect(state.activeProfile?.id).toBe("profile-b");
+		expect(sessionController.listServers().map((server) => server.serverUrl)).toEqual([SERVER_B]);
+		expect(requests.at(-1)).toEqual({ method: "GET", url: `${SERVER_B}/v1/me`, cookie: "better-auth.session_token=tok-b" });
+	});
+
+	test("removing the only server moves the store to onboarding with no server and no user", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().switchServer(idA);
+		expect(useSessionStore.getState().user?.id).toBe("user-a");
+
+		await useSessionStore.getState().removeServer(idA);
+
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("onboarding");
+		expect(state.serverUrl).toBeUndefined();
+		expect(state.user).toBeUndefined();
+		expect(state.activeProfile).toBeUndefined();
+		expect(sessionController.listServers()).toEqual([]);
+	});
+
+	test("removing a server that is not active leaves the active session untouched", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().switchServer(idA);
+		requests.length = 0;
+
+		await useSessionStore.getState().removeServer(idB);
+
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("ready");
+		expect(state.serverUrl).toBe(SERVER_A);
+		expect(state.activeProfile?.id).toBe("profile-a");
+		expect(requests).toEqual([]);
+	});
+});
+
+describe("launch with the server unreachable", () => {
+	test("hydrate keeps the saved server in serverUnreachable and refresh recovers once it answers", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = () => {
+			throw new TypeError("Network request failed");
+		};
+
+		await useSessionStore.getState().hydrate();
+
+		expect(useSessionStore.getState().status).toBe("serverUnreachable");
+		expect(useSessionStore.getState().serverUrl).toBe(SERVER_A);
+
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().refresh();
+
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+	});
+});
+
+describe("connect to an address that does not answer", () => {
+	test("gives up after one probe, reports the server unreachable, and a later connect succeeds", async () => {
+		stalled = true;
+
+		const first = await useSessionStore.getState().connect(SERVER_B);
+
+		expect(first).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe("Nie udało się połączyć z serwerem. Sprawdź adres i sieć.");
+		expect(requests.filter((request) => request.url === `${SERVER_B}/v1/setup/status`)).toHaveLength(1);
+
+		stalled = false;
+		respond = answering({ [`${SERVER_B}/v1/setup/status`]: { required: false } });
+
+		const second = await useSessionStore.getState().connect(SERVER_B);
+
+		expect(second).toBe(true);
+		expect(useSessionStore.getState().status).toBe("anonymous");
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+	}, 20_000);
+});
+
+describe("login with the server unreachable", () => {
+	test("a login that cannot reach the server reports the connection problem in the app language", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		respond = () => {
+			throw new TypeError("Network request failed");
+		};
+
+		await useSessionStore.getState().login("ana@example.test", "secret");
+
+		expect(useSessionStore.getState().errorMessage).toBe("Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.");
+	});
+});
+
+describe("verifyTotp", () => {
+	test("signs in when the code is accepted and the session confirms a profile", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", totpRequired: true });
+		respond = answering({
+			[`${SERVER_A}/v1/auth/two-factor/verify-totp`]: { token: "tok-verified" },
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+		});
+
+		await useSessionStore.getState().verifyTotp("123456");
+
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("ready");
+		expect(state.activeProfile?.id).toBe("profile-a");
+		expect(state.totpRequired).toBe(false);
+		expect(state.errorMessage).toBeUndefined();
+	});
+
+	test("reports an unconfirmed session instead of falling through to profile selection", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", totpRequired: true });
+		respond = (request) =>
+			request.url === `${SERVER_A}/v1/me`
+				? Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 })
+				: Response.json({ token: "tok-verified" });
+
+		await useSessionStore.getState().verifyTotp("123456");
+
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("anonymous");
+		expect(state.totpRequired).toBe(true);
+		expect(state.errorMessage).toBe("Nie udało się potwierdzić sesji");
+	});
+
+	test("routes to profile selection when the server says a profile is required", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", totpRequired: true });
+		respond = (request) =>
+			request.url === `${SERVER_A}/v1/me`
+				? Response.json({ code: "auth.profile_required", message: "Choose a profile" }, { status: 401 })
+				: Response.json({ token: "tok-verified" });
+
+		await useSessionStore.getState().verifyTotp("123456");
+
+		expect(useSessionStore.getState().status).toBe("profileRequired");
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+	});
+});
+
+describe("quick connect code fallback", () => {
+	const REDEEM = `${SERVER_A}/v1/auth/quick-connect/redeem`;
+	const AUTHORIZE = `${SERVER_A}/v1/auth/quick-connect/authorize`;
+
+	function routes(table: Record<string, () => Response>): (request: RecordedRequest) => Response {
+		return (request) => {
+			const handler = table[request.url];
+			return handler === undefined ? Response.json({ code: "not.found" }, { status: 404 }) : handler();
+		};
+	}
+
+	function rejected(code: string, status = 400): Response {
+		return Response.json({ code, message: code }, { status });
+	}
+
+	test("a typed code that redeem rejects as a pairing code asks for sign-in and never authorizes while signed out", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		respond = routes({ [REDEEM]: () => rejected("quick_connect.code_requires_authorize") });
+
+		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
+
+		expect(redeemed).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe(t().quickConnectNeedsSignIn());
+		expect(requests.map((request) => request.url)).not.toContain(AUTHORIZE);
+	});
+
+	test("a pairing code sent to redeem while signed in is refused and never authorized", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		respond = routes({ [REDEEM]: () => rejected("quick_connect.code_requires_authorize") });
+
+		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
+
+		expect(redeemed).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe(t().quickConnectCodeRequiresAuthorize());
+		expect(requests.map((request) => request.url)).not.toContain(AUTHORIZE);
+	});
+
+	test("approving a pairing code the server no longer accepts reports a failed approval", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		respond = routes({ [AUTHORIZE]: () => Response.json({ success: false }) });
+
+		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
+
+		expect(approval).toEqual({ status: "failed" });
+	});
+
+	test("a typed code that authorize rejects as a login code is refused while signed in and never redeems", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		respond = routes({ [AUTHORIZE]: () => rejected("quick_connect.code_requires_redeem") });
+
+		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
+
+		expect(approval).toEqual({ status: "notice", text: t().quickConnectAlreadySignedIn() });
+		expect(requests.map((request) => request.url)).not.toContain(REDEEM);
+		expect(useSessionStore.getState().status).toBe("ready");
+	});
+
+	test("a typed code that authorize rejects as a login code is redeemed while signed out", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		respond = routes({
+			[AUTHORIZE]: () => rejected("quick_connect.code_requires_redeem"),
+			[REDEEM]: () => Response.json({ token: "tok-voucher" }),
+			[`${SERVER_A}/v1/me`]: () => Response.json(sessionFor("user-a", "profile-a", "Ana")),
+		});
+
+		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
+
+		expect(approval).toEqual({ status: "signed-in" });
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+	});
+
+	test("other redeem failures keep the server's own message and never authorize", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		respond = routes({ [REDEEM]: () => Response.json({ code: "quick_connect.code_expired", message: "Code expired" }, { status: 400 }) });
+
+		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
+
+		expect(redeemed).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe("Code expired");
+		expect(requests.map((request) => request.url)).not.toContain(AUTHORIZE);
+	});
+
+	test("approving a code the server reports as expired or unknown explains it instead of a generic failure", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		respond = routes({ [AUTHORIZE]: () => rejected("quick_connect.code_invalid", 404) });
+
+		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
+
+		expect(approval).toEqual({
+			status: "notice",
+			text: "Ten kod jest nieprawidłowy albo wygasł. Wygeneruj nowy kod i spróbuj ponownie.",
+		});
+	});
+
+	test("approving a code the server reports as already used says so", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		respond = routes({ [AUTHORIZE]: () => rejected("quick_connect.code_already_used") });
+
+		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
+
+		expect(approval).toEqual({ status: "notice", text: "Ten kod został już użyty. Wygeneruj nowy kod, aby kontynuować." });
+	});
+
+	test("a login code the server no longer accepts says it is invalid or expired", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		respond = routes({ [REDEEM]: () => rejected("quick_connect.voucher_invalid", 404) });
+
+		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
+
+		expect(redeemed).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe("Ten kod jest nieprawidłowy albo wygasł. Wygeneruj nowy kod i spróbuj ponownie.");
+	});
+
+	test("a pairing link pasted into the login-code field on a signed-in phone names the Settings approval", () => {
+		const payload = parseQuickConnectPayload(`${SERVER_A}/quick-connect?code=ABCD-EFGH`, "redeem");
+		const decision = decideQuickConnectScan({ payload, signedIn: true, currentServer: SERVER_A });
+
+		expect(quickConnectNotice(decision)).toBe("Ten kod zatwierdzisz w Ustawieniach: „Zatwierdź logowanie na innym urządzeniu”.");
+	});
+});
+
+describe("push registration release", () => {
+	let released: Array<{ serverId: string; requestsBefore: number }> = [];
+	let detachRegistrar: (() => void) | undefined;
+
+	beforeEach(() => {
+		released = [];
+		detachRegistrar = attachPushRegistrar({
+			sync: () => Promise.resolve(),
+			refresh: () => Promise.resolve(),
+			release: (serverId) => {
+				released.push({ serverId, requestsBefore: requests.length });
+				return Promise.resolve();
+			},
+		});
+	});
+
+	afterEach(() => {
+		detachRegistrar?.();
+	});
+
+	test("logout releases the active server before the logout request is sent", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+
+		await useSessionStore.getState().logout();
+
+		const logoutIndex = requests.findIndex((request) => request.url === `${SERVER_A}/v1/auth/logout`);
+		expect(logoutIndex).toBeGreaterThanOrEqual(0);
+		expect(released.map((entry) => entry.serverId)).toEqual([SERVER_A]);
+		expect(released[0]?.requestsBefore).toBeLessThanOrEqual(logoutIndex);
+	});
+
+	test("removing the active server releases it, and removing another server does not", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().switchServer(idA);
+		released = [];
+
+		await useSessionStore.getState().removeServer(idB);
+		expect(released).toEqual([]);
+
+		await useSessionStore.getState().removeServer(idA);
+		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
+	});
+
+	test("switching servers releases the server that is being left", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+			[`${SERVER_B}/v1/me`]: sessionFor("user-b", "profile-b", "Bo"),
+		});
+		await useSessionStore.getState().switchServer(idA);
+		released = [];
+
+		await useSessionStore.getState().switchServer(idB);
+
+		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
+		expect(useSessionStore.getState().serverUrl).toBe(SERVER_B);
+	});
+
+	test("an unauthorized response ends the session and releases the active server's device", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		expect(useSessionStore.getState().status).toBe("ready");
+		released = [];
+		respond = () => Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 });
+
+		await reelvault.me.get().catch(() => undefined);
+
+		expect(useSessionStore.getState().status).toBe("sessionExpired");
+		expect(sessionController.getCookieHeader()).toBeUndefined();
+		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
+	});
+
+	test("connecting to another server releases the server being left", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		respond = answering({ [`${SERVER_B}/v1/setup/status`]: { required: false } });
+
+		const connected = await useSessionStore.getState().connect(SERVER_B);
+
+		expect(connected).toBe(true);
+		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
+	});
+});
+
+describe("quick connect start errors", () => {
+	const INITIATE_URL = `${SERVER_A}/v1/auth/quick-connect/initiate`;
+
+	test("a lost connection or a timeout reads as a connection problem", () => {
+		expect(quickConnectStartErrorMessage(new NetworkError("Network request failed", INITIATE_URL))).toBe(t().errorNetwork());
+		expect(quickConnectStartErrorMessage(new TimeoutError(INITIATE_URL, 10_000))).toBe(t().errorNetwork());
+	});
+
+	test("a rate limit and a failed code generation have their own messages", () => {
+		expect(quickConnectStartErrorMessage(new ReelVaultError(429, "Too Many Requests", {}, INITIATE_URL))).toBe(
+			t().quickConnectRateLimited(),
+		);
+		expect(
+			quickConnectStartErrorMessage(
+				new ReelVaultError(
+					500,
+					"Internal Server Error",
+					{ code: "quick_connect.code_generation_failed", message: "No code" },
+					INITIATE_URL,
+				),
+			),
+		).toBe(t().quickConnectStartFailed());
+	});
+
+	test("any other failure shows the generic message and never the server's own text", () => {
+		const serverText = new ReelVaultError(
+			500,
+			"Internal Server Error",
+			{ code: "server.boom", message: "Database exploded" },
+			INITIATE_URL,
+		);
+		expect(quickConnectStartErrorMessage(serverText)).toBe(t().errorGeneric());
+		expect(quickConnectStartErrorMessage(new Error("Database exploded"))).toBe(t().errorGeneric());
+		expect(quickConnectStartErrorMessage("not an error")).toBe(t().errorGeneric());
+	});
+});

@@ -9,6 +9,23 @@ const SKIP_MARKER_TYPES = new Set(["intro", "credits", "recap"]);
 
 const DOUBLE_TAP_WINDOW_MS = 300;
 
+const HTTP_NOT_FOUND = 404;
+
+export function pickHttpStatus(error: unknown): number | null {
+	if (typeof error !== "object" || error === null) return null;
+	if ("status" in error && typeof error.status === "number") return error.status;
+	if ("statusCode" in error && typeof error.statusCode === "number") return error.statusCode;
+	return null;
+}
+
+export async function releasePlaybackSession(release: () => Promise<unknown>): Promise<void> {
+	try {
+		await release();
+	} catch (error: unknown) {
+		if (pickHttpStatus(error) !== HTTP_NOT_FOUND) console.warn("Playback session release failed", error);
+	}
+}
+
 export function formatTime(totalSeconds: number): string {
 	const seconds = Math.max(0, Math.floor(totalSeconds));
 	const minutes = Math.floor(seconds / 60);

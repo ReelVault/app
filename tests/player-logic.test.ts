@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { ReelVaultError } from "@reelvault/sdk/client";
 import {
 	clampSeekTarget,
 	findActiveMarker,
 	findChapterIndex,
 	formatTime,
 	isNearEnd,
+	releasePlaybackSession,
 	shouldShowNextEpisode,
 	shownDurationFor,
 	takeAutoSkipMarker,
@@ -12,6 +14,37 @@ import {
 
 const intro = { id: "intro-1", type: "intro", startSeconds: 10, endSeconds: 40 };
 const credits = { id: "credits-1", type: "credits", startSeconds: 600, endSeconds: 700 };
+
+describe("releasePlaybackSession", () => {
+	const RELEASE_URL = "http://192.168.1.10:3030/v1/playback-sessions/session-1/release";
+
+	afterEach(() => {
+		mock.restore();
+	});
+
+	test("a session the server already ended counts as released without a warning", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+		const gone = new ReelVaultError(404, "Not Found", { code: "stream.session_not_found" }, RELEASE_URL);
+
+		await expect(releasePlaybackSession(() => Promise.reject(gone))).resolves.toBeUndefined();
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	test("a release that fails for another reason is reported and never rejects", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+		const broken = new ReelVaultError(500, "Internal Server Error", { code: "server.boom" }, RELEASE_URL);
+
+		await expect(releasePlaybackSession(() => Promise.reject(broken))).resolves.toBeUndefined();
+		expect(warn).toHaveBeenCalledTimes(1);
+	});
+
+	test("a successful release resolves without a warning", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+
+		await expect(releasePlaybackSession(() => Promise.resolve(undefined))).resolves.toBeUndefined();
+		expect(warn).not.toHaveBeenCalled();
+	});
+});
 
 describe("formatTime", () => {
 	test("formats minutes and seconds", () => {

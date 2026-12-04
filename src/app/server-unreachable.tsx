@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { hasSavedLibrary } from "@/client/queries/query-persister";
 import { AppButton } from "@/components/ui/app-button";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
@@ -26,6 +27,7 @@ export default function ServerUnreachableScreen() {
 	const status = useSessionStore((state) => state.status);
 	const validateActive = useSessionStore((state) => state.validateActive);
 	const [validating, setValidating] = useState(false);
+	const savedLibrary = hasSavedLibrary();
 
 	useEffect(() => {
 		if (status === "ready") router.replace("/(main)/home");
@@ -46,6 +48,10 @@ export default function ServerUnreachableScreen() {
 				<StateView icon={CloudOff} title={t().errorGeneric()} message={t().errorNetwork()} />
 				<View style={styles.buttons}>
 					<AppButton label={t().retryButton()} loading={validating} onPress={() => detach(retry())} />
+					<AppButton label={t().serverUnreachableDownloads()} variant="tonal" onPress={() => router.push("/downloads")} />
+					{savedLibrary ? (
+						<AppButton label={t().serverUnreachableLibrary()} variant="tonal" onPress={() => router.replace("/(main)/home")} />
+					) : null}
 					<AppButton label={t().sessionExpiredServers()} variant="ghost" onPress={() => router.replace("/servers")} />
 				</View>
 			</Stack>

@@ -8,6 +8,7 @@ import { reelvault } from "@/client/runtime";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
 import { useAuthSessions, useChangePassword, useRevokeSession } from "@/features/settings/hooks";
+import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
@@ -60,7 +61,7 @@ export default function TvSecurityScreen() {
 				try {
 					await action();
 				} catch (actionError) {
-					setTwoFactorError(actionError instanceof Error ? actionError.message : t().errorGeneric());
+					setTwoFactorError(translateError(actionError));
 				}
 			}),
 		);
@@ -86,7 +87,7 @@ export default function TvSecurityScreen() {
 					showToast(t().securityPasswordChanged(), "success");
 				},
 				onError: (mutationError) => {
-					setPasswordError(mutationError instanceof Error ? mutationError.message : t().errorGeneric());
+					setPasswordError(translateError(mutationError));
 				},
 			},
 		);

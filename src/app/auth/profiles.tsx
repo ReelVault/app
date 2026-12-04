@@ -23,6 +23,7 @@ import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
+import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { withBusy, withCleanup } from "@/lib/async";
@@ -286,7 +287,7 @@ function CreateProfileDialog({ policies, onClose }: { policies: readonly Profile
 					await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
 					onClose();
 				} catch (createError) {
-					setError(createError instanceof Error ? createError.message : t().errorGeneric());
+					setError(translateError(createError));
 				}
 			}),
 		);

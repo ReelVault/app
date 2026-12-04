@@ -1,9 +1,10 @@
 import type { QuickConnectInitiateResponse } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { reelvault } from "@/client/runtime";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { useSessionStore } from "@/features/session/session-store";
+import { decideQuickConnectScan, parseQuickConnectPayload } from "@/features/session/quick-connect-payload";
+import { quickConnectNotice, quickConnectStartErrorMessage, selectSignedIn, useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
@@ -19,12 +20,21 @@ const POLL_INTERVAL_MS = 3_000;
 const SECONDS_PER_MINUTE = 60;
 const MS_PER_SECOND = 1000;
 
+function expiryText(secondsLeft: number | undefined): string {
+	if (secondsLeft === undefined || secondsLeft === 0) return t().codeExpired();
+	if (secondsLeft < SECONDS_PER_MINUTE) return t().codeExpiresInSeconds(secondsLeft);
+	return t().codeExpiresIn(Math.ceil(secondsLeft / SECONDS_PER_MINUTE));
+}
+
 export default function TvQuickConnectScreen() {
 	const router = useRouter();
 	const status = useSessionStore((state) => state.status);
+	const signedIn = useSessionStore(selectSignedIn);
+	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const adoptToken = useSessionStore((state) => state.adoptToken);
 	const redeemQuickConnect = useSessionStore((state) => state.redeemQuickConnect);
+	const clearError = useSessionStore((state) => state.clearError);
 	const [mode, setMode] = useState<QuickConnectMode>("choice");
 	const [initiated, setInitiated] = useState<QuickConnectInitiateResponse | undefined>();
 	const [code, setCode] = useState("");
@@ -34,6 +44,10 @@ export default function TvQuickConnectScreen() {
 	const [expiresAt, setExpiresAt] = useState<number | undefined>();
 	const [secondsLeft, setSecondsLeft] = useState<number | undefined>();
 	const settled = useRef(false);
+
+	useEffect(() => {
+		clearError();
+	}, [clearError]);
 
 	useEffect(() => {
 		if (status === "ready") router.replace("/(main)/home");
@@ -48,6 +62,22 @@ export default function TvQuickConnectScreen() {
 		return () => clearInterval(timer);
 	}, [expiresAt]);
 
+	const finishAdoption = useCallback(
+		async (token: string): Promise<void> => {
+			try {
+				await adoptToken(token);
+			} catch {
+				setMode("choice");
+				setLocalError(t().quickConnectAdoptFailed());
+				return;
+			}
+			if (selectSignedIn(useSessionStore.getState())) return;
+			setMode("choice");
+			setLocalError(t().quickConnectAdoptFailed());
+		},
+		[adoptToken],
+	);
+
 	useEffect(() => {
 		if (mode !== "show" || !initiated) return noop;
 		let cancelled = false;
@@ -61,7 +91,7 @@ export default function TvQuickConnectScreen() {
 						const check = await reelvault.auth.quickConnectCheck(initiated.secret);
 						if (isCancelled() || settled.current || !check.authenticated || !check.token) return;
 						settled.current = true;
-						await adoptToken(check.token);
+						await finishAdoption(check.token);
 					} catch {
 						return;
 					}
@@ -72,7 +102,7 @@ export default function TvQuickConnectScreen() {
 			cancelled = true;
 			clearInterval(timer);
 		};
-	}, [mode, initiated, adoptToken, status, expiresAt]);
+	}, [mode, initiated, finishAdoption, status, expiresAt]);
 
 	const startShow = async (): Promise<void> => {
 		settled.current = false;
@@ -81,22 +111,26 @@ export default function TvQuickConnectScreen() {
 			const initiate = await withBusy(setInitiating, () => reelvault.auth.quickConnectInitiate());
 			setInitiated(initiate);
 			setExpiresAt(Date.now() + initiate.expiresIn * MS_PER_SECOND);
+			setSecondsLeft(initiate.expiresIn);
 			setMode("show");
 		} catch (startError) {
-			setLocalError(startError instanceof Error ? startError.message : t().errorGeneric());
+			setLocalError(quickConnectStartErrorMessage(startError));
 		}
 	};
 
-	const submitCode = (): Promise<void> =>
-		withBusy(setRedeemLoading, async () => {
-			await redeemQuickConnect(code);
-		});
+	const submitCode = async (): Promise<void> => {
+		const payload = parseQuickConnectPayload(code, "redeem");
+		const decision = decideQuickConnectScan({ payload, signedIn, currentServer: serverUrl });
+		if (payload === null || decision !== "redeem") {
+			setLocalError(quickConnectNotice(decision));
+			return;
+		}
+		setLocalError(undefined);
+		await withBusy(setRedeemLoading, () => redeemQuickConnect(payload.code));
+	};
 	const submitIfReady = (): void => {
 		if (code.trim().length > 0 && !redeemLoading) detach(submitCode());
 	};
-
-	const expiryText =
-		secondsLeft !== undefined && secondsLeft > 0 ? t().codeExpiresIn(Math.ceil(secondsLeft / SECONDS_PER_MINUTE)) : t().codeExpired();
 
 	return (
 		<TvSplitLayout
@@ -120,7 +154,10 @@ export default function TvQuickConnectScreen() {
 					<TvText variant="hero" color={tvColors.textPrimary} style={{ textAlign: "center", letterSpacing: 8 }}>
 						{initiated.code}
 					</TvText>
-					<TvText variant="caption">{expiryText}</TvText>
+					<TvText variant="caption">{expiryText(secondsLeft)}</TvText>
+					{secondsLeft === 0 ? (
+						<TvButton primary label={t().newCodeButton()} disabled={initiating} onPress={() => detach(startShow())} />
+					) : null}
 				</>
 			) : null}
 			{mode === "enter" ? (

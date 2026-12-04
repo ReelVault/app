@@ -1,3 +1,38 @@
+# v0.4.0
+
+### Features
+
+- **Approve a TV sign-in from your phone** — Settings has a new entry for approving a sign-in on another device. Scan the QR code from the Quick Connect page and confirm, or type the code shown on the device.
+- **New code on demand** — when a Quick Connect pairing code expires, the show-code screen on phone and TV offers a new code.
+- **Quick Connect links are read in full** — a scanned or pasted link is checked for its code, its kind and an optional server address. Links with another path, without an http or https address, with more than one code, or with a server address that has a path, a query or user details are refused. A link for another server is reported as such and its code is never tried on the current server.
+- **Offline start** — when the server cannot be reached, the unreachable screen offers saved downloads and the cached library, and Downloads lists the copies saved on the phone.
+- **Confirmation for remote stop and phone removal** — stopping playback on another device from Remote and removing a copy from the phone now ask for confirmation first.
+
+### Fixes
+
+- **Quick Connect countdown** — the show-code screen displayed "expired" for the first second. The remaining time now shows at once, in seconds under a minute.
+- **Scanner stopped after one scan** — a failed scan no longer locks the camera. The same code can be scanned again after a few seconds.
+- **Signed-in phone sent out of the scanner** — the scanner no longer redirects a signed-in phone to the home screen, and a login code can no longer replace the active session.
+- **Camera permission** — the app asks for camera access only when it has not been decided yet. If access was denied, the scanner explains this and opens the system settings.
+- **Sign-in errors hidden during Quick Connect** — if the session could not be set up after a code was accepted, the screen returns to the start with an error instead of waiting silently.
+- **Pasted pairing links on the voucher field** — a pairing link pasted into the code field on phone or TV now asks for sign-in, instead of being sent as a login code.
+- **Removing the active server** — the app kept the removed server's session. It now switches to another saved server, or to the connect screen when none is left.
+- **APK checksum required** — an update is refused unless its release provides a SHA-256 digest that matches the downloaded APK.
+- **Two-factor sign-in** — when the session could not be confirmed after an authenticator code was accepted, the app opened profile selection. It now shows an error instead.
+- **Live updates recover from silent drops** — the app expects a reply to each heartbeat and reconnects when none arrives within 10 seconds. Before, a silently dropped connection could leave live updates stalled.
+- **Quick Connect code type** — a code the server rejects as the wrong kind now gets a clear outcome instead of a generic error. A pairing code entered in the login-code field is explained and never approved from there. A login code entered on a signed-in phone asks for sign-out first.
+- **Sign-in and server messages follow the app language** — errors on the sign-in, two-factor, connect and server screens were always shown in Polish. They now use the app language.
+- **Scanning a Quick Connect code asks first** — a scanned pairing or voucher code is no longer approved the moment the camera reads it. The app names the action, the server and the account, and acts only after one tap. Typed codes still approve directly.
+- **Push registration follows the active server** — a device that cannot be removed from its server is kept and removed the next time that server is active, instead of being forgotten when you switch servers. A session that ends by sign-out or expiry removes its device too.
+- **Quick Connect start errors are translated** — when a code cannot be created, the phone and TV screens show a translated message for a rate limit, a lost connection or a server failure, instead of the server's own text.
+- **Unreachable address gives up in 8 seconds** — connecting to an address that does not answer now reports the server as unreachable after about 8 seconds, and the Connect button is usable again. Server list checks use the same limit.
+- **Downloads without a connection** — with no saved copies, Downloads shows its empty message when the server cannot be reached, instead of a connection error. Saved copies still open as before.
+- **Saved data after an unreachable start** — "Show saved data" appears only when cached library data exists, and the offline banner shows while the app is showing it.
+- **Quick Connect code messages** — an expired or unknown code, a code that was already used and a login code the server rejects each show their own message, when approving and when signing in.
+- **Pasted pairing link on a signed-in phone** — the login-code field now asks you to approve the code in Settings, instead of telling you to sign out.
+- **Translated errors on security and profile screens** — these screens show a translated message instead of the server's raw text. A sign-in that cannot reach the server shows the connection message.
+- **Polish wording** — the server-default language option reads "Ustawienie serwera", and the home title uses the same capitalization as the tab name.
+
 # v0.3.0
 
 ### Features

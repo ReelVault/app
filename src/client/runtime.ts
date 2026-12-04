@@ -24,6 +24,14 @@ export function setUnauthorizedHandler(handler: (() => void) | undefined): void 
 	unauthorizedHandler = handler;
 }
 
+const PROBE_TIMEOUT_MS = 8_000;
+
 export function createProbeClient(serverUrl: string): ReelVaultClient {
-	return createReelVaultClient({ fetcher: sessionFetcher, getServerUrl: () => serverUrl, credentials: "omit" });
+	return createReelVaultClient({
+		fetcher: sessionFetcher,
+		getServerUrl: () => serverUrl,
+		credentials: "omit",
+		timeout: PROBE_TIMEOUT_MS,
+		enableRetry: false,
+	});
 }

@@ -14,6 +14,10 @@ const storage: AsyncStorage = {
 	entries: () => queryCacheMmkv.getAllKeys().map((key) => [key, queryCacheMmkv.getString(key) ?? ""]),
 };
 
+export function hasSavedLibrary(): boolean {
+	return queryCacheMmkv.getAllKeys().length > 0;
+}
+
 export const queryPersister = experimental_createQueryPersister({
 	storage,
 	prefix: "reelvault-query",

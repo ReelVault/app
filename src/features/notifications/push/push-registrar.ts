@@ -1,0 +1,268 @@
+import type { PushDeviceRegistration, RegisterPushDeviceRequest } from "@reelvault/sdk/common";
+
+export type PushPlatform = "android" | "ios";
+
+export interface PushRegistration {
+	readonly serverId: string;
+	readonly profileId: string | undefined;
+	readonly token: string;
+	readonly deviceId: string;
+}
+
+export interface PendingPushRemoval {
+	readonly serverId: string;
+	readonly deviceId: string;
+}
+
+export interface PushTarget {
+	readonly serverId: string;
+	readonly profileId: string | undefined;
+	readonly wanted: boolean;
+}
+
+export interface PushRegistrationPorts {
+	readonly platform: PushPlatform | undefined;
+	readonly appVersion: string | undefined;
+	activeServerId(): string | undefined;
+	loadRegistration(): Promise<PushRegistration | undefined>;
+	saveRegistration(registration: PushRegistration): Promise<void>;
+	clearRegistration(): Promise<void>;
+	loadPendingRemovals(): Promise<PendingPushRemoval[]>;
+	savePendingRemovals(removals: readonly PendingPushRemoval[]): Promise<void>;
+	requestPermission(): Promise<boolean>;
+	fetchToken(): Promise<string | undefined>;
+	registerDevice(request: RegisterPushDeviceRequest): Promise<PushDeviceRegistration>;
+	unregisterDevice(deviceId: string): Promise<unknown>;
+	subscribeToTokenChanges(listener: () => void): () => void;
+}
+
+interface PushRegistrar {
+	sync(target: PushTarget): Promise<void>;
+	refresh(): Promise<void>;
+	release(activeServerId: string): Promise<void>;
+}
+
+const QUIET_REGISTRATION_CODES: ReadonlySet<string> = new Set(["notifications.push_disabled", "notifications.push_device_limit"]);
+
+function errorCodeOf(error: unknown): string | undefined {
+	if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
+	return typeof error.code === "string" ? error.code : undefined;
+}
+
+function registrationKey(target: PushTarget, token: string): string {
+	return JSON.stringify([target.serverId, target.profileId ?? null, token]);
+}
+
+function requestFor(
+	ports: PushRegistrationPorts,
+	platform: PushPlatform,
+	token: string,
+	profileId: string | undefined,
+): RegisterPushDeviceRequest {
+	return {
+		token,
+		platform,
+		...(ports.appVersion === undefined ? {} : { appVersion: ports.appVersion }),
+		...(profileId === undefined ? {} : { profileId }),
+	};
+}
+
+async function bestEffort(task: () => Promise<unknown>): Promise<void> {
+	try {
+		await task();
+	} catch {
+		return;
+	}
+}
+
+async function attempt(task: () => Promise<unknown>): Promise<boolean> {
+	try {
+		await task();
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function sameRemoval(left: PendingPushRemoval, right: PendingPushRemoval): boolean {
+	return left.serverId === right.serverId && left.deviceId === right.deviceId;
+}
+
+export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar {
+	let target: PushTarget | undefined;
+	let settledKey: string | undefined;
+	let queue: Promise<void> = Promise.resolve();
+
+	function enqueue(task: () => Promise<void>): Promise<void> {
+		const run = (async (): Promise<void> => {
+			await queue;
+			await bestEffort(task);
+		})();
+		queue = run;
+		return run;
+	}
+
+	async function queueRemoval(removal: PendingPushRemoval): Promise<void> {
+		const pending = await ports.loadPendingRemovals();
+		if (pending.some((entry) => sameRemoval(entry, removal))) return;
+		await ports.savePendingRemovals([...pending, removal]);
+	}
+
+	async function dropRemoval(removal: PendingPushRemoval): Promise<void> {
+		const pending = await ports.loadPendingRemovals();
+		await ports.savePendingRemovals(pending.filter((entry) => !sameRemoval(entry, removal)));
+	}
+
+	async function removeDevice(removal: PendingPushRemoval): Promise<void> {
+		const reachable = ports.activeServerId() === removal.serverId;
+		if (reachable && (await attempt(() => ports.unregisterDevice(removal.deviceId)))) return;
+		await queueRemoval(removal);
+	}
+
+	async function flushRemovals(serverId: string): Promise<void> {
+		if (ports.activeServerId() !== serverId) return;
+		const pending = await ports.loadPendingRemovals();
+		for (const removal of pending) {
+			if (removal.serverId !== serverId) continue;
+			if (await attempt(() => ports.unregisterDevice(removal.deviceId))) await dropRemoval(removal);
+		}
+	}
+
+	async function releaseFor(serverId: string): Promise<void> {
+		settledKey = undefined;
+		await flushRemovals(serverId);
+		const current = await ports.loadRegistration();
+		if (current === undefined || current.serverId !== serverId) return;
+		await removeDevice({ serverId, deviceId: current.deviceId });
+		await ports.clearRegistration();
+	}
+
+	async function registerFor(next: PushTarget): Promise<void> {
+		await flushRemovals(next.serverId);
+		const platform = ports.platform;
+		if (platform === undefined || !(await ports.requestPermission())) return;
+		const token = await ports.fetchToken();
+		if (token === undefined) return;
+		const key = registrationKey(next, token);
+		if (key === settledKey) return;
+
+		let registration: PushDeviceRegistration;
+		try {
+			registration = await ports.registerDevice(requestFor(ports, platform, token, next.profileId));
+		} catch (error) {
+			const code = errorCodeOf(error);
+			if (code !== undefined && QUIET_REGISTRATION_CODES.has(code)) settledKey = key;
+			return;
+		}
+
+		const previous = await ports.loadRegistration();
+		if (previous !== undefined && previous.deviceId !== registration.device.id) {
+			await removeDevice({ serverId: previous.serverId, deviceId: previous.deviceId });
+		}
+		await ports.saveRegistration({ serverId: next.serverId, profileId: next.profileId, token, deviceId: registration.device.id });
+		settledKey = key;
+	}
+
+	function runTarget(next: PushTarget): Promise<void> {
+		return next.wanted ? registerFor(next) : releaseFor(next.serverId);
+	}
+
+	return {
+		sync(next) {
+			target = next;
+			return enqueue(() => runTarget(next));
+		},
+		refresh() {
+			const current = target;
+			return current === undefined ? Promise.resolve() : enqueue(() => runTarget(current));
+		},
+		release(activeServerId) {
+			target = undefined;
+			return enqueue(() => releaseFor(activeServerId));
+		},
+	};
+}
+
+let attachedRegistrar: PushRegistrar | undefined;
+
+export function attachPushRegistrar(registrar: PushRegistrar): () => void {
+	attachedRegistrar = registrar;
+	return () => {
+		if (attachedRegistrar === registrar) attachedRegistrar = undefined;
+	};
+}
+
+const RELEASE_WAIT_MS = 3_000;
+
+async function settleWithin(task: Promise<void>, waitMs: number): Promise<void> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<void>((resolve) => {
+		timer = setTimeout(resolve, waitMs);
+	});
+	try {
+		await Promise.race([task, timeout]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+export function releasePushRegistration(activeServerId: string | undefined, waitMs: number = RELEASE_WAIT_MS): Promise<void> {
+	if (attachedRegistrar === undefined || activeServerId === undefined) return Promise.resolve();
+	return settleWithin(attachedRegistrar.release(activeServerId), waitMs);
+}
+
+function isText(value: unknown): value is string {
+	return typeof value === "string" && value.length > 0;
+}
+
+export function serializePushRegistration(registration: PushRegistration): string {
+	return JSON.stringify(registration);
+}
+
+export function parsePushRegistration(raw: string | undefined): PushRegistration | undefined {
+	if (raw === undefined) return undefined;
+	let value: unknown;
+	try {
+		value = JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
+	if (typeof value !== "object" || value === null) return undefined;
+	const serverId = "serverId" in value ? value.serverId : undefined;
+	const deviceId = "deviceId" in value ? value.deviceId : undefined;
+	const token = "token" in value ? value.token : undefined;
+	const profileId = "profileId" in value ? value.profileId : undefined;
+	if (isText(serverId) && isText(deviceId) && isText(token) && (profileId === undefined || isText(profileId))) {
+		return { serverId, deviceId, token, profileId };
+	}
+	return undefined;
+}
+
+export function serializePendingRemovals(removals: readonly PendingPushRemoval[]): string {
+	return JSON.stringify(removals);
+}
+
+function parsePendingRemoval(value: unknown): PendingPushRemoval | undefined {
+	if (typeof value !== "object" || value === null) return undefined;
+	const serverId = "serverId" in value ? value.serverId : undefined;
+	const deviceId = "deviceId" in value ? value.deviceId : undefined;
+	if (isText(serverId) && isText(deviceId)) return { serverId, deviceId };
+	return undefined;
+}
+
+export function parsePendingRemovals(raw: string | undefined): PendingPushRemoval[] {
+	if (raw === undefined) return [];
+	let value: unknown;
+	try {
+		value = JSON.parse(raw);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(value)) return [];
+	const removals: PendingPushRemoval[] = [];
+	for (const entry of value) {
+		const removal = parsePendingRemoval(entry);
+		if (removal !== undefined) removals.push(removal);
+	}
+	return removals;
+}

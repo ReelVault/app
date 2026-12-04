@@ -18,7 +18,16 @@ import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
-import { isSavedOffline, removeOfflineCopy, saveJobOffline } from "@/features/downloads/offline-files";
+import { downloadsView } from "@/features/downloads/downloads-view";
+import {
+	isSavedOffline,
+	listOfflineCopies,
+	OFFLINE_COPIES_QUERY_KEY,
+	removeOfflineCopy,
+	saveJobOffline,
+} from "@/features/downloads/offline-files";
+import type { OfflineCopy } from "@/features/downloads/offline-index";
+import { useOnline } from "@/features/session/use-online";
 import { t } from "@/i18n/messages";
 import { withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
@@ -50,6 +59,14 @@ function refreshDownloads(): void {
 	detach(queryClient.invalidateQueries({ queryKey: queryKeys.downloads }));
 }
 
+function refreshOfflineCopies(): void {
+	detach(queryClient.invalidateQueries({ queryKey: OFFLINE_COPIES_QUERY_KEY }));
+}
+
+function offlineCopyOf(job: { id: string; fileName?: string | null; mediaFileId: string; quality: string }): OfflineCopy {
+	return { jobId: job.id, title: job.fileName ?? job.mediaFileId, quality: job.quality };
+}
+
 function jobSummary(job: { quality: string; status: string; progressPercent: number }, saved: boolean): string {
 	const inProgress = isJobInProgress(job);
 	const parts = [job.quality, statusLabel(job.status)];
@@ -70,15 +87,23 @@ function statusLabel(status: string): string {
 export default function DownloadsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
+	const online = useOnline();
 	const [busyJobId, setBusyJobId] = useState<string | null>(null);
 	const [localVersion, setLocalVersion] = useState(0);
 	const [removeJobId, setRemoveJobId] = useState<string | null>(null);
+	const [removeLocalJobId, setRemoveLocalJobId] = useState<string | null>(null);
 	const query = useQuery({
 		queryKey: queryKeys.downloads,
 		queryFn: () => reelvault.downloads.list({}),
 		refetchInterval: (state) => (state.state.data?.data.some(isJobInProgress) ? DOWNLOAD_POLL_INTERVAL_MS : false),
 	});
+	const offlineCopies = useQuery({
+		queryKey: OFFLINE_COPIES_QUERY_KEY,
+		queryFn: listOfflineCopies,
+	});
 	const jobs = query.data?.data ?? [];
+	const copies = offlineCopies.data ?? [];
+	const view = downloadsView({ online, queryFailed: query.isError, failure: query.error, copyCount: copies.length });
 
 	const serverAction = useMutation({
 		mutationFn: async ({ jobId, action }: { jobId: string; action: "cancel" | "retry" | "remove" }) => {
@@ -90,14 +115,15 @@ export default function DownloadsScreen() {
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 
-	const saveToPhone = (jobId: string): Promise<void> => {
-		setBusyJobId(jobId);
+	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
+		setBusyJobId(copy.jobId);
 		return withCleanup(
 			async () => {
 				try {
-					await saveJobOffline(jobId);
+					await saveJobOffline(copy);
 					showToast(t().downloadsSavedToast(), "info");
 					setLocalVersion((version) => version + 1);
+					refreshOfflineCopies();
 				} catch {
 					showToast(t().errorGeneric(), "error");
 				}
@@ -107,96 +133,132 @@ export default function DownloadsScreen() {
 	};
 
 	const removeFromPhone = (jobId: string): void => {
-		removeOfflineCopy(jobId);
-		setLocalVersion((version) => version + 1);
+		detach(
+			(async () => {
+				await removeOfflineCopy(jobId);
+				setLocalVersion((version) => version + 1);
+				refreshOfflineCopies();
+			})(),
+		);
 	};
 
 	return (
 		<Screen scroll>
 			<AppBar title={t().downloadsTitle()} onBack={() => router.back()} />
-			<QueryState
-				loading={query.isLoading}
-				failed={query.isError}
-				onRetry={() => detach(query.refetch())}
-				empty={jobs.length === 0}
-				icon={CloudDownload}
-				emptyTitle={t().downloadsEmpty()}
-				emptyMessage={t().downloadsEmptyHint()}
-				skeleton={<SkeletonGrid rows={2} />}
-			>
-				<Stack gap="md" style={styles.content} key={localVersion}>
-					{jobs.map((job) => {
-						const saved = isSavedOffline(job.id);
-						const inProgress = isJobInProgress(job);
-						const busy = busyJobId === job.id || serverAction.isPending;
-						return (
-							<View key={job.id} style={[styles.card, { backgroundColor: colors.surface }]}>
-								<AppText variant="heading" numberOfLines={2}>
-									{job.fileName ?? job.mediaFileId}
-								</AppText>
-								<AppText variant="caption">{jobSummary(job, saved)}</AppText>
-								<Row gap="sm" wrap>
-									{job.status === "completed" && !saved ? (
-										<AppButton
-											label={t().downloadsSave()}
-											variant="primary"
-											icon={<Download size={iconSize.md} color={colors.onAccent} />}
-											loading={busyJobId === job.id}
-											disabled={busy}
-											style={styles.action}
-											onPress={() => detach(saveToPhone(job.id))}
-										/>
-									) : null}
-									{saved ? (
-										<AppButton
-											label={t().offlinePlay()}
-											variant="primary"
-											icon={<Play size={iconSize.md} color={colors.onAccent} />}
-											disabled={busy}
-											style={styles.action}
-											onPress={() => router.push({ pathname: "/offline-player", params: { jobId: job.id } })}
-										/>
-									) : null}
-									{saved ? (
-										<AppButton
-											label={t().downloadsRemoveLocal()}
-											variant="ghost"
-											disabled={busy}
-											style={styles.action}
-											onPress={() => removeFromPhone(job.id)}
-										/>
-									) : null}
-									{job.status === "failed" ? (
-										<AppButton
-											label={t().downloadsRetry()}
-											variant="tonal"
-											disabled={busy}
-											style={styles.action}
-											onPress={() => serverAction.mutate({ jobId: job.id, action: "retry" })}
-										/>
-									) : null}
-									{inProgress ? (
-										<AppButton
-											label={t().downloadsCancel()}
-											variant="ghost"
-											disabled={busy}
-											style={styles.action}
-											onPress={() => serverAction.mutate({ jobId: job.id, action: "cancel" })}
-										/>
-									) : null}
-									<AppButton
-										label={t().downloadsRemoveServer()}
-										variant="danger"
-										disabled={busy}
-										style={styles.action}
-										onPress={() => setRemoveJobId(job.id)}
-									/>
-								</Row>
-							</View>
-						);
-					})}
+			{view === "saved-copies" ? (
+				<Stack gap="md" style={styles.content}>
+					<AppText variant="caption">{t().errorOffline()}</AppText>
+					<AppButton label={t().retryButton()} variant="tonal" onPress={() => detach(query.refetch())} />
+					<AppText variant="heading">{t().downloadsOfflineTitle()}</AppText>
+					{copies.map((copy) => (
+						<View key={copy.jobId} style={[styles.card, { backgroundColor: colors.surface }]}>
+							<AppText variant="heading" numberOfLines={2}>
+								{copy.title}
+							</AppText>
+							<AppText variant="caption">{copy.quality}</AppText>
+							<Row gap="sm" wrap>
+								<AppButton
+									label={t().offlinePlay()}
+									variant="primary"
+									icon={<Play size={iconSize.md} color={colors.onAccent} />}
+									style={styles.action}
+									onPress={() => router.push({ pathname: "/offline-player", params: { jobId: copy.jobId } })}
+								/>
+								<AppButton
+									label={t().downloadsRemoveLocal()}
+									variant="ghost"
+									style={styles.action}
+									onPress={() => setRemoveLocalJobId(copy.jobId)}
+								/>
+							</Row>
+						</View>
+					))}
 				</Stack>
-			</QueryState>
+			) : (
+				<QueryState
+					loading={query.isLoading}
+					failed={view === "error"}
+					onRetry={() => detach(query.refetch())}
+					empty={jobs.length === 0}
+					icon={CloudDownload}
+					emptyTitle={t().downloadsEmpty()}
+					emptyMessage={t().downloadsEmptyHint()}
+					skeleton={<SkeletonGrid rows={2} />}
+				>
+					<Stack gap="md" style={styles.content} key={localVersion}>
+						{jobs.map((job) => {
+							const saved = isSavedOffline(job.id);
+							const inProgress = isJobInProgress(job);
+							const busy = busyJobId === job.id || serverAction.isPending;
+							return (
+								<View key={job.id} style={[styles.card, { backgroundColor: colors.surface }]}>
+									<AppText variant="heading" numberOfLines={2}>
+										{job.fileName ?? job.mediaFileId}
+									</AppText>
+									<AppText variant="caption">{jobSummary(job, saved)}</AppText>
+									<Row gap="sm" wrap>
+										{job.status === "completed" && !saved ? (
+											<AppButton
+												label={t().downloadsSave()}
+												variant="primary"
+												icon={<Download size={iconSize.md} color={colors.onAccent} />}
+												loading={busyJobId === job.id}
+												disabled={busy}
+												style={styles.action}
+												onPress={() => detach(saveToPhone(offlineCopyOf(job)))}
+											/>
+										) : null}
+										{saved ? (
+											<AppButton
+												label={t().offlinePlay()}
+												variant="primary"
+												icon={<Play size={iconSize.md} color={colors.onAccent} />}
+												disabled={busy}
+												style={styles.action}
+												onPress={() => router.push({ pathname: "/offline-player", params: { jobId: job.id } })}
+											/>
+										) : null}
+										{saved ? (
+											<AppButton
+												label={t().downloadsRemoveLocal()}
+												variant="ghost"
+												disabled={busy}
+												style={styles.action}
+												onPress={() => setRemoveLocalJobId(job.id)}
+											/>
+										) : null}
+										{job.status === "failed" ? (
+											<AppButton
+												label={t().downloadsRetry()}
+												variant="tonal"
+												disabled={busy}
+												style={styles.action}
+												onPress={() => serverAction.mutate({ jobId: job.id, action: "retry" })}
+											/>
+										) : null}
+										{inProgress ? (
+											<AppButton
+												label={t().downloadsCancel()}
+												variant="ghost"
+												disabled={busy}
+												style={styles.action}
+												onPress={() => serverAction.mutate({ jobId: job.id, action: "cancel" })}
+											/>
+										) : null}
+										<AppButton
+											label={t().downloadsRemoveServer()}
+											variant="danger"
+											disabled={busy}
+											style={styles.action}
+											onPress={() => setRemoveJobId(job.id)}
+										/>
+									</Row>
+								</View>
+							);
+						})}
+					</Stack>
+				</QueryState>
+			)}
 			<ConfirmDialog
 				visible={removeJobId !== null}
 				title={t().downloadsRemoveServerTitle()}
@@ -209,6 +271,19 @@ export default function DownloadsScreen() {
 					setRemoveJobId(null);
 				}}
 				onCancel={() => setRemoveJobId(null)}
+			/>
+			<ConfirmDialog
+				visible={removeLocalJobId !== null}
+				title={t().downloadsRemoveLocalTitle()}
+				message={t().downloadsRemoveLocalMessage()}
+				confirmLabel={t().downloadsRemoveLocal()}
+				cancelLabel={t().confirmCancel()}
+				destructive
+				onConfirm={() => {
+					if (removeLocalJobId !== null) removeFromPhone(removeLocalJobId);
+					setRemoveLocalJobId(null);
+				}}
+				onCancel={() => setRemoveLocalJobId(null)}
 			/>
 		</Screen>
 	);

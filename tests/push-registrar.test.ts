@@ -1,0 +1,465 @@
+import { describe, expect, test } from "bun:test";
+import type { PushDeviceRegistration, RegisterPushDeviceRequest } from "@reelvault/sdk/common";
+import {
+	attachPushRegistrar,
+	createPushRegistrar,
+	type PendingPushRemoval,
+	type PushPlatform,
+	type PushRegistration,
+	type PushRegistrationPorts,
+	type PushTarget,
+	parsePendingRemovals,
+	parsePushRegistration,
+	releasePushRegistration,
+	serializePendingRemovals,
+	serializePushRegistration,
+} from "@/features/notifications/push/push-registrar";
+import { noop } from "@/lib/noop";
+
+const SERVER = "http://192.168.1.10:3030";
+const OTHER_SERVER = "http://192.168.1.11:3030";
+const TARGET: PushTarget = { serverId: SERVER, profileId: "profile-a", wanted: true };
+const OTHER_TARGET: PushTarget = { serverId: OTHER_SERVER, profileId: "profile-b", wanted: true };
+
+interface FakeState {
+	platform: PushPlatform | undefined;
+	appVersion: string | undefined;
+	token: string | undefined;
+	permissionGranted: boolean;
+	activeServerId: string | undefined;
+	saved: PushRegistration | undefined;
+	pending: PendingPushRemoval[];
+	registerRequests: RegisterPushDeviceRequest[];
+	registerFailures: unknown[];
+	reuseDeviceId: boolean;
+	unregisterFails: boolean;
+	unregistered: string[];
+	nextDeviceNumber: number;
+}
+
+function registrationReply(deviceId: string): PushDeviceRegistration {
+	const timestamp = "2026-12-04T10:00:00.000Z";
+	return {
+		device: {
+			id: deviceId,
+			platform: "android",
+			appVersion: null,
+			deviceName: null,
+			profileId: null,
+			createdAt: timestamp,
+			lastSeenAt: timestamp,
+		},
+		created: true,
+	};
+}
+
+function codedError(code: string): Error {
+	return Object.assign(new Error(code), { code });
+}
+
+function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; ports: PushRegistrationPorts } {
+	const state: FakeState = {
+		platform: "android",
+		appVersion: "0.3.0",
+		token: "token-1",
+		permissionGranted: true,
+		activeServerId: SERVER,
+		saved: undefined,
+		pending: [],
+		registerRequests: [],
+		registerFailures: [],
+		reuseDeviceId: false,
+		unregisterFails: false,
+		unregistered: [],
+		nextDeviceNumber: 1,
+		...overrides,
+	};
+	const ports: PushRegistrationPorts = {
+		get platform() {
+			return state.platform;
+		},
+		get appVersion() {
+			return state.appVersion;
+		},
+		activeServerId: () => state.activeServerId,
+		loadRegistration: () => Promise.resolve(state.saved),
+		saveRegistration: (registration) => {
+			state.saved = registration;
+			return Promise.resolve();
+		},
+		clearRegistration: () => {
+			state.saved = undefined;
+			return Promise.resolve();
+		},
+		loadPendingRemovals: () => Promise.resolve([...state.pending]),
+		savePendingRemovals: (removals) => {
+			state.pending = [...removals];
+			return Promise.resolve();
+		},
+		requestPermission: () => Promise.resolve(state.permissionGranted),
+		fetchToken: () => Promise.resolve(state.token),
+		registerDevice: (request) => {
+			state.registerRequests.push(request);
+			const failure = state.registerFailures.shift();
+			if (failure !== undefined) return Promise.reject(failure);
+			const deviceId = state.reuseDeviceId && state.saved !== undefined ? state.saved.deviceId : `device-${state.nextDeviceNumber}`;
+			state.nextDeviceNumber += 1;
+			return Promise.resolve(registrationReply(deviceId));
+		},
+		unregisterDevice: (deviceId) => {
+			if (state.unregisterFails) return Promise.reject(new Error("offline"));
+			state.unregistered.push(deviceId);
+			return Promise.resolve();
+		},
+		subscribeToTokenChanges: () => noop,
+	};
+	return { state, ports };
+}
+
+describe("push registration", () => {
+	test("registers the device once for the same server, profile and token", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+
+		await registrar.sync(TARGET);
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toStrictEqual([{ token: "token-1", platform: "android", appVersion: "0.3.0", profileId: "profile-a" }]);
+		expect(state.saved).toEqual({ serverId: SERVER, profileId: "profile-a", token: "token-1", deviceId: "device-1" });
+	});
+
+	test("omits the app version and profile from the request when they are not known", async () => {
+		const { state, ports } = fakePorts({ appVersion: undefined });
+
+		await createPushRegistrar(ports).sync({ serverId: SERVER, profileId: undefined, wanted: true });
+
+		expect(state.registerRequests).toStrictEqual([{ token: "token-1", platform: "android" }]);
+	});
+
+	test("registers nothing without a platform, a permission or a token", async () => {
+		const withoutPlatform = fakePorts({ platform: undefined });
+		await createPushRegistrar(withoutPlatform.ports).sync(TARGET);
+		expect(withoutPlatform.state.registerRequests).toEqual([]);
+
+		const refused = fakePorts({ permissionGranted: false });
+		await createPushRegistrar(refused.ports).sync(TARGET);
+		expect(refused.state.registerRequests).toEqual([]);
+
+		const withoutToken = fakePorts({ token: undefined });
+		await createPushRegistrar(withoutToken.ports).sync(TARGET);
+		expect(withoutToken.state.registerRequests).toEqual([]);
+	});
+
+	test("a new token rolls the device over and removes the previous device on the same server", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		state.token = "token-2";
+		await registrar.refresh();
+
+		expect(state.registerRequests.map((request) => request.token)).toEqual(["token-1", "token-2"]);
+		expect(state.unregistered).toEqual(["device-1"]);
+		expect(state.saved).toEqual({ serverId: SERVER, profileId: "profile-a", token: "token-2", deviceId: "device-2" });
+	});
+
+	test("a new token answered with the same device removes nothing", async () => {
+		const { state, ports } = fakePorts({ reuseDeviceId: true });
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		state.token = "token-2";
+		await registrar.refresh();
+
+		expect(state.registerRequests).toHaveLength(2);
+		expect(state.unregistered).toEqual([]);
+		expect(state.saved).toEqual({ serverId: SERVER, profileId: "profile-a", token: "token-2", deviceId: "device-1" });
+	});
+
+	test("a new profile on the same server registers again and removes the previous device", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		await registrar.sync({ ...TARGET, profileId: "profile-b" });
+
+		expect(state.registerRequests.map((request) => request.profileId)).toEqual(["profile-a", "profile-b"]);
+		expect(state.unregistered).toEqual(["device-1"]);
+		expect(state.saved?.profileId).toBe("profile-b");
+	});
+
+	test("quiet refusals are not retried for the same token", async () => {
+		for (const code of ["notifications.push_disabled", "notifications.push_device_limit"]) {
+			const { state, ports } = fakePorts({ registerFailures: [codedError(code)] });
+			const registrar = createPushRegistrar(ports);
+
+			await registrar.sync(TARGET);
+			await registrar.sync(TARGET);
+
+			expect(state.registerRequests).toHaveLength(1);
+			expect(state.saved).toBeUndefined();
+		}
+	});
+
+	test("other failures never reject and are retried on the next sync", async () => {
+		const { state, ports } = fakePorts({ registerFailures: [new Error("offline")] });
+		const registrar = createPushRegistrar(ports);
+
+		await expect(registrar.sync(TARGET)).resolves.toBeUndefined();
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toHaveLength(2);
+		expect(state.saved?.deviceId).toBe("device-1");
+	});
+
+	test("signing in again after a release registers the device again", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		await registrar.release(SERVER);
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toHaveLength(2);
+		expect(state.saved?.deviceId).toBe("device-2");
+	});
+
+	test("release unregisters the device of the released server and clears the record", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		await registrar.release(SERVER);
+
+		expect(state.unregistered).toEqual(["device-1"]);
+		expect(state.saved).toBeUndefined();
+		expect(state.pending).toEqual([]);
+	});
+
+	test("release keeps a failed removal pending and retries it on the next registration of that server", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		state.unregisterFails = true;
+		await registrar.release(SERVER);
+		expect(state.saved).toBeUndefined();
+		expect(state.pending).toEqual([{ serverId: SERVER, deviceId: "device-1" }]);
+
+		state.unregisterFails = false;
+		await registrar.sync(TARGET);
+
+		expect(state.unregistered).toEqual(["device-1"]);
+		expect(state.pending).toEqual([]);
+		expect(state.saved?.deviceId).toBe("device-2");
+	});
+
+	test("register B after failed release from A", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		state.unregisterFails = true;
+		await registrar.release(SERVER);
+
+		state.activeServerId = OTHER_SERVER;
+		await registrar.sync(OTHER_TARGET);
+
+		expect(state.saved).toEqual({ serverId: OTHER_SERVER, profileId: "profile-b", token: "token-1", deviceId: "device-2" });
+		expect(state.pending).toEqual([{ serverId: SERVER, deviceId: "device-1" }]);
+		expect(state.unregistered).toEqual([]);
+	});
+
+	test("switching back to the server with a failed removal removes that device first", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+		state.unregisterFails = true;
+		await registrar.release(SERVER);
+		state.unregisterFails = false;
+
+		state.activeServerId = OTHER_SERVER;
+		await registrar.sync(OTHER_TARGET);
+		await registrar.release(OTHER_SERVER);
+		state.activeServerId = SERVER;
+		await registrar.sync(TARGET);
+
+		expect(state.unregistered).toEqual(["device-2", "device-1"]);
+		expect(state.pending).toEqual([]);
+		expect(state.saved).toEqual({ serverId: SERVER, profileId: "profile-a", token: "token-1", deviceId: "device-3" });
+	});
+
+	test("a removal for a server that is not active is queued and never sent to the active server", async () => {
+		const { state, ports } = fakePorts({ activeServerId: OTHER_SERVER });
+		state.saved = { serverId: SERVER, profileId: "profile-a", token: "token-0", deviceId: "device-0" };
+
+		await createPushRegistrar(ports).release(SERVER);
+
+		expect(state.unregistered).toEqual([]);
+		expect(state.pending).toEqual([{ serverId: SERVER, deviceId: "device-0" }]);
+		expect(state.saved).toBeUndefined();
+	});
+
+	test("a second failed removal never overwrites the pending removal of another server", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+		state.unregisterFails = true;
+		await registrar.release(SERVER);
+
+		state.activeServerId = OTHER_SERVER;
+		await registrar.sync(OTHER_TARGET);
+		await registrar.release(OTHER_SERVER);
+
+		expect(state.pending).toEqual([
+			{ serverId: SERVER, deviceId: "device-1" },
+			{ serverId: OTHER_SERVER, deviceId: "device-2" },
+		]);
+	});
+
+	test("a device replaced by a new token keeps its removal pending when the removal fails", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		state.unregisterFails = true;
+		state.token = "token-2";
+		await registrar.refresh();
+		expect(state.pending).toEqual([{ serverId: SERVER, deviceId: "device-1" }]);
+
+		state.unregisterFails = false;
+		await registrar.refresh();
+
+		expect(state.unregistered).toEqual(["device-1"]);
+		expect(state.pending).toEqual([]);
+	});
+
+	test("release leaves the record of another server alone", async () => {
+		const existing: PushRegistration = { serverId: OTHER_SERVER, profileId: undefined, token: "token-0", deviceId: "device-0" };
+		const { state, ports } = fakePorts();
+		state.saved = existing;
+
+		await createPushRegistrar(ports).release(SERVER);
+
+		expect(state.unregistered).toEqual([]);
+		expect(state.saved).toEqual(existing);
+	});
+
+	test("turning every notification category off releases the device", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		await registrar.sync({ ...TARGET, wanted: false });
+
+		expect(state.unregistered).toEqual(["device-1"]);
+		expect(state.saved).toBeUndefined();
+	});
+
+	test("refresh re-runs the last target and does nothing before a target is set", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+
+		await registrar.refresh();
+		expect(state.registerRequests).toEqual([]);
+
+		await registrar.sync(TARGET);
+		state.token = "token-2";
+		await registrar.refresh();
+		expect(state.registerRequests).toHaveLength(2);
+	});
+
+	test("a release clears the target, so a refresh afterwards registers nothing", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		await registrar.release(SERVER);
+		state.token = "token-2";
+		await registrar.refresh();
+
+		expect(state.registerRequests).toHaveLength(1);
+	});
+});
+
+describe("releasing the registration", () => {
+	test("gives up waiting for a removal that never answers, so sign-out is not held up", async () => {
+		const registrar = {
+			sync: () => Promise.resolve(),
+			refresh: () => Promise.resolve(),
+			release: () => new Promise<void>(noop),
+		};
+		const detach = attachPushRegistrar(registrar);
+		try {
+			const started = Date.now();
+			await releasePushRegistration(SERVER, 20);
+			expect(Date.now() - started).toBeLessThan(1000);
+		} finally {
+			detach();
+		}
+	});
+
+	test("passes the removal through when it answers in time", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		const detach = attachPushRegistrar(registrar);
+		try {
+			await releasePushRegistration(SERVER);
+		} finally {
+			detach();
+		}
+
+		expect(state.unregistered).toEqual(["device-1"]);
+		expect(state.saved).toBeUndefined();
+	});
+});
+
+describe("stored push registration record", () => {
+	test("round-trips through serialization", () => {
+		const record: PushRegistration = { serverId: SERVER, profileId: "profile-a", token: "token-1", deviceId: "device-1" };
+		expect(parsePushRegistration(serializePushRegistration(record))).toEqual(record);
+	});
+
+	test("reads a record without a profile", () => {
+		expect(parsePushRegistration(JSON.stringify({ serverId: SERVER, token: "token-1", deviceId: "device-1" }))).toEqual({
+			serverId: SERVER,
+			profileId: undefined,
+			token: "token-1",
+			deviceId: "device-1",
+		});
+	});
+
+	test("rejects missing, malformed or incomplete records", () => {
+		expect(parsePushRegistration(undefined)).toBeUndefined();
+		expect(parsePushRegistration("not json")).toBeUndefined();
+		expect(parsePushRegistration("[]")).toBeUndefined();
+		expect(parsePushRegistration(JSON.stringify({ serverId: SERVER, deviceId: "device-1" }))).toBeUndefined();
+		expect(parsePushRegistration(JSON.stringify({ serverId: SERVER, token: "", deviceId: "device-1" }))).toBeUndefined();
+		expect(
+			parsePushRegistration(JSON.stringify({ serverId: SERVER, token: "token-1", deviceId: "device-1", profileId: 7 })),
+		).toBeUndefined();
+	});
+});
+
+describe("stored pending removals", () => {
+	test("round-trips every entry in order", () => {
+		const removals: PendingPushRemoval[] = [
+			{ serverId: SERVER, deviceId: "device-1" },
+			{ serverId: OTHER_SERVER, deviceId: "device-2" },
+		];
+		expect(parsePendingRemovals(serializePendingRemovals(removals))).toEqual(removals);
+	});
+
+	test("reads nothing from a missing or malformed value and skips entries that are incomplete", () => {
+		expect(parsePendingRemovals(undefined)).toEqual([]);
+		expect(parsePendingRemovals("not json")).toEqual([]);
+		expect(parsePendingRemovals(JSON.stringify({ serverId: SERVER, deviceId: "device-1" }))).toEqual([]);
+		expect(
+			parsePendingRemovals(
+				JSON.stringify([{ serverId: SERVER, deviceId: "device-1" }, { serverId: SERVER }, { serverId: "", deviceId: "device-3" }, 7]),
+			),
+		).toEqual([{ serverId: SERVER, deviceId: "device-1" }]);
+	});
+});

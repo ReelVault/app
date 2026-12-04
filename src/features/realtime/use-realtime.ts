@@ -5,13 +5,14 @@ import { queryClient, resetQueryCache } from "@/client/queries/query-client";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault, sessionController } from "@/client/runtime";
 import { isNotificationCreatedEvent, presentServerNotification } from "@/features/notifications/device/server-notifications";
+import { advanceHeartbeat, type HeartbeatState, isPongFrame, receivePong, startHeartbeat } from "@/features/realtime/heartbeat";
 import { createHeaderWebSocket, type RnWebSocket } from "@/features/realtime/socket";
 import { useSessionStore } from "@/features/session/session-store";
 import { isTvBuild } from "@/lib/build-variant";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 
-const PING_INTERVAL_MS = 25_000;
+const HEARTBEAT_TICK_MS = 1_000;
 const RECONNECT_BASE_DELAY_MS = 1_000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 const STABLE_CONNECTION_MS = 5_000;
@@ -76,7 +77,8 @@ export function useRealtime(): void {
 		if (status !== "ready") return noop;
 
 		let socket: RnWebSocket | null = null;
-		let pingTimer: ReturnType<typeof setInterval> | null = null;
+		let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+		let heartbeat: HeartbeatState | undefined;
 		let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 		let connectedAt = 0;
 		let hasOpened = false;
@@ -85,19 +87,49 @@ export function useRealtime(): void {
 		let lastSeq: number | undefined;
 
 		function clearTimers(): void {
-			if (pingTimer !== null) clearInterval(pingTimer);
+			if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
 			if (reconnectTimer !== null) clearTimeout(reconnectTimer);
-			pingTimer = null;
+			heartbeatTimer = null;
 			reconnectTimer = null;
+			heartbeat = undefined;
+		}
+
+		function detachSocket(target: RnWebSocket): void {
+			target.removeEventListener("open", handleOpen);
+			target.removeEventListener("message", handleMessage);
+			target.removeEventListener("close", handleClose);
+			target.removeEventListener("error", handleError);
 		}
 
 		function handleOpen(): void {
 			connectedAt = Date.now();
 			hasOpened = true;
 			reconnectAttempts = 0;
-			pingTimer = setInterval(() => {
-				socket?.send(JSON.stringify({ type: "ping" }));
-			}, PING_INTERVAL_MS);
+			heartbeat = startHeartbeat(Date.now());
+			heartbeatTimer = setInterval(runHeartbeat, HEARTBEAT_TICK_MS);
+		}
+
+		function runHeartbeat(): void {
+			if (heartbeat === undefined) return;
+			const advance = advanceHeartbeat(heartbeat, Date.now());
+			heartbeat = advance.state;
+			if (advance.step === "ping") socket?.send(JSON.stringify({ type: "ping" }));
+			if (advance.step === "stale") dropStaleSocket();
+		}
+
+		function handlePong(): void {
+			heartbeat = receivePong(Date.now());
+		}
+
+		function dropStaleSocket(): void {
+			const stale = socket;
+			socket = null;
+			clearTimers();
+			if (stale !== null) {
+				detachSocket(stale);
+				stale.close();
+			}
+			scheduleReconnect();
 		}
 
 		function handleSessionRevoked(): void {
@@ -144,7 +176,9 @@ export function useRealtime(): void {
 			} catch {
 				return;
 			}
-			if (isResyncFrame(parsed)) {
+			if (isPongFrame(parsed)) {
+				handlePong();
+			} else if (isResyncFrame(parsed)) {
 				handleResync(parsed);
 			} else if (isRealtimeEnvelope(parsed)) {
 				handleEvent(parsed);
@@ -193,10 +227,7 @@ export function useRealtime(): void {
 			disposed = true;
 			clearTimers();
 			if (socket !== null) {
-				socket.removeEventListener("open", handleOpen);
-				socket.removeEventListener("message", handleMessage);
-				socket.removeEventListener("close", handleClose);
-				socket.removeEventListener("error", handleError);
+				detachSocket(socket);
 				socket.close();
 			}
 			socket = null;

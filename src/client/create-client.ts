@@ -6,6 +6,8 @@ export interface CreateClientOptions {
 	getServerUrl: () => string;
 	credentials: RequestCredentials;
 	onUnauthorized?: (() => void) | undefined;
+	timeout?: number | undefined;
+	enableRetry?: boolean | undefined;
 }
 
 export function createReelVaultClient(options: CreateClientOptions): ReelVaultClient {
@@ -14,6 +16,8 @@ export function createReelVaultClient(options: CreateClientOptions): ReelVaultCl
 		fetcher: options.fetcher,
 		headers: { "x-client-shell": "native" },
 		credentials: options.credentials,
+		timeout: options.timeout,
+		enableRetry: options.enableRetry,
 		enableCache: false,
 		responseInterceptors: [
 			async (response) => {

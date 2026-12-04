@@ -1,6 +1,6 @@
 import type { QuickConnectInitiateResponse } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
 import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
@@ -9,7 +9,8 @@ import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
 import { PageBody } from "@/components/ui/page-body";
 import { Screen } from "@/components/ui/screen";
-import { useSessionStore } from "@/features/session/session-store";
+import { decideQuickConnectScan, parseQuickConnectPayload } from "@/features/session/quick-connect-payload";
+import { quickConnectNotice, quickConnectStartErrorMessage, selectSignedIn, useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
@@ -19,6 +20,8 @@ import { typography } from "@/lib/theme";
 type QuickConnectMode = "choice" | "show" | "enter";
 
 const POLL_INTERVAL_MS = 3_000;
+const SECONDS_PER_MINUTE = 60;
+const MS_PER_SECOND = 1_000;
 
 const styles = StyleSheet.create({
 	code: {
@@ -28,12 +31,21 @@ const styles = StyleSheet.create({
 	},
 });
 
+function expiryText(secondsLeft: number | undefined): string {
+	if (secondsLeft === undefined || secondsLeft === 0) return t().codeExpired();
+	if (secondsLeft < SECONDS_PER_MINUTE) return t().codeExpiresInSeconds(secondsLeft);
+	return t().codeExpiresIn(Math.ceil(secondsLeft / SECONDS_PER_MINUTE));
+}
+
 export default function QuickConnectScreen() {
 	const router = useRouter();
 	const status = useSessionStore((state) => state.status);
+	const signedIn = useSessionStore(selectSignedIn);
+	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const adoptToken = useSessionStore((state) => state.adoptToken);
 	const redeemQuickConnect = useSessionStore((state) => state.redeemQuickConnect);
+	const clearError = useSessionStore((state) => state.clearError);
 	const [mode, setMode] = useState<QuickConnectMode>("choice");
 	const [initiated, setInitiated] = useState<QuickConnectInitiateResponse | undefined>();
 	const [code, setCode] = useState("");
@@ -45,6 +57,10 @@ export default function QuickConnectScreen() {
 	const settled = useRef(false);
 
 	useEffect(() => {
+		clearError();
+	}, [clearError]);
+
+	useEffect(() => {
 		if (status === "ready") router.replace("/(main)/home");
 		else if (status === "profileRequired") router.replace("/auth/profiles");
 	}, [status, router]);
@@ -52,10 +68,26 @@ export default function QuickConnectScreen() {
 	useEffect(() => {
 		if (expiresAt === undefined) return noop;
 		const timer = setInterval(() => {
-			setSecondsLeft(Math.max(0, Math.round((expiresAt - Date.now()) / 1000)));
-		}, 1000);
+			setSecondsLeft(Math.max(0, Math.round((expiresAt - Date.now()) / MS_PER_SECOND)));
+		}, MS_PER_SECOND);
 		return () => clearInterval(timer);
 	}, [expiresAt]);
+
+	const finishAdoption = useCallback(
+		async (token: string): Promise<void> => {
+			try {
+				await adoptToken(token);
+			} catch {
+				setMode("choice");
+				setLocalError(t().quickConnectAdoptFailed());
+				return;
+			}
+			if (selectSignedIn(useSessionStore.getState())) return;
+			setMode("choice");
+			setLocalError(t().quickConnectAdoptFailed());
+		},
+		[adoptToken],
+	);
 
 	useEffect(() => {
 		if (mode !== "show" || !initiated) return noop;
@@ -70,7 +102,7 @@ export default function QuickConnectScreen() {
 						const check = await reelvault.auth.quickConnectCheck(initiated.secret);
 						if (isCancelled() || settled.current || !check.authenticated || !check.token) return;
 						settled.current = true;
-						await adoptToken(check.token);
+						await finishAdoption(check.token);
 					} catch {
 						return;
 					}
@@ -81,7 +113,7 @@ export default function QuickConnectScreen() {
 			cancelled = true;
 			clearInterval(timer);
 		};
-	}, [mode, initiated, adoptToken, status, expiresAt]);
+	}, [mode, initiated, finishAdoption, status, expiresAt]);
 
 	const startShow = async (): Promise<void> => {
 		settled.current = false;
@@ -89,17 +121,24 @@ export default function QuickConnectScreen() {
 		try {
 			const initiate = await withBusy(setInitiating, () => reelvault.auth.quickConnectInitiate());
 			setInitiated(initiate);
-			setExpiresAt(Date.now() + initiate.expiresIn * 1000);
+			setExpiresAt(Date.now() + initiate.expiresIn * MS_PER_SECOND);
+			setSecondsLeft(initiate.expiresIn);
 			setMode("show");
 		} catch (startError) {
-			setLocalError(startError instanceof Error ? startError.message : t().errorGeneric());
+			setLocalError(quickConnectStartErrorMessage(startError));
 		}
 	};
 
-	const submitCode = (): Promise<void> =>
-		withBusy(setRedeemLoading, async () => {
-			await redeemQuickConnect(code);
-		});
+	const submitCode = async (): Promise<void> => {
+		const payload = parseQuickConnectPayload(code, "redeem");
+		const decision = decideQuickConnectScan({ payload, signedIn, currentServer: serverUrl });
+		if (payload === null || decision !== "redeem") {
+			setLocalError(quickConnectNotice(decision));
+			return;
+		}
+		setLocalError(undefined);
+		await withBusy(setRedeemLoading, () => redeemQuickConnect(payload.code));
+	};
 
 	return (
 		<Screen scroll>
@@ -119,9 +158,8 @@ export default function QuickConnectScreen() {
 						<AppText variant="title" style={styles.code}>
 							{initiated.code}
 						</AppText>
-						<AppText variant="caption">
-							{secondsLeft !== undefined && secondsLeft > 0 ? t().codeExpiresIn(Math.ceil(secondsLeft / 60)) : t().codeExpired()}
-						</AppText>
+						<AppText variant="caption">{expiryText(secondsLeft)}</AppText>
+						{secondsLeft === 0 ? <AppButton label={t().newCodeButton()} loading={initiating} onPress={() => detach(startShow())} /> : null}
 					</>
 				) : null}
 				{mode === "enter" ? (

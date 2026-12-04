@@ -86,7 +86,10 @@ export async function downloadUpdateAsync(release: AppRelease, options: Download
 
 export async function verifyUpdateAsync(file: File, release: AppRelease): Promise<void> {
 	const expected = normalizeSha256Digest(release.apkDigest);
-	if (expected === undefined) return;
+	if (expected === undefined) {
+		file.delete();
+		throw new UpdateError("verify", "Release has no usable SHA-256 digest, so the APK cannot be verified");
+	}
 	let actual: string;
 	try {
 		actual = await file.digest("SHA-256");
