@@ -8,7 +8,7 @@ import CloudOff from "lucide-react-native/icons/cloud-off";
 import Popcorn from "lucide-react-native/icons/popcorn";
 import Star from "lucide-react-native/icons/star";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { metadataCardFields } from "@/client/queries/fields";
 import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
@@ -16,7 +16,7 @@ import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { OptionSheet, type SheetOption } from "@/components/ui/option-sheet";
 import { PagerDots } from "@/components/ui/pager-dots";
-import { PosterGrid } from "@/components/ui/poster-grid";
+import { POSTER_GRID_INSET, PosterGrid } from "@/components/ui/poster-grid";
 import { QueryState } from "@/components/ui/query-state";
 import { Row, rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
@@ -34,7 +34,6 @@ import { useTheme } from "@/lib/theme-context";
 const PAGE_SIZE = 36;
 const HERO_ROTATION_MS = 6000;
 const HERO_SLIDES_MAX = 5;
-const GRID_GUTTER = 6;
 
 const SORTS = ["createdAt", "sortTitle"] as const;
 type SortKey = (typeof SORTS)[number];
@@ -42,7 +41,6 @@ type FilterKind = "genre" | "sort";
 
 const styles = StyleSheet.create({
 	hero: {
-		width: "100%",
 		aspectRatio: 1.2,
 	},
 	heroGradient: {
@@ -81,7 +79,7 @@ const styles = StyleSheet.create({
 		minHeight: layout.touchTarget,
 	},
 	headerInset: {
-		paddingHorizontal: GRID_GUTTER,
+		paddingHorizontal: POSTER_GRID_INSET,
 	},
 });
 
@@ -111,8 +109,42 @@ interface LibraryHeaderProps {
 	genreId: string | undefined;
 	onGenrePress: () => void;
 	onSortPress: () => void;
-	onHeroPress: () => void;
+	onSlidePress: (metadataId: string) => void;
+	onSlideChange: (index: number) => void;
+	onHeroDragStart: () => void;
 	onDotPress: (index: number) => void;
+}
+
+function LibraryHeroSlide({ slide, width, onPress }: { slide: MediaCardItem; width: number; onPress: () => void }): ReactNode {
+	const { colors } = useTheme();
+	const heroUri = slide.backdropUrl ?? slide.posterUrl;
+	return (
+		<AppPressable style={[styles.hero, { width }]} onPress={onPress} accessibilityRole="button">
+			{heroUri !== undefined ? (
+				<Image source={{ uri: heroUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+			) : null}
+			<LinearGradient colors={["transparent", "rgba(6,6,6,0.45)", colors.background]} style={styles.heroGradient} />
+			<Stack gap="sm" style={styles.heroBottom}>
+				<AppText variant="heading" color={colors.accent} style={styles.heroLabel}>
+					{t().homeRecentlyAdded()}
+				</AppText>
+				<AppText style={styles.heroTitle} color={colors.accent} numberOfLines={1}>
+					{slide.title}
+				</AppText>
+				<View style={styles.metaRow}>
+					{slide.releaseDate !== undefined && slide.releaseDate !== null ? (
+						<AppText variant="label">{slide.releaseDate.slice(0, 4)}</AppText>
+					) : null}
+					{slide.rating !== undefined ? (
+						<Row gap="xs" align="center">
+							<Star size={iconSize.md} color={colors.warning} />
+							<AppText variant="label">{slide.rating.toFixed(1)}</AppText>
+						</Row>
+					) : null}
+				</View>
+			</Stack>
+		</AppPressable>
+	);
 }
 
 function LibraryHeader({
@@ -123,52 +155,47 @@ function LibraryHeader({
 	genreId,
 	onGenrePress,
 	onSortPress,
-	onHeroPress,
+	onSlidePress,
+	onSlideChange,
+	onHeroDragStart,
 	onDotPress,
 }: LibraryHeaderProps): ReactNode {
 	const { colors } = useTheme();
+	const { width: windowWidth } = useWindowDimensions();
+	const heroWidth = windowWidth - layout.screenX * 2;
+	const heroRef = useRef<FlatList<MediaCardItem>>(null);
 	const activeIndex = slides.length === 0 ? 0 : heroIndex % slides.length;
-	const activeSlide = slides.at(activeIndex);
-	const heroUri = activeSlide?.backdropUrl ?? activeSlide?.posterUrl;
 	const selectedGenre = genres.find((genre) => genre.id === genreId);
+
+	useEffect(() => {
+		heroRef.current?.scrollToOffset({ offset: activeIndex * heroWidth, animated: true });
+	}, [activeIndex, heroWidth]);
+
 	return (
 		<View>
-			<AppPressable style={styles.hero} onPress={onHeroPress} accessibilityRole="button">
-				{heroUri !== undefined ? (
-					<Image source={{ uri: heroUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
-				) : null}
-				<LinearGradient colors={["transparent", "rgba(12,12,12,0.45)", colors.background]} style={styles.heroGradient} />
-				<Stack gap="sm" style={styles.heroBottom}>
-					<AppText variant="heading" color={colors.accent} style={styles.heroLabel}>
-						{t().homeRecentlyAdded()}
-					</AppText>
-					{activeSlide !== undefined ? (
-						<AppText style={styles.heroTitle} color={colors.accent} numberOfLines={1}>
-							{activeSlide.title}
-						</AppText>
-					) : null}
-					{activeSlide !== undefined ? (
-						<View style={styles.metaRow}>
-							{activeSlide.releaseDate !== undefined && activeSlide.releaseDate !== null ? (
-								<AppText variant="label">{activeSlide.releaseDate.slice(0, 4)}</AppText>
-							) : null}
-							{activeSlide.rating !== undefined ? (
-								<Row gap="xs" align="center">
-									<Star size={iconSize.md} color={colors.warning} />
-									<AppText variant="label">{activeSlide.rating.toFixed(1)}</AppText>
-								</Row>
-							) : null}
-						</View>
-					) : null}
-				</Stack>
-			</AppPressable>
 			{slides.length > 0 ? (
-				<PagerDots
-					count={slides.length}
-					activeIndex={activeIndex}
-					labelFor={(index) => `${t().homeRecentlyAdded()} ${index + 1}`}
-					onPress={onDotPress}
-				/>
+				<>
+					<FlatList
+						ref={heroRef}
+						horizontal
+						pagingEnabled
+						showsHorizontalScrollIndicator={false}
+						data={slides}
+						keyExtractor={(slide) => slide.id}
+						getItemLayout={(_data, index) => ({ length: heroWidth, offset: heroWidth * index, index })}
+						onScrollBeginDrag={onHeroDragStart}
+						onMomentumScrollEnd={(event) => {
+							onSlideChange(Math.round(event.nativeEvent.contentOffset.x / heroWidth));
+						}}
+						renderItem={({ item: slide }) => <LibraryHeroSlide slide={slide} width={heroWidth} onPress={() => onSlidePress(slide.id)} />}
+					/>
+					<PagerDots
+						count={slides.length}
+						activeIndex={activeIndex}
+						labelFor={(index) => `${t().homeRecentlyAdded()} ${index + 1}`}
+						onPress={onDotPress}
+					/>
+				</>
 			) : null}
 			<Row gap="xl" align="center" justify="center" style={styles.filterRow}>
 				<AppPressable style={styles.filterItem} onPress={onGenrePress} accessibilityRole="button">
@@ -261,8 +288,10 @@ export default function LibraryScreen() {
 	const items = (query.data?.pages ?? []).flatMap((page) => page.data.map((item) => toCardItem(serverUrl, item)));
 	const slides = items.slice(0, HERO_SLIDES_MAX);
 	const gridItems = items.slice(slides.length);
-	const activeIndex = slides.length === 0 ? 0 : heroIndex % slides.length;
-	const activeSlide = slides.at(activeIndex);
+	const stopRotation = useCallback(() => {
+		if (rotationRef.current !== null) clearInterval(rotationRef.current);
+		rotationRef.current = null;
+	}, []);
 
 	const startRotation = useCallback(() => {
 		if (rotationRef.current !== null) clearInterval(rotationRef.current);
@@ -280,6 +309,14 @@ export default function LibraryScreen() {
 	}, [startRotation]);
 
 	const onDotPress = useCallback(
+		(index: number) => {
+			setHeroIndex(index);
+			startRotation();
+		},
+		[startRotation],
+	);
+
+	const onSlideChange = useCallback(
 		(index: number) => {
 			setHeroIndex(index);
 			startRotation();
@@ -306,9 +343,9 @@ export default function LibraryScreen() {
 							genreId={genreId}
 							onGenrePress={() => setSheet("genre")}
 							onSortPress={() => setSheet("sort")}
-							onHeroPress={() => {
-								if (activeSlide !== undefined) router.push(`/details/${activeSlide.id}`);
-							}}
+							onSlidePress={(metadataId) => router.push(`/details/${metadataId}`)}
+							onSlideChange={onSlideChange}
+							onHeroDragStart={stopRotation}
 							onDotPress={onDotPress}
 						/>
 					</View>
