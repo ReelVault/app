@@ -23,13 +23,22 @@ export interface DiscoveryTransport {
 	probe(request: DiscoveryProbe): Promise<readonly string[]>;
 }
 
+export interface NativeDiscoveryModule {
+	probe(payload: string, port: number, timeoutMs: number): Promise<string[]>;
+}
+
 const unavailableDiscoveryTransport: DiscoveryTransport = {
 	available: false,
 	probe: () => Promise.resolve([]),
 };
 
-/** No UDP transport is bundled: it needs a native module. Until one is installed, discovery stays hidden in the UI. */
-export const lanDiscoveryTransport: DiscoveryTransport = unavailableDiscoveryTransport;
+export function transportFromNativeModule(nativeModule: NativeDiscoveryModule | null): DiscoveryTransport {
+	if (nativeModule === null) return unavailableDiscoveryTransport;
+	return {
+		available: true,
+		probe: (request) => nativeModule.probe(request.payload, request.port, request.timeoutMs),
+	};
+}
 
 function nonEmptyText(value: unknown): value is string {
 	return typeof value === "string" && value.length > 0;

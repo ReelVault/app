@@ -4,7 +4,8 @@ import {
 	type DiscoveryProbe,
 	type DiscoveryTransport,
 	discoverLanServers,
-	lanDiscoveryTransport,
+	type NativeDiscoveryModule,
+	transportFromNativeModule,
 } from "@/features/discovery/lan-discovery";
 
 const COMPLETE_REPLY: Record<string, string> = {
@@ -69,9 +70,28 @@ describe("LAN discovery probe", () => {
 		expect(probes).toEqual([]);
 	});
 
-	test("the built-in transport is unavailable and lists nothing", async () => {
-		expect(lanDiscoveryTransport.available).toBe(false);
-		expect(await discoverLanServers(lanDiscoveryTransport)).toEqual([]);
+	test("a missing native module leaves discovery unavailable and lists nothing", async () => {
+		const transport = transportFromNativeModule(null);
+
+		expect(transport.available).toBe(false);
+		expect(await discoverLanServers(transport)).toEqual([]);
+	});
+
+	test("a native module gets the probe text, port and timeout, and its replies are parsed", async () => {
+		const calls: unknown[][] = [];
+		const nativeModule: NativeDiscoveryModule = {
+			probe: (payload, port, timeoutMs) => {
+				calls.push([payload, port, timeoutMs]);
+				return Promise.resolve([replyText()]);
+			},
+		};
+		const transport = transportFromNativeModule(nativeModule);
+
+		expect(transport.available).toBe(true);
+		expect(await discoverLanServers(transport)).toEqual([
+			{ id: "srv-1", name: "Living room", version: "1.5.0", apiContractVersion: "1", url: "http://192.168.1.20:3030" },
+		]);
+		expect(calls).toEqual([["REELVAULT_DISCOVER_V1", 7878, 1500]]);
 	});
 });
 

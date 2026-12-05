@@ -1,0 +1,66 @@
+package expo.modules.reelvaultdiscovery
+
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.SocketTimeoutException
+import java.util.Collections
+
+private const val LIMITED_BROADCAST = "255.255.255.255"
+private const val MAX_REPLIES = 32
+private const val RECEIVE_BUFFER_BYTES = 2048
+private const val NANOS_PER_MILLISECOND = 1_000_000L
+
+class ReelvaultDiscoveryModule : Module() {
+    override fun definition() = ModuleDefinition {
+        Name("ReelvaultDiscovery")
+
+        AsyncFunction("probe") { payload: String, port: Int, timeoutMs: Int ->
+            probeLocalNetwork(payload, port, timeoutMs)
+        }
+    }
+}
+
+private fun probeLocalNetwork(payload: String, port: Int, timeoutMs: Int): List<String> {
+    val probe = payload.toByteArray(Charsets.UTF_8)
+    val deadline = System.nanoTime() + timeoutMs * NANOS_PER_MILLISECOND
+    val replies = LinkedHashSet<String>()
+    DatagramSocket().use { socket ->
+        socket.broadcast = true
+        for (target in broadcastTargets()) {
+            runCatching { socket.send(DatagramPacket(probe, probe.size, target, port)) }
+        }
+        val buffer = ByteArray(RECEIVE_BUFFER_BYTES)
+        while (replies.size < MAX_REPLIES) {
+            val remainingMs = (deadline - System.nanoTime()) / NANOS_PER_MILLISECOND
+            if (remainingMs <= 0) break
+            socket.soTimeout = remainingMs.toInt()
+            val packet = DatagramPacket(buffer, buffer.size)
+            try {
+                socket.receive(packet)
+            } catch (error: SocketTimeoutException) {
+                break
+            } catch (error: IOException) {
+                break
+            }
+            replies.add(String(packet.data, packet.offset, packet.length, Charsets.UTF_8))
+        }
+    }
+    return replies.toList()
+}
+
+private fun broadcastTargets(): Set<InetAddress> {
+    val targets = linkedSetOf(InetAddress.getByName(LIMITED_BROADCAST))
+    val interfaces = runCatching { Collections.list(NetworkInterface.getNetworkInterfaces()) }.getOrDefault(emptyList())
+    for (networkInterface in interfaces) {
+        if (networkInterface.isLoopback || !networkInterface.isUp) continue
+        for (address in networkInterface.interfaceAddresses) {
+            address.broadcast?.let(targets::add)
+        }
+    }
+    return targets
+}

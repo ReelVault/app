@@ -1,5 +1,8 @@
-import { useCallback, useState } from "react";
-import { type DiscoveredServer, type DiscoveryTransport, discoverLanServers, lanDiscoveryTransport } from "./lan-discovery";
+import { useQuery } from "@tanstack/react-query";
+import { type DiscoveredServer, type DiscoveryTransport, discoverLanServers } from "./lan-discovery";
+import { lanDiscoveryTransport } from "./native-discovery-transport";
+
+const LAN_DISCOVERY_QUERY_KEY = ["lan-discovery"] as const;
 
 interface LanDiscovery {
 	readonly available: boolean;
@@ -10,21 +13,21 @@ interface LanDiscovery {
 }
 
 export function useLanDiscovery(transport: DiscoveryTransport = lanDiscoveryTransport): LanDiscovery {
-	const [servers, setServers] = useState<readonly DiscoveredServer[]>([]);
-	const [scanning, setScanning] = useState(false);
-	const [scanned, setScanned] = useState(false);
+	const query = useQuery({
+		queryKey: LAN_DISCOVERY_QUERY_KEY,
+		queryFn: (): Promise<DiscoveredServer[]> => discoverLanServers(transport),
+		enabled: transport.available,
+		refetchOnMount: "always",
+		retry: false,
+	});
 
-	const scan = useCallback(async (): Promise<void> => {
-		setScanning(true);
-		try {
-			setServers(await discoverLanServers(transport));
-		} catch {
-			setServers([]);
-		} finally {
-			setScanning(false);
-			setScanned(true);
-		}
-	}, [transport]);
-
-	return { available: transport.available, scanning, scanned, servers, scan };
+	return {
+		available: transport.available,
+		scanning: query.isFetching,
+		scanned: query.isFetched,
+		servers: query.data ?? [],
+		scan: async (): Promise<void> => {
+			await query.refetch();
+		},
+	};
 }

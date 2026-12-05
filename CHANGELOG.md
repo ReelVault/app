@@ -1,3 +1,9 @@
+# v0.4.1
+
+### Fixes
+
+- **Servers found on the local network** — the connect screens on the phone and the TV search the local network when they open and list the ReelVault servers they find, so the address does not have to be typed. The search button runs it again. Before, the search was never started, so servers on the network were not listed even when they answered.
+
 # v0.4.0
 
 ### Features

@@ -3,6 +3,7 @@ import Server from "lucide-react-native/icons/server";
 import { useEffect, useState } from "react";
 import { sessionController } from "@/client/runtime";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { useLanDiscovery } from "@/features/discovery/use-lan-discovery";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
@@ -20,6 +21,7 @@ export default function TvConnectScreen() {
 	const connect = useSessionStore((state) => state.connect);
 	const [url, setUrl] = useState("");
 	const [connecting, setConnecting] = useState(false);
+	const discovery = useLanDiscovery();
 	const hasSavedServers = sessionController.listServers().length > 0;
 
 	useEffect(() => {
@@ -64,6 +66,17 @@ export default function TvConnectScreen() {
 				</TvText>
 			) : null}
 			<TvButton primary label={t().connectButton()} disabled={connecting} onPress={() => detach(submit())} />
+			{discovery.available ? (
+				<>
+					<TvButton label={t().discoveryScan()} disabled={discovery.scanning} onPress={() => detach(discovery.scan())} />
+					{discovery.servers.map((server) => (
+						<TvButton key={server.id} label={server.url} onPress={() => setUrl(server.url)} />
+					))}
+					{discovery.scanned && !discovery.scanning && discovery.servers.length === 0 ? (
+						<TvText variant="caption">{t().discoveryNone()}</TvText>
+					) : null}
+				</>
+			) : null}
 			{hasSavedServers ? <TvButton label={t().sessionExpiredServers()} icon={Server} onPress={() => router.push("/servers")} /> : null}
 		</TvSplitLayout>
 	);

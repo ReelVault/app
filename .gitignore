@@ -25,6 +25,7 @@ yarn-error.*
 
 *.log
 .gradle/
+modules/*/android/build/
 local.properties
 .idea/
 *.iml
