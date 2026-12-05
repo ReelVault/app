@@ -9,6 +9,7 @@
 ### Fixes
 
 - **Offline copies play past the first second** — the offline player kept reloading the video on every progress tick and jumped back to the start.
+- **Steadier playback** — quick repeated seeks are now all applied in order instead of the second one being lost, the reported length no longer shrinks after resuming mid-title, and a stray end-of-video event far from the real end no longer marks the title as watched on the phone.
 - **Playback that matches the device** — on Android the app now asks the system which video and audio codecs the device can really decode, instead of always claiming everything (10-bit HEVC, AV1, DTS, Dolby). The server transcodes whatever the device cannot play, so titles that failed to start on TVs with limited decoders should now play.
 - **Side margins on every page** — pages such as Quick connect, the quick connect scanner and the session-expired and unreachable screens had no space at the sides. The shared screen now sets the side margin for every page, so the spacing matches across the app.
 - **Plainer wording** — the Quick connect, signed-in devices, two-factor and video quality texts were rewritten in everyday language, and the statistics say "1 dzień" rather than "1 dni".

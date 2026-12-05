@@ -6,6 +6,7 @@ import {
 	findChapterIndex,
 	formatTime,
 	isNearEnd,
+	isSpuriousEnd,
 	releasePlaybackSession,
 	shouldShowNextEpisode,
 	shownDurationFor,
@@ -112,5 +113,16 @@ describe("next episode", () => {
 		expect(shouldShowNextEpisode(true, false, true)).toBe(true);
 		expect(shouldShowNextEpisode(true, true, true)).toBe(false);
 		expect(shouldShowNextEpisode(true, false, false)).toBe(false);
+	});
+});
+
+describe("isSpuriousEnd", () => {
+	test("ignores an end event far from the real end", () => {
+		expect(isSpuriousEnd(7200, 1800)).toBe(true);
+	});
+
+	test("accepts an end event near the real end or with an unknown duration", () => {
+		expect(isSpuriousEnd(7200, 7190)).toBe(false);
+		expect(isSpuriousEnd(0, 100)).toBe(false);
 	});
 });

@@ -11,6 +11,7 @@ import {
 	findActiveMarker,
 	formatTime,
 	isNearEnd,
+	isSpuriousEnd,
 	playNextEpisode,
 	SEEK_STEP_SECONDS,
 	type SkipMarker,
@@ -48,7 +49,6 @@ import { TvText } from "@/tv/ui/tv-text";
 import { tvColors } from "@/tv/ui/tv-theme";
 
 const SEEK_TOAST_MS = 1200;
-const SPURIOUS_END_MARGIN_SECONDS = 20;
 const NO_MARKERS: readonly SkipMarker[] = [];
 
 const styles = StyleSheet.create({
@@ -274,7 +274,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	}, [nextEpisode, router]);
 
 	const handleEnd = useCallback(() => {
-		if (shownDuration > 0 && readCurrentSeconds() < shownDuration - SPURIOUS_END_MARGIN_SECONDS) return;
+		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
 		setEnded(true);
 		setPaused(true);
 		setFocusedId(null);

@@ -59,19 +59,27 @@ export interface PlaybackSessionController {
 
 type PlaybackProgressBody = Parameters<typeof reelvault.me.updatePlaybackProgress>[1];
 
-async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
+/** The heartbeat reports the whole title length: the HLS duration shrinks after a server seek or resume offset. */
+function reportedDuration(fullSeconds: number, engineSeconds: number): number | null {
+	if (fullSeconds > 0) return fullSeconds;
+
+	return engineSeconds > 0 ? engineSeconds : null;
+}
+
+/** Resolves once `task` is done, whether it succeeded or failed, so a chain never stalls on a rejection. */
+async function settled(task: Promise<unknown>): Promise<void> {
 	try {
-		await reelvault.me.updatePlaybackProgress(mediaFileId, body);
+		await task;
 	} catch {
 		noop();
 	}
 }
 
-async function seekPlaybackSession(sessionId: string, targetSeconds: number, release: () => void) {
+async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
 	try {
-		return await reelvault.playbackSessions.seek(sessionId, targetSeconds);
-	} finally {
-		release();
+		await reelvault.me.updatePlaybackProgress(mediaFileId, body);
+	} catch {
+		noop();
 	}
 }
 
@@ -93,7 +101,9 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const endedRef = useRef(false);
 	const streamStartRef = useRef(0);
 	const pendingSeekRef = useRef<number | null>(null);
-	const seekInFlightRef = useRef(false);
+	// Server seeks run one after another so a second seek issued mid-flight is applied, not dropped.
+	const seekChainRef = useRef<Promise<unknown>>(Promise.resolve());
+	const fullDurationRef = useRef(0);
 	const createdOnceRef = useRef(false);
 	const revivalsRef = useRef(0);
 
@@ -220,7 +230,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 			try {
 				await reelvault.playbackSessions.keepAlive(current.sessionId, {
 					position: positionRef.current,
-					duration: durationRef.current > 0 ? durationRef.current : null,
+					duration: reportedDuration(fullDurationRef.current, durationRef.current),
 					isPaused: pausedRef.current,
 					subtitleId: subtitleOverrideRef.current.value ?? current.subtitleId,
 				});
@@ -255,6 +265,9 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	}, [mediaFileId]);
 
 	const fullDuration = view?.mediaFile.duration ?? 0;
+	useEffect(() => {
+		fullDurationRef.current = fullDuration;
+	}, [fullDuration]);
 	const completePlayback = useCallback((): void => {
 		endedRef.current = true;
 		const duration = fullDuration > 0 ? fullDuration : durationRef.current;
@@ -282,25 +295,32 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		[mediaFileId],
 	);
 
-	const seekAbsolute = useCallback(async (targetSeconds: number): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
-		const sessionId = sessionIdRef.current;
-		if (sessionId === null) return { reusedBuffer: true, localOffset: targetSeconds };
-		if (seekInFlightRef.current) return { reusedBuffer: true, localOffset: Math.max(0, targetSeconds - streamStartRef.current) };
-		seekInFlightRef.current = true;
-		const response = await seekPlaybackSession(sessionId, targetSeconds, () => {
-			seekInFlightRef.current = false;
-		});
-		streamStartRef.current = response.startTime;
-		setStreamStartTime(response.startTime);
-		if (response.reusedBuffer) {
-			const localOffset = Math.max(0, response.position - response.startTime);
-			positionRef.current = targetSeconds;
-			return { reusedBuffer: true, localOffset };
-		}
-		pendingSeekRef.current = response.position;
-		positionRef.current = response.position;
-		setPlaylistRevision((revision) => revision + 1);
-		return { reusedBuffer: false, localOffset: Math.max(0, response.position - response.startTime) };
+	const seekAbsolute = useCallback((targetSeconds: number): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
+		const run = async (): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
+			const sessionId = sessionIdRef.current;
+			if (sessionId === null) return { reusedBuffer: true, localOffset: Math.max(0, targetSeconds - streamStartRef.current) };
+			const response = await reelvault.playbackSessions.seek(sessionId, targetSeconds);
+			streamStartRef.current = response.startTime;
+			setStreamStartTime(response.startTime);
+			if (response.reusedBuffer) {
+				const localOffset = Math.max(0, response.position - response.startTime);
+				positionRef.current = targetSeconds;
+				return { reusedBuffer: true, localOffset };
+			}
+			pendingSeekRef.current = response.position;
+			positionRef.current = response.position;
+			setPlaylistRevision((revision) => revision + 1);
+			return { reusedBuffer: false, localOffset: Math.max(0, response.position - response.startTime) };
+		};
+		const runAfterPrevious = async (): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
+			await seekChainRef.current;
+
+			return run();
+		};
+		const result = runAfterPrevious();
+		seekChainRef.current = settled(result);
+
+		return result;
 	}, []);
 
 	const consumePendingSeekOnLoad = useCallback((): number | null => {

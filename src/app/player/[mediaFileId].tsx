@@ -21,6 +21,7 @@ import {
 	clampSeekTarget,
 	createTapTimer,
 	handlePlayerTap,
+	isSpuriousEnd,
 	playNextEpisode,
 	shownDurationFor,
 	takeAutoSkipMarker,
@@ -217,6 +218,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	}, [completePlayback, queryClient, router]);
 
 	const handleEnd = useCallback(() => {
+		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
 		setEnded(true);
 		setPaused(true);
 		setControlsVisible(true);
@@ -225,7 +227,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		if (autoplayNext && nextEpisode !== null) {
 			router.replace(`/player/${nextEpisode.mediaFileId}`);
 		}
-	}, [autoplayNext, completePlayback, nextEpisode, queryClient, router]);
+	}, [autoplayNext, completePlayback, nextEpisode, queryClient, readCurrentSeconds, router, shownDuration]);
 
 	const togglePause = useCallback((): void => {
 		const next = !pausedRef.current;

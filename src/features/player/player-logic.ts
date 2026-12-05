@@ -139,6 +139,13 @@ export function shownDurationFor(viewDuration: number | null | undefined, engine
 	return viewDuration !== undefined && viewDuration !== null && viewDuration > 0 ? viewDuration : engineDuration;
 }
 
+/** An end event this far before the real end means a partial playlist, not a finished title. */
+const SPURIOUS_END_MARGIN_SECONDS = 20;
+
+export function isSpuriousEnd(shownDuration: number, currentSeconds: number): boolean {
+	return shownDuration > 0 && currentSeconds < shownDuration - SPURIOUS_END_MARGIN_SECONDS;
+}
+
 export function clampSeekTarget(targetSeconds: number, shownDuration: number): number {
 	return Math.min(Math.max(0, targetSeconds), shownDuration > 0 ? shownDuration : targetSeconds);
 }
