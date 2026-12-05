@@ -33,7 +33,6 @@ import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
 	header: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.md,
 	},
 	markAllButton: {
@@ -42,7 +41,6 @@ const styles = StyleSheet.create({
 		paddingHorizontal: spacing.md,
 	},
 	list: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 	},
 	row: {

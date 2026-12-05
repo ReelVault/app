@@ -13,14 +13,13 @@ import { useServerUrl, useUpcoming } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
-import { layout, radius, spacing } from "@/lib/theme";
+import { radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const CARD_GAP = spacing.md;
 
 const styles = StyleSheet.create({
 	list: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 	},
 	cell: {

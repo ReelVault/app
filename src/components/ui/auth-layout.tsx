@@ -10,7 +10,6 @@ const styles = StyleSheet.create({
 		width: "100%",
 		maxWidth: layout.formWidth,
 		alignSelf: "center",
-		paddingHorizontal: layout.screenX,
 		paddingTop: spacing.xxl,
 	},
 });

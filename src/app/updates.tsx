@@ -32,7 +32,6 @@ import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
 	content: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 	},
 	card: {

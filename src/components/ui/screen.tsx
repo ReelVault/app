@@ -10,7 +10,7 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { spacing } from "@/lib/theme";
+import { layout, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
@@ -19,6 +19,9 @@ const styles = StyleSheet.create({
 	},
 	flex: {
 		flex: 1,
+	},
+	inset: {
+		paddingHorizontal: layout.screenX,
 	},
 	scrollContent: {
 		paddingBottom: spacing.xxl,
@@ -31,9 +34,10 @@ interface ScreenProps {
 	style?: StyleProp<ViewStyle>;
 	contentContainerStyle?: StyleProp<ViewStyle>;
 	refreshControl?: ReactElement<RefreshControlProps>;
+	bleed?: boolean;
 }
 
-export function Screen({ children, scroll = false, style, contentContainerStyle, refreshControl }: ScreenProps) {
+export function Screen({ children, scroll = false, style, contentContainerStyle, refreshControl, bleed = false }: ScreenProps) {
 	const { colors } = useTheme();
 	return (
 		<SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -41,14 +45,14 @@ export function Screen({ children, scroll = false, style, contentContainerStyle,
 				{scroll ? (
 					<ScrollView
 						style={styles.flex}
-						contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
+						contentContainerStyle={[styles.scrollContent, !bleed && styles.inset, contentContainerStyle]}
 						keyboardShouldPersistTaps="handled"
 						refreshControl={refreshControl}
 					>
 						{children}
 					</ScrollView>
 				) : (
-					<View style={[styles.flex, style]}>{children}</View>
+					<View style={[styles.flex, !bleed && styles.inset, style]}>{children}</View>
 				)}
 			</KeyboardAvoidingView>
 		</SafeAreaView>

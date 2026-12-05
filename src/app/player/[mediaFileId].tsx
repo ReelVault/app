@@ -256,7 +256,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 
 	if (playback.error !== undefined || engineError !== undefined) {
 		return (
-			<Screen>
+			<Screen bleed>
 				<View style={playerStyles.centerMessage}>
 					<AppText variant="error">{playback.error ?? engineError}</AppText>
 					<View style={playerStyles.endActions}>

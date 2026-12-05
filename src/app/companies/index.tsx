@@ -21,7 +21,9 @@ const GRID_GUTTER = spacing.xs;
 
 const styles = StyleSheet.create({
 	list: {
-		paddingHorizontal: layout.screenX - GRID_GUTTER,
+		marginHorizontal: -GRID_GUTTER,
+	},
+	listContent: {
 		paddingBottom: spacing.xxl,
 	},
 	cell: {
@@ -72,7 +74,8 @@ export default function CompaniesScreen() {
 					data={companies}
 					numColumns={2}
 					keyExtractor={(item) => item.id}
-					contentContainerStyle={styles.list}
+					style={styles.list}
+					contentContainerStyle={styles.listContent}
 					renderItem={({ item }) => {
 						const logo = item.imageId !== null ? resolveImageUrl(serverUrl, item.imageId, { width: 320 }) : undefined;
 						return (

@@ -18,15 +18,12 @@ import { useClearWatchedHistory, useWatchedHistory } from "@/features/settings/h
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { resolveImageUrl } from "@/lib/media-images";
-import { layout, radius, spacing } from "@/lib/theme";
+import { radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const THUMB_WIDTH = 96;
 
 const styles = StyleSheet.create({
-	list: {
-		paddingHorizontal: layout.screenX,
-	},
 	row: {
 		...rowStyle({ gap: "md", align: "center" }),
 		paddingVertical: spacing.sm,
@@ -104,7 +101,6 @@ export default function HistoryScreen() {
 						);
 					}}
 					keyExtractor={(item) => item.id}
-					contentContainerStyle={styles.list}
 					onEndReachedThreshold={0.5}
 					onEndReached={() => {
 						if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());

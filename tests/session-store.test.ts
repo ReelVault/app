@@ -407,11 +407,11 @@ describe("quick connect code fallback", () => {
 		expect(useSessionStore.getState().errorMessage).toBe("Ten kod jest nieprawidłowy albo wygasł. Wygeneruj nowy kod i spróbuj ponownie.");
 	});
 
-	test("a pairing link pasted into the login-code field on a signed-in phone names the Settings approval", () => {
+	test("a pairing link pasted into the login-code field on a signed-in phone names the Profile approval", () => {
 		const payload = parseQuickConnectPayload(`${SERVER_A}/quick-connect?code=ABCD-EFGH`, "redeem");
 		const decision = decideQuickConnectScan({ payload, signedIn: true, currentServer: SERVER_A });
 
-		expect(quickConnectNotice(decision)).toBe("Ten kod zatwierdzisz w Ustawieniach: „Zatwierdź logowanie na innym urządzeniu”.");
+		expect(quickConnectNotice(decision)).toBe("Ten kod zatwierdzisz w Profilu, w sekcji „Szybkie łączenie”.");
 	});
 });
 

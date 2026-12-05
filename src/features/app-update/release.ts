@@ -9,6 +9,7 @@ const MARKDOWN_HEADING = /^#{1,6}\s+/;
 const MARKDOWN_BULLET = /^\s*[*-]\s+/;
 const MARKDOWN_BOLD = /\*\*(.+?)\*\*/g;
 const MARKDOWN_CODE = /`([^`]+)`/g;
+const FULL_CHANGELOG_LINE = /^\s*full changelog:/i;
 
 interface GithubReleaseAsset {
 	name: string;
@@ -121,6 +122,7 @@ export function formatChangelog(markdown: string): string {
 		.map((line) => line.trimEnd())
 		.map((line) => line.replace(MARKDOWN_HEADING, "").replace(MARKDOWN_BULLET, "• "))
 		.map((line) => line.replace(MARKDOWN_BOLD, "$1").replace(MARKDOWN_CODE, "$1"))
+		.filter((line) => !FULL_CHANGELOG_LINE.test(line))
 		.join("\n")
 		.trim();
 }

@@ -36,7 +36,6 @@ const MENU_BADGE_SIZE = 20;
 
 const styles = StyleSheet.create({
 	container: {
-		paddingHorizontal: layout.screenX,
 		gap: layout.cardGap,
 	},
 	header: {
@@ -106,6 +105,11 @@ export default function ProfileScreen() {
 		{
 			title: t().profileSectionAccount(),
 			items: [
+				{
+					label: t().settingsApproveTvButton(),
+					icon: <QrCode size={iconSize.md} color={colors.textPrimary} />,
+					path: "/auth/quick-connect-scan",
+				},
 				{ label: t().settingsTitle(), icon: <Settings size={iconSize.md} color={colors.textPrimary} />, path: "/settings" },
 				{ label: t().settingsSecurity(), icon: <Shield size={iconSize.md} color={colors.textPrimary} />, path: "/security" },
 				{ label: t().sessionExpiredServers(), icon: <Server size={iconSize.md} color={colors.textPrimary} />, path: "/servers" },
@@ -132,11 +136,6 @@ export default function ProfileScreen() {
 			items: [
 				{ label: t().downloadsTitle(), icon: <CloudDownload size={iconSize.md} color={colors.textPrimary} />, path: "/downloads" },
 				{ label: t().remoteTitle(), icon: <Cast size={iconSize.md} color={colors.textPrimary} />, path: "/remote" },
-				{
-					label: t().settingsApproveTvButton(),
-					icon: <QrCode size={iconSize.md} color={colors.textPrimary} />,
-					path: "/auth/quick-connect-scan",
-				},
 				{ label: t().updatesEntry(), icon: <Download size={iconSize.md} color={colors.textPrimary} />, path: "/updates" },
 			],
 		},

@@ -110,7 +110,7 @@ export default function DetailsScreen() {
 	};
 
 	return (
-		<Screen scroll>
+		<Screen scroll bleed>
 			<DetailsBackdrop
 				metadata={metadata}
 				year={year}

@@ -139,6 +139,10 @@ describe("isUpdateAvailable", () => {
 describe("formatChangelog", () => {
 	test("turns markdown headings, bullets, bold and code into plain text", () => {
 		expect(formatChangelog("# Title\n* **Bold** and `code`\n- item")).toBe("Title\n• Bold and code\n• item");
+		expect(formatChangelog("Fixes\n- item\n\nFull Changelog: https://github.com/ReelVault/app/compare/v0.3.0...v0.4.0")).toBe(
+			"Fixes\n• item",
+		);
+		expect(formatChangelog("**Full Changelog**: https://github.com/ReelVault/app/compare/v0.3.0...v0.4.0\n- item")).toBe("• item");
 	});
 
 	test("trims surrounding whitespace", () => {

@@ -11,7 +11,6 @@ import { BackButton } from "./icon-button";
 
 const styles = StyleSheet.create({
 	container: {
-		paddingHorizontal: layout.screenX,
 		paddingTop: layout.headerTop,
 		paddingBottom: layout.headerBottom,
 	},

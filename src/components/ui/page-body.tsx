@@ -5,7 +5,6 @@ import { layout, spacing } from "@/lib/theme";
 const styles = StyleSheet.create({
 	body: {
 		gap: layout.sectionGap,
-		paddingHorizontal: layout.screenX,
 		paddingTop: spacing.lg,
 		paddingBottom: spacing.xxl,
 	},

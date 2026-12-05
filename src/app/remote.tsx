@@ -23,14 +23,13 @@ import { showToast } from "@/components/ui/toast-store";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { formatClock } from "@/lib/duration";
-import { iconSize, layout, radius, spacing } from "@/lib/theme";
+import { iconSize, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const SEEK_STEP_SECONDS = 10;
 
 const styles = StyleSheet.create({
 	content: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 	},
 	card: {

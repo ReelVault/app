@@ -36,7 +36,6 @@ const styles = StyleSheet.create({
 		borderWidth: layout.hairline,
 	},
 	content: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 		gap: spacing.xl,
 	},

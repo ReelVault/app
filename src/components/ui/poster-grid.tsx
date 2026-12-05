@@ -7,8 +7,8 @@ import { layout } from "@/lib/theme";
 export const POSTER_GRID_INSET = layout.cardGap / 2;
 
 const styles = StyleSheet.create({
-	content: {
-		paddingHorizontal: layout.screenX - POSTER_GRID_INSET,
+	list: {
+		marginHorizontal: -POSTER_GRID_INSET,
 	},
 	item: {
 		paddingHorizontal: POSTER_GRID_INSET,
@@ -43,7 +43,7 @@ export function PosterGrid({
 				</View>
 			)}
 			keyExtractor={(item) => item.id}
-			contentContainerStyle={styles.content}
+			style={styles.list}
 			ListHeaderComponent={ListHeaderComponent}
 			ListFooterComponent={ListFooterComponent}
 			ListEmptyComponent={ListEmptyComponent}

@@ -10,11 +10,10 @@ import { useServerUrl, useWatchlist } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { toCardItem } from "@/lib/media-images";
-import { layout, spacing } from "@/lib/theme";
+import { spacing } from "@/lib/theme";
 
 const styles = StyleSheet.create({
 	count: {
-		paddingHorizontal: layout.screenX,
 		marginBottom: spacing.md,
 	},
 });

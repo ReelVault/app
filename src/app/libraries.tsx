@@ -23,7 +23,6 @@ import { useTheme } from "@/lib/theme-context";
 const styles = StyleSheet.create({
 	body: {
 		gap: layout.sectionGap,
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 	},
 	list: {

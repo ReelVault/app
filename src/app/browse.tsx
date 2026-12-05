@@ -21,13 +21,12 @@ import { useServerUrl } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { toCardItem } from "@/lib/media-images";
-import { layout, spacing } from "@/lib/theme";
+import { spacing } from "@/lib/theme";
 
 const ALL = "all";
 
 const styles = StyleSheet.create({
 	filters: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.md,
 	},
 	grid: {

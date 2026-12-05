@@ -31,12 +31,11 @@ import { useOnline } from "@/features/session/use-online";
 import { t } from "@/i18n/messages";
 import { withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
-import { iconSize, layout, radius, spacing } from "@/lib/theme";
+import { iconSize, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const styles = StyleSheet.create({
 	content: {
-		paddingHorizontal: layout.screenX,
 		paddingBottom: spacing.xxl,
 	},
 	card: {

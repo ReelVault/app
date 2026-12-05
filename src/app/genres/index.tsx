@@ -9,11 +9,10 @@ import { Stack } from "@/components/ui/stack";
 import { useGenres } from "@/features/browse/genre-hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { layout, spacing } from "@/lib/theme";
+import { spacing } from "@/lib/theme";
 
 const styles = StyleSheet.create({
 	list: {
-		paddingHorizontal: layout.screenX,
 		paddingTop: spacing.md,
 		paddingBottom: spacing.xxl,
 	},

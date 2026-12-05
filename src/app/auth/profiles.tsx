@@ -59,7 +59,6 @@ const createStyles = (colors: ThemeColors) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			paddingHorizontal: layout.screenX,
 		},
 		heading: {
 			color: colors.accent,

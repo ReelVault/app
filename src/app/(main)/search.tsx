@@ -44,7 +44,6 @@ function groupSearchResults(results: readonly SearchResult[]) {
 
 const styles = StyleSheet.create({
 	container: {
-		paddingHorizontal: layout.screenX,
 		paddingTop: spacing.md,
 		gap: layout.sectionGap,
 	},

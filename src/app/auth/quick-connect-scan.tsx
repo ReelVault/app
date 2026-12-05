@@ -319,7 +319,7 @@ export default function QuickConnectScanScreen() {
 	return (
 		<Screen>
 			<Stack gap="md" style={styles.container}>
-				<AppBar title={t().scanQrButton()} onBack={() => router.back()} />
+				<AppBar title={t().quickConnectTitle()} onBack={() => router.back()} />
 				{cameraVisible ? (
 					<>
 						<View style={styles.camera}>

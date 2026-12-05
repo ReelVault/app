@@ -23,7 +23,6 @@ const styles = StyleSheet.create({
 		width: "100%",
 		maxWidth: layout.formWidth,
 		alignSelf: "center",
-		paddingHorizontal: layout.screenX,
 	},
 	brand: {
 		gap: spacing.xs,

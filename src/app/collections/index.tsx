@@ -19,7 +19,9 @@ const GRID_GUTTER = spacing.xs + 2;
 
 const styles = StyleSheet.create({
 	grid: {
-		paddingHorizontal: layout.screenX - GRID_GUTTER,
+		marginHorizontal: -GRID_GUTTER,
+	},
+	gridContent: {
 		paddingBottom: spacing.xxl,
 	},
 	cell: {
@@ -88,7 +90,8 @@ export default function CollectionsScreen() {
 					data={collections}
 					numColumns={2}
 					keyExtractor={(item) => item.id}
-					contentContainerStyle={styles.grid}
+					style={styles.grid}
+					contentContainerStyle={styles.gridContent}
 					renderItem={({ item }) => (
 						<View style={styles.cell}>
 							<CollectionCard

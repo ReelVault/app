@@ -124,6 +124,7 @@ const styles = StyleSheet.create({
 		top: 0,
 		left: 0,
 		right: 0,
+		paddingHorizontal: layout.screenX,
 		zIndex: 2,
 	},
 	sectionHeader: {
@@ -682,6 +683,7 @@ export default function HomeScreen() {
 
 	return (
 		<Screen
+			bleed
 			scroll
 			refreshControl={
 				<RefreshControl

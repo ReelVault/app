@@ -31,9 +31,7 @@ function dotColor(state: Reachability, colors: { online: string; offline: string
 
 const createStyles = (colors: { surface: string }) =>
 	StyleSheet.create({
-		content: {
-			paddingHorizontal: layout.screenX,
-		},
+		content: {},
 		row: {
 			...rowStyle({ gap: "md", align: "center" }),
 			padding: spacing.lg,
