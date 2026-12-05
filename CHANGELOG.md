@@ -1,11 +1,14 @@
 # v0.4.1
 
+### UI
+
+- **New QR scanner look** — the scan screen opens with a short explanation and a scan button instead of the camera. The camera then sits in a rounded frame with corner markers and a hint, a detected code gets an outline around it, and "Type the code instead" returns to the code field.
+- **Approve TV sign-in in the profile** — the entry for approving a sign-in on another device moved from Settings to the Device section of the profile, where it is easier to find.
+- **TV grid rows aligned** — on TV, a last row with fewer posters than the row (for example, the search results) no longer spreads its posters to the screen edges. Partial rows keep the same columns as the full rows above them.
+
 ### Fixes
 
 - **Servers found on the local network** — the connect screens on the phone and the TV search the local network when they open and list the ReelVault servers they find, so the address does not have to be typed. The search button runs it again. Before, the search was never started, so servers on the network were not listed even when they answered.
-- **TV grid rows aligned** — on TV, a last row with fewer posters than the row (for example, the search results) no longer spreads its posters to the screen edges. Partial rows keep the same columns as the full rows above them.
-- **New QR scanner look** — the scan screen opens with a short explanation and a scan button instead of the camera. The camera then sits in a rounded frame with corner markers and a hint, a detected code gets an outline around it, and "Type the code instead" returns to the code field.
-- **Approve TV sign-in in the profile** — the entry for approving a sign-in on another device moved from Settings to the Device section of the profile, where it is easier to find.
 
 # v0.4.0
 
