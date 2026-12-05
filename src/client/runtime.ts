@@ -9,7 +9,7 @@ const secureStore = new SecureStorePersistentStore();
 export const sessionController = new SessionController(secureStore);
 const sessionFetcher = createSessionFetcher({ controller: sessionController });
 
-let unauthorizedHandler: (() => void) | undefined;
+let unauthorizedHandler: ((requestUrl: string) => void) | undefined;
 
 const getServerUrl = (): string => sessionController.serverUrl ?? "";
 
@@ -17,10 +17,10 @@ export const reelvault = createReelVaultClient({
 	fetcher: sessionFetcher,
 	getServerUrl,
 	credentials: "omit",
-	onUnauthorized: () => unauthorizedHandler?.(),
+	onUnauthorized: (requestUrl) => unauthorizedHandler?.(requestUrl),
 });
 
-export function setUnauthorizedHandler(handler: (() => void) | undefined): void {
+export function setUnauthorizedHandler(handler: ((requestUrl: string) => void) | undefined): void {
 	unauthorizedHandler = handler;
 }
 

@@ -127,7 +127,9 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 
 	hydrate: async () => {
 		if (get().hydrated) return;
-		setUnauthorizedHandler(() => {
+		setUnauthorizedHandler((requestUrl) => {
+			// A 401 still in flight from a server we already switched away from must not end the new session.
+			if (requestUrl.startsWith("http") && !sessionController.isSameOrigin(requestUrl)) return;
 			const status = useSessionStore.getState().status;
 			if (status !== "ready" && status !== "profileRequired") return;
 			const serverId = sessionController.activeServer()?.id;

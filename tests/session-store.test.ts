@@ -492,6 +492,24 @@ describe("push registration release", () => {
 		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
 	});
 
+	test("a late 401 from a server the app already left does not end the current session", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		released = [];
+		respond = () => {
+			const response = Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 });
+			Object.defineProperty(response, "url", { value: `${SERVER_B}/v1/me` });
+			return response;
+		};
+
+		await reelvault.me.get().catch(() => undefined);
+
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(sessionController.getCookieHeader()).toBeDefined();
+		expect(released).toEqual([]);
+	});
+
 	test("connecting to another server releases the server being left", async () => {
 		const idA = await signIn(SERVER_A, "tok-a");
 		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });

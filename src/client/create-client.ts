@@ -5,7 +5,7 @@ export interface CreateClientOptions {
 	fetcher: Fetcher;
 	getServerUrl: () => string;
 	credentials: RequestCredentials;
-	onUnauthorized?: (() => void) | undefined;
+	onUnauthorized?: ((requestUrl: string) => void) | undefined;
 	timeout?: number | undefined;
 	enableRetry?: boolean | undefined;
 }
@@ -31,7 +31,7 @@ export function createReelVaultClient(options: CreateClientOptions): ReelVaultCl
 					} catch {
 						isProfileRequired = false;
 					}
-					if (!isProfileRequired) options.onUnauthorized();
+					if (!isProfileRequired) options.onUnauthorized(response.url);
 				}
 				return response;
 			},
