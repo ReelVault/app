@@ -3,12 +3,16 @@
 ### UI
 
 - **New QR scanner look** — the scan screen opens with a short explanation and a scan button instead of the camera. The camera then sits in a rounded frame with corner markers and a hint, a detected code gets an outline around it, and "Type the code instead" returns to the code field.
-- **Approve TV sign-in in the profile** — the entry for approving a sign-in on another device moved from Settings to the Device section of the profile, where it is easier to find.
+- **Quick connect in the profile** — approving a sign-in on another device is the first entry in the profile's Account section, instead of being buried in Settings. The screen opens with a code field, and the camera starts only when you tap Scan QR code.
 - **TV grid rows aligned** — on TV, a last row with fewer posters than the row (for example, the search results) no longer spreads its posters to the screen edges. Partial rows keep the same columns as the full rows above them.
 
 ### Fixes
 
+- **Side margins on every page** — pages such as Quick connect, the quick connect scanner and the session-expired and unreachable screens had no space at the sides. The shared screen now sets the side margin for every page, so the spacing matches across the app.
+- **Plainer wording** — the Quick connect, signed-in devices, two-factor and video quality texts were rewritten in everyday language, and the statistics say "1 dzień" rather than "1 dni".
+- **Release notes without the link line** — the update screen no longer shows the "Full Changelog" link line from the release notes.
 - **Servers found on the local network** — the connect screens on the phone and the TV search the local network when they open and list the ReelVault servers they find, so the address does not have to be typed. The search button runs it again. Before, the search was never started, so servers on the network were not listed even when they answered.
+- **Cast aligned with the page margin** — on the details page, the first cast photo now lines up with the "Obsada" heading instead of sitting further right, and cast names and roles are left-aligned under their photos.
 
 # v0.4.0
 
