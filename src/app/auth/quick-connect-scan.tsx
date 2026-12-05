@@ -1,7 +1,8 @@
 import { CameraView, PermissionStatus, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
+import QrCode from "lucide-react-native/icons/qr-code";
 import { useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
@@ -9,6 +10,7 @@ import { AppTextInput } from "@/components/ui/app-text-input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
+import { type FrameRect, frameAroundPoints } from "@/features/session/qr-frame";
 import {
 	decideQuickConnectScan,
 	parseQuickConnectPayload,
@@ -20,9 +22,17 @@ import { quickConnectNotice, selectSignedIn, useSessionStore } from "@/features/
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
+import { noop } from "@/lib/noop";
+import { iconSize, overlay } from "@/lib/theme";
+import { useTheme } from "@/lib/theme-context";
 
 const SAME_SCAN_COOLDOWN_MS = 3_000;
 const DISMISSED_SCAN_COOLDOWN_MS = 30_000;
+const DETECTED_FRAME_MS = 1_200;
+const GUIDE_SIZE = 240;
+const CORNER_LENGTH = 40;
+const CORNER_WIDTH = 4;
+const CORNER_RADIUS = 14;
 
 const styles = StyleSheet.create({
 	container: {
@@ -31,6 +41,71 @@ const styles = StyleSheet.create({
 	camera: {
 		flex: 1,
 		width: "100%",
+		borderRadius: CORNER_RADIUS,
+		overflow: "hidden",
+		backgroundColor: overlay.black,
+	},
+	guideLayer: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		bottom: 0,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	guide: {
+		width: GUIDE_SIZE,
+		height: GUIDE_SIZE,
+	},
+	corner: {
+		position: "absolute",
+		width: CORNER_LENGTH,
+		height: CORNER_LENGTH,
+	},
+	cornerTopLeft: {
+		top: 0,
+		left: 0,
+		borderTopWidth: CORNER_WIDTH,
+		borderLeftWidth: CORNER_WIDTH,
+		borderTopLeftRadius: CORNER_RADIUS,
+	},
+	cornerTopRight: {
+		top: 0,
+		right: 0,
+		borderTopWidth: CORNER_WIDTH,
+		borderRightWidth: CORNER_WIDTH,
+		borderTopRightRadius: CORNER_RADIUS,
+	},
+	cornerBottomLeft: {
+		bottom: 0,
+		left: 0,
+		borderBottomWidth: CORNER_WIDTH,
+		borderLeftWidth: CORNER_WIDTH,
+		borderBottomLeftRadius: CORNER_RADIUS,
+	},
+	cornerBottomRight: {
+		bottom: 0,
+		right: 0,
+		borderBottomWidth: CORNER_WIDTH,
+		borderRightWidth: CORNER_WIDTH,
+		borderBottomRightRadius: CORNER_RADIUS,
+	},
+	detected: {
+		position: "absolute",
+		borderWidth: CORNER_WIDTH,
+		borderRadius: CORNER_RADIUS,
+	},
+	hint: {
+		position: "absolute",
+		bottom: 20,
+		left: 16,
+		right: 16,
+		alignItems: "center",
+		paddingVertical: 10,
+		paddingHorizontal: 14,
+		borderRadius: CORNER_RADIUS,
+		backgroundColor: overlay.black,
 	},
 });
 
@@ -50,12 +125,46 @@ interface PendingScan {
 	data: string;
 }
 
+interface ScannedBarcode {
+	data: string;
+	cornerPoints: ReadonlyArray<{ x: number; y: number }>;
+}
+
 function signedInDestination(): "/auth/profiles" | "/(main)/home" {
 	return useSessionStore.getState().status === "profileRequired" ? "/auth/profiles" : "/(main)/home";
 }
 
+function ScanOverlay({ detected, accent }: { detected: FrameRect | undefined; accent: string }) {
+	return (
+		<View pointerEvents="none" style={StyleSheet.absoluteFill}>
+			<View style={styles.guideLayer}>
+				<View style={styles.guide}>
+					<View style={[styles.corner, styles.cornerTopLeft, { borderColor: accent }]} />
+					<View style={[styles.corner, styles.cornerTopRight, { borderColor: accent }]} />
+					<View style={[styles.corner, styles.cornerBottomLeft, { borderColor: accent }]} />
+					<View style={[styles.corner, styles.cornerBottomRight, { borderColor: accent }]} />
+				</View>
+			</View>
+			{detected !== undefined ? (
+				<View
+					style={[
+						styles.detected,
+						{ borderColor: accent, left: detected.left, top: detected.top, width: detected.width, height: detected.height },
+					]}
+				/>
+			) : null}
+			<View style={styles.hint}>
+				<AppText variant="body" color={overlay.white}>
+					{t().scanQrFrameHint()}
+				</AppText>
+			</View>
+		</View>
+	);
+}
+
 export default function QuickConnectScanScreen() {
 	const router = useRouter();
+	const { colors } = useTheme();
 	const [permission, requestPermission] = useCameraPermissions();
 	const signedIn = useSessionStore(selectSignedIn);
 	const user = useSessionStore((state) => state.user);
@@ -65,6 +174,8 @@ export default function QuickConnectScanScreen() {
 	const approveQuickConnect = useSessionStore((state) => state.approveQuickConnect);
 	const clearError = useSessionStore((state) => state.clearError);
 	const [busy, setBusy] = useState(false);
+	const [scanning, setScanning] = useState(false);
+	const [detected, setDetected] = useState<FrameRect | undefined>();
 	const [typedCode, setTypedCode] = useState("");
 	const [feedback, setFeedback] = useState<ScanFeedback | undefined>();
 	const [pendingScan, setPendingScan] = useState<PendingScan | undefined>();
@@ -78,8 +189,10 @@ export default function QuickConnectScanScreen() {
 	}, [clearError]);
 
 	useEffect(() => {
-		if (permission?.status === PermissionStatus.UNDETERMINED) detach(requestPermission());
-	}, [permission, requestPermission]);
+		if (detected === undefined) return noop;
+		const timer = setTimeout(() => setDetected(undefined), DETECTED_FRAME_MS);
+		return () => clearTimeout(timer);
+	}, [detected]);
 
 	const runExclusive = async (task: () => Promise<void>): Promise<void> => {
 		if (inFlight.current) return;
@@ -143,8 +256,19 @@ export default function QuickConnectScanScreen() {
 		}
 	};
 
-	const onBarcodeScanned = ({ data }: { data: string }): void => {
+	const startScanning = async (): Promise<void> => {
+		const granted = permission?.granted === true || (await requestPermission()).granted;
+		if (granted) setScanning(true);
+	};
+
+	const stopScanning = (): void => {
+		setScanning(false);
+		setDetected(undefined);
+	};
+
+	const onBarcodeScanned = ({ data, cornerPoints }: ScannedBarcode): void => {
 		if (inFlight.current || pendingRef.current !== undefined) return;
+		setDetected(frameAroundPoints(cornerPoints));
 		const now = Date.now();
 		const previous = lastScan.current;
 		if (previous?.data === data && now < previous.until) return;
@@ -190,38 +314,63 @@ export default function QuickConnectScanScreen() {
 		pendingScan?.action === "approve"
 			? t().quickConnectConfirmApprove(accountLabel, serverLabel)
 			: t().quickConnectConfirmRedeem(serverLabel);
+	const cameraVisible = scanning && permission?.granted === true;
 
 	return (
 		<Screen>
 			<Stack gap="md" style={styles.container}>
 				<AppBar title={t().scanQrButton()} onBack={() => router.back()} />
-				<AppText variant="body">{signedIn ? t().approveScanIntro() : t().scanQrIntro()}</AppText>
-				{permission?.granted ? (
-					<CameraView style={styles.camera} barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={onBarcodeScanned} />
-				) : null}
-				{permission?.status === PermissionStatus.DENIED ? (
-					<Stack gap="sm">
-						<AppText variant="error">{t().quickConnectCameraDenied()}</AppText>
-						<AppButton label={t().quickConnectOpenSettings()} variant="tonal" onPress={() => detach(Linking.openSettings())} />
-					</Stack>
-				) : null}
-				{signedIn ? (
-					<Stack gap="sm">
-						<AppTextInput
-							label={t().quickConnectTvCodeLabel()}
-							value={typedCode}
-							onChangeText={setTypedCode}
-							autoCapitalize="characters"
-							autoCorrect={false}
+				{cameraVisible ? (
+					<>
+						<View style={styles.camera}>
+							<CameraView
+								style={StyleSheet.absoluteFill}
+								barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+								onBarcodeScanned={onBarcodeScanned}
+							/>
+							<ScanOverlay detected={detected} accent={colors.accent} />
+						</View>
+						<AppButton label={t().quickConnectTypeCodeInstead()} variant="ghost" onPress={stopScanning} />
+					</>
+				) : (
+					<>
+						<AppText variant="body">{signedIn ? t().approveScanIntro() : t().scanQrIntro()}</AppText>
+						{signedIn ? (
+							<Stack gap="sm">
+								<AppTextInput
+									label={t().quickConnectTvCodeLabel()}
+									value={typedCode}
+									onChangeText={setTypedCode}
+									autoCapitalize="characters"
+									autoCorrect={false}
+								/>
+								<AppButton label={t().quickConnectApproveButton()} loading={busy} onPress={submitTypedCode} />
+								<AppText variant="caption" color={colors.textMuted}>
+									{t().quickConnectOrDivider()}
+								</AppText>
+							</Stack>
+						) : null}
+						<AppButton
+							label={t().scanQrButton()}
+							variant="tonal"
+							icon={<QrCode size={iconSize.md} color={colors.textPrimary} />}
+							onPress={() => detach(startScanning())}
 						/>
-						<AppButton label={t().quickConnectApproveButton()} loading={busy} onPress={submitTypedCode} />
-					</Stack>
-				) : null}
+						{permission?.status === PermissionStatus.DENIED ? (
+							<Stack gap="sm">
+								<AppText variant="error">{t().quickConnectCameraDenied()}</AppText>
+								<AppButton label={t().quickConnectOpenSettings()} variant="ghost" onPress={() => detach(Linking.openSettings())} />
+							</Stack>
+						) : null}
+					</>
+				)}
 				{feedback ? <AppText variant={feedback.success ? "body" : "error"}>{feedback.text}</AppText> : null}
 				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
-				<Stack gap="sm">
-					<AppButton label={signedIn ? t().goBack() : t().backToLoginButton()} variant="ghost" onPress={() => router.back()} />
-				</Stack>
+				{cameraVisible ? null : (
+					<Stack gap="sm">
+						<AppButton label={signedIn ? t().goBack() : t().backToLoginButton()} variant="ghost" onPress={() => router.back()} />
+					</Stack>
+				)}
 			</Stack>
 			<ConfirmDialog
 				visible={pendingScan !== undefined}
