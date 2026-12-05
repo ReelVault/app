@@ -169,6 +169,12 @@ function toTvCardItem(item: TvGridItem) {
 	};
 }
 
+function padToColumns<T>(items: readonly T[], columns: number): Array<T | null> {
+	const remainder = items.length % columns;
+	if (columns <= 1 || remainder === 0) return [...items];
+	return [...items, ...Array.from({ length: columns - remainder }, (): null => null)];
+}
+
 export function TvPosterGrid<T extends TvGridItem>({
 	items,
 	onSelect,
@@ -189,9 +195,9 @@ export function TvPosterGrid<T extends TvGridItem>({
 	}
 	return (
 		<FlatList
-			data={items}
+			data={padToColumns(items, columns)}
 			numColumns={columns}
-			keyExtractor={(item) => item.id}
+			keyExtractor={(item, index) => (item === null ? `pad-${index}` : item.id)}
 			columnWrapperStyle={columns > 1 ? styles.posterRow : undefined}
 			style={styles.list}
 			contentContainerStyle={styles.listContent}
@@ -200,11 +206,15 @@ export function TvPosterGrid<T extends TvGridItem>({
 			ListEmptyComponent={empty}
 			onEndReached={onEndReached}
 			onEndReachedThreshold={0.5}
-			renderItem={({ item }) => (
-				<View style={styles.posterCell}>
-					<TvCard item={toTvCardItem(item)} onPress={() => onSelect(item)} />
-				</View>
-			)}
+			renderItem={({ item }) =>
+				item === null ? (
+					<View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />
+				) : (
+					<View style={styles.posterCell}>
+						<TvCard item={toTvCardItem(item)} onPress={() => onSelect(item)} />
+					</View>
+				)
+			}
 		/>
 	);
 }
