@@ -20,6 +20,9 @@ import { formatClock } from "@/lib/duration";
 import { iconSize, overlay, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
+// Stable reference: a fresh object per render would make VideoEngine reload the source on every progress tick.
+const NO_HEADERS: Record<string, string> = {};
+
 const SEEK_STEP_SECONDS = 10;
 
 function clockLabel(current: number, total: number): string {
@@ -115,7 +118,7 @@ export default function OfflinePlayerScreen() {
 			<View style={styles.fill}>
 				<VideoEngine
 					uri={file.uri}
-					headers={{}}
+					headers={NO_HEADERS}
 					paused={paused}
 					videoRef={videoRef}
 					onLoad={(durationSeconds) => setDuration(durationSeconds)}
