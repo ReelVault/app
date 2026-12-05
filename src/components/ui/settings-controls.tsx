@@ -103,7 +103,7 @@ export function SwitchRow({ label, value, onChange, disabled = false }: SwitchRo
 				disabled={disabled}
 				onValueChange={onChange}
 				trackColor={{ false: colors.border, true: colors.accent }}
-				thumbColor={colors.onAccent}
+				thumbColor={value ? colors.onAccent : colors.textMuted}
 				accessibilityLabel={label}
 				accessibilityState={{ checked: value, disabled }}
 			/>

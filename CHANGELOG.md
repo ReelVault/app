@@ -15,6 +15,7 @@
 - **Subtitles on overlapping lines** — a long subtitle that overlaps shorter ones now stays on screen for its full time.
 - **Signing out the wrong server** — a late "signed out" reply from a server you already left no longer ends the session on the one you switched to.
 - **Notification links and text** — a notification can only open the app's own pages, and odd server texts such as "constructor" are shown as they are.
+- **Switches and collection names** — the switch handle is visible when a setting is off, and long collection names use two lines.
 - **Playback that matches the device** — on Android the app now asks the system which video and audio codecs the device can really decode, instead of always claiming everything (10-bit HEVC, AV1, DTS, Dolby). The server transcodes whatever the device cannot play, so titles that failed to start on TVs with limited decoders should now play.
 - **Side margins on every page** — pages such as Quick connect, the quick connect scanner and the session-expired and unreachable screens had no space at the sides. The shared screen now sets the side margin for every page, so the spacing matches across the app.
 - **Plainer wording** — the Quick connect, signed-in devices, two-factor and video quality texts were rewritten in everyday language, and the statistics say "1 dzień" rather than "1 dni".

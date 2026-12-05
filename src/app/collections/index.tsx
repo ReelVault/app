@@ -56,7 +56,7 @@ function CollectionCard({
 		<AppPressable style={[styles.card, { backgroundColor: colors.surface }]} onPress={onPress} pressedOpacity={0.8}>
 			<CollectionCollage images={collection.posterImages} serverUrl={serverUrl} />
 			<View style={styles.meta}>
-				<AppText variant="body" numberOfLines={1}>
+				<AppText variant="body" numberOfLines={2}>
 					{collection.name}
 				</AppText>
 				<AppText variant="caption">{t().collectionItemsCount(collection.metadataCount)}</AppText>
