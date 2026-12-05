@@ -2,6 +2,7 @@
 
 ### UI
 
+- **Recent searches** — the search screen lists your last searches for the active profile, and tapping one fills the search box. "Clear history" empties the list. The history stays on the device, and each profile keeps its own.
 - **New QR scanner look** — the scan screen opens with a short explanation and a scan button instead of the camera. The camera then sits in a rounded frame with corner markers and a hint, a detected code gets an outline around it, and "Type the code instead" returns to the code field.
 - **Quick connect in the profile** — approving a sign-in on another device is the first entry in the profile's Account section, instead of being buried in Settings. The screen opens with a code field, and the camera starts only when you tap Scan QR code.
 - **TV grid rows aligned** — on TV, a last row with fewer posters than the row (for example, the search results) no longer spreads its posters to the screen edges. Partial rows keep the same columns as the full rows above them.

@@ -1,0 +1,30 @@
+import { describe, expect, test } from "bun:test";
+import { addSearchQuery, MAX_SEARCH_HISTORY, removeSearchQuery } from "../src/features/search/search-history";
+
+describe("search history", () => {
+	test("puts the newest query first", () => {
+		expect(addSearchQuery(["alien"], "dune")).toEqual(["dune", "alien"]);
+	});
+
+	test("moves a repeated query to the front without duplicating it, ignoring case", () => {
+		expect(addSearchQuery(["dune", "Alien"], "alien")).toEqual(["alien", "dune"]);
+	});
+
+	test("ignores queries that are too short and trims spaces", () => {
+		expect(addSearchQuery(["dune"], " a ")).toEqual(["dune"]);
+		expect(addSearchQuery([], "  hail   mary ")).toEqual(["hail mary"]);
+	});
+
+	test("keeps only the most recent entries", () => {
+		const full = Array.from({ length: MAX_SEARCH_HISTORY }, (_, index) => `query ${index}`);
+		const next = addSearchQuery(full, "fresh");
+
+		expect(next).toHaveLength(MAX_SEARCH_HISTORY);
+		expect(next[0]).toBe("fresh");
+		expect(next).not.toContain(`query ${MAX_SEARCH_HISTORY - 1}`);
+	});
+
+	test("removes an entry case-insensitively", () => {
+		expect(removeSearchQuery(["Dune", "alien"], "dune")).toEqual(["alien"]);
+	});
+});

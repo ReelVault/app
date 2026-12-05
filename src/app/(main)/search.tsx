@@ -18,6 +18,7 @@ import { Screen } from "@/components/ui/screen";
 import { useGenres } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
 import { useUniversalSearch } from "@/features/browse/search-hooks";
+import { useSearchHistory } from "@/features/search/search-history-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
@@ -144,23 +145,33 @@ function SearchResultSections({
 	hasNextPage,
 	isFetchingNextPage,
 	fetchNextPage,
+	onOpened,
 }: {
 	results: SearchResult[];
 	serverUrl: string | undefined;
 	hasNextPage: boolean | undefined;
 	isFetchingNextPage: boolean;
 	fetchNextPage: () => Promise<unknown>;
+	onOpened: () => void;
 }): ReactNode {
 	const router = useRouter();
 	const { titles, people, collections, genres } = groupSearchResults(results);
 	const openResult = (result: SearchResult): void => {
+		onOpened();
 		if (result.type === "person") router.push(`/person/${result.id}`);
 		else if (result.type === "collection") router.push(`/collections/${result.id}`);
 		else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
 	};
 	return (
 		<>
-			<TitleResults results={titles} serverUrl={serverUrl} onOpen={(id) => router.push(`/details/${id}`)} />
+			<TitleResults
+				results={titles}
+				serverUrl={serverUrl}
+				onOpen={(id) => {
+					onOpened();
+					router.push(`/details/${id}`);
+				}}
+			/>
 			<ChipSection title={t().searchPeople()} results={people} onOpen={openResult} />
 			<ChipSection title={t().searchCollections()} results={collections} onOpen={openResult} />
 			<ChipSection title={t().searchGenres()} results={genres} onOpen={openResult} />
@@ -186,6 +197,7 @@ export default function SearchScreen() {
 	const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useUniversalSearch(debounced);
 	const genresQuery = useGenres();
 	const genreList = genresQuery.data?.data ?? [];
+	const searchHistory = useSearchHistory();
 
 	useEffect(() => {
 		const timer = setTimeout(() => setDebounced(input), DEBOUNCE_MS);
@@ -209,6 +221,7 @@ export default function SearchScreen() {
 							autoCapitalize="none"
 							autoCorrect={false}
 							returnKeyType="search"
+							onSubmitEditing={() => searchHistory.add(input)}
 							accessibilityLabel={t().searchPlaceholder()}
 						/>
 					</View>
@@ -240,11 +253,23 @@ export default function SearchScreen() {
 							hasNextPage={hasNextPage}
 							isFetchingNextPage={isFetchingNextPage}
 							fetchNextPage={fetchNextPage}
+							onOpened={() => searchHistory.add(debounced)}
 						/>
 					</QueryState>
 				) : (
 					<>
 						<AppText variant="caption">{t().searchHint()}</AppText>
+						{searchHistory.history.length > 0 ? (
+							<View style={styles.section}>
+								<AppText variant="heading">{t().searchRecent()}</AppText>
+								<ChipGroup>
+									{searchHistory.history.map((entry) => (
+										<Chip key={entry} label={entry} onPress={() => setInput(entry)} />
+									))}
+									<Chip label={t().searchClearHistory()} onPress={searchHistory.clear} />
+								</ChipGroup>
+							</View>
+						) : null}
 						<ChipGroup>
 							<Chip label={t().browseEntry()} onPress={() => router.push("/browse")} />
 						</ChipGroup>
