@@ -7,8 +7,19 @@ const PROGRESS_INTERVAL_SECONDS = 0.5;
 const MAX_BUFFER_BYTES = 60 * 1024 * 1024;
 const PRELOAD_BUFFER_SECONDS = 20;
 
+/** Native getters throw once the player is released; listeners can still fire in that window. */
+function safely<T>(read: () => T, fallback: T): T {
+	try {
+		return read();
+	} catch {
+		return fallback;
+	}
+}
+
 function selectSubtitleTrack(player: VideoPlayer, index: number): void {
-	player.subtitleTrack = player.availableSubtitleTracks[index] ?? null;
+	const tracks = safely(() => player.availableSubtitleTracks, []);
+	if (tracks.length === 0) return;
+	player.subtitleTrack = tracks[index] ?? null;
 }
 
 function seekPlayer(player: VideoPlayer, positionSeconds: number): void {
@@ -68,17 +79,25 @@ export function VideoEngine({
 	}, [player, videoRef]);
 
 	useEventListener(player, "sourceLoad", ({ duration }) => {
-		seekPlayer(player, 0);
+		safely(() => {
+			seekPlayer(player, 0);
+			if (selectedTextTrackIndex != null) selectSubtitleTrack(player, selectedTextTrackIndex);
+
+			return true;
+		}, false);
 		onLoad(duration);
-		if (selectedTextTrackIndex != null) selectSubtitleTrack(player, selectedTextTrackIndex);
 	});
 
 	useEventListener(player, "timeUpdate", ({ currentTime }) => {
-		onProgress(currentTime, player.duration);
+		onProgress(
+			currentTime,
+			safely(() => player.duration, 0),
+		);
 	});
 
 	useEventListener(player, "playToEnd", () => {
-		if (!(player.duration > 0) || player.status !== "readyToPlay") return;
+		const duration = safely(() => player.duration, 0);
+		if (!(duration > 0) || safely(() => player.status, "idle") !== "readyToPlay") return;
 		onEnd();
 	});
 
