@@ -9,6 +9,11 @@ const messages: NotificationTextMessages = {
 };
 
 describe("notification text", () => {
+	test("does not resolve inherited object keys as known texts", () => {
+		expect(translateNotificationText("constructor", messages)).toBe("constructor");
+		expect(translateNotificationText("toString", messages)).toBe("toString");
+	});
+
 	test("maps known keys to translated text", () => {
 		expect(translateNotificationText("notification.worker_failed", messages)).toBe("A server task failed");
 		expect(translateNotificationText("notification.update_available_server", messages)).toBe("Server update available");

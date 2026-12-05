@@ -24,7 +24,7 @@ export function humanizeNotificationText(text: string): string {
 }
 
 export function translateNotificationText(text: string, messages: NotificationTextMessages): string {
-	const known = KNOWN_TEXTS[text];
+	const known = Object.hasOwn(KNOWN_TEXTS, text) ? KNOWN_TEXTS[text] : undefined;
 	if (known !== undefined) return known(messages);
 	return humanizeNotificationText(text);
 }

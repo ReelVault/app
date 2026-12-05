@@ -16,8 +16,7 @@ import { ensureNotificationChannels } from "./notifications";
 function notificationUrl(response: NotificationResponse): string | undefined {
 	const data = response.notification.request.content.data;
 	const url = data?.url;
-	if (typeof url === "string" && url.startsWith("/")) return url;
-	return inAppRouteFromPushLink(data?.link);
+	return inAppRouteFromPushLink(url) ?? inAppRouteFromPushLink(data?.link);
 }
 
 function useNotificationRouting(): void {
