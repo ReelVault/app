@@ -12,6 +12,7 @@
 - **Offline copies play past the first second** — the offline player kept reloading the video on every progress tick and jumped back to the start.
 - **Steadier playback** — quick repeated seeks are now all applied in order instead of the second one being lost, the reported length no longer shrinks after resuming mid-title, and a stray end-of-video event far from the real end no longer marks the title as watched on the phone.
 - **No crash while the player closes** — the player ignores events that arrive while it is being closed, which could crash it.
+- **Subtitles on overlapping lines** — a long subtitle that overlaps shorter ones now stays on screen for its full time.
 - **Signing out the wrong server** — a late "signed out" reply from a server you already left no longer ends the session on the one you switched to.
 - **Notification links and text** — a notification can only open the app's own pages, and odd server texts such as "constructor" are shown as they are.
 - **Playback that matches the device** — on Android the app now asks the system which video and audio codecs the device can really decode, instead of always claiming everything (10-bit HEVC, AV1, DTS, Dolby). The server transcodes whatever the device cannot play, so titles that failed to start on TVs with limited decoders should now play.

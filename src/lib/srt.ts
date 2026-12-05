@@ -46,19 +46,20 @@ export function parseSubtitleTrack(content: string): SubtitleCue[] {
 	return cues.sort((a, b) => a.startMs - b.startMs);
 }
 
+// Cues may overlap (SDH, translated tracks), so after finding the last cue that has started we also look back a few.
+const OVERLAP_LOOKBACK = 8;
+
 export function findCueAt(cues: readonly SubtitleCue[], positionMs: number): SubtitleCue | undefined {
 	let low = 0;
-	let high = cues.length - 1;
-	while (low <= high) {
+	let high = cues.length;
+	while (low < high) {
 		const mid = Math.floor((low + high) / 2);
-		const cue = cues[mid];
-		if (positionMs < cue.startMs) {
-			high = mid - 1;
-		} else if (positionMs >= cue.endMs) {
-			low = mid + 1;
-		} else {
-			return cue;
-		}
+		if (cues[mid].startMs <= positionMs) low = mid + 1;
+		else high = mid;
+	}
+	const lastStarted = low - 1;
+	for (let index = lastStarted; index >= 0 && index > lastStarted - OVERLAP_LOOKBACK; index -= 1) {
+		if (positionMs < cues[index].endMs) return cues[index];
 	}
 	return undefined;
 }

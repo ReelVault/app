@@ -52,4 +52,16 @@ describe("findCueAt", () => {
 	test("handles empty list", () => {
 		expect(findCueAt([], 0)).toBeUndefined();
 	});
+
+	test("finds a long cue that overlaps later short cues", () => {
+		const overlapping = [
+			{ startMs: 0, endMs: 10_000, text: "A" },
+			{ startMs: 2000, endMs: 3000, text: "B" },
+			{ startMs: 4000, endMs: 6000, text: "C" },
+		];
+
+		expect(findCueAt(overlapping, 8000)?.text).toBe("A");
+		expect(findCueAt(overlapping, 5000)?.text).toBe("C");
+		expect(findCueAt(overlapping, 10_000)).toBeUndefined();
+	});
 });
