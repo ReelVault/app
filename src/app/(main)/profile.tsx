@@ -9,6 +9,7 @@ import Download from "lucide-react-native/icons/download";
 import History from "lucide-react-native/icons/history";
 import Layers from "lucide-react-native/icons/layers";
 import LogOut from "lucide-react-native/icons/log-out";
+import QrCode from "lucide-react-native/icons/qr-code";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
 import Shield from "lucide-react-native/icons/shield";
@@ -131,6 +132,11 @@ export default function ProfileScreen() {
 			items: [
 				{ label: t().downloadsTitle(), icon: <CloudDownload size={iconSize.md} color={colors.textPrimary} />, path: "/downloads" },
 				{ label: t().remoteTitle(), icon: <Cast size={iconSize.md} color={colors.textPrimary} />, path: "/remote" },
+				{
+					label: t().settingsApproveTvButton(),
+					icon: <QrCode size={iconSize.md} color={colors.textPrimary} />,
+					path: "/auth/quick-connect-scan",
+				},
 				{ label: t().updatesEntry(), icon: <Download size={iconSize.md} color={colors.textPrimary} />, path: "/updates" },
 			],
 		},

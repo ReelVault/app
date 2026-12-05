@@ -342,7 +342,6 @@ export default function SettingsScreen() {
 					<AppText variant="caption">{serverUrl ? t().serverLabel(serverUrl) : null}</AppText>
 					<AppButton label={t().sessionExpiredServers()} variant="ghost" onPress={() => router.push("/servers")} />
 					<AppButton label={t().settingsSecurity()} variant="ghost" onPress={() => router.push("/security")} />
-					<AppButton label={t().settingsApproveTvButton()} variant="ghost" onPress={() => router.push("/auth/quick-connect-scan")} />
 					<AppButton label={t().settingsHistory()} variant="ghost" onPress={() => router.push("/history")} />
 					<AppButton label={t().switchProfileButton()} variant="ghost" onPress={() => router.push("/auth/profiles")} />
 					<AppButton label={t().logoutButton()} variant="danger" onPress={() => detach(logout())} />
