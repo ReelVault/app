@@ -9,7 +9,7 @@ import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 import { parseSubtitleTrack, type SubtitleCue } from "@/lib/srt";
 import { safeUuid } from "@/lib/uuid";
-import { NATIVE_CAPABILITIES } from "./native-capabilities";
+import { getNativeCapabilities } from "./native-decoders";
 import { pickHttpStatus, releasePlaybackSession } from "./player-logic";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
@@ -32,8 +32,6 @@ function sleep(ms: number): Promise<void> {
 		setTimeout(resolve, ms);
 	});
 }
-
-const SESSION_CAPABILITIES = NATIVE_CAPABILITIES;
 
 export interface PlaybackSessionController {
 	view: PlaybackViewResponse | undefined;
@@ -157,7 +155,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 					return await reelvault.playbackSessions.create(
 						{
 							mediaFileId,
-							...SESSION_CAPABILITIES,
+							...getNativeCapabilities(),
 							audioStreamIndex: audioStreamIndex ?? null,
 							subtitlesEnabled: subtitlesEnabledForCreate,
 						},
