@@ -6,6 +6,7 @@ import {
 	withOfflineCopy,
 	withoutOfflineCopy,
 } from "@/features/downloads/offline-index";
+import { arrayOf, checkProperty, custom } from "./helpers/property.helper";
 
 const movie: OfflineCopy = { jobId: "job-1", title: "Heat.mkv", quality: "1080p" };
 const episode: OfflineCopy = { jobId: "job-2", title: "Severance S01E01", quality: "720p" };
@@ -48,5 +49,36 @@ describe("withoutOfflineCopy", () => {
 
 	test("leaves the index unchanged for an unknown job id", () => {
 		expect(withoutOfflineCopy([movie], "job-9")).toEqual([movie]);
+	});
+});
+
+describe("offline index properties", () => {
+	const QUALITIES = ["480p", "720p", "1080p", "2160p"];
+	const copy = custom((random) => ({
+		jobId: `job-${Math.floor(random() * 5)}`,
+		title: `title-${Math.floor(random() * 100)}`,
+		quality: QUALITIES[Math.floor(random() * QUALITIES.length)] ?? "480p",
+	}));
+
+	test("a stored index parses back to the same copies", () => {
+		checkProperty(
+			arrayOf(copy),
+			(copies) => {
+				expect(parseOfflineIndex(serializeOfflineIndex(copies))).toEqual(copies);
+			},
+			{ runs: 200, seed: 0x4f46464c },
+		);
+	});
+
+	test("withOfflineCopy is idempotent and withoutOfflineCopy removes exactly that copy", () => {
+		checkProperty(
+			custom((random) => ({ copies: arrayOf(copy, { maxLength: 5 }).generate(random), added: copy.generate(random) })),
+			({ copies, added }) => {
+				const once = withOfflineCopy(copies, added);
+				expect(withOfflineCopy(once, added)).toEqual(once);
+				expect(withoutOfflineCopy(once, added.jobId)).toEqual(copies.filter((entry) => entry.jobId !== added.jobId));
+			},
+			{ runs: 200, seed: 0x4a4f4253 },
+		);
 	});
 });

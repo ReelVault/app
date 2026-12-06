@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildCookieHeader, deserializeJar, extractSetCookies, mergeSetCookie, parseSetCookie, serializeJar } from "@/client/cookie-jar";
+import { arrayOf, checkProperty, custom } from "./helpers/property.helper";
 
 describe("parseSetCookie", () => {
 	test("parses session cookie with attributes", () => {
@@ -113,5 +114,89 @@ describe("extractSetCookies", () => {
 
 	test("returns empty without header", () => {
 		expect(extractSetCookies(new Headers())).toEqual([]);
+	});
+});
+
+const ALLOWED_NAMES = [/^(?:__Secure-)?better-auth\.session_token$/, /^current_profile_id$/, /^profile_unlock$/];
+
+describe("cookie jar properties", () => {
+	const VALUE_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'()*+-./:<=>?@[]^_`{|}~";
+	const NAMES = [
+		"better-auth.session_token",
+		"__Secure-better-auth.session_token",
+		"current_profile_id",
+		"profile_unlock",
+		"foreign",
+		"__Host-x",
+		"",
+	];
+
+	function randomValue(random: () => number): string {
+		return Array.from({ length: 1 + Math.floor(random() * 12) }, () => VALUE_CHARS[Math.floor(random() * VALUE_CHARS.length)]).join("");
+	}
+
+	const cookiePairs = custom((random) => ({
+		name: NAMES[Math.floor(random() * NAMES.length)] ?? "",
+		value: randomValue(random),
+	}));
+
+	test("a jar fed arbitrary Set-Cookie headers only ever holds allowlisted, non-empty cookies", () => {
+		checkProperty(
+			custom((random) =>
+				Array.from({ length: 1 + Math.floor(random() * 10) }, () => {
+					const name = NAMES[Math.floor(random() * NAMES.length)];
+					const value = random() < 0.2 ? "" : randomValue(random);
+					const expires = random() < 0.2 ? "; Max-Age=0" : "";
+
+					return `${name}=${value}; Path=/${expires}`;
+				}),
+			),
+			(headers) => {
+				let jar = new Map<string, string>();
+				for (const header of headers) jar = mergeSetCookie(jar, header);
+
+				for (const [name, value] of jar) {
+					expect(ALLOWED_NAMES.some((pattern) => pattern.test(name))).toBe(true);
+					expect(value.length).toBeGreaterThan(0);
+				}
+			},
+			{ runs: 200, seed: 0x434f4f4b },
+		);
+	});
+
+	test("serializing and restoring a jar preserves every cookie", () => {
+		checkProperty(
+			arrayOf(cookiePairs),
+			(entries) => {
+				const jar = new Map(entries.map(({ name, value }) => [name, value]));
+
+				expect(deserializeJar(serializeJar(jar))).toEqual(jar);
+			},
+			{ runs: 200, seed: 0x4a41524a },
+		);
+	});
+
+	test("the cookie header carries every jar entry and nothing else", () => {
+		checkProperty(
+			arrayOf(cookiePairs),
+			(entries) => {
+				const jar = new Map(entries.map(({ name, value }) => [name, value]));
+				const header = buildCookieHeader(jar);
+				if (jar.size === 0) {
+					expect(header).toBeUndefined();
+					return;
+				}
+
+				const parsed = new Map(
+					(header ?? "").split("; ").map((pair) => {
+						const separator = pair.indexOf("=");
+
+						return [pair.slice(0, separator), pair.slice(separator + 1)];
+					}),
+				);
+				expect(parsed).toEqual(jar);
+			},
+			{ runs: 200, seed: 0x48454144 },
+		);
 	});
 });

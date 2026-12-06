@@ -147,7 +147,7 @@ export function isSpuriousEnd(shownDuration: number, currentSeconds: number): bo
 }
 
 export function clampSeekTarget(targetSeconds: number, shownDuration: number): number {
-	return Math.min(Math.max(0, targetSeconds), shownDuration > 0 ? shownDuration : targetSeconds);
+	return Math.min(Math.max(0, targetSeconds), shownDuration > 0 ? shownDuration : Number.POSITIVE_INFINITY);
 }
 
 export function shouldShowNextEpisode(nearEnd: boolean, ended: boolean, controlsVisible: boolean): boolean {

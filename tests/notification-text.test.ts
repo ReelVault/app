@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { humanizeNotificationText, type NotificationTextMessages, translateNotificationText } from "@/lib/notification-text";
+import { checkProperty, custom } from "./helpers/property.helper";
 
 const messages: NotificationTextMessages = {
 	notificationWorkerFailed: () => "A server task failed",
@@ -31,4 +32,35 @@ describe("notification text", () => {
 		expect(humanizeNotificationText("New bug report: crash")).toBe("New bug report: crash");
 		expect(translateNotificationText("New bug report: crash", messages)).toBe("New bug report: crash");
 	});
+});
+
+test("any short text translates to a string, and unknown text is only humanized", () => {
+	const INHERITED = ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf", "prototype", "isPrototypeOf"];
+	const CHARS = "ab._ -0123óŻ";
+
+	checkProperty(
+		custom((random) => {
+			if (random() < 0.4) return INHERITED[Math.floor(random() * INHERITED.length)] ?? "constructor";
+
+			return Array.from({ length: Math.floor(random() * 20) }, () => CHARS[Math.floor(random() * CHARS.length)] ?? "a").join("");
+		}),
+		(text) => {
+			const translated = translateNotificationText(text, messages);
+
+			expect(typeof translated).toBe("string");
+			expect(translated).toBe(humanizeNotificationText(text));
+		},
+		{ runs: 300, seed: 0x4e4f5449 },
+	);
+});
+
+test("humanizing is idempotent", () => {
+	checkProperty(
+		custom((random) => Array.from({ length: Math.floor(random() * 25) }, () => "ab._ -Nż"[Math.floor(random() * 7)] ?? "a").join("")),
+		(text) => {
+			const once = humanizeNotificationText(text);
+			expect(humanizeNotificationText(once)).toBe(once);
+		},
+		{ runs: 300, seed: 0x48554d41 },
+	);
 });

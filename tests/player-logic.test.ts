@@ -12,6 +12,7 @@ import {
 	shownDurationFor,
 	takeAutoSkipMarker,
 } from "../src/features/player/player-logic";
+import { checkProperty, custom } from "./helpers/property.helper";
 
 const intro = { id: "intro-1", type: "intro", startSeconds: 10, endSeconds: 40 };
 const credits = { id: "credits-1", type: "credits", startSeconds: 600, endSeconds: 700 };
@@ -125,4 +126,57 @@ describe("isSpuriousEnd", () => {
 		expect(isSpuriousEnd(7200, 7190)).toBe(false);
 		expect(isSpuriousEnd(0, 100)).toBe(false);
 	});
+});
+
+test("a seek target is never negative and never past a known duration", () => {
+	checkProperty(
+		custom((random) => ({ target: (random() * 2 - 1) * 10_000, duration: (random() * 2 - 0.5) * 10_000 })),
+		({ target, duration }) => {
+			const clamped = clampSeekTarget(target, duration);
+
+			expect(clamped).toBeGreaterThanOrEqual(0);
+			if (duration > 0) expect(clamped).toBeLessThanOrEqual(duration);
+		},
+		{ runs: 500, seed: 0x5345454b },
+	);
+});
+
+test("a seek target inside the duration is kept exactly and clamping is monotone", () => {
+	checkProperty(
+		custom((random) => {
+			const duration = 1 + random() * 10_000;
+			const target = random() * duration;
+
+			return { duration, target, delta: random() * 1_000 };
+		}),
+		({ duration, target, delta }) => {
+			expect(clampSeekTarget(target, duration)).toBe(target);
+			expect(clampSeekTarget(target + delta, duration)).toBeGreaterThanOrEqual(clampSeekTarget(target, duration));
+		},
+		{ runs: 500, seed: 0x4d4f4e4f },
+	);
+});
+
+test("an end event is spurious exactly when it lands more than the margin before the end", () => {
+	checkProperty(
+		custom((random) => {
+			const duration = Math.floor(random() * 10_000);
+
+			return { duration, current: duration - 20 + Math.floor(random() * 7) - 3 };
+		}),
+		({ duration, current }) => {
+			expect(isSpuriousEnd(duration, current)).toBe(duration > 0 && current < duration - 20);
+		},
+		{ runs: 500, seed: 0x53505552 },
+	);
+});
+
+test("an unknown duration never makes an end event spurious", () => {
+	checkProperty(
+		custom((random) => ({ duration: -Math.floor(random() * 10_000), current: Math.floor(random() * 10_000) })),
+		({ duration, current }) => {
+			expect(isSpuriousEnd(duration, current)).toBe(false);
+		},
+		{ runs: 200, seed: 0x554e4b4e },
+	);
 });
