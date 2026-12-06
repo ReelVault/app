@@ -12,7 +12,7 @@ export const phoneLayout = {
 	rowMinHeight: 48,
 	touchTarget: 44,
 	iconButton: 40,
-	tabBarHeight: 64,
+	tabBarHeight: 56,
 	railWidth: 0,
 	headerTop: 8,
 	headerBottom: 12,

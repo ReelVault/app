@@ -80,8 +80,6 @@ const styles = StyleSheet.create({
 	},
 	chipRow: {
 		...rowStyle({ gap: "sm", align: "center" }),
-		flexGrow: 1,
-		justifyContent: "center",
 	},
 	blurTarget: {
 		flex: 1,

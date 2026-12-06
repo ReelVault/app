@@ -83,9 +83,10 @@ export default function MainLayout() {
 					borderWidth: layout.hairline,
 					borderColor: colors.border,
 					backgroundColor: colors.surface,
-					paddingTop: spacing.sm,
-					paddingBottom: spacing.sm,
+					paddingTop: 0,
+					paddingBottom: 0,
 				},
+				tabBarItemStyle: { justifyContent: "center", paddingVertical: 0 },
 				tabBarActiveTintColor: colors.accent,
 				tabBarInactiveTintColor: colors.tabInactive,
 				tabBarAllowFontScaling: false,
@@ -101,7 +102,15 @@ export default function MainLayout() {
 					title: t().tabProfile(),
 					tabBarIcon: TAB_ICON_RENDERERS.profile,
 					tabBarBadge: formatUnreadBadge(unreadCount?.count),
-					tabBarBadgeStyle: { backgroundColor: colors.danger, color: overlay.white },
+					tabBarBadgeStyle: {
+						backgroundColor: colors.danger,
+						color: overlay.white,
+						fontSize: 10,
+						lineHeight: 15,
+						height: 16,
+						minWidth: 16,
+						borderRadius: 8,
+					},
 				}}
 			/>
 		</Tabs>
