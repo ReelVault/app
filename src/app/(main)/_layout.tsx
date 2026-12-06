@@ -15,7 +15,7 @@ import { fontFamily } from "@/lib/fonts";
 import { iconSize, layout, overlay, radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
-const TAB_BAR_FLOAT_MARGIN = 8;
+const TAB_BAR_FLOAT_MARGIN = 12;
 const TAB_BAR_SIDE_MARGIN = spacing.md;
 
 const TAB_ICONS = {
