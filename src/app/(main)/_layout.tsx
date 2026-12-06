@@ -4,6 +4,7 @@ import ListChecks from "lucide-react-native/icons/list-checks";
 import Search from "lucide-react-native/icons/search";
 import { type ReactNode, useEffect } from "react";
 import type { ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/ui/avatar";
 import { useUnreadNotificationCount } from "@/features/notifications/hooks";
 import { formatUnreadBadge } from "@/features/notifications/unread-badge";
@@ -11,8 +12,11 @@ import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { fontFamily } from "@/lib/fonts";
-import { iconSize, layout, overlay, spacing, typography } from "@/lib/theme";
+import { iconSize, layout, overlay, radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
+
+const TAB_BAR_FLOAT_MARGIN = 8;
+const TAB_BAR_SIDE_MARGIN = spacing.md;
 
 const TAB_ICONS = {
 	home: House,
@@ -55,6 +59,9 @@ export default function MainLayout() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const { data: unreadCount } = useUnreadNotificationCount(status === "ready");
+	const insets = useSafeAreaInsets();
+	const tabBarBottom = insets.bottom + TAB_BAR_FLOAT_MARGIN;
+	const tabBarFootprint = layout.tabBarHeight + tabBarBottom;
 
 	useEffect(() => {
 		if (status === "boot") return;
@@ -65,11 +72,17 @@ export default function MainLayout() {
 		<Tabs
 			screenOptions={{
 				headerShown: false,
-				sceneStyle: { backgroundColor: colors.background },
+				sceneStyle: { backgroundColor: colors.background, paddingBottom: tabBarFootprint },
 				tabBarStyle: {
-					backgroundColor: colors.surface,
-					borderTopColor: colors.border,
+					position: "absolute",
+					left: TAB_BAR_SIDE_MARGIN,
+					right: TAB_BAR_SIDE_MARGIN,
+					bottom: tabBarBottom,
 					height: layout.tabBarHeight,
+					borderRadius: radius.lg,
+					borderWidth: layout.hairline,
+					borderColor: colors.border,
+					backgroundColor: colors.surface,
 					paddingTop: spacing.sm,
 					paddingBottom: spacing.sm,
 				},

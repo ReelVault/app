@@ -1,6 +1,7 @@
 import type { Announcement, ContinueWatchingItem } from "@reelvault/sdk/common";
 import { FlashList } from "@shopify/flash-list";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { BlurTargetView } from "expo-blur";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { openURL } from "expo-linking";
@@ -14,7 +15,7 @@ import Play from "lucide-react-native/icons/play";
 import Popcorn from "lucide-react-native/icons/popcorn";
 import Star from "lucide-react-native/icons/star";
 import X from "lucide-react-native/icons/x";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
@@ -79,6 +80,11 @@ const styles = StyleSheet.create({
 	},
 	chipRow: {
 		...rowStyle({ gap: "sm", align: "center" }),
+		flexGrow: 1,
+		justifyContent: "center",
+	},
+	blurTarget: {
+		flex: 1,
 	},
 	root: {
 		flex: 1,
@@ -563,6 +569,7 @@ function HomeHero({
 
 export default function HomeScreen() {
 	const router = useRouter();
+	const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
 	const queryClient = useQueryClient();
 	const { colors } = useTheme();
 	const status = useSessionStore((state) => state.status);
@@ -699,15 +706,19 @@ export default function HomeScreen() {
 						<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipRow}>
 							<Chip
 								label={t().homeSubCategories()}
+								glass
+								blurTarget={blurTargetRef}
 								icon={<ChevronDown size={iconSize.sm} color={colors.textPrimary} />}
 								onPress={() => router.push("/libraries")}
 							/>
-							<Chip label={t().homeSubCollections()} onPress={() => router.push("/collections")} />
-							<Chip label={t().homeSubUpcoming()} onPress={() => router.push("/upcoming")} />
+							<Chip label={t().homeSubCollections()} glass blurTarget={blurTargetRef} onPress={() => router.push("/collections")} />
+							<Chip label={t().homeSubUpcoming()} glass blurTarget={blurTargetRef} onPress={() => router.push("/upcoming")} />
 						</ScrollView>
 					</ScreenHeader>
 				</View>
-				{renderBody()}
+				<BlurTargetView ref={blurTargetRef} style={styles.blurTarget}>
+					{renderBody()}
+				</BlurTargetView>
 			</View>
 			{cwMenuItem !== null ? (
 				<CwActionsDialog
