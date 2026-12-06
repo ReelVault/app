@@ -17,6 +17,7 @@
 - **Notification links and text** — a notification can only open the app's own pages, and odd server texts such as "constructor" are shown as they are.
 - **Switches and collection names** — the switch handle is visible when a setting is off, and long collection names use two lines.
 - **Playback that matches the device** — on Android the app now asks the system which video and audio codecs the device can really decode, instead of always claiming everything (10-bit HEVC, AV1, DTS, Dolby). The server transcodes whatever the device cannot play, so titles that failed to start on TVs with limited decoders should now play.
+- **10-bit HEVC on Xiaomi TVs** — on TVs whose only 10-bit HEVC decoder is the unstable `OMX.MS.HEVC.Decoder`, playback failed with "Unexpected runtime error". The app no longer claims 10-bit HEVC there, so the server transcodes those titles.
 - **Side margins on every page** — pages such as Quick connect, the quick connect scanner and the session-expired and unreachable screens had no space at the sides. The shared screen now sets the side margin for every page, so the spacing matches across the app.
 - **Plainer wording** — the Quick connect, signed-in devices, two-factor and video quality texts were rewritten in everyday language, and the statistics say "1 dzień" rather than "1 dni".
 - **Release notes without the link line** — the update screen no longer shows the "Full Changelog" link line from the release notes.

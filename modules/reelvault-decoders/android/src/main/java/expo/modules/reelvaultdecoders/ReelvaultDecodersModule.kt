@@ -19,15 +19,17 @@ class ReelvaultDecodersModule : Module() {
     }
 }
 
-private fun decoders(mime: String): List<CodecCapabilities> =
+private val HEVC_MAIN10_UNSTABLE_DECODERS = setOf("OMX.MS.HEVC.Decoder", "OMX.MS.HEVC.Decoder.secure")
+
+private fun decoders(mime: String, excluded: Set<String> = emptySet()): List<CodecCapabilities> =
     runCatching {
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-            .filter { !it.isEncoder && it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } }
+            .filter { !it.isEncoder && it.name !in excluded && it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } }
             .map { it.getCapabilitiesForType(mime) }
     }.getOrDefault(emptyList())
 
-private fun hasProfile(mime: String, profiles: Set<Int>, minLevel: Int): Boolean =
-    decoders(mime).any { caps ->
+private fun hasProfile(mime: String, profiles: Set<Int>, minLevel: Int, excluded: Set<String> = emptySet()): Boolean =
+    decoders(mime, excluded).any { caps ->
         caps.profileLevels.any { it.profile in profiles && it.level >= minLevel }
     }
 
@@ -37,7 +39,8 @@ private fun detectVideoCodecs(): List<String> {
     val found = mutableListOf("h264")
     val hevc = MediaFormat.MIMETYPE_VIDEO_HEVC
     if (hasProfile(hevc, setOf(CodecProfileLevel.HEVCProfileMain), HEVC_MIN_LEVEL)) found.add("h265")
-    if (hasProfile(hevc, setOf(CodecProfileLevel.HEVCProfileMain10, CodecProfileLevel.HEVCProfileMain10HDR10), HEVC_MIN_LEVEL)) {
+    val main10 = setOf(CodecProfileLevel.HEVCProfileMain10, CodecProfileLevel.HEVCProfileMain10HDR10)
+    if (hasProfile(hevc, main10, HEVC_MIN_LEVEL, HEVC_MAIN10_UNSTABLE_DECODERS)) {
         found.add("h265-10bit")
     }
     val vp9 = MediaFormat.MIMETYPE_VIDEO_VP9
