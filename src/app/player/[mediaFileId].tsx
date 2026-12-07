@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { lockAsync, OrientationLock } from "expo-screen-orientation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
@@ -16,42 +15,15 @@ import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
-import { createPlaybackClock, usePlaybackDuration } from "@/features/player/playback-clock";
-import {
-	clampSeekTarget,
-	createTapTimer,
-	handlePlayerTap,
-	isSpuriousEnd,
-	playNextEpisode,
-	shownDurationFor,
-	takeAutoSkipMarker,
-} from "@/features/player/player-logic";
-import { usePlaybackSession } from "@/features/player/use-playback-session";
+import { createTapTimer, handlePlayerTap, isSpuriousEnd, playNextEpisode } from "@/features/player/player-logic";
+import { usePlayerScreen } from "@/features/player/use-player-screen";
 import { VideoEngine } from "@/features/player/video-engine";
-import type { EngineVideoRef } from "@/features/player/video-engine-types";
-import { useProfilePreferences } from "@/features/settings/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 import { useTheme } from "@/lib/theme-context";
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
-
-async function activateKeepAwakeSafely(): Promise<void> {
-	try {
-		await activateKeepAwakeAsync();
-	} catch {
-		noop();
-	}
-}
-
-async function deactivateKeepAwakeSafely(): Promise<void> {
-	try {
-		await deactivateKeepAwake();
-	} catch {
-		noop();
-	}
-}
 
 export default function PlayerScreen() {
 	const { mediaFileId } = useLocalSearchParams<{ mediaFileId: string }>();
@@ -61,59 +33,47 @@ export default function PlayerScreen() {
 }
 
 function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () => void }): ReactNode {
-	const router = useRouter();
 	const queryClient = useQueryClient();
-	const playback = usePlaybackSession(fileId);
-	const preferences = useProfilePreferences();
+	const {
+		router,
+		playback,
+		preferences,
+		videoRef,
+		clock,
+		paused,
+		setPaused,
+		ended,
+		setEnded,
+		engineError,
+		markers,
+		nextEpisode,
+		autoplayNext,
+		shownDuration,
+		flushProgress,
+		completePlayback,
+		streamStartTime,
+		subtitleDelayMs,
+		pausedRef,
+		skippedMarkersRef,
+		handleLoad,
+		handleProgress,
+		handleEngineError,
+		readCurrentSeconds,
+		applySeek: seekTo,
+		finishAndClose,
+	} = usePlayerScreen(fileId);
 	const { colors } = useTheme();
 	const { width: windowWidth } = useWindowDimensions();
-	const videoRef = useRef<EngineVideoRef | null>(null);
-	const [paused, setPaused] = useState(false);
-	const [clock] = useState(createPlaybackClock);
-	const engineDuration = usePlaybackDuration(clock);
-	const [engineError, setEngineError] = useState<string | undefined>();
 	const [pickerKind, setPickerKind] = useState<"audio" | "subtitles" | null>(null);
-	const [ended, setEnded] = useState(false);
 	const [controlsVisible, setControlsVisible] = useState(true);
 	const [lastInteractionAt, setLastInteractionAt] = useState(() => Date.now());
-	const pausedRef = useRef(false);
-	const resumeAppliedRef = useRef(false);
-	const skippedMarkersRef = useRef<Set<string>>(new Set());
-	const autoSkipRef = useRef<{ intro: boolean; credits: boolean; recap: boolean }>({ intro: false, credits: false, recap: false });
 	const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
 	const [tapTimer] = useState(createTapTimer);
 	const insets = useSafeAreaInsets();
 
-	const { reportPlayback, flushProgress, completePlayback, consumePendingSeekOnLoad, seekAbsolute, streamStartTime, subtitleDelayMs } =
-		playback;
-	const markers = playback.view?.markers;
-	const nextEpisode = playback.view?.nextEpisode ?? null;
-	const autoplayNext = Boolean(preferences.data?.autoplay);
-	const mediaDuration = playback.view?.mediaFile.duration;
-	const shownDuration = shownDurationFor(mediaDuration, engineDuration);
-
-	useEffect(() => {
-		detach(activateKeepAwakeSafely());
-		return () => {
-			detach(deactivateKeepAwakeSafely());
-		};
-	}, []);
-
 	const bumpInteraction = useCallback((): void => {
 		setLastInteractionAt(Date.now());
 	}, []);
-
-	useEffect(() => {
-		pausedRef.current = paused;
-	}, [paused]);
-
-	useEffect(() => {
-		autoSkipRef.current = {
-			intro: preferences.data?.autoSkipIntro ?? false,
-			credits: preferences.data?.autoSkipCredits ?? false,
-			recap: preferences.data?.autoSkipRecap ?? false,
-		};
-	}, [preferences.data]);
 
 	useEffect(() => {
 		if (!controlsVisible || paused || ended) return noop;
@@ -134,65 +94,12 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		};
 	}, [tapTimer]);
 
-	const handleLoad = useCallback(
-		(durationSeconds: number) => {
-			clock.setDuration(durationSeconds);
-			const pending = consumePendingSeekOnLoad();
-			if (pending !== null) {
-				videoRef.current?.seek(pending);
-				clock.setPosition(pending);
-			}
-		},
-		[clock, consumePendingSeekOnLoad],
-	);
-
-	const handleProgress = useCallback(
-		(positionSeconds: number, durationSeconds: number) => {
-			clock.setPosition(positionSeconds);
-			if (durationSeconds > 0) clock.setDuration(durationSeconds);
-			const absolute = streamStartTime + positionSeconds;
-			reportPlayback(absolute, durationSeconds, pausedRef.current);
-			const marker = takeAutoSkipMarker(markers ?? [], absolute, skippedMarkersRef.current, autoSkipRef.current);
-			if (marker !== null) {
-				detach(
-					(async () => {
-						try {
-							const result = await seekAbsolute(marker.endSeconds);
-							videoRef.current?.seek(result.localOffset);
-							clock.setPosition(result.localOffset);
-						} catch {
-							noop();
-						}
-					})(),
-				);
-			}
-		},
-		[clock, markers, reportPlayback, seekAbsolute, streamStartTime],
-	);
-
-	const handleEngineError = useCallback((message: string) => {
-		setEngineError(message);
-	}, []);
-
 	const applySeek = useCallback(
 		(targetSeconds: number) => {
-			const clamped = clampSeekTarget(targetSeconds, shownDuration);
 			bumpInteraction();
-			detach(
-				(async () => {
-					try {
-						const result = await seekAbsolute(clamped);
-						if (result.reusedBuffer) {
-							videoRef.current?.seek(result.localOffset);
-						}
-						clock.setPosition(result.localOffset);
-					} catch {
-						noop();
-					}
-				})(),
-			);
+			seekTo(targetSeconds);
 		},
-		[bumpInteraction, clock, seekAbsolute, shownDuration],
+		[bumpInteraction, seekTo],
 	);
 
 	const seekBy = useCallback(
@@ -201,21 +108,6 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		},
 		[applySeek, clock, streamStartTime],
 	);
-
-	const readCurrentSeconds = useCallback((): number => streamStartTime + clock.getPosition(), [clock, streamStartTime]);
-
-	useEffect(() => {
-		if (resumeAppliedRef.current || engineDuration <= 0 || playback.seekTarget <= 0) return;
-		resumeAppliedRef.current = true;
-		videoRef.current?.seek(playback.seekTarget);
-		clock.setPosition(playback.seekTarget);
-	}, [clock, engineDuration, playback.seekTarget]);
-
-	const finishAndClose = useCallback(() => {
-		completePlayback();
-		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-		router.back();
-	}, [completePlayback, queryClient, router]);
 
 	const handleEnd = useCallback(() => {
 		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
@@ -227,7 +119,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		if (autoplayNext && nextEpisode !== null) {
 			router.replace(`/player/${nextEpisode.mediaFileId}`);
 		}
-	}, [autoplayNext, completePlayback, nextEpisode, queryClient, readCurrentSeconds, router, shownDuration]);
+	}, [autoplayNext, completePlayback, nextEpisode, queryClient, readCurrentSeconds, router, setEnded, setPaused, shownDuration]);
 
 	const togglePause = useCallback((): void => {
 		const next = !pausedRef.current;
@@ -236,7 +128,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		setControlsVisible(true);
 		bumpInteraction();
 		if (next) flushProgress();
-	}, [bumpInteraction, flushProgress]);
+	}, [bumpInteraction, flushProgress, pausedRef, setPaused]);
 
 	const handleTapLayer = useCallback(
 		(locationX: number): void => {
@@ -308,7 +200,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 					ended={ended}
 					clock={clock}
 					streamStartTime={streamStartTime}
-					markers={markers ?? []}
+					markers={markers}
 					onSkipMarker={(marker) => {
 						skippedMarkersRef.current.add(marker.id);
 						applySeek(marker.endSeconds);

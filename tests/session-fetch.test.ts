@@ -45,12 +45,25 @@ describe("createSessionFetcher", () => {
 	});
 
 	test("captures set-cookie from same-origin response", async () => {
-		const controller = new SessionController(new InMemoryPersistentStore());
+		class CountingStore extends InMemoryPersistentStore {
+			writes = 0;
+			override set(key: string, value: string): Promise<void> {
+				this.writes++;
+				return super.set(key, value);
+			}
+		}
+
+		const store = new CountingStore();
+		const controller = new SessionController(store);
 		await controller.addServer("http://server:3030");
 		const fetcher: Fetcher = () => Promise.resolve(makeResponse(["current_profile_id=p9; Path=/"]));
 		const fetchWithSession = createSessionFetcher({ controller, fetcher });
 		await fetchWithSession("http://server:3030/v1/profiles/switch", { method: "POST" });
 		expect(controller.getCookieHeader()).toBe("current_profile_id=p9");
+
+		store.writes = 0;
+		await fetchWithSession("http://server:3030/v1/profiles/switch", { method: "POST" });
+		expect(store.writes).toBe(0);
 	});
 
 	test("keeps caller headers", async () => {

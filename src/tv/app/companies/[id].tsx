@@ -1,23 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { reelvault } from "@/client/runtime";
-import { useServerUrl } from "@/features/browse/hooks";
+import { useCompanyMetadataScreen } from "@/features/browse/use-company-metadata-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { metadataGridItem, TvGridScreen } from "@/tv/ui/tv-grid-screen";
 
 export default function TvCompanyScreen() {
-	const router = useRouter();
-	const serverUrl = useServerUrl();
-	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-	const companyId = typeof id === "string" ? id : "";
-	const title = typeof name === "string" ? name : t().companiesTitle();
-	const query = useQuery({
-		queryKey: ["companies", "metadata", companyId],
-		queryFn: () => reelvault.companies.getMetadata(companyId, { limit: 100 }),
-		enabled: companyId.length > 0,
-		staleTime: 60_000,
-	});
+	const { router, serverUrl, title, query } = useCompanyMetadataScreen();
 	const items = (query.data ?? []).map((metadata) => metadataGridItem(serverUrl, metadata));
 
 	return (

@@ -39,9 +39,7 @@ export function parseSetCookie(header: string): ParsedSetCookie | undefined {
 	return { name, value, expired: attributes.some((attribute) => isExpiredAttribute(attribute)) };
 }
 
-export function mergeSetCookie(jar: CookieJar, header: string): CookieJar {
-	const parsed = parseSetCookie(header);
-	if (!parsed) return jar;
+export function mergeParsedSetCookie(jar: CookieJar, parsed: ParsedSetCookie): CookieJar {
 	const next = new Map(jar);
 	if (parsed.expired || parsed.value.length === 0) {
 		next.delete(parsed.name);
@@ -51,9 +49,24 @@ export function mergeSetCookie(jar: CookieJar, header: string): CookieJar {
 	return next;
 }
 
+export function mergeSetCookie(jar: CookieJar, header: string): CookieJar {
+	const parsed = parseSetCookie(header);
+	if (!parsed) return jar;
+	return mergeParsedSetCookie(jar, parsed);
+}
+
 export function buildCookieHeader(jar: CookieJar): string | undefined {
 	if (jar.size === 0) return undefined;
 	return Array.from(jar.entries(), ([name, value]) => `${name}=${value}`).join("; ");
+}
+
+export function cookieJarsEqual(left: CookieJar, right: CookieJar): boolean {
+	if (left === right) return true;
+	if (left.size !== right.size) return false;
+	for (const [name, value] of left) {
+		if (right.get(name) !== value) return false;
+	}
+	return true;
 }
 
 export function serializeJar(jar: CookieJar): Record<string, string> {

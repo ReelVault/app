@@ -1,10 +1,9 @@
 import { useRouter } from "expo-router";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { createProbeClient, sessionController } from "@/client/runtime";
-import type { ServerSummary } from "@/client/session-controller";
+import { sessionController } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
@@ -15,13 +14,11 @@ import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
+import { hostOf, type Reachability, useServersScreen } from "@/features/session/use-servers-screen";
 import { t } from "@/i18n/messages";
-import { withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
-
-type Reachability = "checking" | "online" | "offline";
 
 function dotColor(state: Reachability, colors: { online: string; offline: string; border: string }): string {
 	if (state === "online") return colors.online;
@@ -60,14 +57,6 @@ const createStyles = (colors: { surface: string }) =>
 		},
 	});
 
-function announceSwitch(server: ServerSummary): void {
-	const state = useSessionStore.getState();
-	const host = new URL(server.serverUrl).host;
-	if (state.errorMessage !== undefined || state.status === "serverUnreachable") showToast(t().serversSwitchFail(), "error");
-	else if (state.status === "ready") showToast(t().serverConnected(host), "success");
-	else showToast(t().serversSwitchedLogin(host), "info");
-}
-
 function useServersStyles() {
 	const { colors } = useTheme();
 	return useMemo(() => createStyles(colors), [colors]);
@@ -77,54 +66,18 @@ export default function ServersScreen() {
 	const router = useRouter();
 	const styles = useServersStyles();
 	const { colors } = useTheme();
-	const switchServer = useSessionStore((state) => state.switchServer);
-	const removeServer = useSessionStore((state) => state.removeServer);
-	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const activeServerUrl = useSessionStore((state) => state.serverUrl);
-	const [servers, setServers] = useState<ServerSummary[]>(() => sessionController.listServers());
-	const [reachability, setReachability] = useState<Record<string, Reachability>>({});
-	const [removalTarget, setRemovalTarget] = useState<ServerSummary | undefined>();
-	const [switchingId, setSwitchingId] = useState<string | undefined>();
-
-	const refreshList = (): void => {
-		setServers(sessionController.listServers());
-	};
-
-	useEffect(() => {
-		const check = async (): Promise<void> => {
-			const entries = sessionController.listServers();
-			setReachability((previous) => {
-				const next = { ...previous };
-				for (const server of entries) next[server.id] = "checking";
-				return next;
-			});
-			await Promise.all(
-				entries.map(async (server) => {
-					const probe = createProbeClient(server.serverUrl);
-					const reachable = await probe.health.check().then(
-						() => true,
-						() => false,
-					);
-					setReachability((previous) => ({ ...previous, [server.id]: reachable ? "online" : "offline" }));
-				}),
-			);
-		};
-		detach(check());
-	}, []);
-
-	const pick = (server: ServerSummary): void => {
-		if (switchingId !== undefined) return;
-		setSwitchingId(server.id);
-		detach(
-			withCleanup(
-				async () => {
-					await switchServer(server.id);
-					announceSwitch(server);
-				},
-				() => setSwitchingId(undefined),
-			),
-		);
-	};
+	const {
+		servers,
+		setServers,
+		reachability,
+		removalTarget,
+		setRemovalTarget,
+		switchingId,
+		errorMessage,
+		activeServerUrl,
+		pick,
+		removeServer,
+	} = useServersScreen();
 
 	return (
 		<Screen scroll>
@@ -142,7 +95,7 @@ export default function ServersScreen() {
 							<View style={[styles.dot, { backgroundColor: dotColor(state, colors) }]} />
 							<View style={styles.info}>
 								<AppText variant="label" numberOfLines={1}>
-									{new URL(server.serverUrl).host}
+									{hostOf(server.serverUrl)}
 								</AppText>
 								<AppText variant="caption" numberOfLines={1}>
 									{server.userLabel ?? server.serverUrl}
@@ -177,7 +130,7 @@ export default function ServersScreen() {
 			<ConfirmDialog
 				visible={removalTarget !== undefined}
 				title={t().serversRemoveConfirmTitle()}
-				message={removalTarget ? new URL(removalTarget.serverUrl).host : undefined}
+				message={removalTarget ? hostOf(removalTarget.serverUrl) : undefined}
 				confirmLabel={t().serversRemove()}
 				cancelLabel={t().confirmCancel()}
 				destructive
@@ -186,7 +139,7 @@ export default function ServersScreen() {
 					detach(
 						(async () => {
 							await removeServer(removalTarget.id);
-							refreshList();
+							setServers(sessionController.listServers());
 							showToast(t().serversRemoveConfirmTitle(), "info");
 							if (useSessionStore.getState().status === "onboarding") router.replace("/");
 						})(),

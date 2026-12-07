@@ -1,19 +1,14 @@
-import { useRouter } from "expo-router";
 import Download from "lucide-react-native/icons/download";
 import Server from "lucide-react-native/icons/server";
-import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { sessionController } from "@/client/runtime";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
-import { useLanDiscovery } from "@/features/discovery/use-lan-discovery";
-import { useSessionStore } from "@/features/session/session-store";
+import { useConnectScreen } from "@/features/session/use-connect-screen";
 import { t } from "@/i18n/messages";
-import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { iconSize, layout, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -34,26 +29,8 @@ const styles = StyleSheet.create({
 });
 
 export default function ConnectScreen() {
-	const router = useRouter();
 	const { colors } = useTheme();
-	const status = useSessionStore((state) => state.status);
-	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const connect = useSessionStore((state) => state.connect);
-	const [url, setUrl] = useState("");
-	const [connecting, setConnecting] = useState(false);
-	const discovery = useLanDiscovery();
-	const hasSavedServers = sessionController.listServers().length > 0;
-
-	useEffect(() => {
-		if (status === "anonymous") router.replace("/auth/login");
-		else if (status === "profileRequired") router.replace("/auth/profiles");
-		else if (status === "ready") router.replace("/(main)/home");
-	}, [status, router]);
-
-	const submit = (): Promise<void> =>
-		withBusy(setConnecting, async () => {
-			await connect(url);
-		});
+	const { router, status, errorMessage, url, setUrl, connecting, discovery, hasSavedServers, submit } = useConnectScreen();
 
 	return (
 		<Screen scroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>

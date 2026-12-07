@@ -26,24 +26,49 @@ function parseTimestamp(value: string): number | undefined {
 
 export function parseSubtitleTrack(content: string): SubtitleCue[] {
 	const cues: SubtitleCue[] = [];
-	const blocks = content.replace(CRLF_REGEX, "\n").trim().split(BLOCK_SPLIT_REGEX);
+	const normalized = content.includes("\r") ? content.replace(CRLF_REGEX, "\n") : content;
+	const blocks = normalized.trim().split(BLOCK_SPLIT_REGEX);
 	for (const block of blocks) {
-		const lines = block.split(LINE_SPLIT_REGEX).filter((line) => line.trim().length > 0);
-		const separatorIndex = lines.findIndex((line) => line.includes("-->"));
+		const lines = block.split(LINE_SPLIT_REGEX);
+		let separatorIndex = -1;
+		for (let index = 0; index < lines.length; index++) {
+			const line = lines[index];
+			if (line.trim().length === 0) continue;
+			if (line.includes("-->")) {
+				separatorIndex = index;
+				break;
+			}
+		}
 		if (separatorIndex < 0) continue;
-		const [startRaw, endRaw] = lines[separatorIndex].split("-->");
-		const startMs = parseTimestamp(startRaw);
-		const endMs = parseTimestamp(endRaw.trim().split(WHITESPACE_SPLIT_REGEX)[0]);
+		const separator = lines[separatorIndex];
+		const arrowIndex = separator.indexOf("-->");
+		const startMs = parseTimestamp(separator.slice(0, arrowIndex));
+		const endMs = parseTimestamp(
+			separator
+				.slice(arrowIndex + 3)
+				.trim()
+				.split(WHITESPACE_SPLIT_REGEX)[0],
+		);
 		if (startMs === undefined || endMs === undefined) continue;
-		const text = lines
-			.slice(separatorIndex + 1)
-			.join("\n")
-			.replace(HTML_TAG_REGEX, "")
-			.trim();
+		let text = "";
+		for (let index = separatorIndex + 1; index < lines.length; index++) {
+			const line = lines[index];
+			if (line.trim().length === 0) continue;
+			text = text.length === 0 ? line : `${text}\n${line}`;
+		}
+		if (text.includes("<")) text = text.replace(HTML_TAG_REGEX, "");
+		text = text.trim();
 		if (text.length === 0) continue;
 		cues.push({ startMs, endMs, text });
 	}
-	return cues.sort((a, b) => a.startMs - b.startMs);
+	let ordered = true;
+	for (let index = 1; index < cues.length; index++) {
+		if (cues[index - 1].startMs > cues[index].startMs) {
+			ordered = false;
+			break;
+		}
+	}
+	return ordered ? cues : cues.sort((a, b) => a.startMs - b.startMs);
 }
 
 // Cues may overlap (SDH, translated tracks), so after finding the last cue that has started we also look back a few.

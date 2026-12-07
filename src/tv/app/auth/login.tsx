@@ -1,14 +1,10 @@
-import { useRouter } from "expo-router";
 import Download from "lucide-react-native/icons/download";
 import Server from "lucide-react-native/icons/server";
 import Smartphone from "lucide-react-native/icons/smartphone";
-import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { sessionController } from "@/client/runtime";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { useSessionStore } from "@/features/session/session-store";
+import { useLoginScreen } from "@/features/session/use-login-screen";
 import { t } from "@/i18n/messages";
-import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvListRow } from "@/tv/ui/tv-list-row";
@@ -18,47 +14,27 @@ import { TvTextField } from "@/tv/ui/tv-text-field";
 import { tvColors } from "@/tv/ui/tv-theme";
 
 export default function TvLoginScreen() {
-	const router = useRouter();
-	const status = useSessionStore((state) => state.status);
-	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const totpRequired = useSessionStore((state) => state.totpRequired);
-	const login = useSessionStore((state) => state.login);
-	const verifyTotp = useSessionStore((state) => state.verifyTotp);
-	const clearError = useSessionStore((state) => state.clearError);
-	const connect = useSessionStore((state) => state.connect);
-	const activeServerUrl = useSessionStore((state) => state.serverUrl);
-	const [email, setEmail] = useState("");
-	const [password, setPassword] = useState("");
-	const [totp, setTotp] = useState("");
-	const [loading, setLoading] = useState(false);
-	const [serverUrl, setServerUrl] = useState(() => activeServerUrl ?? sessionController.serverUrl ?? "");
-	const [serverVisible, setServerVisible] = useState(false);
-	const [serverConnecting, setServerConnecting] = useState(false);
-
-	useEffect(() => {
-		if (status === "ready") router.replace("/(main)/home");
-		else if (status === "profileRequired") router.replace("/auth/profiles");
-	}, [status, router]);
-
-	useEffect(() => {
-		return () => clearError();
-	}, [clearError]);
-
-	const canSubmit = totpRequired ? totp.trim().length > 0 : email.trim().length > 0 && password.trim().length > 0;
-	const submit = (): Promise<void> =>
-		withBusy(setLoading, async () => {
-			if (totpRequired) await verifyTotp(totp);
-			else await login(email, password);
-		});
-	const submitIfReady = (): void => {
-		if (canSubmit && !loading) detach(submit());
-	};
-	const connectServer = (): Promise<void> =>
-		withBusy(setServerConnecting, async () => {
-			const connected = await connect(serverUrl);
-			if (connected) setServerVisible(false);
-		});
-
+	const {
+		router,
+		errorMessage,
+		totpRequired,
+		email,
+		setEmail,
+		password,
+		setPassword,
+		totp,
+		setTotp,
+		loading,
+		serverUrl,
+		setServerUrl,
+		serverVisible,
+		setServerVisible,
+		serverConnecting,
+		activeServerUrl,
+		canSubmit,
+		submitIfReady,
+		connectServer,
+	} = useLoginScreen();
 	const serverHost = activeServerUrl ? new URL(activeServerUrl).host : "—";
 	const errorLine =
 		errorMessage && !serverVisible ? (

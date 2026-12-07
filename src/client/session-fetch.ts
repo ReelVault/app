@@ -19,10 +19,7 @@ export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 		headers.set("x-client-shell", "native");
 		const response = await fetcher(url, { ...init, headers });
 		if (options.controller.isSameOrigin(url)) {
-			await extractSetCookies(response.headers).reduce<Promise<unknown>>(
-				(previous, header) => previous.then(() => options.controller.applySetCookie(header)),
-				Promise.resolve(),
-			);
+			await options.controller.applySetCookies(extractSetCookies(response.headers));
 		}
 		return response;
 	};

@@ -1,5 +1,13 @@
 import { normalizeServerUrl } from "@/lib/server-url";
-import { buildCookieHeader, type CookieJar, deserializeJar, mergeSetCookie, parseSetCookie, serializeJar } from "./cookie-jar";
+import {
+	buildCookieHeader,
+	type CookieJar,
+	cookieJarsEqual,
+	deserializeJar,
+	mergeParsedSetCookie,
+	parseSetCookie,
+	serializeJar,
+} from "./cookie-jar";
 import type { PersistentStore } from "./persistent-store";
 
 const SERVERS_KEY = "servers.v2";
@@ -246,12 +254,32 @@ export class SessionController {
 	}
 
 	async applySetCookie(header: string): Promise<boolean> {
-		if (!this.current) return false;
-		const parsed = parseSetCookie(header);
-		if (parsed === undefined) return false;
-		this.jar = mergeSetCookie(this.jar, header);
-		await this.persistCurrent();
-		return true;
+		return (await this.applySetCookies([header])) > 0;
+	}
+
+	/**
+	 * Applies every Set-Cookie header of one response and persists the jar once.
+	 * A media response can rotate several cookies; writing the secure store per
+	 * cookie multiplied the keychain/keystore round-trips by the cookie count.
+	 * Repeated identical cookies (the common re-sent session token) write nothing.
+	 */
+	async applySetCookies(headers: readonly string[]): Promise<number> {
+		let applied = 0;
+		if (this.current) {
+			let next = this.jar;
+			for (const header of headers) {
+				const parsed = parseSetCookie(header);
+				if (parsed === undefined) continue;
+				next = mergeParsedSetCookie(next, parsed);
+				applied++;
+			}
+			if (applied > 0) {
+				const changed = !cookieJarsEqual(this.jar, next);
+				this.jar = next;
+				if (changed) await this.persistCurrent();
+			}
+		}
+		return applied;
 	}
 
 	async clearSession(): Promise<void> {

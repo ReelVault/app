@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { updateFailureMessage } from "@/features/app-update/failure-text";
 import type { AppRelease } from "@/features/app-update/release";
-import { isUpdateAvailable } from "@/features/app-update/release";
+import { availableReleaseFor, formatUpdateDate, formatUpdateSize, updateStatusTitle } from "@/features/app-update/update-display";
 import { updatePhaseSize, updateProgressPercent } from "@/features/app-update/update-phase";
 import type { UpdatePhase } from "@/features/app-update/update-store";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
@@ -25,25 +25,9 @@ import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 const STATUS_COLUMN_WIDTH = 420;
 const STATUS_ICON_SIZE = 44;
 
-function formatDate(value: string | undefined): string | undefined {
-	if (value === undefined) return undefined;
-	return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-}
-
-function formatSize(bytes: number | undefined): string | undefined {
-	if (bytes === undefined || bytes <= 0) return undefined;
-	return t().updatesMegabytes((bytes / (1024 * 1024)).toFixed(1));
-}
-
 function progressBytes(phase: UpdatePhase): string | undefined {
 	if (phase.status !== "downloading") return undefined;
-	return formatSize(phase.totalBytes);
-}
-
-function statusTitle(phase: UpdatePhase, available: AppRelease | undefined): string {
-	if (phase.status === "ready") return t().updatesInstallReady(phase.release.version);
-	if (available !== undefined) return t().updatesAvailableTitle(available.version);
-	return t().updatesUpToDate();
+	return formatUpdateSize(phase.totalBytes);
 }
 
 function statusIcon(phase: UpdatePhase, available: boolean): ReactNode {
@@ -62,7 +46,7 @@ function StatusCard({
 	phase: UpdatePhase;
 	installedVersion: string;
 }): ReactNode {
-	const available = release !== undefined && isUpdateAvailable(release, installedVersion) ? release : undefined;
+	const available = availableReleaseFor(release, installedVersion);
 	const percent = updateProgressPercent(phase);
 	const totalBytes = updatePhaseSize(phase);
 
@@ -71,10 +55,10 @@ function StatusCard({
 			<View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
 				{statusIcon(phase, available !== undefined)}
 				<View style={{ flex: 1, gap: 6 }}>
-					<TvText variant="heading">{statusTitle(phase, available)}</TvText>
+					<TvText variant="heading">{updateStatusTitle(phase, available)}</TvText>
 					<TvText variant="caption">{t().updatesInstalledVersion(installedVersion)}</TvText>
-					{available?.publishedAt !== undefined ? <TvText variant="caption">{formatDate(available.publishedAt)}</TvText> : null}
-					{formatSize(totalBytes) !== undefined ? <TvText variant="caption">{formatSize(totalBytes)}</TvText> : null}
+					{available?.publishedAt !== undefined ? <TvText variant="caption">{formatUpdateDate(available.publishedAt)}</TvText> : null}
+					{formatUpdateSize(totalBytes) !== undefined ? <TvText variant="caption">{formatUpdateSize(totalBytes)}</TvText> : null}
 				</View>
 			</View>
 			{phase.status === "downloading" ? (
@@ -100,7 +84,7 @@ function StatusCard({
 export default function TvUpdatesScreen() {
 	const router = useRouter();
 	const { installedVersion, release, phase, isLoading, isError, refetch, download, install, cancelDownload } = useAppUpdate();
-	const availableRelease = release !== undefined && isUpdateAvailable(release, installedVersion) ? release : undefined;
+	const availableRelease = availableReleaseFor(release, installedVersion);
 	const noteLines = (release?.notes ?? "")
 		.split("\n")
 		.map((line) => line.trim())

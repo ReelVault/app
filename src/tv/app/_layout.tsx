@@ -1,1 +1,3 @@
-export { default } from "@/app/_layout";
+import PhoneLayout from "@/app/_layout";
+
+export default PhoneLayout;

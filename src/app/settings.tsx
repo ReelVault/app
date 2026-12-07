@@ -17,6 +17,20 @@ import { showToast } from "@/components/ui/toast-store";
 import { NotificationSettingsSection } from "@/features/notifications/device/settings-section";
 import { useSessionStore } from "@/features/session/session-store";
 import { useProfilePreferences, useUpdatePreferences } from "@/features/settings/hooks";
+import {
+	audioModeOptions,
+	bitrateOptions,
+	hdrOptions,
+	languageOptions,
+	MAX_AGE_DAYS,
+	type MaxAgeOption,
+	maxAgeOptionFor,
+	nextUpOptions,
+	subtitleBackgroundOptions,
+	subtitleColorOptions,
+	subtitlePositionOptions,
+	subtitleSizeOptions,
+} from "@/features/settings/settings-options";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { withBusy } from "@/lib/async";
@@ -35,16 +49,6 @@ const styles = StyleSheet.create({
 	},
 });
 
-type MaxAgeOption = "all" | "7" | "30" | "90" | "365";
-
-const MAX_AGE_DAYS: Record<MaxAgeOption, number | null> = { all: null, "7": 7, "30": 30, "90": 90, "365": 365 };
-
-const MAX_AGE_OPTIONS: readonly MaxAgeOption[] = ["all", "7", "30", "90", "365"];
-
-function maxAgeOptionFor(days: number | null): MaxAgeOption {
-	return MAX_AGE_OPTIONS.find((key) => MAX_AGE_DAYS[key] === days) ?? "all";
-}
-
 function NextUpMaxAgeRow(): ReactNode {
 	const queryClient = useQueryClient();
 	const rulesQuery = useQuery({
@@ -61,13 +65,7 @@ function NextUpMaxAgeRow(): ReactNode {
 		<OptionsRow
 			label={t().nextUpMaxAgeLabel()}
 			value={maxAgeOptionFor(rulesQuery.data.maxAgeDays)}
-			options={[
-				{ value: "all", label: t().nextUpMaxAgeAll() },
-				{ value: "7", label: t().nextUpMaxAgeDays(7) },
-				{ value: "30", label: t().nextUpMaxAgeDays(30) },
-				{ value: "90", label: t().nextUpMaxAgeDays(90) },
-				{ value: "365", label: t().nextUpMaxAgeDays(365) },
-			]}
+			options={nextUpOptions}
 			onChange={(next) => mutation.mutate(next)}
 		/>
 	);
@@ -110,56 +108,6 @@ export default function SettingsScreen() {
 		{ value: "system", label: t().themeSystem() },
 		{ value: "light", label: t().themeLight() },
 		{ value: "dark", label: t().themeDark() },
-	];
-	const subtitleSizeOptions = [
-		{ value: "small", label: t().subtitleSizeSmall() },
-		{ value: "normal", label: t().subtitleSizeNormal() },
-		{ value: "large", label: t().subtitleSizeLarge() },
-		{ value: "extra-large", label: t().subtitleSizeExtraLarge() },
-	] as const;
-	const subtitlePositionOptions = [
-		{ value: "bottom", label: t().subtitlePositionBottom() },
-		{ value: "middle", label: t().subtitlePositionMiddle() },
-		{ value: "top", label: t().subtitlePositionTop() },
-	] as const;
-	const subtitleColorOptions = [
-		{ value: "white", label: t().subtitleColorWhite() },
-		{ value: "yellow", label: t().subtitleColorYellow() },
-		{ value: "cyan", label: t().subtitleColorCyan() },
-		{ value: "green", label: t().subtitleColorGreen() },
-	] as const;
-	const subtitleBackgroundOptions = [
-		{ value: "none", label: t().subtitleBackgroundNone() },
-		{ value: "semi", label: t().subtitleBackgroundSemi() },
-		{ value: "solid", label: t().subtitleBackgroundSolid() },
-	] as const;
-	const languageOptions: ReadonlyArray<{ value: string; label: string }> = [
-		{ value: "", label: t().languageServerDefault() },
-		{ value: "pl", label: "Polski" },
-		{ value: "en", label: "English" },
-		{ value: "de", label: "Deutsch" },
-		{ value: "fr", label: "Français" },
-		{ value: "es", label: "Español" },
-		{ value: "it", label: "Italiano" },
-		{ value: "ru", label: "Русский" },
-		{ value: "uk", label: "Українська" },
-		{ value: "cs", label: "Čeština" },
-	];
-	const audioModeOptions = [
-		{ value: "pinned", label: t().audioModePinned() },
-		{ value: "profile", label: t().audioModeProfile() },
-		{ value: "original", label: t().audioModeOriginal() },
-	] as const;
-	const hdrOptions = [
-		{ value: "auto", label: t().hdrAuto() },
-		{ value: "toneMapToSdr", label: t().hdrToneMap() },
-	] as const;
-	const bitrateOptions: ReadonlyArray<{ value: string; label: string }> = [
-		{ value: "0", label: t().bitrateUnlimited() },
-		{ value: "1500", label: t().bitrateMbps("1.5") },
-		{ value: "4000", label: t().bitrateMbps("4") },
-		{ value: "8000", label: t().bitrateMbps("8") },
-		{ value: "20000", label: t().bitrateMbps("20") },
 	];
 
 	const pickAvatar = async (): Promise<void> => {

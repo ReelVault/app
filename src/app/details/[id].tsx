@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Heart from "lucide-react-native/icons/heart";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
@@ -7,7 +6,6 @@ import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import { useState } from "react";
 import { Share, useWindowDimensions, View } from "react-native";
 import { queryClient } from "@/client/queries/query-client";
-import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { CastSection } from "@/components/details/cast-section";
 import { DetailsActions } from "@/components/details/details-actions";
@@ -24,33 +22,16 @@ import { QueryState } from "@/components/ui/query-state";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { showToast } from "@/components/ui/toast-store";
-import { useDetailsView, useServerUrl, useSimilar, useToggleWatchlist } from "@/features/browse/hooks";
 import { castMembers, formatRuntime, watchableFileIds } from "@/features/details/details-logic";
+import { useDetailsScreen } from "@/features/details/use-details-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { pickImageUrl, resolveImageUrl } from "@/lib/media-images";
 
 export default function DetailsScreen() {
-	const router = useRouter();
-	const { id } = useLocalSearchParams<{ id: string }>();
-	const metadataId = typeof id === "string" ? id : "";
-	const serverUrl = useServerUrl();
-	const { data, isLoading, isError, refetch } = useDetailsView(metadataId);
-	const similar = useSimilar(metadataId);
-	const toggleWatchlist = useToggleWatchlist(metadataId);
-	const ratingMutation = useMutation({
-		mutationFn: async ({ rating, current }: { rating: number; current: number | null }) => {
-			if (current === rating) {
-				await reelvault.me.deleteRating(metadataId);
-			} else {
-				await reelvault.me.rate({ metadataId, rating });
-			}
-		},
-		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId) }));
-		},
-		onError: () => showToast(t().errorGeneric(), "error"),
-	});
+	const { router, metadataId, serverUrl, details, similar, toggleWatchlist, ratingMutation, selectedSeasonIndex, setSelectedSeasonIndex } =
+		useDetailsScreen();
+	const { data, isLoading, isError, refetch } = details;
 	const downloadMutation = useMutation({
 		mutationFn: async (mediaFileId: string) => {
 			await reelvault.downloads.prepare({ mediaFileId, quality: "720p-mobile" });
@@ -61,7 +42,6 @@ export default function DetailsScreen() {
 		},
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
-	const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(0);
 	const [overviewExpanded, setOverviewExpanded] = useState(false);
 	const [ratePickerOpen, setRatePickerOpen] = useState(false);
 	const { height: windowHeight } = useWindowDimensions();

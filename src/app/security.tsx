@@ -1,9 +1,5 @@
-import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { queryClient } from "@/client/queries/query-client";
-import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
@@ -15,8 +11,8 @@ import { Screen } from "@/components/ui/screen";
 import { SettingsBlock, SettingsSection } from "@/components/ui/settings-controls";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
-import { useSessionStore } from "@/features/session/session-store";
-import { useAuthSessions, useChangePassword, useRevokeSession } from "@/features/settings/hooks";
+import { useChangePassword } from "@/features/settings/hooks";
+import { deviceLabel, ipLabel, useSecuritySessions } from "@/features/settings/use-security-sessions";
 import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { withBusy } from "@/lib/async";
@@ -42,29 +38,9 @@ const styles = StyleSheet.create({
 	},
 });
 
-function deviceLabel(userAgent: string | null): string {
-	if (userAgent === null || userAgent.length === 0) return t().securityUnknownDevice();
-	return userAgent;
-}
-
-function ipLabel(ipAddress: string | null): string {
-	if (ipAddress === null || ipAddress.length === 0) return "—";
-	return ipAddress;
-}
-
 export default function SecurityScreen() {
-	const router = useRouter();
-	const user = useSessionStore((state) => state.user);
-	const refresh = useSessionStore((state) => state.refresh);
-	const { data: sessions } = useAuthSessions();
-	const revoke = useRevokeSession();
+	const { router, user, refresh, sessions, revoke, revokeOthers } = useSecuritySessions();
 	const changePassword = useChangePassword();
-	const revokeOthers = useMutation({
-		mutationFn: () => reelvault.auth.revokeOtherSessions(),
-		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
-		},
-	});
 	const [password, setPassword] = useState("");
 	const [currentPassword, setCurrentPassword] = useState("");
 	const [newPassword, setNewPassword] = useState("");

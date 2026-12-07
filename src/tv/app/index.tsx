@@ -1,1 +1,3 @@
-export { default } from "@/app/index";
+import PhoneIndex from "@/app/index";
+
+export default PhoneIndex;

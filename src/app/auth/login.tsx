@@ -1,7 +1,4 @@
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { sessionController } from "@/client/runtime";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
@@ -10,9 +7,8 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { showToast } from "@/components/ui/toast-store";
-import { useSessionStore } from "@/features/session/session-store";
+import { useLoginScreen } from "@/features/session/use-login-screen";
 import { t } from "@/i18n/messages";
-import { withBusy } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { spacing } from "@/lib/theme";
 import { ThemeProvider, useTheme } from "@/lib/theme-context";
@@ -31,47 +27,28 @@ const styles = StyleSheet.create({
 });
 
 export default function LoginScreen() {
-	const router = useRouter();
-	const status = useSessionStore((state) => state.status);
-	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const totpRequired = useSessionStore((state) => state.totpRequired);
-	const login = useSessionStore((state) => state.login);
-	const verifyTotp = useSessionStore((state) => state.verifyTotp);
-	const clearError = useSessionStore((state) => state.clearError);
-	const connect = useSessionStore((state) => state.connect);
-	const activeServerUrl = useSessionStore((state) => state.serverUrl);
-	const [email, setEmail] = useState("");
-	const [password, setPassword] = useState("");
-	const [totp, setTotp] = useState("");
-	const [loading, setLoading] = useState(false);
-	const [serverUrl, setServerUrl] = useState(() => activeServerUrl ?? sessionController.serverUrl ?? "");
-	const [serverVisible, setServerVisible] = useState(false);
-	const [serverConnecting, setServerConnecting] = useState(false);
 	const { colors } = useTheme();
-
-	useEffect(() => {
-		if (status === "ready") router.replace("/(main)/home");
-		else if (status === "profileRequired") router.replace("/auth/profiles");
-	}, [status, router]);
-
-	useEffect(() => {
-		return () => clearError();
-	}, [clearError]);
-
-	const submit = (): Promise<void> =>
-		withBusy(setLoading, async () => {
-			if (totpRequired) await verifyTotp(totp);
-			else await login(email, password);
-		});
-
-	const connectServer = (): Promise<void> =>
-		withBusy(setServerConnecting, async () => {
-			const connected = await connect(serverUrl);
-			if (!connected) return;
-			const host = new URL(useSessionStore.getState().serverUrl ?? serverUrl).host;
-			setServerVisible(false);
-			showToast(t().serverConnected(host), "success");
-		});
+	const {
+		router,
+		errorMessage,
+		totpRequired,
+		email,
+		setEmail,
+		password,
+		setPassword,
+		totp,
+		setTotp,
+		loading,
+		serverUrl,
+		setServerUrl,
+		serverVisible,
+		setServerVisible,
+		serverConnecting,
+		activeServerUrl,
+		canSubmit,
+		submit,
+		connectServer,
+	} = useLoginScreen({ onServerConnected: (host) => showToast(t().serverConnected(host), "success") });
 
 	return (
 		<ThemeProvider forceScheme="dark">
@@ -135,7 +112,7 @@ export default function LoginScreen() {
 					<AppButton
 						label={totpRequired ? t().verifyButton() : t().loginButton()}
 						loading={loading}
-						disabled={loading || (totpRequired ? totp.trim().length === 0 : email.trim().length === 0 || password.trim().length === 0)}
+						disabled={loading || !canSubmit}
 						onPress={() => detach(submit())}
 					/>
 					{totpRequired ? null : (

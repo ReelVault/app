@@ -11,6 +11,20 @@ import { ScrollView, View } from "react-native";
 import { reelvault } from "@/client/runtime";
 import { useSessionStore } from "@/features/session/session-store";
 import { useProfilePreferences, useUpdatePreferences } from "@/features/settings/hooks";
+import {
+	audioModeOptions,
+	bitrateOptions,
+	hdrOptions,
+	languageOptions,
+	MAX_AGE_DAYS,
+	type MaxAgeOption,
+	maxAgeOptionFor,
+	nextUpOptions,
+	subtitleBackgroundOptions,
+	subtitleColorOptions,
+	subtitlePositionOptions,
+	subtitleSizeOptions,
+} from "@/features/settings/settings-options";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { TvButton } from "@/tv/ui/tv-button";
@@ -21,7 +35,6 @@ import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 
 type Preferences = NonNullable<ReturnType<typeof useProfilePreferences>["data"]>;
 type CategoryKey = "playback" | "subtitles" | "languages" | "video" | "profile" | "account";
-type MaxAgeOption = "all" | "7" | "30" | "90" | "365";
 
 interface Option<T extends string> {
 	value: T;
@@ -40,14 +53,8 @@ interface PickerState {
 	rows: PickerRow[];
 }
 
-const MAX_AGE_DAYS: Record<MaxAgeOption, number | null> = { all: null, "7": 7, "30": 30, "90": 90, "365": 365 };
-const MAX_AGE_OPTIONS: readonly MaxAgeOption[] = ["all", "7", "30", "90", "365"];
 const SIDEBAR_WIDTH = 300;
 const NEXT_UP_RULES_KEY = ["next-up-rules"];
-
-function maxAgeOptionFor(days: number | null): MaxAgeOption {
-	return MAX_AGE_OPTIONS.find((key) => MAX_AGE_DAYS[key] === days) ?? "all";
-}
 
 function switchRow(label: string, value: boolean, onToggle: (next: boolean) => void): ReactNode {
 	return <TvListRow key={label} label={label} toggle={value} onPress={() => onToggle(!value)} />;
@@ -94,64 +101,6 @@ export default function TvSettingsScreen() {
 		{ key: "account", label: t().profileSectionAccount() },
 	];
 	const categoryLabel = categories.find((entry) => entry.key === category)?.label ?? "";
-
-	const subtitleSizeOptions: ReadonlyArray<Option<Preferences["subtitleSize"]>> = [
-		{ value: "small", label: t().subtitleSizeSmall() },
-		{ value: "normal", label: t().subtitleSizeNormal() },
-		{ value: "large", label: t().subtitleSizeLarge() },
-		{ value: "extra-large", label: t().subtitleSizeExtraLarge() },
-	];
-	const subtitlePositionOptions: ReadonlyArray<Option<Preferences["subtitlePosition"]>> = [
-		{ value: "bottom", label: t().subtitlePositionBottom() },
-		{ value: "middle", label: t().subtitlePositionMiddle() },
-		{ value: "top", label: t().subtitlePositionTop() },
-	];
-	const subtitleColorOptions: ReadonlyArray<Option<Preferences["subtitleColor"]>> = [
-		{ value: "white", label: t().subtitleColorWhite() },
-		{ value: "yellow", label: t().subtitleColorYellow() },
-		{ value: "cyan", label: t().subtitleColorCyan() },
-		{ value: "green", label: t().subtitleColorGreen() },
-	];
-	const subtitleBackgroundOptions: ReadonlyArray<Option<Preferences["subtitleBackground"]>> = [
-		{ value: "none", label: t().subtitleBackgroundNone() },
-		{ value: "semi", label: t().subtitleBackgroundSemi() },
-		{ value: "solid", label: t().subtitleBackgroundSolid() },
-	];
-	const languageOptions: ReadonlyArray<Option<string>> = [
-		{ value: "", label: t().languageServerDefault() },
-		{ value: "pl", label: "Polski" },
-		{ value: "en", label: "English" },
-		{ value: "de", label: "Deutsch" },
-		{ value: "fr", label: "Français" },
-		{ value: "es", label: "Español" },
-		{ value: "it", label: "Italiano" },
-		{ value: "ru", label: "Русский" },
-		{ value: "uk", label: "Українська" },
-		{ value: "cs", label: "Čeština" },
-	];
-	const audioModeOptions: ReadonlyArray<Option<Preferences["audioLanguageMode"]>> = [
-		{ value: "pinned", label: t().audioModePinned() },
-		{ value: "profile", label: t().audioModeProfile() },
-		{ value: "original", label: t().audioModeOriginal() },
-	];
-	const hdrOptions: ReadonlyArray<Option<Preferences["hdrMode"]>> = [
-		{ value: "auto", label: t().hdrAuto() },
-		{ value: "toneMapToSdr", label: t().hdrToneMap() },
-	];
-	const bitrateOptions: ReadonlyArray<Option<string>> = [
-		{ value: "0", label: t().bitrateUnlimited() },
-		{ value: "1500", label: t().bitrateMbps("1.5") },
-		{ value: "4000", label: t().bitrateMbps("4") },
-		{ value: "8000", label: t().bitrateMbps("8") },
-		{ value: "20000", label: t().bitrateMbps("20") },
-	];
-	const nextUpOptions: ReadonlyArray<Option<MaxAgeOption>> = [
-		{ value: "all", label: t().nextUpMaxAgeAll() },
-		{ value: "7", label: t().nextUpMaxAgeDays(7) },
-		{ value: "30", label: t().nextUpMaxAgeDays(30) },
-		{ value: "90", label: t().nextUpMaxAgeDays(90) },
-		{ value: "365", label: t().nextUpMaxAgeDays(365) },
-	];
 
 	const openPicker = <T extends string>(title: string, current: string, options: ReadonlyArray<Option<T>>, onChange: (next: T) => void) => {
 		setPicker({

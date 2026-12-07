@@ -21,6 +21,7 @@ import { StateView } from "@/components/ui/state-view";
 import { updateFailureMessage } from "@/features/app-update/failure-text";
 import type { AppRelease } from "@/features/app-update/release";
 import { isUpdateAvailable } from "@/features/app-update/release";
+import { availableReleaseFor, formatUpdateDate, formatUpdateSize, updateStatusTitle } from "@/features/app-update/update-display";
 import { updatePhaseSize, updateProgressPercent } from "@/features/app-update/update-phase";
 import type { UpdatePhase } from "@/features/app-update/update-store";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
@@ -54,22 +55,6 @@ const styles = StyleSheet.create({
 	},
 });
 
-function formatDate(value: string | undefined): string | undefined {
-	if (value === undefined) return undefined;
-	return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-}
-
-function formatSize(bytes: number | undefined): string | undefined {
-	if (bytes === undefined || bytes <= 0) return undefined;
-	return t().updatesMegabytes((bytes / (1024 * 1024)).toFixed(1));
-}
-
-function statusTitle(phase: UpdatePhase, availableRelease: AppRelease | undefined): string {
-	if (phase.status === "ready") return t().updatesInstallReady(phase.release.version);
-	if (availableRelease !== undefined) return t().updatesAvailableTitle(availableRelease.version);
-	return t().updatesUpToDate();
-}
-
 function UpdateStatusIcon({ phase, available }: { phase: UpdatePhase; available: boolean }): ReactNode {
 	const { colors } = useTheme();
 	if (phase.status === "ready") return <PackageCheck size={iconSize.xl} color={colors.online} />;
@@ -88,7 +73,7 @@ function UpdateStatusCard({
 	installedVersion: string;
 }): ReactNode {
 	const { colors } = useTheme();
-	const availableRelease = release !== undefined && isUpdateAvailable(release, installedVersion) ? release : undefined;
+	const availableRelease = availableReleaseFor(release, installedVersion);
 	const percent = updateProgressPercent(phase);
 	const totalBytes = updatePhaseSize(phase);
 
@@ -97,12 +82,12 @@ function UpdateStatusCard({
 			<Row gap="md" align="center">
 				<UpdateStatusIcon phase={phase} available={availableRelease !== undefined} />
 				<Stack gap="xs" style={styles.statusText}>
-					<AppText variant="heading">{statusTitle(phase, availableRelease)}</AppText>
+					<AppText variant="heading">{updateStatusTitle(phase, availableRelease)}</AppText>
 					<AppText variant="caption">{t().updatesInstalledVersion(installedVersion)}</AppText>
 					{availableRelease?.publishedAt !== undefined ? (
-						<AppText variant="caption">{formatDate(availableRelease.publishedAt)}</AppText>
+						<AppText variant="caption">{formatUpdateDate(availableRelease.publishedAt)}</AppText>
 					) : null}
-					{formatSize(totalBytes) !== undefined ? <AppText variant="caption">{formatSize(totalBytes)}</AppText> : null}
+					{formatUpdateSize(totalBytes) !== undefined ? <AppText variant="caption">{formatUpdateSize(totalBytes)}</AppText> : null}
 				</Stack>
 			</Row>
 			{phase.status === "downloading" ? (
