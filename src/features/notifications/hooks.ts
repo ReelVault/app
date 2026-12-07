@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { queryClient } from "@/client/queries/query-client";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
@@ -38,6 +39,34 @@ export function useUnreadNotificationCount(enabled = true) {
 		staleTime: 30_000,
 		enabled,
 	});
+}
+
+/** Unread notifications about finished downloads; the same query key family lets realtime invalidate both counts. */
+export function useUnreadDownloadCount(enabled = true) {
+	return useQuery({
+		queryKey: [...queryKeys.notifications, "unread-downloads"],
+		queryFn: () => reelvault.notifications.getPage({ page: 1, limit: 1, unreadOnly: true, type: "download_completed" }),
+		select: (page) => page.total,
+		staleTime: 30_000,
+		enabled,
+	});
+}
+
+function useMarkDownloadNotificationsRead() {
+	return useMutation({
+		mutationFn: () => reelvault.notifications.markAllRead("download_completed"),
+		onSuccess: invalidateNotifications,
+	});
+}
+
+/** Clears the download badge once the downloads screen is showing, and again when a new download finishes there. */
+export function useAcknowledgeDownloadNotifications(): void {
+	const { data: unread } = useUnreadDownloadCount();
+	const { mutate } = useMarkDownloadNotificationsRead();
+
+	useEffect(() => {
+		if ((unread ?? 0) > 0) mutate();
+	}, [unread, mutate]);
 }
 
 export function useMarkNotificationRead() {

@@ -2,11 +2,13 @@
 
 ### UI
 
+- **Downloads badge** — the Downloads entry in the profile, on the phone and on TV, shows a badge when a download has finished, and opening the downloads screen clears it.
 - **Floating tab bar** — the bottom tab bar floats just above the system gesture bar, with rounded corners and small side margins. Screens stop above it, so no list or content is hidden behind the bar.
 - **Centered home buttons** — the Categories, Collections and Upcoming buttons on the home screen are centered and have a translucent background with a subtle border, so they stay readable over the artwork.
 
 ### Fixes
 
+- **LAN discovery accepts the shorter server reply** — a discovered server now needs only its id and address, so a server that no longer announces a name, version or API contract version still appears in the list.
 - **A seek before the duration is known never goes negative** — rewinding near the start of a title whose duration was not loaded yet asked the player for a negative position. The target is clamped to zero now, while a positive target is still kept when the duration is unknown.
 
 ### Performance

@@ -7,6 +7,7 @@ const messages: NotificationTextMessages = {
 	notificationUpdateAvailable: () => "Server update available",
 	notificationLibraryScanCompleted: () => "Library scan completed",
 	notificationPlaybackEnded: () => "Playback ended",
+	notificationDownloadCompleted: () => "Download finished",
 };
 
 describe("notification text", () => {
@@ -20,12 +21,13 @@ describe("notification text", () => {
 		expect(translateNotificationText("notification.update_available_server", messages)).toBe("Server update available");
 		expect(translateNotificationText("notification.library_scan_completed", messages)).toBe("Library scan completed");
 		expect(translateNotificationText("notification.playback_session_ended", messages)).toBe("Playback ended");
+		expect(translateNotificationText("notification.download_completed", messages)).toBe("Download finished");
 	});
 
 	test("humanizes unknown dotted and snake_case keys", () => {
 		expect(humanizeNotificationText("notification.download_completed")).toBe("Download completed");
 		expect(humanizeNotificationText("library.scan_started")).toBe("Library scan started");
-		expect(translateNotificationText("notification.download_completed", messages)).toBe("Download completed");
+		expect(translateNotificationText("library.scan_started", messages)).toBe("Library scan started");
 	});
 
 	test("leaves human titles unchanged", () => {

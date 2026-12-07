@@ -7,6 +7,7 @@ import { queryClient } from "@/client/queries/query-client";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { showToast } from "@/components/ui/toast-store";
+import { useAcknowledgeDownloadNotifications } from "@/features/notifications/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { TvButton } from "@/tv/ui/tv-button";
@@ -96,6 +97,7 @@ function refreshDownloads(): void {
 
 export default function TvDownloadsScreen() {
 	const router = useRouter();
+	useAcknowledgeDownloadNotifications();
 	const [removeJobId, setRemoveJobId] = useState<string | null>(null);
 	const query = useQuery({
 		queryKey: queryKeys.downloads,

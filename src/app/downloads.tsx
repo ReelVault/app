@@ -27,6 +27,7 @@ import {
 	saveJobOffline,
 } from "@/features/downloads/offline-files";
 import type { OfflineCopy } from "@/features/downloads/offline-index";
+import { useAcknowledgeDownloadNotifications } from "@/features/notifications/hooks";
 import { useOnline } from "@/features/session/use-online";
 import { t } from "@/i18n/messages";
 import { withCleanup } from "@/lib/async";
@@ -87,6 +88,7 @@ export default function DownloadsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const online = useOnline();
+	useAcknowledgeDownloadNotifications();
 	const [busyJobId, setBusyJobId] = useState<string | null>(null);
 	const [localVersion, setLocalVersion] = useState(0);
 	const [removeJobId, setRemoveJobId] = useState<string | null>(null);

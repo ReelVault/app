@@ -6,9 +6,6 @@ const DEFAULT_TIMEOUT_MS = 1_500;
 
 export interface DiscoveredServer {
 	readonly id: string;
-	readonly name: string;
-	readonly version: string;
-	readonly apiContractVersion: string;
 	readonly url: string;
 }
 
@@ -52,17 +49,13 @@ function parseDiscoveryReply(text: string): DiscoveredServer | undefined {
 		return undefined;
 	}
 	if (typeof value !== "object" || value === null) return undefined;
-	const name = "name" in value && nonEmptyText(value.name) ? value.name : undefined;
+	// Older servers also send name, version and apiContractVersion; nothing here needs them.
 	const id = "id" in value && nonEmptyText(value.id) ? value.id : undefined;
 	const address = "address" in value && nonEmptyText(value.address) ? value.address : undefined;
-	const version = "version" in value && nonEmptyText(value.version) ? value.version : undefined;
-	const apiContractVersion = "apiContractVersion" in value && nonEmptyText(value.apiContractVersion) ? value.apiContractVersion : undefined;
-	if (name === undefined || id === undefined || address === undefined || version === undefined || apiContractVersion === undefined) {
-		return undefined;
-	}
+	if (id === undefined || address === undefined) return undefined;
 	const url = normalizeServerUrl(address);
 	if (url === undefined) return undefined;
-	return { id, name, version, apiContractVersion, url };
+	return { id, url };
 }
 
 function dedupeServers(servers: readonly DiscoveredServer[]): DiscoveredServer[] {

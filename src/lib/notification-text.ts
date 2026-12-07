@@ -3,6 +3,7 @@ export interface NotificationTextMessages {
 	notificationUpdateAvailable: () => string;
 	notificationLibraryScanCompleted: () => string;
 	notificationPlaybackEnded: () => string;
+	notificationDownloadCompleted: () => string;
 }
 
 const KEY_SEPARATOR = /[._]/;
@@ -13,6 +14,7 @@ const KNOWN_TEXTS: Partial<Record<string, (messages: NotificationTextMessages) =
 	"notification.update_available_server": (messages) => messages.notificationUpdateAvailable(),
 	"notification.library_scan_completed": (messages) => messages.notificationLibraryScanCompleted(),
 	"notification.playback_session_ended": (messages) => messages.notificationPlaybackEnded(),
+	"notification.download_completed": (messages) => messages.notificationDownloadCompleted(),
 };
 
 export function humanizeNotificationText(text: string): string {

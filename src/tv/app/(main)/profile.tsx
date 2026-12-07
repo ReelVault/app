@@ -9,7 +9,7 @@ import Users from "lucide-react-native/icons/users";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
-import { useUnreadNotificationCount } from "@/features/notifications/hooks";
+import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/features/notifications/hooks";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -31,6 +31,7 @@ export default function TvProfileScreen() {
 	const logout = useSessionStore((state) => state.logout);
 	const { update } = useAppUpdate();
 	const { data: unreadCount } = useUnreadNotificationCount();
+	const { data: unreadDownloads } = useUnreadDownloadCount();
 	const [confirmVisible, setConfirmVisible] = useState(false);
 
 	const performLogout = async (): Promise<void> => {
@@ -54,7 +55,13 @@ export default function TvProfileScreen() {
 			value: update !== undefined ? t().updatesAvailableBadge(update.version) : undefined,
 		},
 		{ key: "history", label: t().settingsHistory(), icon: History, path: "/history", value: undefined },
-		{ key: "downloads", label: t().downloadsTitle(), icon: CloudDownload, path: "/downloads", value: undefined },
+		{
+			key: "downloads",
+			label: t().downloadsTitle(),
+			icon: CloudDownload,
+			path: "/downloads",
+			value: unreadDownloads && unreadDownloads > 0 ? t().downloadsUnreadCount(unreadDownloads) : undefined,
+		},
 		{ key: "settings", label: t().settingsTitle(), icon: Settings, path: "/settings", value: undefined },
 		{ key: "switch", label: t().switchProfileButton(), icon: Users, path: "/auth/profiles", value: undefined },
 	];

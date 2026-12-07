@@ -23,7 +23,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { rowStyle } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
-import { useUnreadNotificationCount } from "@/features/notifications/hooks";
+import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/features/notifications/hooks";
 import { formatUnreadBadge } from "@/features/notifications/unread-badge";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
@@ -100,6 +100,8 @@ export default function ProfileScreen() {
 	const [logoutVisible, setLogoutVisible] = useState(false);
 	const unreadNotifications = useUnreadNotificationCount(status === "ready");
 	const notificationsBadge = formatUnreadBadge(unreadNotifications.data?.count);
+	const unreadDownloads = useUnreadDownloadCount(status === "ready");
+	const downloadsBadge = formatUnreadBadge(unreadDownloads.data);
 
 	const sections: Array<{ title: string; items: Array<{ label: string; icon: ReactNode; path: string; badge?: string }> }> = [
 		{
@@ -134,7 +136,12 @@ export default function ProfileScreen() {
 		{
 			title: t().profileSectionDevice(),
 			items: [
-				{ label: t().downloadsTitle(), icon: <CloudDownload size={iconSize.md} color={colors.textPrimary} />, path: "/downloads" },
+				{
+					label: t().downloadsTitle(),
+					icon: <CloudDownload size={iconSize.md} color={colors.textPrimary} />,
+					path: "/downloads",
+					badge: downloadsBadge,
+				},
 				{ label: t().remoteTitle(), icon: <Cast size={iconSize.md} color={colors.textPrimary} />, path: "/remote" },
 				{ label: t().updatesEntry(), icon: <Download size={iconSize.md} color={colors.textPrimary} />, path: "/updates" },
 			],
