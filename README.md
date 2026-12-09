@@ -15,9 +15,9 @@
 
 </div>
 
-The mobile app for [ReelVault](https://github.com/ReelVault/reelvault), the self-hosted media server. It connects to your server on your home network and lets you browse, search and watch your library on a phone, with your progress, subtitles and settings tied to your profile. It is built with Expo and React Native from one codebase for iOS and Android, and Android TV is planned as a separate build variant.
+The mobile app for [ReelVault](https://github.com/ReelVault/reelvault), the self-hosted media server. Connect to your server on your home network and browse, search and watch your library from your phone, with progress, subtitles and settings tied to your profile. It's built with Expo and React Native from one codebase for iOS and Android; Android TV is planned as a separate build variant.
 
-> **Status: in development.** The app is not released yet, so for now you build it yourself.
+> **Status: in development.** The app isn't released yet, so you build it yourself for now.
 
 ## What you get
 
@@ -59,7 +59,7 @@ Then start the dev server:
 bun run start
 ```
 
-When the app opens, enter your server address and sign in. Both `http://` and `https://` are accepted: plain HTTP is allowed for self-hosted LAN servers, for example `http://192.168.1.20:3030`. Entering a bare IP address defaults to `http://` for private/local addresses.
+When the app opens, enter your server address and sign in. `http://` and `https://` both work: plain HTTP is allowed for self-hosted LAN servers, for example `http://192.168.1.20:3030`. A bare IP address defaults to `http://` for private/local addresses.
 
 ## Scripts
 
@@ -100,7 +100,7 @@ The download button fetches the APK for the current variant (phone or TV) into t
 
 On phones, the app can check for updates in the background and posts a local notification when a new version or a downloaded APK is ready. Android TV has no notification shade, so it shows an in-app badge and the update notice on the home screen instead.
 
-Builds up to and including 0.2.0 only linked to the release page. Moving from 0.2.0 to the first version with the in-app updater is therefore a one-time manual install. Later releases update in place. Publishing a release is covered in [docs/RELEASING.md](docs/RELEASING.md).
+Builds up to 0.2.0 only link to the release page, so moving to the first version with the in-app updater is a one-time manual install. Later releases update in place. Publishing a release is covered in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Repositories
 
