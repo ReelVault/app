@@ -22,7 +22,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { showToast } from "@/components/ui/toast-store";
-import { castMembers, formatRuntime, watchableFileIds } from "@/features/details/details-logic";
+import { castMembers, formatRuntime, resolvePlayTarget, watchableFileIds } from "@/features/details/details-logic";
 import { useDetailsScreen } from "@/features/details/use-details-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
@@ -63,7 +63,7 @@ export default function DetailsScreen() {
 		);
 	}
 
-	const { metadata, userState, smartPlay } = data;
+	const { metadata, userState } = data;
 	const backdrop = metadata.images.find((image) => image.data !== null && image.imageType === "backdrop");
 	const backdropUrl =
 		backdrop?.data !== undefined && backdrop.data !== null ? resolveImageUrl(serverUrl, backdrop.data.id, { width: 1000 }) : undefined;
@@ -72,7 +72,7 @@ export default function DetailsScreen() {
 	const firstDuration = data.mediaFiles.at(0)?.duration ?? null;
 	const durationMinutes = firstDuration !== null && firstDuration >= 60 ? Math.round(firstDuration / 60) : null;
 	const durationLabel = formatRuntime(durationMinutes);
-	const playableFile = data.mediaFiles.find((file) => file.isDefault) ?? data.mediaFiles.at(0);
+	const playTarget = resolvePlayTarget(data);
 	const cast = castMembers(metadata.cast);
 	const ratingOptions = [
 		{ value: 0, Icon: ThumbsDown, label: t().ratingDislike() },
@@ -81,8 +81,7 @@ export default function DetailsScreen() {
 	];
 
 	const play = (): void => {
-		const mediaFileId = smartPlay?.mediaFileId ?? playableFile?.id;
-		if (mediaFileId !== undefined) router.push(`/player/${mediaFileId}`);
+		if (playTarget.mediaFileId !== undefined) router.push(`/player/${playTarget.mediaFileId}`);
 	};
 
 	const shareTitle = (): void => {
@@ -102,8 +101,8 @@ export default function DetailsScreen() {
 				onBack={() => router.back()}
 			/>
 			<DetailsActions
-				resumeAvailable={smartPlay !== null && smartPlay.type !== "new"}
-				playDisabled={smartPlay === null && playableFile === undefined}
+				resumeAvailable={playTarget.resumeFileId !== undefined}
+				playDisabled={playTarget.mediaFileId === undefined}
 				onPlay={play}
 				inWatchlist={userState.inWatchlist}
 				watchlistPending={toggleWatchlist.isPending}
@@ -111,7 +110,7 @@ export default function DetailsScreen() {
 				rating={userState.rating}
 				onOpenRate={() => setRatePickerOpen(true)}
 				onShare={shareTitle}
-				downloadTarget={smartPlay?.mediaFileId ?? playableFile?.id}
+				downloadTarget={playTarget.mediaFileId}
 				downloadPending={downloadMutation.isPending}
 				onDownload={(target) => downloadMutation.mutate(target)}
 				watchedAction={<WatchedToggle metadataId={metadataId} fileIds={watchableFileIds(data)} />}

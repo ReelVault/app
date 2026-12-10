@@ -1,39 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { clampSeekTarget, formatTime } from "@/features/player/player-logic";
 import { t } from "@/i18n/messages";
-import { noop } from "@/lib/noop";
-
-const SEEK_TOAST_MS = 1200;
-
-export interface SeekToast {
-	label: string;
-	time: string;
-}
+import { createSeekToastStore } from "./seek-toast-store";
 
 export function useTvSeekToast(applySeek: (target: number) => void, readCurrentSeconds: () => number, shownDuration: number) {
-	const [seekToast, setSeekToast] = useState<SeekToast | null>(null);
+	const [store] = useState(() => createSeekToastStore());
 
-	useEffect(() => {
-		if (seekToast === null) return noop;
-		const timer = setTimeout(() => {
-			setSeekToast(null);
-		}, SEEK_TOAST_MS);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [seekToast]);
+	useEffect(() => () => store.dispose(), [store]);
 
 	const seekByWithToast = useCallback(
 		(deltaSeconds: number) => {
 			const target = readCurrentSeconds() + deltaSeconds;
 			applySeek(target);
-			setSeekToast({
+			store.show({
 				label: deltaSeconds < 0 ? t().playerSeekBack() : t().playerSeekForward(),
 				time: formatTime(clampSeekTarget(target, shownDuration)),
 			});
 		},
-		[applySeek, readCurrentSeconds, shownDuration],
+		[applySeek, readCurrentSeconds, shownDuration, store],
 	);
 
-	return { seekToast, seekByWithToast };
+	return { seekToastStore: store, seekByWithToast };
 }

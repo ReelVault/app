@@ -5,7 +5,6 @@ export const queryKeys = {
 	discover: ["discover"] as const,
 	continueWatching: ["continue-watching"] as const,
 	libraries: ["libraries"] as const,
-	libraryItems: (libraryId: string) => ["metadata", "library", libraryId] as const,
 	collections: ["collections"] as const,
 	collection: (id: string) => ["collections", id] as const,
 	collectionItems: (id: string) => ["collections", id, "items"] as const,

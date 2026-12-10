@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import type { ReactElement } from "react";
-import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { type ReactElement, useCallback, useMemo } from "react";
+import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import { t } from "@/i18n/messages";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
@@ -157,6 +157,10 @@ function padToColumns<T>(items: readonly T[], columns: number): Array<T | null> 
 	return [...items, ...Array.from({ length: columns - remainder }, (): null => null)];
 }
 
+function posterKeyExtractor(item: TvGridItem | null, index: number): string {
+	return item === null ? `pad-${index}` : item.id;
+}
+
 export function TvPosterGrid<T extends TvGridItem>({
 	items,
 	onSelect,
@@ -166,6 +170,18 @@ export function TvPosterGrid<T extends TvGridItem>({
 	empty,
 	columns = POSTER_COLUMNS,
 }: TvGridListProps<T>) {
+	const paddedItems = useMemo(() => padToColumns(items, columns), [items, columns]);
+	const renderItem = useCallback<ListRenderItem<T | null>>(
+		({ item }) =>
+			item === null ? (
+				<View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />
+			) : (
+				<View style={styles.posterCell}>
+					<TvCard item={toTvCardItem(item)} onPress={() => onSelect(item)} />
+				</View>
+			),
+		[onSelect],
+	);
 	if (items.length === 0) {
 		return (
 			<View style={styles.list}>
@@ -177,9 +193,13 @@ export function TvPosterGrid<T extends TvGridItem>({
 	}
 	return (
 		<FlatList
-			data={padToColumns(items, columns)}
+			data={paddedItems}
 			numColumns={columns}
-			keyExtractor={(item, index) => (item === null ? `pad-${index}` : item.id)}
+			keyExtractor={posterKeyExtractor}
+			initialNumToRender={columns * 2}
+			maxToRenderPerBatch={columns * 2}
+			windowSize={3}
+			updateCellsBatchingPeriod={50}
 			columnWrapperStyle={columns > 1 ? styles.posterRow : undefined}
 			style={styles.list}
 			contentContainerStyle={styles.listContent}
@@ -188,15 +208,7 @@ export function TvPosterGrid<T extends TvGridItem>({
 			ListEmptyComponent={empty}
 			onEndReached={onEndReached}
 			onEndReachedThreshold={0.5}
-			renderItem={({ item }) =>
-				item === null ? (
-					<View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />
-				) : (
-					<View style={styles.posterCell}>
-						<TvCard item={toTvCardItem(item)} onPress={() => onSelect(item)} />
-					</View>
-				)
-			}
+			renderItem={renderItem}
 		/>
 	);
 }
@@ -250,6 +262,14 @@ function TvTileGrid<T extends TvGridItem>({
 	const { width } = useWindowDimensions();
 	const available = width - tvMetrics.safeX * 2;
 	const tileWidth = Math.floor((available - TILE_GAP * (columns - 1)) / columns);
+	const renderItem = useCallback<ListRenderItem<T>>(
+		({ item }) => (
+			<View style={styles.tileCell}>
+				<TvTile item={item} width={tileWidth} onPress={() => onSelect(item)} />
+			</View>
+		),
+		[tileWidth, onSelect],
+	);
 	if (items.length === 0) {
 		return (
 			<View style={styles.list}>
@@ -264,6 +284,10 @@ function TvTileGrid<T extends TvGridItem>({
 			data={items}
 			numColumns={columns}
 			keyExtractor={(item) => item.id}
+			initialNumToRender={columns}
+			maxToRenderPerBatch={columns}
+			windowSize={3}
+			updateCellsBatchingPeriod={50}
 			columnWrapperStyle={columns > 1 ? styles.tileRow : undefined}
 			style={styles.list}
 			contentContainerStyle={styles.listContent}
@@ -272,11 +296,7 @@ function TvTileGrid<T extends TvGridItem>({
 			ListEmptyComponent={empty}
 			onEndReached={onEndReached}
 			onEndReachedThreshold={0.5}
-			renderItem={({ item }) => (
-				<View style={styles.tileCell}>
-					<TvTile item={item} width={tileWidth} onPress={() => onSelect(item)} />
-				</View>
-			)}
+			renderItem={renderItem}
 		/>
 	);
 }

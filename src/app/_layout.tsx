@@ -89,7 +89,7 @@ function ThemedRoot() {
 			<Stack
 				screenOptions={{
 					headerShown: false,
-					animation: "fade",
+					animation: isTvBuild ? "none" : "fade",
 					contentStyle: { backgroundColor: colors.background },
 				}}
 			/>

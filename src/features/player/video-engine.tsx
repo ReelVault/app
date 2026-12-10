@@ -1,6 +1,6 @@
 import { useEventListener } from "expo";
 import { useVideoPlayer, type VideoPlayer, type VideoSource, VideoView } from "expo-video";
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import type { VideoEngineProps } from "./video-engine-types";
 
 const PROGRESS_INTERVAL_SECONDS = 0.5;
@@ -31,7 +31,7 @@ function sourceFor(uri: string, headers: Record<string, string>): VideoSource {
 	return { uri, headers, contentType: "hls" };
 }
 
-export function VideoEngine({
+export const VideoEngine = memo(function VideoEngine({
 	uri,
 	headers,
 	paused,
@@ -42,22 +42,27 @@ export function VideoEngine({
 	onEnd,
 	onError,
 }: VideoEngineProps) {
-	const source = useMemo<VideoSource>(() => (uri === undefined ? null : sourceFor(uri, headers)), [uri, headers]);
 	const player = useVideoPlayer(null, (instance) => {
 		instance.timeUpdateEventInterval = PROGRESS_INTERVAL_SECONDS;
-		instance.bufferOptions = { preferredForwardBufferDuration: PRELOAD_BUFFER_SECONDS, maxBufferBytes: MAX_BUFFER_BYTES };
+		instance.bufferOptions = {
+			minBufferForPlayback: 5,
+			preferredForwardBufferDuration: PRELOAD_BUFFER_SECONDS,
+			maxBufferBytes: MAX_BUFFER_BYTES,
+		};
 	});
 	const pausedRef = useRef(paused);
+	const sourceUriRef = useRef<string | null>(null);
 
 	useEffect(() => {
 		pausedRef.current = paused;
 	}, [paused]);
 
 	useEffect(() => {
-		if (source === null) return;
-		player.replace(source);
+		if (uri === undefined || sourceUriRef.current === uri) return;
+		sourceUriRef.current = uri;
+		player.replace(sourceFor(uri, headers));
 		if (!pausedRef.current) player.play();
-	}, [player, source]);
+	}, [player, uri, headers]);
 
 	useEffect(() => {
 		if (paused) {
@@ -80,7 +85,6 @@ export function VideoEngine({
 
 	useEventListener(player, "sourceLoad", ({ duration }) => {
 		safely(() => {
-			seekPlayer(player, 0);
 			if (selectedTextTrackIndex != null) selectSubtitleTrack(player, selectedTextTrackIndex);
 
 			return true;
@@ -106,4 +110,4 @@ export function VideoEngine({
 	});
 
 	return <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} useExoShutter={false} playsInline />;
-}
+});

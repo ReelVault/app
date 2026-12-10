@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { fontFamily } from "@/lib/fonts";
+import { initialsOf } from "@/lib/initials";
 import { radius } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppText } from "./app-text";
@@ -26,17 +27,11 @@ interface AvatarProps {
 	recyclingKey?: string;
 }
 
-const WHITESPACE_SPLIT_REGEX = /\s+/;
-
 export function Avatar({ uri, name, size = 48, recyclingKey }: AvatarProps) {
 	const { colors } = useTheme();
 	const [failedUri, setFailedUri] = useState<string>();
 	const failed = uri !== undefined && failedUri === uri;
-	const initials = name
-		.split(WHITESPACE_SPLIT_REGEX)
-		.slice(0, 2)
-		.map((part) => part.charAt(0).toUpperCase())
-		.join("");
+	const initials = initialsOf(name);
 	return (
 		<View style={[styles.circle, { width: size, height: size, backgroundColor: colors.surfaceElevated }]}>
 			{uri && !failed ? (

@@ -1,5 +1,5 @@
 import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { type ImagePickerAsset, launchImageLibraryAsync } from "expo-image-picker";
 import { useRouter } from "expo-router";
 import LogOut from "lucide-react-native/icons/log-out";
@@ -23,7 +23,9 @@ import { rowStyle } from "@/components/ui/row-style";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
+import { isValidPin, PIN_MAX_LENGTH, sanitizePin } from "@/features/session/pin-policy";
 import { useSessionStore } from "@/features/session/session-store";
+import { usePinUnlock, useProfilesQueries } from "@/features/session/use-profiles";
 import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -34,18 +36,7 @@ import type { ThemeColors } from "@/lib/theme";
 import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
-const PIN_MAX_LENGTH = 8;
-const PIN_MIN_LENGTH = 4;
-const NON_DIGIT_REGEX = /\D/g;
 const NO_POLICY = "";
-
-function sanitizePin(value: string): string {
-	return value.replace(NON_DIGIT_REGEX, "").slice(0, PIN_MAX_LENGTH);
-}
-
-function isValidPin(value: string): boolean {
-	return value.length === 0 || (value.length >= PIN_MIN_LENGTH && value.length <= PIN_MAX_LENGTH);
-}
 
 function resolvePinUpdate(value: string, remove: boolean): string | null | undefined {
 	if (remove) return null;
@@ -134,26 +125,7 @@ function PolicyPicker({
 }
 
 function PinDialog({ profile, onClose, onSelected }: { profile: Profile; onClose: () => void; onSelected: () => void }): ReactNode {
-	const selectProfile = useSessionStore((state) => state.selectProfile);
-	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const [pin, setPin] = useState("");
-	const [selecting, setSelecting] = useState(false);
-
-	const submit = (): void => {
-		setSelecting(true);
-		detach(
-			withCleanup(
-				async () => {
-					const switched = await selectProfile(profile.id, pin);
-					if (switched) {
-						onSelected();
-					}
-					setPin("");
-				},
-				() => setSelecting(false),
-			),
-		);
-	};
+	const { pin, setPin, selecting, errorMessage, submit } = usePinUnlock(profile, onSelected);
 
 	return (
 		<Dialog onClose={onClose}>
@@ -510,18 +482,7 @@ export default function ProfilesScreen() {
 	}, [status, router]);
 
 	const sessionReady = status === "profileRequired" || status === "ready";
-	const { data, isLoading, isError, refetch } = useQuery({
-		queryKey: queryKeys.profiles,
-		queryFn: () => reelvault.profiles.getAll(),
-		enabled: sessionReady,
-	});
-	const { data: policyData } = useQuery({
-		queryKey: queryKeys.profilePolicies,
-		queryFn: () => reelvault.profiles.listPolicies(),
-		enabled: sessionReady,
-	});
-	const profiles = data?.data ?? [];
-	const policies = policyData ?? [];
+	const { profilesQuery, profiles, policies } = useProfilesQueries(sessionReady);
 	const selectAndOpenHome = (): void => {
 		router.replace("/(main)/home");
 	};
@@ -533,9 +494,9 @@ export default function ProfilesScreen() {
 					{t().profilesTitle()}
 				</AppText>
 				<QueryState
-					loading={isLoading}
-					failed={isError}
-					onRetry={() => detach(refetch())}
+					loading={profilesQuery.isLoading}
+					failed={profilesQuery.isError}
+					onRetry={() => detach(profilesQuery.refetch())}
 					icon={Users}
 					skeleton={<AppText variant="body">{t().loadingProfiles()}</AppText>}
 				>

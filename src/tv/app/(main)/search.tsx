@@ -1,6 +1,6 @@
 import type { SearchResult } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useGenres } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
@@ -9,6 +9,7 @@ import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
 import { fontFamily } from "@/lib/fonts";
+import { useDebouncedCallback } from "@/lib/use-debounced-callback";
 import { TvButton } from "@/tv/ui/tv-button";
 import type { TvGridItem } from "@/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/tv/ui/tv-grid-screen";
@@ -80,17 +81,18 @@ const styles = StyleSheet.create({
 	},
 });
 
-interface SearchFieldProps {
-	value: string;
-	onChangeText: (value: string) => void;
-}
-
-function SearchField({ value, onChangeText }: SearchFieldProps) {
+function SearchField({ onQueryChange }: { onQueryChange: (value: string) => void }) {
+	const [input, setInput] = useState("");
 	const [focused, setFocused] = useState(false);
+	const onDebouncedQuery = useDebouncedCallback(onQueryChange, DEBOUNCE_MS);
+	const handleChange = (value: string): void => {
+		setInput(value);
+		onDebouncedQuery(value);
+	};
 	return (
 		<TextInput
-			value={value}
-			onChangeText={onChangeText}
+			value={input}
+			onChangeText={handleChange}
 			placeholder={t().searchPlaceholder()}
 			placeholderTextColor={tvColors.textSecondary}
 			autoCapitalize="none"
@@ -201,24 +203,14 @@ function openSearchResult(router: ReturnType<typeof useRouter>, result: SearchRe
 	else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
 }
 
-function useDebouncedValue(value: string, delayMs: number): string {
-	const [debounced, setDebounced] = useState(value);
-	useEffect(() => {
-		const timer = setTimeout(() => setDebounced(value), delayMs);
-		return () => clearTimeout(timer);
-	}, [value, delayMs]);
-	return debounced;
-}
-
 export default function TvSearchScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
-	const [input, setInput] = useState("");
-	const debounced = useDebouncedValue(input, DEBOUNCE_MS);
-	const search = useUniversalSearch(debounced);
+	const [query, setQuery] = useState("");
+	const search = useUniversalSearch(query);
 	const genresQuery = useGenres();
 	const genreList = genresQuery.data?.data ?? [];
-	const hasQuery = debounced.trim().length >= MIN_QUERY_LENGTH;
+	const hasQuery = query.trim().length >= MIN_QUERY_LENGTH;
 	const results = search.data?.pages.flatMap((page) => page.data) ?? [];
 	const groups = groupResults(results);
 	const titleItems = groups.titles.map((result) => toTitleItem(serverUrl, result));
@@ -242,7 +234,7 @@ export default function TvSearchScreen() {
 	return (
 		<View style={styles.screen}>
 			<ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
-				<SearchField value={input} onChangeText={setInput} />
+				<SearchField onQueryChange={setQuery} />
 				{hasQuery ? (
 					<QuerySidebar total={search.data?.pages[0]?.total} groups={groups} onOpen={openResult} />
 				) : (

@@ -1,9 +1,11 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, FlatList, StyleSheet, useAnimatedValue, useWindowDimensions, View } from "react-native";
+import { type FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { reelvault } from "@/client/runtime";
 import type { MediaCardModel } from "@/components/browse/media-card";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/features/browse/hooks";
+import { resolvePlayTarget } from "@/features/details/details-logic";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
@@ -64,8 +66,13 @@ export default function TvHomeScreen() {
 	const hero = focusedHero ?? seedHero;
 
 	const listRef = useRef<FlatList<HomeShelf>>(null);
-	const scrollY = useAnimatedValue(0);
-	const dimOpacity = scrollY.interpolate({ inputRange: [0, DIM_DISTANCE], outputRange: [0, DIM_MAX_OPACITY], extrapolate: "clamp" });
+	const scrollY = useSharedValue(0);
+	const scrollHandler = useAnimatedScrollHandler((event) => {
+		scrollY.value = event.contentOffset.y;
+	});
+	const dimStyle = useAnimatedStyle(() => ({
+		opacity: interpolate(scrollY.value, [0, DIM_DISTANCE], [0, DIM_MAX_OPACITY], "clamp"),
+	}));
 	const scrolledToRef = useRef<number | null>(null);
 	const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -113,8 +120,7 @@ export default function TvHomeScreen() {
 			}
 			try {
 				const view = await reelvault.metadata.getDetailsView(target.metadataId);
-				const defaultFile = view.mediaFiles.find((file) => file.isDefault) ?? view.mediaFiles.at(0);
-				const mediaFileId = view.smartPlay?.mediaFileId ?? defaultFile?.id;
+				const mediaFileId = resolvePlayTarget(view).mediaFileId;
 				if (mediaFileId === undefined) router.push(`/details/${target.metadataId}`);
 				else router.push(`/player/${mediaFileId}`);
 			} catch {
@@ -148,15 +154,17 @@ export default function TvHomeScreen() {
 		<View style={styles.root}>
 			<TvHomeBackdrop item={hero} />
 			<TvUpdateNotice />
-			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: dimOpacity }]} />
-			<FlatList
+			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />
+			<Animated.FlatList
 				ref={listRef}
 				data={shelves}
 				keyExtractor={(shelf) => shelf.key}
-				initialNumToRender={shelves.length}
-				windowSize={shelves.length + 1}
+				initialNumToRender={2}
+				maxToRenderPerBatch={2}
+				windowSize={3}
+				updateCellsBatchingPeriod={50}
 				scrollEventThrottle={16}
-				onScroll={(event) => scrollY.setValue(event.nativeEvent.contentOffset.y)}
+				onScroll={scrollHandler}
 				onScrollToIndexFailed={({ averageItemLength, index }) => {
 					listRef.current?.scrollToOffset({ offset: averageItemLength * index + heroSectionHeight, animated: true });
 				}}

@@ -8,13 +8,14 @@ import Play from "lucide-react-native/icons/play";
 import Rewind from "lucide-react-native/icons/rewind";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import SkipForward from "lucide-react-native/icons/skip-forward";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
-import { type PlaybackClock, usePlaybackPosition } from "@/features/player/playback-clock";
+import { type PlaybackClock, usePlaybackSeconds } from "@/features/player/playback-clock";
 import { formatTime, type SkipMarker } from "@/features/player/player-logic";
 import { t } from "@/i18n/messages";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
+import type { SeekToastStore } from "./seek-toast-store";
 import { TvPlayerPillButton, TvPlayerRoundButton } from "./tv-player-buttons";
 import { TV_FOCUS } from "./tv-player-focus";
 
@@ -101,7 +102,8 @@ const styles = StyleSheet.create({
 		top: 0,
 		bottom: 0,
 		left: 0,
-		borderRadius: 999,
+		right: 0,
+		borderRadius: 0,
 		backgroundColor: tvColors.accent,
 	},
 	marker: {
@@ -146,9 +148,25 @@ interface TvProgressRowProps {
 }
 
 function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused }: TvProgressRowProps): ReactNode {
-	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
+	const absolutePosition = streamStartTime + usePlaybackSeconds(clock);
 	const remainingLabel = `-${formatTime(Math.max(0, shownDuration - absolutePosition))}`;
 	const fraction = shownDuration > 0 ? Math.min(1, Math.max(0, absolutePosition / shownDuration)) : 0;
+	const markerViews = useMemo(
+		() =>
+			markers.map((marker) => (
+				<View
+					key={marker.id}
+					style={[
+						styles.marker,
+						{
+							left: percentOf(marker.startSeconds, shownDuration),
+							width: percentOf(marker.endSeconds - marker.startSeconds, shownDuration),
+						},
+					]}
+				/>
+			)),
+		[markers, shownDuration],
+	);
 	return (
 		<View style={styles.progressRow}>
 			<TvText variant="label" color={tvColors.textPrimary} style={styles.timeStart}>
@@ -156,19 +174,8 @@ function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused
 			</TvText>
 			<View style={styles.progressHit}>
 				<View style={[styles.track, { height: focused ? TRACK_FOCUSED_HEIGHT : TRACK_IDLE_HEIGHT }]}>
-					{markers.map((marker) => (
-						<View
-							key={marker.id}
-							style={[
-								styles.marker,
-								{
-									left: percentOf(marker.startSeconds, shownDuration),
-									width: percentOf(marker.endSeconds - marker.startSeconds, shownDuration),
-								},
-							]}
-						/>
-					))}
-					<View style={[styles.fill, { width: `${fraction * 100}%` }]} />
+					{markerViews}
+					<View style={[styles.fill, { transform: [{ scaleX: fraction }], transformOrigin: "left center" }]} />
 				</View>
 			</View>
 			<TvText variant="label" color={tvColors.textPrimary} style={styles.timeEnd}>
@@ -308,13 +315,15 @@ export function TvPlayerControls({
 	);
 }
 
-export function TvSeekToast({ label, time }: { label: string; time: string }): ReactNode {
+export function TvSeekToast({ store }: { store: SeekToastStore }): ReactNode {
+	const toast = useSyncExternalStore(store.subscribe, store.getSnapshot);
+	if (toast === null) return null;
 	return (
 		<View pointerEvents="none" style={styles.toastAnchor}>
 			<View style={styles.toast}>
-				<TvText variant="heading">{label}</TvText>
+				<TvText variant="heading">{toast.label}</TvText>
 				<TvText variant="body" color={tvColors.textPrimary}>
-					{time}
+					{toast.time}
 				</TvText>
 			</View>
 		</View>

@@ -22,11 +22,14 @@ const styles = StyleSheet.create({
 		backgroundColor: overlay.black,
 	},
 	loading: {
-		flex: 1,
+		position: "absolute",
+		top: 0,
+		right: 0,
+		bottom: 0,
+		left: 0,
 		alignItems: "center",
 		justifyContent: "center",
 		gap: 16,
-		backgroundColor: tvColors.background,
 	},
 });
 
@@ -51,7 +54,7 @@ function PlayerFailure({ message, onBack, onRetry }: { message: string; onBack: 
 
 function PlayerLoading(): ReactNode {
 	return (
-		<View style={styles.loading}>
+		<View pointerEvents="none" style={styles.loading}>
 			<ActivityIndicator color={tvColors.accent} size="large" />
 			<TvText variant="body">{t().loadingGeneric()}</TvText>
 		</View>
@@ -69,8 +72,19 @@ function useSurfaceTag() {
 function PlayerSurface({ player, controller }: { player: Player; controller: Controller }): ReactNode {
 	const { playback, videoRef, clock, paused, ended, markers, nextEpisode, shownDuration, streamStartTime, subtitleDelayMs } = player;
 	const { handleLoad, handleProgress, handleEngineError } = player;
-	const { controlsShown, effectiveFocus, pickerContent, seekToast, skipVisible, nextVisible } = controller;
+	const { controlsShown, effectiveFocus, pickerContent, seekToastStore, skipVisible, nextVisible, handleEnd } = controller;
 	const { surfaceTag, attachSurface } = useSurfaceTag();
+
+	const onVideoEnd = useCallback(() => {
+		if (playback.session !== undefined) handleEnd();
+	}, [handleEnd, playback.session]);
+
+	const onVideoError = useCallback(
+		(message: string) => {
+			if (playback.session !== undefined) handleEngineError(message);
+		},
+		[handleEngineError, playback.session],
+	);
 
 	return (
 		<View style={styles.root}>
@@ -82,8 +96,8 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				videoRef={videoRef}
 				onLoad={handleLoad}
 				onProgress={handleProgress}
-				onEnd={controller.handleEnd}
-				onError={handleEngineError}
+				onEnd={onVideoEnd}
+				onError={onVideoError}
 			/>
 			<View
 				ref={attachSurface}
@@ -119,7 +133,8 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				raised={controlsShown}
 			/>
 			<TvSkipPrompts skipVisible={skipVisible} nextVisible={nextVisible} raised={controlsShown} focusedId={effectiveFocus} />
-			{seekToast !== null ? <TvSeekToast label={seekToast.label} time={seekToast.time} /> : null}
+			{playback.session === undefined ? <PlayerLoading /> : null}
+			<TvSeekToast store={seekToastStore} />
 			{pickerContent !== null ? (
 				<TvPlayerPanel title={pickerContent.title} options={pickerContent.options} focusedId={effectiveFocus} />
 			) : null}
@@ -134,6 +149,5 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	const failure = playback.error ?? engineError;
 
 	if (failure !== undefined) return <PlayerFailure message={failure} onBack={() => router.back()} onRetry={onRetry} />;
-	if (playback.session === undefined) return <PlayerLoading />;
 	return <PlayerSurface player={player} controller={controller} />;
 }

@@ -1,11 +1,13 @@
 import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
+import { isValidPin, PIN_MAX_LENGTH, sanitizePin } from "@/features/session/pin-policy";
 import { useSessionStore } from "@/features/session/session-store";
+import { usePinUnlock, useProfilesQueries } from "@/features/session/use-profiles";
 import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -20,9 +22,6 @@ import { TvText } from "@/tv/ui/tv-text";
 import { TvTextField } from "@/tv/ui/tv-text-field";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 
-const PIN_MAX_LENGTH = 8;
-const PIN_MIN_LENGTH = 4;
-const NON_DIGIT_REGEX = /\D/g;
 const NO_POLICY = "";
 const AVATAR_SIZE = 144;
 const CARD_WIDTH = 200;
@@ -30,36 +29,15 @@ const FORM_WIDTH = 420;
 
 type ProfilesMode = "pick" | "pin" | "create" | "logout";
 
-function sanitizePin(value: string): string {
-	return value.replace(NON_DIGIT_REGEX, "").slice(0, PIN_MAX_LENGTH);
-}
-
-function isValidPin(value: string): boolean {
-	return value.length === 0 || (value.length >= PIN_MIN_LENGTH && value.length <= PIN_MAX_LENGTH);
-}
-
 function PinEntry({ profile, onCancel, onSelected }: { profile: Profile; onCancel: () => void; onSelected: () => void }): ReactNode {
-	const selectProfile = useSessionStore((state) => state.selectProfile);
-	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const [pin, setPin] = useState("");
-	const [selecting, setSelecting] = useState(false);
-	const submit = (): void => {
-		if (pin.length === 0 || selecting) return;
-		detach(
-			withBusy(setSelecting, async () => {
-				const switched = await selectProfile(profile.id, pin);
-				if (switched) onSelected();
-				else setPin("");
-			}),
-		);
-	};
+	const { pin, setPin, errorMessage, submit, canSubmit } = usePinUnlock(profile, onSelected);
 	return (
 		<View style={{ width: FORM_WIDTH, gap: 16 }}>
 			<TvText variant="heading">{t().pinForTitle(profile.name)}</TvText>
 			<TvTextField
 				label={t().pinLabel()}
 				value={pin}
-				onChangeText={(value) => setPin(sanitizePin(value))}
+				onChangeText={setPin}
 				secureTextEntry
 				keyboardType="number-pad"
 				maxLength={PIN_MAX_LENGTH}
@@ -71,7 +49,7 @@ function PinEntry({ profile, onCancel, onSelected }: { profile: Profile; onCance
 					{errorMessage}
 				</TvText>
 			) : null}
-			<TvButton primary label={t().unlockButton()} disabled={selecting || pin.length === 0} onPress={submit} />
+			<TvButton primary label={t().unlockButton()} disabled={!canSubmit} onPress={submit} />
 			<TvButton label={t().confirmCancel()} onPress={onCancel} />
 		</View>
 	);
@@ -203,18 +181,7 @@ export default function TvProfilesScreen() {
 	}, [status, router]);
 
 	const sessionReady = status === "profileRequired" || status === "ready";
-	const profilesQuery = useQuery({
-		queryKey: queryKeys.profiles,
-		queryFn: () => reelvault.profiles.getAll(),
-		enabled: sessionReady,
-	});
-	const { data: policyData } = useQuery({
-		queryKey: queryKeys.profilePolicies,
-		queryFn: () => reelvault.profiles.listPolicies(),
-		enabled: sessionReady,
-	});
-	const profiles = profilesQuery.data?.data ?? [];
-	const policies = policyData ?? [];
+	const { profilesQuery, profiles, policies } = useProfilesQueries(sessionReady);
 
 	const choose = async (profile: Profile): Promise<void> => {
 		if (switchingRef.current !== null) return;
@@ -256,7 +223,10 @@ export default function TvProfilesScreen() {
 					horizontal
 					data={profiles}
 					keyExtractor={(profile) => profile.id}
-					initialNumToRender={profiles.length}
+					initialNumToRender={8}
+					maxToRenderPerBatch={4}
+					windowSize={3}
+					updateCellsBatchingPeriod={50}
 					showsHorizontalScrollIndicator={false}
 					contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "flex-start", gap: 24, paddingVertical: 24 }}
 					renderItem={({ item }) => (

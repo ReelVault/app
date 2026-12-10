@@ -40,3 +40,21 @@ export function watchableFileIds(view: MetadataDetailsViewResponse | undefined):
 	}
 	return view.mediaFiles.map((file) => file.id);
 }
+
+export function firstPlayableFile<T extends { isDefault: boolean }>(files: readonly T[]): T | undefined {
+	return files.find((file) => file.isDefault) ?? files.at(0);
+}
+
+export interface PlayTarget {
+	mediaFileId: string | undefined;
+	resumeFileId: string | undefined;
+}
+
+export function resolvePlayTarget(view: MetadataDetailsViewResponse | undefined): PlayTarget {
+	const mediaFile = firstPlayableFile(view?.mediaFiles ?? []);
+	const smartPlay = view?.smartPlay ?? null;
+	return {
+		mediaFileId: smartPlay?.mediaFileId ?? mediaFile?.id,
+		resumeFileId: smartPlay !== null && smartPlay.type !== "new" ? smartPlay.mediaFileId : undefined,
+	};
+}

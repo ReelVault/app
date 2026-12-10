@@ -1,3 +1,23 @@
+# v0.5.1
+
+### Performance
+
+- **TV screens render only what is on screen** — the TV home, shelves, poster grids, details, cast and episode rows now mount a small window around the viewport instead of every item, with fixed-size rows measured up front. The home screen no longer keeps every shelf mounted at once, and the TV details screen is a virtualized list of sections. The same tuning was applied to the TV notifications list, which also translates and formats each row once per list instead of once per redraw.
+- **Posters and backdrops are requested at the size they are shown** — cards ask the server for a 360 px poster and a 720 px backdrop instead of the original artwork, and list images keep a memory-and-disk cache with the fade skipped when the image is already cached. Decoding multi-megapixel originals for a 120 px TV card was the largest image cost on low-end boxes.
+- **The TV side rail no longer blocks navigation** — its width, scrim and labels animate on the UI thread with Reanimated instead of the JS thread, and rail items are memoized so moving focus between them re-renders only what changed.
+- **Typing in TV search no longer redraws the results** — the text field owns the raw input and the 300 ms debounce, so the results grid and sidebar update when the query settles, not on every character.
+- **The player re-renders only the parts that change** — the video engine is memoized, subtitles and the progress bar subscribe to the positions they actually display, the seek toast lives in an external store instead of React state, and the controls hide timer resets without a state update per remote key.
+- **Held seeks collapse to the newest target** — holding the seek button no longer queues every repeat into an unbounded chain of server seeks; only the latest target is applied once the previous seek settles.
+- **Playback resumes after a short rebuffer** — the player now requires 5 seconds of buffer to resume instead of the 1-second default, and it no longer restarts the stream when only the session cookie rotates.
+
+### Fixes
+
+- **Changing audio or subtitles no longer tears down the video surface** — when a playback session is recreated, the player stays mounted on the last stream until the new one is ready, so there is no black flash or full reload in between. End and error events from the released stream are ignored during the swap.
+- **The phone PIN field accepts digits only, and both platforms unlock the same way** — non-digits are stripped as they are typed, and the unlock button follows the same rules on phone and TV. Short legacy PINs still submit; the 4-digit minimum applies only when creating or editing a PIN.
+- **One download action no longer disables every TV download card** — each card shows its own busy state, like on the phone.
+- **The TV build no longer ships the camera and photo-picker modules** — those plugins are phone-only, which trims the TV APK and its native startup surface.
+- **Only hardware decoders are claimed, and VP9/AV1 must reach 1080p** — the Android capability probe ignores software-only video decoders and requires level 4 for VP9 and AV1, so weak TV boxes no longer claim direct play for codecs they can only decode in software. Audio keeps its software decoders.
+
 # v0.5.0
 
 ### UI

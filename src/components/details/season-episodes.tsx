@@ -7,7 +7,7 @@ import { StyleSheet, View } from "react-native";
 import { detailsStyles } from "@/components/details/details-styles";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
-import { episodeProgress } from "@/features/details/details-logic";
+import { episodeProgress, firstPlayableFile } from "@/features/details/details-logic";
 import { t } from "@/i18n/messages";
 import { resolveImageUrl } from "@/lib/media-images";
 import { iconSize, layout, overlay } from "@/lib/theme";
@@ -57,7 +57,7 @@ export function SeasonEpisodes({
 				/>
 			) : null}
 			{selectedSeason.episodes.map((episode) => {
-				const defaultFile = episode.mediaFiles.find((file) => file.isDefault) ?? episode.mediaFiles.at(0);
+				const defaultFile = firstPlayableFile(episode.mediaFiles);
 				const progressInfo = episodeProgress(episode.id, data.userState.progress);
 				const episodeLabel = `${episode.episodeNumber}. ${episode.title ?? t().detailsEpisodeLabel(episode.episodeNumber, null)}`;
 				return (

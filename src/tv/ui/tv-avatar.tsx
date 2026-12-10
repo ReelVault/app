@@ -2,10 +2,9 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { fontFamily } from "@/lib/fonts";
+import { initialsOf } from "@/lib/initials";
 import { tvColors } from "./tv-theme";
 
-const WHITESPACE_SPLIT_REGEX = /\s+/;
-const INITIALS_COUNT = 2;
 const INITIALS_FONT_RATIO = 0.36;
 
 export interface TvAvatarProps {
@@ -18,11 +17,7 @@ export interface TvAvatarProps {
 export function TvAvatar({ uri, name, size, recyclingKey }: TvAvatarProps) {
 	const [failedUri, setFailedUri] = useState<string>();
 	const showImage = uri !== undefined && uri !== failedUri;
-	const initials = name
-		.split(WHITESPACE_SPLIT_REGEX)
-		.slice(0, INITIALS_COUNT)
-		.map((part) => part.charAt(0).toUpperCase())
-		.join("");
+	const initials = initialsOf(name);
 	return (
 		<View
 			style={{

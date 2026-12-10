@@ -1,8 +1,8 @@
 import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
 import { Image } from "expo-image";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
-import { episodeProgress, formatRuntime } from "@/features/details/details-logic";
+import { episodeProgress, firstPlayableFile, formatRuntime } from "@/features/details/details-logic";
 import { t } from "@/i18n/messages";
 import { resolveImageUrl } from "@/lib/media-images";
 import type { DetailsUserProgress } from "@/tv/details/tv-details-logic";
@@ -60,7 +60,7 @@ function TvSeasonChip({
 	);
 }
 
-function TvEpisodeCard({
+const TvEpisodeCard = memo(function TvEpisodeCard({
 	episode,
 	serverUrl,
 	progressPercent,
@@ -73,7 +73,7 @@ function TvEpisodeCard({
 	onOpen: (mediaFileId: string) => void;
 	onFocus: () => void;
 }): ReactNode {
-	const defaultFile = episode.mediaFiles.find((file) => file.isDefault) ?? episode.mediaFiles.at(0);
+	const defaultFile = firstPlayableFile(episode.mediaFiles);
 	const runtimeSeconds = defaultFile?.duration ?? null;
 	const runtimeMinutes = runtimeSeconds !== null && runtimeSeconds >= 60 ? Math.round(runtimeSeconds / 60) : null;
 	const runtimeLabel = formatRuntime(runtimeMinutes);
@@ -126,7 +126,7 @@ function TvEpisodeCard({
 			) : null}
 		</View>
 	);
-}
+});
 
 export function TvEpisodesShelf({
 	seasons,
@@ -158,6 +158,10 @@ export function TvEpisodesShelf({
 					showsHorizontalScrollIndicator={false}
 					data={seasons}
 					keyExtractor={(season) => season.id}
+					initialNumToRender={8}
+					maxToRenderPerBatch={4}
+					windowSize={3}
+					updateCellsBatchingPeriod={50}
 					contentContainerStyle={{ paddingHorizontal: tvMetrics.safeX, gap: 10 }}
 					renderItem={({ item, index }) => (
 						<TvSeasonChip
@@ -174,6 +178,11 @@ export function TvEpisodesShelf({
 				showsHorizontalScrollIndicator={false}
 				data={selectedSeason.episodes}
 				keyExtractor={(episode) => episode.id}
+				initialNumToRender={5}
+				maxToRenderPerBatch={3}
+				windowSize={3}
+				updateCellsBatchingPeriod={50}
+				getItemLayout={(_data, index) => ({ length: EPISODE_WIDTH, offset: tvMetrics.safeX + index * (EPISODE_WIDTH + 16), index })}
 				contentContainerStyle={{ paddingHorizontal: tvMetrics.safeX, paddingVertical: 8, gap: 16 }}
 				renderItem={({ item: episode }) => (
 					<TvEpisodeCard

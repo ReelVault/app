@@ -1,6 +1,6 @@
 import type { Notification } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import {
 	useDeleteNotification,
@@ -8,6 +8,7 @@ import {
 	useMarkNotificationRead,
 	useNotificationsPage,
 } from "@/features/notifications/hooks";
+import { buildNotificationRows } from "@/features/notifications/notification-rows";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { translateNotificationText } from "@/lib/notification-text";
@@ -94,18 +95,28 @@ function rowBackground(focused: boolean, selected: boolean) {
 }
 
 interface NotificationRowProps {
+	id: string;
 	title: string;
 	message: string | undefined;
 	date: string;
 	unread: boolean;
 	selected: boolean;
-	onFocus: () => void;
-	onPress: () => void;
+	onFocus: (id: string) => void;
+	onPress: (id: string, unread: boolean) => void;
 }
 
-function NotificationRow({ title, message, date, unread, selected, onFocus, onPress }: NotificationRowProps) {
+const NotificationRow = memo(function NotificationRow({
+	id,
+	title,
+	message,
+	date,
+	unread,
+	selected,
+	onFocus,
+	onPress,
+}: NotificationRowProps) {
 	return (
-		<TvFocusable ring={false} scale={1.02} accessibilityLabel={title} onFocus={onFocus} onPress={onPress}>
+		<TvFocusable ring={false} scale={1.02} accessibilityLabel={title} onFocus={() => onFocus(id)} onPress={() => onPress(id, unread)}>
 			{({ focused }) => {
 				const foreground = focused ? tvColors.focusText : tvColors.textPrimary;
 				const secondary = focused ? tvColors.focusText : tvColors.textSecondary;
@@ -132,7 +143,7 @@ function NotificationRow({ title, message, date, unread, selected, onFocus, onPr
 			}}
 		</TvFocusable>
 	);
-}
+});
 
 interface NotificationDetailProps {
 	notification: Notification;
@@ -174,8 +185,17 @@ export default function TvNotificationsScreen() {
 	const { mutate: markRead } = useMarkNotificationRead();
 	const markAllRead = useMarkAllNotificationsRead();
 	const { mutate: remove } = useDeleteNotification();
-	const items = (query.data?.pages ?? []).flatMap((page) => page.data);
+	const items = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data?.pages]);
+	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
 	const selected = items.find((item) => item.id === selectedId);
+	const handleRowFocus = useCallback((id: string) => setSelectedId(id), []);
+	const handleRowPress = useCallback(
+		(id: string, unread: boolean) => {
+			if (unread) markRead(id);
+			setSelectedId(id);
+		},
+		[markRead],
+	);
 
 	return (
 		<TvPageShell title={messages.notificationsTitle()} onBack={() => router.back()}>
@@ -183,7 +203,7 @@ export default function TvNotificationsScreen() {
 				<View style={styles.column}>
 					<TvListRow label={messages.notificationsUnreadOnly()} toggle={unreadOnly} onPress={() => setUnreadOnly((current) => !current)} />
 					<FlatList
-						data={items}
+						data={rows}
 						keyExtractor={(item) => item.id}
 						style={styles.list}
 						contentContainerStyle={styles.listContent}
@@ -203,16 +223,14 @@ export default function TvNotificationsScreen() {
 						renderItem={({ item }) => (
 							<View style={styles.cell}>
 								<NotificationRow
-									title={translateNotificationText(item.title, messages)}
-									message={item.message ? translateNotificationText(item.message, messages) : undefined}
-									date={DATE_FORMAT.format(new Date(item.createdAt))}
-									unread={item.readAt === null}
+									id={item.id}
+									title={item.title}
+									message={item.message}
+									date={item.date}
+									unread={item.unread}
 									selected={item.id === selectedId}
-									onFocus={() => setSelectedId(item.id)}
-									onPress={() => {
-										if (item.readAt === null) markRead(item.id);
-										setSelectedId(item.id);
-									}}
+									onFocus={handleRowFocus}
+									onPress={handleRowPress}
 								/>
 							</View>
 						)}

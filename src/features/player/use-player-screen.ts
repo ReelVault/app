@@ -10,6 +10,7 @@ import type { EngineVideoRef } from "@/features/player/video-engine-types";
 import { useProfilePreferences } from "@/features/settings/hooks";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
+import { drainSeekQueue, type SeekQueueState } from "./seek-queue";
 
 const NO_MARKERS: readonly SkipMarker[] = [];
 
@@ -56,6 +57,7 @@ export function usePlayerScreen(fileId: string) {
 	const resumeAppliedRef = useRef(false);
 	const skippedMarkersRef = useRef<Set<string>>(new Set());
 	const autoSkipRef = useRef<AutoSkipPreferences>({ intro: false, credits: false, recap: false });
+	const seekStateRef = useRef<SeekQueueState>({ inFlight: false, pending: null });
 
 	const { reportPlayback, flushProgress, completePlayback, consumePendingSeekOnLoad, seekAbsolute, streamStartTime, subtitleDelayMs } =
 		playback;
@@ -127,11 +129,13 @@ export function usePlayerScreen(fileId: string) {
 
 	const applySeek = useCallback(
 		(targetSeconds: number) => {
-			const clamped = clampSeekTarget(targetSeconds, shownDuration);
+			const state = seekStateRef.current;
+			state.pending = clampSeekTarget(targetSeconds, shownDuration);
+			if (state.inFlight) return;
 			detach(
-				(async () => {
+				drainSeekQueue(state, async (target) => {
 					try {
-						const result = await seekAbsolute(clamped);
+						const result = await seekAbsolute(target);
 						if (result.reusedBuffer) {
 							videoRef.current?.seek(result.localOffset);
 						}
@@ -139,7 +143,7 @@ export function usePlayerScreen(fileId: string) {
 					} catch {
 						noop();
 					}
-				})(),
+				}),
 			);
 		},
 		[clock, seekAbsolute, shownDuration, videoRef],

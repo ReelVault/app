@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import SearchX from "lucide-react-native/icons/search-x";
 import X from "lucide-react-native/icons/x";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { MediaCard } from "@/components/browse/media-card";
 import { AppBar } from "@/components/ui/app-bar";
@@ -24,6 +24,7 @@ import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
 import { iconSize, layout, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 const DEBOUNCE_MS = 300;
 
@@ -193,16 +194,11 @@ export default function SearchScreen() {
 	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
 	const [input, setInput] = useState("");
-	const [debounced, setDebounced] = useState("");
+	const debounced = useDebouncedValue(input, DEBOUNCE_MS);
 	const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useUniversalSearch(debounced);
 	const genresQuery = useGenres();
 	const genreList = genresQuery.data?.data ?? [];
 	const searchHistory = useSearchHistory();
-
-	useEffect(() => {
-		const timer = setTimeout(() => setDebounced(input), DEBOUNCE_MS);
-		return () => clearTimeout(timer);
-	}, [input]);
 
 	const hasQuery = debounced.trim().length >= 2;
 	const results = data?.pages.flatMap((page) => page.data) ?? [];

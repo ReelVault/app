@@ -1,10 +1,10 @@
 import { Image } from "expo-image";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
 import type { castMembers } from "@/features/details/details-logic";
 import { t } from "@/i18n/messages";
+import { initialsOf } from "@/lib/initials";
 import { resolveImageUrl } from "@/lib/media-images";
-import { initialsOf } from "@/tv/details/tv-details-logic";
 import { TvFocusable } from "@/tv/ui/tv-focusable";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
@@ -14,7 +14,7 @@ type CastEntry = ReturnType<typeof castMembers>[number];
 const CAST_SIZE = 120;
 const CAST_WIDTH = 140;
 
-function TvCastCard({
+const TvCastCard = memo(function TvCastCard({
 	entry,
 	serverUrl,
 	onOpen,
@@ -70,7 +70,7 @@ function TvCastCard({
 			) : null}
 		</View>
 	);
-}
+});
 
 export function TvCastShelf({
 	cast,
@@ -94,6 +94,11 @@ export function TvCastShelf({
 				showsHorizontalScrollIndicator={false}
 				data={cast}
 				keyExtractor={(entry) => entry.person.id}
+				initialNumToRender={6}
+				maxToRenderPerBatch={4}
+				windowSize={3}
+				updateCellsBatchingPeriod={50}
+				getItemLayout={(_data, index) => ({ length: CAST_WIDTH, offset: tvMetrics.safeX + index * (CAST_WIDTH + 12), index })}
 				contentContainerStyle={{ paddingHorizontal: tvMetrics.safeX, paddingVertical: 8, gap: 12 }}
 				renderItem={({ item }) => <TvCastCard entry={item} serverUrl={serverUrl} onOpen={onOpenPerson} onFocus={onFocusSection} />}
 			/>

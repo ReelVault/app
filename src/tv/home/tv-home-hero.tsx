@@ -4,7 +4,6 @@ import Info from "lucide-react-native/icons/info";
 import Play from "lucide-react-native/icons/play";
 import Star from "lucide-react-native/icons/star";
 import { StyleSheet, View } from "react-native";
-import { useDetailsView } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { withAlpha } from "@/lib/color";
 import { TvButton } from "@/tv/ui/tv-button";
@@ -25,7 +24,14 @@ export function TvHomeBackdrop({ item }: TvHomeBackdropProps) {
 	return (
 		<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tvColors.background }]}>
 			{item?.backdropUrl !== undefined && (
-				<Image source={{ uri: item.backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+				<Image
+					source={{ uri: item.backdropUrl }}
+					style={StyleSheet.absoluteFill}
+					contentFit="cover"
+					transition={300}
+					recyclingKey={item.metadataId}
+					cachePolicy="memory-disk"
+				/>
 			)}
 			<LinearGradient
 				colors={[withAlpha(tvColors.background, 0.95), withAlpha(tvColors.background, 0.55), "transparent"]}
@@ -54,8 +60,7 @@ interface TvHomeHeroProps {
 }
 
 export function TvHomeHero({ item, height, onPlay, onDetails, onActionsFocus }: TvHomeHeroProps) {
-	const details = useDetailsView(item?.metadataId);
-	const overview = details.data?.metadata.overview ?? undefined;
+	const overview = item?.overview;
 	const metaLine = [item?.year, item?.typeLabel].filter((part): part is string => part !== undefined && part.length > 0).join(" • ");
 
 	return (

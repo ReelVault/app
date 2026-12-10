@@ -61,8 +61,8 @@ export function toCardItem(serverUrl: string | undefined, metadata: MediaCardLik
 		title: metadata.title,
 		type: metadata.type,
 		releaseDate: metadata.releaseDate ?? undefined,
-		posterUrl: pickImageUrl(serverUrl, metadata.images, ["poster", "primary"]),
-		backdropUrl: metadata.backdropUrl ?? pickImageUrl(serverUrl, metadata.images, ["backdrop"], { width: 1000 }),
+		posterUrl: pickImageUrl(serverUrl, metadata.images, ["poster", "primary"], { width: 360 }),
+		backdropUrl: metadata.backdropUrl ?? pickImageUrl(serverUrl, metadata.images, ["backdrop"], { width: 720 }),
 		rating: score !== undefined && score !== null && score > 0 ? score : undefined,
 		newContent: metadata.newContent ?? null,
 	};

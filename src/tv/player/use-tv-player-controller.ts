@@ -70,7 +70,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		hide: hideControls,
 	} = useTvControlsVisibility(paused || ended || picker !== null);
 	const controlsShown = visibleControls && picker === null;
-	const { seekToast, seekByWithToast } = useTvSeekToast(player.applySeek, player.readCurrentSeconds, player.shownDuration);
+	const { seekToastStore, seekByWithToast } = useTvSeekToast(player.applySeek, player.readCurrentSeconds, player.shownDuration);
 
 	const showControls = useCallback((): void => {
 		if (!visibleControls) setFocusedId(null);
@@ -190,7 +190,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		controlsShown,
 		effectiveFocus,
 		pickerContent,
-		seekToast,
+		seekToastStore,
 		skipVisible: prompts.skipVisible,
 		nextVisible: prompts.nextVisible,
 		handleEnd,

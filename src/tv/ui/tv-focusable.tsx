@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { Animated, Pressable, type PressableProps, type StyleProp, useAnimatedValue, View, type ViewStyle } from "react-native";
+import { Animated, Pressable, type PressableProps, type StyleProp, useAnimatedValue, type ViewStyle } from "react-native";
 import { tvColors, tvMetrics } from "./tv-theme";
 
 export interface TvFocusableProps extends Omit<PressableProps, "style" | "children"> {
@@ -51,8 +51,8 @@ export function TvFocusable({
 		<Pressable accessibilityRole={accessibilityRole} onFocus={handleFocus} onBlur={handleBlur} {...props}>
 			<Animated.View style={[{ borderRadius, transform: [{ scale: scaleValue }] }, style, focused && focusedStyle]}>
 				{typeof children === "function" ? children({ focused }) : children}
-				{ring && focused && (
-					<View
+				{ring && (
+					<Animated.View
 						pointerEvents="none"
 						style={{
 							position: "absolute",
@@ -63,6 +63,7 @@ export function TvFocusable({
 							borderRadius,
 							borderWidth: tvMetrics.focusBorder,
 							borderColor: tvColors.focusFill,
+							opacity: progress,
 						}}
 					/>
 				)}

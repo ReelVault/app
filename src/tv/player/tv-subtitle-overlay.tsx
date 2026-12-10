@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { type PlaybackClock, usePlaybackPosition } from "@/features/player/playback-clock";
-import { findVisibleCue } from "@/features/player/player-logic";
+import type { PlaybackClock } from "@/features/player/playback-clock";
+import { useVisibleCueText } from "@/features/player/use-visible-cue-text";
 import { fontFamily } from "@/lib/fonts";
 import type { SubtitleCue } from "@/lib/srt";
 import { TvText } from "@/tv/ui/tv-text";
@@ -47,8 +47,7 @@ export function TvSubtitleOverlay({
 	subtitleDelayMs,
 	raised,
 }: TvSubtitleOverlayProps): ReactNode {
-	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
-	const text = findVisibleCue(cues, subtitlesVisible, absolutePosition * 1000 - subtitleDelayMs)?.text;
+	const text = useVisibleCueText(clock, streamStartTime, cues, subtitlesVisible, subtitleDelayMs);
 	if (text === undefined) return null;
 	return (
 		<View pointerEvents="none" style={[styles.anchor, { bottom: raised ? RAISED_BOTTOM : LOWERED_BOTTOM }]}>

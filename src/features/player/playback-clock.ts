@@ -41,6 +41,10 @@ export function usePlaybackPosition(clock: PlaybackClock): number {
 	return useSyncExternalStore(clock.subscribe, clock.getPosition);
 }
 
+export function usePlaybackSeconds(clock: PlaybackClock): number {
+	return useSyncExternalStore(clock.subscribe, () => Math.floor(clock.getPosition()));
+}
+
 export function usePlaybackDuration(clock: PlaybackClock): number {
 	return useSyncExternalStore(clock.subscribe, clock.getDuration);
 }

@@ -1,0 +1,47 @@
+import { describe, expect, test } from "bun:test";
+import { buildNotificationRows, type NotificationLike } from "../src/features/notifications/notification-rows";
+import { en } from "../src/i18n/locales/en";
+
+const formatDate = (date: Date): string => date.toISOString();
+
+function item(overrides: Partial<NotificationLike> = {}): NotificationLike {
+	return {
+		id: "n1",
+		title: "media_added",
+		message: null,
+		createdAt: new Date("2026-01-02T03:04:05.000Z"),
+		readAt: null,
+		...overrides,
+	};
+}
+
+describe("buildNotificationRows", () => {
+	test("maps id, translated title, formatted date and unread state", () => {
+		const rows = buildNotificationRows([item()], en, formatDate);
+
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.id).toBe("n1");
+		expect(rows[0]?.title.length).toBeGreaterThan(0);
+		expect(rows[0]?.date).toBe("2026-01-02T03:04:05.000Z");
+		expect(rows[0]?.unread).toBe(true);
+	});
+
+	test("leaves the message undefined when the notification has none", () => {
+		const rows = buildNotificationRows([item({ message: null })], en, formatDate);
+
+		expect(rows[0]?.message).toBeUndefined();
+	});
+
+	test("translates a present message and marks read notifications", () => {
+		const rows = buildNotificationRows([item({ message: "media_added", readAt: new Date("2026-01-03T00:00:00.000Z") })], en, formatDate);
+
+		expect(rows[0]?.message?.length).toBeGreaterThan(0);
+		expect(rows[0]?.unread).toBe(false);
+	});
+
+	test("preserves the input order", () => {
+		const rows = buildNotificationRows([item({ id: "a" }), item({ id: "b" })], en, formatDate);
+
+		expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
+	});
+});

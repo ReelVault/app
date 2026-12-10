@@ -17,6 +17,19 @@ const phonePlugins: NonNullable<ExpoConfig["plugins"]> = isTv
 				},
 			],
 			"expo-background-task",
+			[
+				"expo-image-picker",
+				{
+					photosPermission: "ReelVault uses your photo library to set a profile picture.",
+				},
+			],
+			[
+				"expo-camera",
+				{
+					cameraPermission: "ReelVault uses the camera to scan Quick Connect QR codes.",
+					recordAudioAndroid: false,
+				},
+			],
 		];
 
 const config: ExpoConfig = {
@@ -86,19 +99,6 @@ const config: ExpoConfig = {
 						"-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }",
 					].join("\n"),
 				},
-			},
-		],
-		[
-			"expo-image-picker",
-			{
-				photosPermission: "ReelVault uses your photo library to set a profile picture.",
-			},
-		],
-		[
-			"expo-camera",
-			{
-				cameraPermission: "ReelVault uses the camera to scan Quick Connect QR codes.",
-				recordAudioAndroid: false,
 			},
 		],
 		...phonePlugins,

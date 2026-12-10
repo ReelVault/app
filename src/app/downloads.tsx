@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
@@ -6,8 +6,6 @@ import Play from "lucide-react-native/icons/play";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { queryClient } from "@/client/queries/query-client";
-import { queryKeys } from "@/client/queries/query-keys";
-import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
@@ -18,6 +16,7 @@ import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
+import { isJobInProgress, jobSummary } from "@/features/downloads/download-logic";
 import { downloadsView } from "@/features/downloads/downloads-view";
 import {
 	isSavedOffline,
@@ -27,6 +26,7 @@ import {
 	saveJobOffline,
 } from "@/features/downloads/offline-files";
 import type { OfflineCopy } from "@/features/downloads/offline-index";
+import { useDownloadServerAction, useDownloadsQuery } from "@/features/downloads/use-downloads";
 import { useAcknowledgeDownloadNotifications } from "@/features/notifications/hooks";
 import { useOnline } from "@/features/session/use-online";
 import { t } from "@/i18n/messages";
@@ -49,39 +49,12 @@ const styles = StyleSheet.create({
 	},
 });
 
-const DOWNLOAD_POLL_INTERVAL_MS = 5000;
-
-function isJobInProgress(job: { status: string }): boolean {
-	return job.status === "pending" || job.status === "processing";
-}
-
-function refreshDownloads(): void {
-	detach(queryClient.invalidateQueries({ queryKey: queryKeys.downloads }));
-}
-
 function refreshOfflineCopies(): void {
 	detach(queryClient.invalidateQueries({ queryKey: OFFLINE_COPIES_QUERY_KEY }));
 }
 
 function offlineCopyOf(job: { id: string; fileName?: string | null; mediaFileId: string; quality: string }): OfflineCopy {
 	return { jobId: job.id, title: job.fileName ?? job.mediaFileId, quality: job.quality };
-}
-
-function jobSummary(job: { quality: string; status: string; progressPercent: number }, saved: boolean): string {
-	const inProgress = isJobInProgress(job);
-	const parts = [job.quality, statusLabel(job.status)];
-	if (inProgress) parts.push(`${Math.round(job.progressPercent)}%`);
-	if (saved) parts.push(t().downloadsSaved());
-	return parts.join(" · ");
-}
-
-function statusLabel(status: string): string {
-	if (status === "pending") return t().downloadsStatusPending();
-	if (status === "processing") return t().downloadsStatusProcessing();
-	if (status === "completed") return t().downloadsStatusCompleted();
-	if (status === "failed") return t().downloadsStatusFailed();
-	if (status === "cancelled") return t().downloadsStatusCancelled();
-	return status;
 }
 
 export default function DownloadsScreen() {
@@ -93,11 +66,8 @@ export default function DownloadsScreen() {
 	const [localVersion, setLocalVersion] = useState(0);
 	const [removeJobId, setRemoveJobId] = useState<string | null>(null);
 	const [removeLocalJobId, setRemoveLocalJobId] = useState<string | null>(null);
-	const query = useQuery({
-		queryKey: queryKeys.downloads,
-		queryFn: () => reelvault.downloads.list({}),
-		refetchInterval: (state) => (state.state.data?.data.some(isJobInProgress) ? DOWNLOAD_POLL_INTERVAL_MS : false),
-	});
+	const query = useDownloadsQuery();
+	const { run: runServerAction, isPending } = useDownloadServerAction();
 	const offlineCopies = useQuery({
 		queryKey: OFFLINE_COPIES_QUERY_KEY,
 		queryFn: listOfflineCopies,
@@ -105,16 +75,6 @@ export default function DownloadsScreen() {
 	const jobs = query.data?.data ?? [];
 	const copies = offlineCopies.data ?? [];
 	const view = downloadsView({ online, queryFailed: query.isError, failure: query.error, copyCount: copies.length });
-
-	const serverAction = useMutation({
-		mutationFn: async ({ jobId, action }: { jobId: string; action: "cancel" | "retry" | "remove" }) => {
-			if (action === "cancel") await reelvault.downloads.cancel(jobId);
-			if (action === "retry") await reelvault.downloads.retry(jobId);
-			if (action === "remove") await reelvault.downloads.remove(jobId);
-		},
-		onSuccess: refreshDownloads,
-		onError: () => showToast(t().errorGeneric(), "error"),
-	});
 
 	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
 		setBusyJobId(copy.jobId);
@@ -190,13 +150,13 @@ export default function DownloadsScreen() {
 						{jobs.map((job) => {
 							const saved = isSavedOffline(job.id);
 							const inProgress = isJobInProgress(job);
-							const busy = busyJobId === job.id || serverAction.isPending;
+							const busy = busyJobId === job.id || isPending;
 							return (
 								<View key={job.id} style={[styles.card, { backgroundColor: colors.surface }]}>
 									<AppText variant="heading" numberOfLines={2}>
 										{job.fileName ?? job.mediaFileId}
 									</AppText>
-									<AppText variant="caption">{jobSummary(job, saved)}</AppText>
+									<AppText variant="caption">{jobSummary(job, { saved })}</AppText>
 									<Row gap="sm" wrap>
 										{job.status === "completed" && !saved ? (
 											<AppButton
@@ -234,7 +194,7 @@ export default function DownloadsScreen() {
 												variant="tonal"
 												disabled={busy}
 												style={styles.action}
-												onPress={() => serverAction.mutate({ jobId: job.id, action: "retry" })}
+												onPress={() => runServerAction(job.id, "retry")}
 											/>
 										) : null}
 										{inProgress ? (
@@ -243,7 +203,7 @@ export default function DownloadsScreen() {
 												variant="ghost"
 												disabled={busy}
 												style={styles.action}
-												onPress={() => serverAction.mutate({ jobId: job.id, action: "cancel" })}
+												onPress={() => runServerAction(job.id, "cancel")}
 											/>
 										) : null}
 										<AppButton
@@ -268,7 +228,7 @@ export default function DownloadsScreen() {
 				cancelLabel={t().confirmCancel()}
 				destructive
 				onConfirm={() => {
-					if (removeJobId !== null) serverAction.mutate({ jobId: removeJobId, action: "remove" });
+					if (removeJobId !== null) runServerAction(removeJobId, "remove");
 					setRemoveJobId(null);
 				}}
 				onCancel={() => setRemoveJobId(null)}

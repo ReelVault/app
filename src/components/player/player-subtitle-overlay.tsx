@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import { type PlaybackClock, usePlaybackPosition } from "@/features/player/playback-clock";
-import { findVisibleCue } from "@/features/player/player-logic";
+import type { PlaybackClock } from "@/features/player/playback-clock";
+import { useVisibleCueText } from "@/features/player/use-visible-cue-text";
 import type { findCueAt } from "@/lib/srt";
 import { overlay, typography } from "@/lib/theme";
 import { playerStyles } from "./player-styles";
@@ -40,8 +40,7 @@ export function PlayerSubtitleOverlay({
 		  }
 		| undefined;
 }): ReactNode {
-	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
-	const text = findVisibleCue(cues, subtitlesVisible, absolutePosition * 1000 - subtitleDelayMs)?.text;
+	const text = useVisibleCueText(clock, streamStartTime, cues, subtitlesVisible, subtitleDelayMs);
 	if (text === undefined) return null;
 	const position = preferences?.subtitlePosition ?? "bottom";
 	const background = preferences?.subtitleBackground ?? "semi";

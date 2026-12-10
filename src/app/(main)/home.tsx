@@ -37,6 +37,7 @@ import { SkeletonHero, SkeletonRail } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
 import { useAnnouncement } from "@/features/announcement/use-announcement";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/features/browse/hooks";
+import { resolvePlayTarget } from "@/features/details/details-logic";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { withAlpha } from "@/lib/color";
@@ -619,8 +620,7 @@ export default function HomeScreen() {
 		async (metadataId: string) => {
 			try {
 				const view = await reelvault.metadata.getDetailsView(metadataId);
-				const defaultFile = view.mediaFiles.find((file) => file.isDefault) ?? view.mediaFiles.at(0);
-				const mediaFileId = view.smartPlay?.mediaFileId ?? defaultFile?.id;
+				const mediaFileId = resolvePlayTarget(view).mediaFileId;
 				if (mediaFileId === undefined) openDetails(metadataId);
 				else openPlayer(mediaFileId);
 			} catch {

@@ -21,6 +21,7 @@ import { VideoEngine } from "@/features/player/video-engine";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
+import { spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
@@ -121,6 +122,17 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		}
 	}, [autoplayNext, completePlayback, nextEpisode, queryClient, readCurrentSeconds, router, setEnded, setPaused, shownDuration]);
 
+	const onVideoEnd = useCallback(() => {
+		if (playback.session !== undefined) handleEnd();
+	}, [handleEnd, playback.session]);
+
+	const onVideoError = useCallback(
+		(message: string) => {
+			if (playback.session !== undefined) handleEngineError(message);
+		},
+		[handleEngineError, playback.session],
+	);
+
 	const togglePause = useCallback((): void => {
 		const next = !pausedRef.current;
 		pausedRef.current = next;
@@ -162,15 +174,6 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		);
 	}
 
-	if (playback.session === undefined) {
-		return (
-			<View style={[playerStyles.container, playerStyles.centerMessage]}>
-				<ActivityIndicator color={colors.accent} size="large" />
-				<AppText variant="caption">{t().loadingGeneric()}</AppText>
-			</View>
-		);
-	}
-
 	return (
 		<View style={playerStyles.container}>
 			<VideoEngine
@@ -181,8 +184,8 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				videoRef={videoRef}
 				onLoad={handleLoad}
 				onProgress={handleProgress}
-				onEnd={handleEnd}
-				onError={handleEngineError}
+				onEnd={onVideoEnd}
+				onError={onVideoError}
 			/>
 			<AppPressable style={playerStyles.tapLayer} onPress={(event) => handleTapLayer(event.nativeEvent.locationX)} />
 			{controlsVisible ? (
@@ -236,6 +239,24 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				controlsVisible={controlsVisible}
 				onPress={() => playNextEpisode(router, nextEpisode)}
 			/>
+			{playback.session === undefined ? (
+				<View
+					pointerEvents="none"
+					style={{
+						position: "absolute",
+						top: 0,
+						right: 0,
+						bottom: 0,
+						left: 0,
+						alignItems: "center",
+						justifyContent: "center",
+						gap: spacing.md,
+					}}
+				>
+					<ActivityIndicator color={colors.accent} size="large" />
+					<AppText variant="caption">{t().loadingGeneric()}</AppText>
+				</View>
+			) : null}
 			<PlayerPickers playback={playback} pickerKind={pickerKind} onClose={() => setPickerKind(null)} />
 		</View>
 	);

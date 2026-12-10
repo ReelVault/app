@@ -107,6 +107,10 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const createdOnceRef = useRef(false);
 	const revivalsRef = useRef(0);
 
+	const livePlaylistUrl = session
+		? `${reelvault.playbackSessions.getPlaylistUrl(session.sessionId)}?revision=${playlistRevision}`
+		: undefined;
+
 	useEffect(() => {
 		audioIndexRef.current = audioStreamIndex ?? null;
 	}, [audioStreamIndex]);
@@ -347,7 +351,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	return {
 		view,
 		session,
-		playlistUrl: session ? `${reelvault.playbackSessions.getPlaylistUrl(session.sessionId)}?revision=${playlistRevision}` : undefined,
+		playlistUrl: livePlaylistUrl,
 		requestHeaders,
 		cues: subtitlesVisible ? cues : NO_CUES,
 		subtitleDelayMs,

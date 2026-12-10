@@ -16,8 +16,13 @@ export interface HomeHeroItem {
 	typeLabel: string;
 	year: string | undefined;
 	rating: number | undefined;
+	overview: string | undefined;
 	backdropUrl: string | undefined;
 	playMediaFileId: string | undefined;
+}
+
+interface MediaCardWithOverview extends MediaCardLike {
+	overview?: string | null;
 }
 
 interface HomeEntry {
@@ -51,7 +56,7 @@ function episodeLabelOf(item: ContinueWatchingItem): string | undefined {
 	return `S${episode.seasonNumber}:E${episode.episodeNumber}`;
 }
 
-function buildMetadataEntry(serverUrl: string | undefined, item: MediaCardLike, eyebrow: string): HomeEntry {
+function buildMetadataEntry(serverUrl: string | undefined, item: MediaCardWithOverview, eyebrow: string): HomeEntry {
 	const card = toCardItem(serverUrl, item);
 	return {
 		card,
@@ -62,6 +67,7 @@ function buildMetadataEntry(serverUrl: string | undefined, item: MediaCardLike, 
 			typeLabel: typeLabelOf(item.type),
 			year: yearOf(item.releaseDate),
 			rating: card.rating,
+			overview: item.overview ?? undefined,
 			backdropUrl: pickImageUrl(serverUrl, item.images, ["backdrop"], { width: HERO_IMAGE_WIDTH }) ?? card.backdropUrl,
 			playMediaFileId: undefined,
 		},
@@ -87,6 +93,7 @@ function buildContinueEntry(serverUrl: string | undefined, item: ContinueWatchin
 			typeLabel: episodeLabelOf(item) ?? typeLabelOf(item.metadata.type),
 			year: undefined,
 			rating: undefined,
+			overview: undefined,
 			backdropUrl: backdropOf(HERO_IMAGE_WIDTH),
 			playMediaFileId: item.mediaFileId,
 		},
