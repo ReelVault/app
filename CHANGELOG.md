@@ -16,7 +16,14 @@
 - **The phone PIN field accepts digits only, and both platforms unlock the same way** — non-digits are stripped as they are typed, and the unlock button follows the same rules on phone and TV. Short legacy PINs still submit; the 4-digit minimum applies only when creating or editing a PIN.
 - **One download action no longer disables every TV download card** — each card shows its own busy state, like on the phone.
 - **The TV build no longer ships the camera and photo-picker modules** — those plugins are phone-only, which trims the TV APK and its native startup surface.
-- **Only hardware decoders are claimed, and VP9/AV1 must reach 1080p** — the Android capability probe ignores software-only video decoders and requires level 4 for VP9 and AV1, so weak TV boxes no longer claim direct play for codecs they can only decode in software. Audio keeps its software decoders.
+- **Decoders are judged by what they sustain, not by what the vendor claims** — the Android capability probe asks each decoder whether it can hold 1080p at 30 fps instead of trusting its profile/level table, which many TV SoCs understate or leave empty, and it treats every decoder that is not software-only as hardware, so Xiaomi, MediaTek and Amlogic boxes no longer lose HEVC, VP9 or AV1 direct play. Software-only video decoders are still ignored for the HD codecs, and VP8, MPEG-2 and MPEG-4 are now reported too.
+- **Dolby and DTS audio over HDMI counts as supported** — AC-3, E-AC-3, TrueHD and DTS are claimed when the sink accepts them as passthrough, not only when the device has a decoder, so TVs without a Dolby or DTS licence stop forcing an audio transcode.
+- **HDR is sent to the server** — the app now reports HDR10 and HLG passthrough when the display and a 10-bit HEVC decoder both support it, and re-reads the display on every playback so a TV that reports HDR only after HDMI connects is picked up. Before, the server always tone-mapped to SDR. iOS and tvOS now probe VideoToolbox, AudioToolbox and the display instead of using a fixed list.
+- **A stream the device cannot decode falls back to a transcode** — when the player fails on a direct-stream session, the app recreates it with safer capabilities (no HDR, 10-bit, AV1/VP9 or passthrough-only audio, then the conservative H.264/AAC set) and resumes at the same position instead of showing an error. The fallback lasts until the app restarts.
+
+### Settings
+
+- **Share playback capabilities** — Settings → Data has a new action that shares a plain-text report of what the app tells the server and what the device's decoders and display report, to diagnose a device that transcodes or fails to play something it should handle.
 
 # v0.5.0
 

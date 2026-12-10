@@ -395,6 +395,7 @@ export const en = {
 	historyClearTitle: () => "Clear watch history?",
 	historyClearMessage: () => "The whole watch history of this profile will be removed.",
 	playerRetry: () => "Try again",
+	shareCapabilitiesAction: () => "Share playback capabilities",
 	playerSubtitleStyleTitle: () => "Subtitle style",
 	commonAll: () => "All",
 	commonSeeAll: () => "See all",

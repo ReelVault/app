@@ -398,6 +398,7 @@ export const es: AppMessages = {
 	historyClearTitle: () => "¿Borrar el historial de reproducción?",
 	historyClearMessage: () => "Se eliminará todo el historial de reproducción de este perfil.",
 	playerRetry: () => "Intentar de nuevo",
+	shareCapabilitiesAction: () => "Compartir capacidades de reproducción",
 	playerSubtitleStyleTitle: () => "Estilo de subtítulos",
 	commonAll: () => "Todo",
 	commonSeeAll: () => "Ver todo",

@@ -397,6 +397,7 @@ export const pt: AppMessages = {
 	historyClearTitle: () => "Limpar o histórico de reprodução?",
 	historyClearMessage: () => "Todo o histórico de reprodução deste perfil será removido.",
 	playerRetry: () => "Tentar novamente",
+	shareCapabilitiesAction: () => "Partilhar capacidades de reprodução",
 	playerSubtitleStyleTitle: () => "Estilo da legenda",
 	commonAll: () => "Todos",
 	commonSeeAll: () => "Ver tudo",

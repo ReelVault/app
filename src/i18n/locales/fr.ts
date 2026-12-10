@@ -398,6 +398,7 @@ export const fr: AppMessages = {
 	historyClearTitle: () => "Effacer l’historique de visionnage ?",
 	historyClearMessage: () => "Tout l’historique de visionnage de ce profil sera supprimé.",
 	playerRetry: () => "Réessayer",
+	shareCapabilitiesAction: () => "Partager les capacités de lecture",
 	playerSubtitleStyleTitle: () => "Style des sous-titres",
 	commonAll: () => "Tout",
 	commonSeeAll: () => "Tout voir",

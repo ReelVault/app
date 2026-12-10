@@ -9,7 +9,7 @@ import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 import { parseSubtitleTrack, type SubtitleCue } from "@/lib/srt";
 import { safeUuid } from "@/lib/uuid";
-import { getNativeCapabilities } from "./native-decoders";
+import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
 import { pickHttpStatus, releasePlaybackSession } from "./player-logic";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
@@ -53,6 +53,11 @@ export interface PlaybackSessionController {
 	changeSubtitle: (subtitleId: string | null) => void;
 	/** Server seek to absolute movie time; reloads the playlist unless the buffer already covers the target. */
 	seekAbsolute: (targetSeconds: number) => Promise<{ reusedBuffer: boolean; localOffset: number }>;
+	/**
+	 * Called when the engine cannot decode a direct-stream session: recreates it with safer
+	 * capabilities so the server transcodes. False when nothing safer is left (show the error).
+	 */
+	recoverFromDecodeFailure: () => boolean;
 	/** Local offset the new playlist must start at after a reload — null when nothing is pending. */
 	consumePendingSeekOnLoad: () => number | null;
 }
@@ -106,6 +111,9 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const fullDurationRef = useRef(0);
 	const createdOnceRef = useRef(false);
 	const revivalsRef = useRef(0);
+	const sessionModeRef = useRef<PlaybackSession["mode"] | null>(null);
+	// The failing engine can report several errors before the replacement session mounts; they are one failure.
+	const recoveringRef = useRef(false);
 
 	const livePlaylistUrl = session
 		? `${reelvault.playbackSessions.getPlaylistUrl(session.sessionId)}?revision=${playlistRevision}`
@@ -192,6 +200,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				}
 				createdOnceRef.current = true;
 				sessionIdRef.current = created.sessionId;
+				sessionModeRef.current = created.mode;
+				recoveringRef.current = false;
 				setSession(created);
 			} catch (createError: unknown) {
 				if (!flags.cancelled) {
@@ -326,6 +336,16 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		return result;
 	}, []);
 
+	const recoverFromDecodeFailure = useCallback((): boolean => {
+		// A transcode already outputs the safest format; failing there is not a capability problem.
+		if (recoveringRef.current) return true;
+		if (sessionModeRef.current !== "direct-stream" || !escalateCompatibility()) return false;
+		recoveringRef.current = true;
+		setView((latest) => (latest === undefined ? latest : { ...latest }));
+
+		return true;
+	}, []);
+
 	const consumePendingSeekOnLoad = useCallback((): number | null => {
 		const pending = pendingSeekRef.current;
 		if (pending === null) return null;
@@ -366,6 +386,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		changeAudioStream,
 		changeSubtitle,
 		seekAbsolute,
+		recoverFromDecodeFailure,
 		consumePendingSeekOnLoad,
 	};
 }

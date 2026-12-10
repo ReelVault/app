@@ -399,6 +399,7 @@ export const de: AppMessages = {
 	historyClearTitle: () => "Wiedergabeverlauf löschen?",
 	historyClearMessage: () => "Der gesamte Wiedergabeverlauf dieses Profils wird entfernt.",
 	playerRetry: () => "Erneut versuchen",
+	shareCapabilitiesAction: () => "Wiedergabefähigkeiten teilen",
 	playerSubtitleStyleTitle: () => "Untertitelstil",
 	commonAll: () => "Alle",
 	commonSeeAll: () => "Alle anzeigen",

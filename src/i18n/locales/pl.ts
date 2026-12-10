@@ -404,6 +404,7 @@ export const pl = {
 	historyClearTitle: () => "Wyczyścić historię?",
 	historyClearMessage: () => "Cała historia oglądania tego profilu zostanie usunięta.",
 	playerRetry: () => "Spróbuj ponownie",
+	shareCapabilitiesAction: () => "Udostępnij możliwości odtwarzania",
 	playerSubtitleStyleTitle: () => "Styl napisów",
 	commonAll: () => "Wszystkie",
 	commonSeeAll: () => "Zobacz wszystko",

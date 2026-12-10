@@ -398,6 +398,7 @@ export const it: AppMessages = {
 	historyClearTitle: () => "Cancellare la cronologia di visione?",
 	historyClearMessage: () => "Tutta la cronologia di visione di questo profilo verrà rimossa.",
 	playerRetry: () => "Riprova",
+	shareCapabilitiesAction: () => "Condividi le capacità di riproduzione",
 	playerSubtitleStyleTitle: () => "Stile dei sottotitoli",
 	commonAll: () => "Tutti",
 	commonSeeAll: () => "Vedi tutto",

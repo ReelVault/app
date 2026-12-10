@@ -121,9 +121,14 @@ export function usePlayerScreen(fileId: string) {
 		[clock, markers, reportPlayback, seekAbsolute, streamStartTime],
 	);
 
-	const handleEngineError = useCallback((message: string) => {
-		setEngineError(message);
-	}, []);
+	const { recoverFromDecodeFailure } = playback;
+	const handleEngineError = useCallback(
+		(message: string) => {
+			if (recoverFromDecodeFailure()) return;
+			setEngineError(message);
+		},
+		[recoverFromDecodeFailure],
+	);
 
 	const readCurrentSeconds = useCallback((): number => streamStartTime + clock.getPosition(), [clock, streamStartTime]);
 

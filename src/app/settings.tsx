@@ -15,6 +15,7 @@ import { OptionsRow, SettingsSection, StepperRow, SwitchRow } from "@/components
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { NotificationSettingsSection } from "@/features/notifications/device/settings-section";
+import { getCapabilityReport } from "@/features/player/native-decoders";
 import { useSessionStore } from "@/features/session/session-store";
 import { useProfilePreferences, useUpdatePreferences } from "@/features/settings/hooks";
 import {
@@ -86,6 +87,16 @@ function ExportHistoryButton(): ReactNode {
 			variant="ghost"
 			loading={exportMutation.isPending}
 			onPress={() => exportMutation.mutate()}
+		/>
+	);
+}
+
+function ShareCapabilitiesButton(): ReactNode {
+	return (
+		<AppButton
+			label={t().shareCapabilitiesAction()}
+			variant="ghost"
+			onPress={() => detach(Share.share({ title: "ReelVault playback capabilities", message: getCapabilityReport() }))}
 		/>
 	);
 }
@@ -181,6 +192,7 @@ export default function SettingsScreen() {
 						</SettingsSection>
 						<SettingsSection title={t().settingsDataSection()}>
 							<ExportHistoryButton />
+							<ShareCapabilitiesButton />
 						</SettingsSection>
 						<SettingsSection title={t().settingsProfileSection()}>
 							<SwitchRow
