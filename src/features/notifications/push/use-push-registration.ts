@@ -43,18 +43,26 @@ function startPushRegistration(ports: PushRegistrationPorts): () => void {
 	};
 }
 
+async function loadExpoPushPorts(): Promise<PushRegistrationPorts> {
+	const { createExpoPushPorts } = await import("./expo-push-ports");
+	return createExpoPushPorts();
+}
+
+async function startWhenReady(signal: AbortSignal): Promise<() => void> {
+	await ensureNotificationSettingsLoaded();
+	const ports = await loadExpoPushPorts();
+	if (signal.aborted) return noop;
+	return startPushRegistration(ports);
+}
+
 export function usePushRegistration(): void {
 	useEffect(() => {
 		const controller = new AbortController();
 		let stop: () => void = noop;
-		detach(
-			(async () => {
-				await ensureNotificationSettingsLoaded();
-				const { createExpoPushPorts } = await import("./expo-push-ports");
-				if (controller.signal.aborted) return;
-				stop = startPushRegistration(createExpoPushPorts());
-			})(),
-		);
+		const start = async (): Promise<void> => {
+			stop = await startWhenReady(controller.signal);
+		};
+		detach(start());
 		return () => {
 			controller.abort();
 			stop();

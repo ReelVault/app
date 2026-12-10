@@ -1,7 +1,8 @@
 import { type ReactNode, useMemo } from "react";
 import { type StyleProp, StyleSheet, Switch, View, type ViewStyle } from "react-native";
 import { AppPressable } from "@/components/ui/app-pressable";
-import { Row, rowStyle } from "@/components/ui/row";
+import { Row } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { Stack } from "@/components/ui/stack";
 import type { ThemeColors } from "@/lib/theme";
 import { layout, radius, spacing, typography } from "@/lib/theme";

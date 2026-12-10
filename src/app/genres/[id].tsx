@@ -8,7 +8,7 @@ import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { PosterGrid } from "@/components/ui/poster-grid";
 import { QueryState } from "@/components/ui/query-state";
-import { rowStyle } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { type GenreSort, useGenre, useGenreItems } from "@/features/browse/genre-hooks";

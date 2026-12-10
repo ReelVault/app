@@ -12,7 +12,8 @@ import { useServerUrl } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { type TvChipOption, TvChipRail } from "@/tv/browse/tv-chip-rail";
-import { metadataGridItem, TvGridScreen } from "@/tv/ui/tv-grid-screen";
+import { metadataGridItem } from "@/tv/ui/tv-grid-item";
+import { TvGridScreen } from "@/tv/ui/tv-grid-screen";
 
 const ALL = "all";
 

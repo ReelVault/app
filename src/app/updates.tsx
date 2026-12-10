@@ -119,6 +119,102 @@ function UpdateChangelog({ release }: { release: AppRelease | undefined }): Reac
 	);
 }
 
+interface UpdateActionFlags {
+	available: boolean;
+	busy: boolean;
+	ready: boolean;
+	failedInstall: boolean;
+	manualApkUrl: string | undefined;
+}
+
+function updateActionFlags(release: AppRelease | undefined, installedVersion: string, phase: UpdatePhase): UpdateActionFlags {
+	return {
+		available: release !== undefined && isUpdateAvailable(release, installedVersion) && release.apkUrl !== undefined,
+		busy: phase.status === "downloading" || phase.status === "verifying" || phase.status === "installing",
+		ready: phase.status === "ready",
+		failedInstall: phase.status === "error" && (phase.failure === "install" || phase.failure === "unsupported"),
+		manualApkUrl: phase.status === "error" ? release?.apkUrl : undefined,
+	};
+}
+
+function PrimaryUpdateAction({
+	phase,
+	flags,
+	onDownload,
+	onInstall,
+	onCancel,
+}: {
+	phase: UpdatePhase;
+	flags: UpdateActionFlags;
+	onDownload: () => void;
+	onInstall: () => void;
+	onCancel: () => void;
+}): ReactNode {
+	const { colors } = useTheme();
+	if (phase.status === "downloading") return <AppButton label={t().updatesCancelDownload()} variant="tonal" onPress={onCancel} />;
+	if (flags.ready) {
+		return <AppButton label={t().updateInstall()} icon={<PackageCheck size={iconSize.md} color={colors.onAccent} />} onPress={onInstall} />;
+	}
+	if (flags.busy || !flags.available) return null;
+	return (
+		<AppButton
+			label={phase.status === "error" ? t().updatesDownloadAgain() : t().updateDownload()}
+			icon={<Download size={iconSize.md} color={colors.onAccent} />}
+			onPress={onDownload}
+		/>
+	);
+}
+
+function FailureUpdateActions({ flags }: { flags: UpdateActionFlags }): ReactNode {
+	const { colors } = useTheme();
+	const { manualApkUrl } = flags;
+	return (
+		<>
+			{flags.failedInstall ? (
+				<AppButton label={t().updatesInstallOpenSettings()} variant="tonal" onPress={() => detach(openInstallSettingsAsync())} />
+			) : null}
+			{manualApkUrl !== undefined ? (
+				<AppButton
+					label={t().updatesManualDownload()}
+					variant="ghost"
+					icon={<ExternalLink size={iconSize.md} color={colors.textPrimary} />}
+					onPress={() => detach(openURL(manualApkUrl))}
+				/>
+			) : null}
+		</>
+	);
+}
+
+function ReleaseUpdateActions({
+	release,
+	prominent,
+	onCheckAgain,
+}: {
+	release: AppRelease | undefined;
+	prominent: boolean;
+	onCheckAgain: () => void;
+}): ReactNode {
+	const { colors } = useTheme();
+	return (
+		<>
+			<AppButton
+				label={t().updatesCheckAgain()}
+				variant={prominent ? "ghost" : "tonal"}
+				icon={<RefreshCw size={iconSize.md} color={colors.textPrimary} />}
+				onPress={onCheckAgain}
+			/>
+			{release !== undefined ? (
+				<AppButton
+					label={t().updatesOpenRelease()}
+					variant="ghost"
+					icon={<ExternalLink size={iconSize.md} color={colors.textPrimary} />}
+					onPress={() => detach(openURL(release.releaseUrl))}
+				/>
+			) : null}
+		</>
+	);
+}
+
 function UpdateActions({
 	release,
 	installedVersion,
@@ -136,51 +232,12 @@ function UpdateActions({
 	onCancel: () => void;
 	onCheckAgain: () => void;
 }): ReactNode {
-	const { colors } = useTheme();
-	const available = release !== undefined && isUpdateAvailable(release, installedVersion) && release.apkUrl !== undefined;
-	const busy = phase.status === "downloading" || phase.status === "verifying" || phase.status === "installing";
-	const ready = phase.status === "ready";
-	const failedInstall = phase.status === "error" && (phase.failure === "install" || phase.failure === "unsupported");
-	const manualApkUrl = phase.status === "error" ? release?.apkUrl : undefined;
-
+	const flags = updateActionFlags(release, installedVersion, phase);
 	return (
 		<View style={styles.actions}>
-			{phase.status === "downloading" ? <AppButton label={t().updatesCancelDownload()} variant="tonal" onPress={onCancel} /> : null}
-			{ready ? (
-				<AppButton label={t().updateInstall()} icon={<PackageCheck size={iconSize.md} color={colors.onAccent} />} onPress={onInstall} />
-			) : null}
-			{!(busy || ready) && available ? (
-				<AppButton
-					label={phase.status === "error" ? t().updatesDownloadAgain() : t().updateDownload()}
-					icon={<Download size={iconSize.md} color={colors.onAccent} />}
-					onPress={onDownload}
-				/>
-			) : null}
-			{failedInstall ? (
-				<AppButton label={t().updatesInstallOpenSettings()} variant="tonal" onPress={() => detach(openInstallSettingsAsync())} />
-			) : null}
-			{manualApkUrl !== undefined ? (
-				<AppButton
-					label={t().updatesManualDownload()}
-					variant="ghost"
-					icon={<ExternalLink size={iconSize.md} color={colors.textPrimary} />}
-					onPress={() => detach(openURL(manualApkUrl))}
-				/>
-			) : null}
-			<AppButton
-				label={t().updatesCheckAgain()}
-				variant={ready || available ? "ghost" : "tonal"}
-				icon={<RefreshCw size={iconSize.md} color={colors.textPrimary} />}
-				onPress={onCheckAgain}
-			/>
-			{release !== undefined ? (
-				<AppButton
-					label={t().updatesOpenRelease()}
-					variant="ghost"
-					icon={<ExternalLink size={iconSize.md} color={colors.textPrimary} />}
-					onPress={() => detach(openURL(release.releaseUrl))}
-				/>
-			) : null}
+			<PrimaryUpdateAction phase={phase} flags={flags} onDownload={onDownload} onInstall={onInstall} onCancel={onCancel} />
+			<FailureUpdateActions flags={flags} />
+			<ReleaseUpdateActions release={release} prominent={flags.ready || flags.available} onCheckAgain={onCheckAgain} />
 		</View>
 	);
 }

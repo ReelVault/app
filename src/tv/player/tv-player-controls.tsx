@@ -193,6 +193,80 @@ export interface TvPlayerControlsProps {
 	focusedId: string | null;
 }
 
+function TitleBlock({ title, episodeLabel }: { title: string | null; episodeLabel: string | null }): ReactNode {
+	if (title === null && episodeLabel === null) return null;
+	return (
+		<View pointerEvents="none" style={styles.titleBlock}>
+			{title !== null ? (
+				<TvText variant="title" numberOfLines={1}>
+					{title}
+				</TvText>
+			) : null}
+			{episodeLabel !== null ? (
+				<TvText variant="body" color={tvColors.textPrimary} numberOfLines={1}>
+					{episodeLabel}
+				</TvText>
+			) : null}
+		</View>
+	);
+}
+
+function EndCard({ hasNext, focusedId }: { hasNext: boolean; focusedId: string | null }): ReactNode {
+	return (
+		<View pointerEvents="box-none" style={styles.endCard}>
+			<TvText variant="heading">{hasNext ? t().playerEndedTitle() : t().playerEndedMovie()}</TvText>
+			<View style={styles.endActions}>
+				<TvPlayerPillButton
+					primary
+					focused={focusedId === TV_FOCUS.endPrimary}
+					icon={hasNext ? SkipForward : RotateCcw}
+					label={hasNext ? t().playerNextEpisode() : t().playerReplay()}
+				/>
+				<TvPlayerPillButton focused={focusedId === TV_FOCUS.endBack} icon={ChevronLeft} label={t().goBack()} />
+			</View>
+		</View>
+	);
+}
+
+function PlaybackButtons({ paused, focusedId }: { paused: boolean; focusedId: string | null }): ReactNode {
+	return (
+		<>
+			<TvPlayerRoundButton primary focused={focusedId === TV_FOCUS.play} icon={paused ? Play : Pause} />
+			<TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekBack} icon={Rewind} label={t().playerSeekBack()} />
+			<TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekForward} icon={FastForward} label={t().playerSeekForward()} />
+		</>
+	);
+}
+
+function ButtonRow({
+	paused,
+	ended,
+	showSubtitles,
+	showAudio,
+	hasNext,
+	focusedId,
+}: {
+	paused: boolean;
+	ended: boolean;
+	showSubtitles: boolean;
+	showAudio: boolean;
+	hasNext: boolean;
+	focusedId: string | null;
+}): ReactNode {
+	return (
+		<View style={styles.buttonRow}>
+			{ended ? null : <PlaybackButtons paused={paused} focusedId={focusedId} />}
+			{showSubtitles ? (
+				<TvPlayerRoundButton focused={focusedId === TV_FOCUS.subtitles} icon={Captions} label={t().playerSubtitles()} />
+			) : null}
+			{showAudio ? <TvPlayerRoundButton focused={focusedId === TV_FOCUS.audio} icon={AudioLines} label={t().playerAudio()} /> : null}
+			{hasNext && !ended ? (
+				<TvPlayerRoundButton focused={focusedId === TV_FOCUS.nextEpisode} icon={SkipForward} label={t().playerNextEpisode()} />
+			) : null}
+		</View>
+	);
+}
+
 export function TvPlayerControls({
 	title,
 	episodeLabel,
@@ -211,33 +285,8 @@ export function TvPlayerControls({
 		<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
 			<LinearGradient colors={TOP_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.topScrim} pointerEvents="none" />
 			<LinearGradient colors={BOTTOM_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.bottomScrim} pointerEvents="none" />
-			{title !== null || episodeLabel !== null ? (
-				<View pointerEvents="none" style={styles.titleBlock}>
-					{title !== null ? (
-						<TvText variant="title" numberOfLines={1}>
-							{title}
-						</TvText>
-					) : null}
-					{episodeLabel !== null ? (
-						<TvText variant="body" color={tvColors.textPrimary} numberOfLines={1}>
-							{episodeLabel}
-						</TvText>
-					) : null}
-				</View>
-			) : null}
-			{ended ? (
-				<View pointerEvents="box-none" style={styles.endCard}>
-					<TvText variant="heading">{hasNext ? t().playerEndedTitle() : t().playerEndedMovie()}</TvText>
-					<View style={styles.endActions}>
-						{hasNext ? (
-							<TvPlayerPillButton primary focused={focusedId === TV_FOCUS.endPrimary} icon={SkipForward} label={t().playerNextEpisode()} />
-						) : (
-							<TvPlayerPillButton primary focused={focusedId === TV_FOCUS.endPrimary} icon={RotateCcw} label={t().playerReplay()} />
-						)}
-						<TvPlayerPillButton focused={focusedId === TV_FOCUS.endBack} icon={ChevronLeft} label={t().goBack()} />
-					</View>
-				</View>
-			) : null}
+			<TitleBlock title={title} episodeLabel={episodeLabel} />
+			{ended ? <EndCard hasNext={hasNext} focusedId={focusedId} /> : null}
 			<View pointerEvents="none" style={styles.bottomBlock}>
 				<TvProgressRow
 					clock={clock}
@@ -246,20 +295,14 @@ export function TvPlayerControls({
 					markers={markers}
 					focused={focusedId === TV_FOCUS.bar}
 				/>
-				<View style={styles.buttonRow}>
-					{ended ? null : <TvPlayerRoundButton primary focused={focusedId === TV_FOCUS.play} icon={paused ? Play : Pause} />}
-					{ended ? null : <TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekBack} icon={Rewind} label={t().playerSeekBack()} />}
-					{ended ? null : (
-						<TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekForward} icon={FastForward} label={t().playerSeekForward()} />
-					)}
-					{showSubtitles ? (
-						<TvPlayerRoundButton focused={focusedId === TV_FOCUS.subtitles} icon={Captions} label={t().playerSubtitles()} />
-					) : null}
-					{showAudio ? <TvPlayerRoundButton focused={focusedId === TV_FOCUS.audio} icon={AudioLines} label={t().playerAudio()} /> : null}
-					{hasNext && !ended ? (
-						<TvPlayerRoundButton focused={focusedId === TV_FOCUS.nextEpisode} icon={SkipForward} label={t().playerNextEpisode()} />
-					) : null}
-				</View>
+				<ButtonRow
+					paused={paused}
+					ended={ended}
+					showSubtitles={showSubtitles}
+					showAudio={showAudio}
+					hasNext={hasNext}
+					focusedId={focusedId}
+				/>
 			</View>
 		</View>
 	);

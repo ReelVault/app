@@ -5,7 +5,7 @@ import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { rowStyle } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { noop } from "@/lib/noop";
 import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";

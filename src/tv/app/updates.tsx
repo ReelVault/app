@@ -81,83 +81,141 @@ function StatusCard({
 	);
 }
 
+function UpdateStatus({
+	isLoading,
+	isError,
+	release,
+	phase,
+	installedVersion,
+}: {
+	isLoading: boolean;
+	isError: boolean;
+	release: AppRelease | undefined;
+	phase: UpdatePhase;
+	installedVersion: string;
+}): ReactNode {
+	if (isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
+	if (isError) return <TvText variant="body">{t().updatesError()}</TvText>;
+	return <StatusCard release={release} phase={phase} installedVersion={installedVersion} />;
+}
+
+function ReleaseNotes({ release }: { release: AppRelease | undefined }): ReactNode {
+	if (release === undefined) return null;
+	const noteLines = release.notes
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+	return (
+		<View style={{ gap: 10 }}>
+			<TvText variant="heading">{t().updatesChangelog()}</TvText>
+			{noteLines.length > 0 ? (
+				noteLines.map((line) => (
+					<TvText key={line} variant="body" color={tvColors.textPrimary}>
+						{line}
+					</TvText>
+				))
+			) : (
+				<TvText variant="body">{t().updatesNoChangelog()}</TvText>
+			)}
+		</View>
+	);
+}
+
+function PrimaryAction({
+	phase,
+	downloadable,
+	onCancel,
+	onInstall,
+	onDownload,
+}: {
+	phase: UpdatePhase;
+	downloadable: boolean;
+	onCancel: () => void;
+	onInstall: () => void;
+	onDownload: () => void;
+}): ReactNode {
+	if (phase.status === "downloading") return <TvButton label={t().updatesCancelDownload()} onPress={onCancel} />;
+	if (phase.status === "ready") return <TvButton primary label={t().updateInstall()} icon={PackageCheck} onPress={onInstall} />;
+	if (!downloadable || phase.status === "verifying" || phase.status === "installing") return null;
+	return (
+		<TvButton
+			primary
+			label={phase.status === "error" ? t().updatesDownloadAgain() : t().updateDownload()}
+			icon={Download}
+			onPress={onDownload}
+		/>
+	);
+}
+
+function ManualFallback({ release }: { release: AppRelease }): ReactNode {
+	return (
+		<>
+			<TvButton label={t().updatesManualDownload()} icon={Download} onPress={() => detach(openURL(release.apkUrl ?? release.releaseUrl))} />
+			<TvText variant="caption">{release.apkUrl}</TvText>
+			<TvText variant="caption">{t().updatesTvInstallHint()}</TvText>
+		</>
+	);
+}
+
+function UpdateActions({
+	release,
+	availableRelease,
+	phase,
+	onRefetch,
+	onCancel,
+	onInstall,
+	onDownload,
+}: {
+	release: AppRelease | undefined;
+	availableRelease: AppRelease | undefined;
+	phase: UpdatePhase;
+	onRefetch: () => void;
+	onCancel: () => void;
+	onInstall: () => void;
+	onDownload: () => void;
+}): ReactNode {
+	const failedInstall = phase.status === "error" && (phase.failure === "install" || phase.failure === "unsupported");
+	return (
+		<View style={{ alignItems: "flex-start", gap: 12 }}>
+			<PrimaryAction
+				phase={phase}
+				downloadable={availableRelease?.apkUrl !== undefined}
+				onCancel={onCancel}
+				onInstall={onInstall}
+				onDownload={onDownload}
+			/>
+			{failedInstall ? <TvButton label={t().updatesInstallOpenSettings()} onPress={() => detach(openInstallSettingsAsync())} /> : null}
+			<TvButton primary={availableRelease === undefined} label={t().updatesCheckAgain()} icon={RefreshCw} onPress={onRefetch} />
+			{release !== undefined ? (
+				<TvButton label={t().updatesOpenRelease()} icon={ExternalLink} onPress={() => detach(openURL(release.releaseUrl))} />
+			) : null}
+			{phase.status === "error" && availableRelease?.apkUrl !== undefined ? <ManualFallback release={availableRelease} /> : null}
+		</View>
+	);
+}
+
 export default function TvUpdatesScreen() {
 	const router = useRouter();
 	const { installedVersion, release, phase, isLoading, isError, refetch, download, install, cancelDownload } = useAppUpdate();
 	const availableRelease = availableReleaseFor(release, installedVersion);
-	const noteLines = (release?.notes ?? "")
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => line.length > 0);
-	const ready = phase.status === "ready";
-	const downloading = phase.status === "downloading";
-	const busy = phase.status === "downloading" || phase.status === "verifying" || phase.status === "installing";
-	const failedInstall = phase.status === "error" && (phase.failure === "install" || phase.failure === "unsupported");
-
-	const renderStatus = () => {
-		if (isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
-		if (isError) return <TvText variant="body">{t().updatesError()}</TvText>;
-		return <StatusCard release={release} phase={phase} installedVersion={installedVersion} />;
-	};
-
-	const renderNotes = () => {
-		if (release === undefined) return null;
-		return (
-			<View style={{ gap: 10 }}>
-				<TvText variant="heading">{t().updatesChangelog()}</TvText>
-				{noteLines.length > 0 ? (
-					noteLines.map((line) => (
-						<TvText key={line} variant="body" color={tvColors.textPrimary}>
-							{line}
-						</TvText>
-					))
-				) : (
-					<TvText variant="body">{t().updatesNoChangelog()}</TvText>
-				)}
-			</View>
-		);
-	};
-
-	const showFallback = phase.status === "error" && availableRelease?.apkUrl !== undefined;
 
 	return (
 		<TvPage title={t().updatesTitle()} onBack={() => router.back()}>
 			<View style={{ flex: 1, flexDirection: "row", gap: 40 }}>
 				<View style={{ width: STATUS_COLUMN_WIDTH, gap: tvMetrics.rowGap }}>
-					{renderStatus()}
-					<View style={{ alignItems: "flex-start", gap: 12 }}>
-						{downloading ? <TvButton label={t().updatesCancelDownload()} onPress={cancelDownload} /> : null}
-						{ready ? <TvButton primary label={t().updateInstall()} icon={PackageCheck} onPress={install} /> : null}
-						{!(ready || busy) && availableRelease?.apkUrl !== undefined ? (
-							<TvButton
-								primary
-								label={phase.status === "error" ? t().updatesDownloadAgain() : t().updateDownload()}
-								icon={Download}
-								onPress={download}
-							/>
-						) : null}
-						{failedInstall ? (
-							<TvButton label={t().updatesInstallOpenSettings()} onPress={() => detach(openInstallSettingsAsync())} />
-						) : null}
-						<TvButton primary={availableRelease === undefined} label={t().updatesCheckAgain()} icon={RefreshCw} onPress={refetch} />
-						{release !== undefined ? (
-							<TvButton label={t().updatesOpenRelease()} icon={ExternalLink} onPress={() => detach(openURL(release.releaseUrl))} />
-						) : null}
-						{showFallback ? (
-							<>
-								<TvButton
-									label={t().updatesManualDownload()}
-									icon={Download}
-									onPress={() => detach(openURL(availableRelease.apkUrl ?? availableRelease.releaseUrl))}
-								/>
-								<TvText variant="caption">{availableRelease.apkUrl}</TvText>
-								<TvText variant="caption">{t().updatesTvInstallHint()}</TvText>
-							</>
-						) : null}
-					</View>
+					<UpdateStatus isLoading={isLoading} isError={isError} release={release} phase={phase} installedVersion={installedVersion} />
+					<UpdateActions
+						release={release}
+						availableRelease={availableRelease}
+						phase={phase}
+						onRefetch={refetch}
+						onCancel={cancelDownload}
+						onInstall={install}
+						onDownload={download}
+					/>
 				</View>
 				<ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>
-					{renderNotes()}
+					<ReleaseNotes release={release} />
 				</ScrollView>
 			</View>
 		</TvPage>

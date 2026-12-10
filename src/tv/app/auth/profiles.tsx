@@ -1,15 +1,15 @@
 import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { FlatList, View } from "react-native";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { useSessionStore } from "@/features/session/session-store";
 import { translateError } from "@/i18n/error-text";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
-import { withBusy } from "@/lib/async";
+import { withBusy, withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { TvAvatar } from "@/tv/ui/tv-avatar";
 import { TvButton } from "@/tv/ui/tv-button";
@@ -149,6 +149,41 @@ function CreateProfileForm({
 	);
 }
 
+function ProfileCard({
+	profile,
+	avatarUri,
+	onChoose,
+}: {
+	profile: Profile;
+	avatarUri: string | undefined;
+	onChoose: () => void;
+}): ReactNode {
+	return (
+		<TvFocusable
+			ring
+			scale={1.08}
+			borderRadius={tvMetrics.radiusLg}
+			accessibilityLabel={profile.name}
+			onPress={onChoose}
+			style={{ width: CARD_WIDTH, alignItems: "center", gap: 14, paddingVertical: 16 }}
+		>
+			{({ focused }) => (
+				<>
+					<TvAvatar uri={avatarUri} name={profile.name} size={AVATAR_SIZE} />
+					<TvText
+						variant="label"
+						numberOfLines={1}
+						color={focused ? tvColors.textPrimary : tvColors.textSecondary}
+						style={{ maxWidth: CARD_WIDTH - 24, textAlign: "center" }}
+					>
+						{profile.name}
+					</TvText>
+				</>
+			)}
+		</TvFocusable>
+	);
+}
+
 export default function TvProfilesScreen() {
 	const router = useRouter();
 	const status = useSessionStore((state) => state.status);
@@ -159,7 +194,7 @@ export default function TvProfilesScreen() {
 	const clearError = useSessionStore((state) => state.clearError);
 	const [mode, setMode] = useState<ProfilesMode>("pick");
 	const [pinTarget, setPinTarget] = useState<Profile | undefined>();
-	const [switchingId, setSwitchingId] = useState<string | undefined>();
+	const switchingRef = useRef<string | null>(null);
 	const [localError, setLocalError] = useState<string | undefined>();
 	const [loggingOut, setLoggingOut] = useState(false);
 
@@ -182,24 +217,29 @@ export default function TvProfilesScreen() {
 	const policies = policyData ?? [];
 
 	const choose = async (profile: Profile): Promise<void> => {
-		if (switchingId !== undefined) return;
+		if (switchingRef.current !== null) return;
 		setLocalError(undefined);
 		clearError();
-		setSwitchingId(profile.id);
-		try {
-			const { hasPin } = await reelvault.profiles.getPinStatus(profile.id);
-			if (hasPin) {
-				setPinTarget(profile);
-				setMode("pin");
-				return;
-			}
-			const switched = await selectProfile(profile.id);
-			if (switched) router.replace("/(main)/home");
-		} catch {
-			setLocalError(t().errorGeneric());
-		} finally {
-			setSwitchingId(undefined);
-		}
+		switchingRef.current = profile.id;
+		await withCleanup(
+			async () => {
+				try {
+					const { hasPin } = await reelvault.profiles.getPinStatus(profile.id);
+					if (hasPin) {
+						setPinTarget(profile);
+						setMode("pin");
+						return;
+					}
+					const switched = await selectProfile(profile.id);
+					if (switched) router.replace("/(main)/home");
+				} catch {
+					setLocalError(t().errorGeneric());
+				}
+			},
+			() => {
+				switchingRef.current = null;
+			},
+		);
 	};
 
 	const pickView = (
@@ -212,37 +252,17 @@ export default function TvProfilesScreen() {
 				</View>
 			) : null}
 			{profilesQuery.isSuccess ? (
-				<ScrollView
+				<FlatList
 					horizontal
+					data={profiles}
+					keyExtractor={(profile) => profile.id}
+					initialNumToRender={profiles.length}
 					showsHorizontalScrollIndicator={false}
 					contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "flex-start", gap: 24, paddingVertical: 24 }}
-				>
-					{profiles.map((profile) => (
-						<TvFocusable
-							key={profile.id}
-							ring
-							scale={1.08}
-							borderRadius={tvMetrics.radiusLg}
-							accessibilityLabel={profile.name}
-							onPress={() => detach(choose(profile))}
-							style={{ width: CARD_WIDTH, alignItems: "center", gap: 14, paddingVertical: 16 }}
-						>
-							{({ focused }) => (
-								<>
-									<TvAvatar uri={resolveAssetUrl(serverUrl, profile.avatarUrl)} name={profile.name} size={AVATAR_SIZE} />
-									<TvText
-										variant="label"
-										numberOfLines={1}
-										color={focused ? tvColors.textPrimary : tvColors.textSecondary}
-										style={{ maxWidth: CARD_WIDTH - 24, textAlign: "center" }}
-									>
-										{profile.name}
-									</TvText>
-								</>
-							)}
-						</TvFocusable>
-					))}
-				</ScrollView>
+					renderItem={({ item }) => (
+						<ProfileCard profile={item} avatarUri={resolveAssetUrl(serverUrl, item.avatarUrl)} onChoose={() => detach(choose(item))} />
+					)}
+				/>
 			) : null}
 			{localError || errorMessage ? (
 				<TvText variant="caption" color={tvColors.danger}>

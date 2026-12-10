@@ -102,7 +102,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const streamStartRef = useRef(0);
 	const pendingSeekRef = useRef<number | null>(null);
 	// Server seeks run one after another so a second seek issued mid-flight is applied, not dropped.
-	const seekChainRef = useRef<Promise<unknown>>(Promise.resolve());
+	const seekChainRef = useRef<Promise<unknown> | null>(null);
 	const fullDurationRef = useRef(0);
 	const createdOnceRef = useRef(false);
 	const revivalsRef = useRef(0);
@@ -314,7 +314,6 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		};
 		const runAfterPrevious = async (): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
 			await seekChainRef.current;
-
 			return run();
 		};
 		const result = runAfterPrevious();

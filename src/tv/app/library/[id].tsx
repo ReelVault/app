@@ -6,7 +6,8 @@ import { reelvault } from "@/client/runtime";
 import { useServerUrl } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { metadataGridItem, TvGridScreen, TvSortChips } from "@/tv/ui/tv-grid-screen";
+import { metadataGridItem } from "@/tv/ui/tv-grid-item";
+import { TvGridScreen, TvSortChips } from "@/tv/ui/tv-grid-screen";
 
 const PAGE_SIZE = 36;
 const SORTS = ["createdAt", "sortTitle"] as const;

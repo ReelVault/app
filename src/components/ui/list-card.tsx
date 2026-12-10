@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { rowStyle } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { Stack } from "@/components/ui/stack";
 import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";

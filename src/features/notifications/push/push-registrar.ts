@@ -108,9 +108,9 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 		await ports.savePendingRemovals([...pending, removal]);
 	}
 
-	async function dropRemoval(removal: PendingPushRemoval): Promise<void> {
+	async function dropRemovals(removals: readonly PendingPushRemoval[]): Promise<void> {
 		const pending = await ports.loadPendingRemovals();
-		await ports.savePendingRemovals(pending.filter((entry) => !sameRemoval(entry, removal)));
+		await ports.savePendingRemovals(pending.filter((entry) => !removals.some((removal) => sameRemoval(entry, removal))));
 	}
 
 	async function removeDevice(removal: PendingPushRemoval): Promise<void> {
@@ -121,11 +121,10 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 
 	async function flushRemovals(serverId: string): Promise<void> {
 		if (ports.activeServerId() !== serverId) return;
-		const pending = await ports.loadPendingRemovals();
-		for (const removal of pending) {
-			if (removal.serverId !== serverId) continue;
-			if (await attempt(() => ports.unregisterDevice(removal.deviceId))) await dropRemoval(removal);
-		}
+		const pending = (await ports.loadPendingRemovals()).filter((removal) => removal.serverId === serverId);
+		const outcomes = await Promise.all(pending.map((removal) => attempt(() => ports.unregisterDevice(removal.deviceId))));
+		const done = pending.filter((_, index) => outcomes[index]);
+		if (done.length > 0) await dropRemovals(done);
 	}
 
 	async function releaseFor(serverId: string): Promise<void> {

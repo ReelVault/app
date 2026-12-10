@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { type ReactNode, useState } from "react";
+import { FlatList, ScrollView, View } from "react-native";
 import { reelvault } from "@/client/runtime";
 import { showToast } from "@/components/ui/toast-store";
 import { useChangePassword } from "@/features/settings/hooks";
@@ -14,8 +14,36 @@ import { TvText } from "@/tv/ui/tv-text";
 import { TvTextField } from "@/tv/ui/tv-text-field";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 
+type SecuritySession = NonNullable<ReturnType<typeof useSecuritySessions>["sessions"]>["data"][number];
+
 const FORM_COLUMN_WIDTH = 380;
 const MIN_PASSWORD_LENGTH = 8;
+
+function SessionRow({ session, onRevoke }: { session: SecuritySession; onRevoke: () => void }): ReactNode {
+	const sessionMeta = `${ipLabel(session.ipAddress)} • ${new Date(session.createdAt).toLocaleDateString()}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
+	return (
+		<View
+			style={{
+				flexDirection: "row",
+				alignItems: "center",
+				gap: tvMetrics.gap,
+				padding: 16,
+				borderRadius: tvMetrics.radius,
+				backgroundColor: tvColors.surface,
+			}}
+		>
+			<View style={{ flex: 1, gap: 2 }}>
+				<TvText variant="label" numberOfLines={1}>
+					{deviceLabel(session.userAgent)}
+				</TvText>
+				<TvText variant="caption" numberOfLines={1}>
+					{sessionMeta}
+				</TvText>
+			</View>
+			{session.isCurrent ? null : <TvButton label={t().securityRevoke()} onPress={onRevoke} />}
+		</View>
+	);
+}
 
 export default function TvSecurityScreen() {
 	const { router, user, refresh, sessions, revoke, revokeOthers } = useSecuritySessions();
@@ -122,71 +150,56 @@ export default function TvSecurityScreen() {
 					) : null}
 					<TvButton primary label={t().securityChangePassword()} disabled={changePassword.isPending} onPress={submitPasswordChange} />
 				</ScrollView>
-				<ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: tvMetrics.rowGap, paddingBottom: 24 }}>
-					<TvText variant="heading">{t().securityTwoFactorSection()}</TvText>
-					<TvText variant="body">{twoFactorEnabled ? t().securityTwoFactorOn() : t().securityTwoFactorOffTv()}</TvText>
-					{twoFactorEnabled ? (
-						<View style={{ gap: tvMetrics.gap }}>
-							<TvTextField
-								label={t().securityPasswordLabel()}
-								value={disablePassword}
-								onChangeText={setDisablePassword}
-								secureTextEntry
-								autoCapitalize="none"
-								autoCorrect={false}
-							/>
-							<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
-								<TvButton label={t().securityTwoFactorDisable()} disabled={twoFactorBusy} onPress={disable} />
-								<TvButton label={t().securityGenerateBackupCodes()} disabled={twoFactorBusy} onPress={generateCodes} />
-							</View>
-							{backupCodes ? (
-								<View style={{ gap: 4 }}>
-									<TvText variant="caption">{t().securityBackupCodes()}</TvText>
-									{backupCodes.map((code) => (
-										<TvText key={code} variant="label">
-											{code}
-										</TvText>
-									))}
+				<FlatList
+					style={{ flex: 1 }}
+					contentContainerStyle={{ gap: tvMetrics.rowGap, paddingBottom: 24 }}
+					data={sessions?.data ?? []}
+					keyExtractor={(session) => session.id}
+					ListHeaderComponent={
+						<View style={{ gap: tvMetrics.rowGap }}>
+							<TvText variant="heading">{t().securityTwoFactorSection()}</TvText>
+							<TvText variant="body">{twoFactorEnabled ? t().securityTwoFactorOn() : t().securityTwoFactorOffTv()}</TvText>
+							{twoFactorEnabled ? (
+								<View style={{ gap: tvMetrics.gap }}>
+									<TvTextField
+										label={t().securityPasswordLabel()}
+										value={disablePassword}
+										onChangeText={setDisablePassword}
+										secureTextEntry
+										autoCapitalize="none"
+										autoCorrect={false}
+									/>
+									<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
+										<TvButton label={t().securityTwoFactorDisable()} disabled={twoFactorBusy} onPress={disable} />
+										<TvButton label={t().securityGenerateBackupCodes()} disabled={twoFactorBusy} onPress={generateCodes} />
+									</View>
+									{backupCodes ? (
+										<View style={{ gap: 4 }}>
+											<TvText variant="caption">{t().securityBackupCodes()}</TvText>
+											{backupCodes.map((code) => (
+												<TvText key={code} variant="label">
+													{code}
+												</TvText>
+											))}
+										</View>
+									) : null}
 								</View>
 							) : null}
+							{twoFactorError ? (
+								<TvText variant="caption" color={tvColors.danger}>
+									{twoFactorError}
+								</TvText>
+							) : null}
+							<TvText variant="heading">{t().securitySessionsSection()}</TvText>
 						</View>
-					) : null}
-					{twoFactorError ? (
-						<TvText variant="caption" color={tvColors.danger}>
-							{twoFactorError}
-						</TvText>
-					) : null}
-					<TvText variant="heading">{t().securitySessionsSection()}</TvText>
-					{(sessions?.data ?? []).map((session) => {
-						const sessionMeta = `${ipLabel(session.ipAddress)} • ${new Date(session.createdAt).toLocaleDateString()}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
-						return (
-							<View
-								key={session.id}
-								style={{
-									flexDirection: "row",
-									alignItems: "center",
-									gap: tvMetrics.gap,
-									padding: 16,
-									borderRadius: tvMetrics.radius,
-									backgroundColor: tvColors.surface,
-								}}
-							>
-								<View style={{ flex: 1, gap: 2 }}>
-									<TvText variant="label" numberOfLines={1}>
-										{deviceLabel(session.userAgent)}
-									</TvText>
-									<TvText variant="caption" numberOfLines={1}>
-										{sessionMeta}
-									</TvText>
-								</View>
-								{session.isCurrent ? null : <TvButton label={t().securityRevoke()} onPress={() => revoke.mutate(session.id)} />}
-							</View>
-						);
-					})}
-					<View style={{ alignItems: "flex-start" }}>
-						<TvButton label={t().securityRevokeOthers()} onPress={() => revokeOthers.mutate()} />
-					</View>
-				</ScrollView>
+					}
+					ListFooterComponent={
+						<View style={{ alignItems: "flex-start" }}>
+							<TvButton label={t().securityRevokeOthers()} onPress={() => revokeOthers.mutate()} />
+						</View>
+					}
+					renderItem={({ item }) => <SessionRow session={item} onRevoke={() => revoke.mutate(item.id)} />}
+				/>
 			</View>
 		</TvPage>
 	);

@@ -1,6 +1,6 @@
 import Check from "lucide-react-native/icons/check";
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 import { optionFocusId } from "./tv-player-focus";
@@ -64,24 +64,30 @@ function rowBackground(focused: boolean, selected: boolean) {
 	return selected ? tvColors.surfaceElevated : "transparent";
 }
 
+function PanelRow({ option, focused }: { option: TvPlayerPanelOption; focused: boolean }): ReactNode {
+	const foreground = focused ? tvColors.focusText : tvColors.textPrimary;
+	return (
+		<View style={[styles.row, { backgroundColor: rowBackground(focused, option.selected) }]}>
+			<View style={styles.check}>{option.selected ? <Check size={CHECK_SIZE} color={foreground} /> : null}</View>
+			<TvText variant="label" color={foreground} style={styles.label}>
+				{option.label}
+			</TvText>
+		</View>
+	);
+}
+
 export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps): ReactNode {
 	return (
 		<View style={styles.panel}>
 			<TvText variant="heading">{title}</TvText>
-			<ScrollView contentContainerStyle={styles.list}>
-				{options.map((option) => {
-					const focused = focusedId === optionFocusId(option.key);
-					const foreground = focused ? tvColors.focusText : tvColors.textPrimary;
-					return (
-						<View key={option.key} style={[styles.row, { backgroundColor: rowBackground(focused, option.selected) }]}>
-							<View style={styles.check}>{option.selected ? <Check size={CHECK_SIZE} color={foreground} /> : null}</View>
-							<TvText variant="label" color={foreground} style={styles.label}>
-								{option.label}
-							</TvText>
-						</View>
-					);
-				})}
-			</ScrollView>
+			<FlatList
+				data={options}
+				extraData={focusedId}
+				keyExtractor={(option) => option.key}
+				initialNumToRender={options.length}
+				contentContainerStyle={styles.list}
+				renderItem={({ item }) => <PanelRow option={item} focused={focusedId === optionFocusId(item.key)} />}
+			/>
 		</View>
 	);
 }

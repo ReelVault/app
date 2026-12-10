@@ -13,7 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
-import { LOGO_ICON_PATHS, LOGO_PRIMARY_PATH, LOGO_WHITE_PATH, REEL_YELLOW } from "@/components/ui/brand-logo";
+import { LOGO_ICON_PATHS, LOGO_PRIMARY_PATH, LOGO_WHITE_PATH, REEL_YELLOW } from "@/components/ui/brand-paths";
 import { computeLogoLayout, type GlyphLayer, type GlyphLayout, type LogoLayout } from "@/features/splash/splash-layout";
 import {
 	edgeFeatherOpacity,

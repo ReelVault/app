@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { Row, rowStyle } from "@/components/ui/row";
+import { Row } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { Stack } from "@/components/ui/stack";
 import { fontFamily } from "@/lib/fonts";
 import { layout, spacing, typography } from "@/lib/theme";

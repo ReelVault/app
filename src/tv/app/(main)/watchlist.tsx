@@ -2,7 +2,8 @@ import { useRouter } from "expo-router";
 import { useServerUrl, useWatchlist } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { metadataGridItem, TvGridScreen } from "@/tv/ui/tv-grid-screen";
+import { metadataGridItem } from "@/tv/ui/tv-grid-item";
+import { TvGridScreen } from "@/tv/ui/tv-grid-screen";
 
 export default function WatchlistScreen() {
 	const router = useRouter();

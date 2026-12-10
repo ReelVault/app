@@ -1,5 +1,5 @@
 import { FlatList, StyleSheet } from "react-native";
-import { rowStyle } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { AppPressable } from "./app-pressable";

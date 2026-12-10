@@ -7,7 +7,7 @@ import type { TvCardShape } from "@/tv/ui/tv-card";
 
 type DiscoverData = NonNullable<ReturnType<typeof useDiscover>["data"]>;
 
-export type HomeShelfKey = "continue" | "recentMovies" | "recentShows" | "recommended" | "popular";
+type HomeShelfKey = "continue" | "recentMovies" | "recentShows" | "recommended" | "popular";
 
 export interface HomeHeroItem {
 	metadataId: string;

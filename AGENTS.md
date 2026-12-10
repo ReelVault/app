@@ -15,6 +15,7 @@ bun run lint:fix     # biome check --write .
 bun run lint:ox      # oxlint --type-aware
 bun test
 bunx knip
+npx -y react-doctor@latest . --verbose   # must report 100 / 100, no issues
 ```
 
 ## Architecture
@@ -27,7 +28,8 @@ bunx knip
 ## Standards
 
 - Lint is always 0: `biome check .` and `oxlint --type-aware` must pass, no suppressions.
-- No comments in code. Names and types carry the meaning.
+- React Doctor is always 100/100 with zero errors and zero warnings: run `npx -y react-doctor@latest . --verbose` before finishing any change and fix every finding at the root cause. No suppressions, no disabling rules, no config changes to hide findings.
+- Names and types carry the meaning. Comment only where the code cannot say why (a non-obvious constraint, ordering, or workaround), never to restate what a line does.
 - Pure logic (cookie jar, session controller, server-url) is dependency-injected and covered by `bun test`; it must not import React Native modules.
 - `@reelvault/sdk` is the only API surface. Never hand-roll endpoints outside the SDK.
 - Player engine sits behind the `PlayerEngine` abstraction — the HLS engine must stay swappable (react-native-video now, native mpv module later).

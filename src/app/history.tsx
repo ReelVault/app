@@ -9,7 +9,7 @@ import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QueryState } from "@/components/ui/query-state";
-import { rowStyle } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { Screen } from "@/components/ui/screen";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { showToast } from "@/components/ui/toast-store";

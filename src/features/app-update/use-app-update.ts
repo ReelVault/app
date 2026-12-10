@@ -19,6 +19,61 @@ const store = new LocalKvPersistentStore();
 
 let activeDownload: AbortController | undefined;
 
+type SetPhase = (phase: UpdatePhase) => void;
+type ReadyPhase = Extract<UpdatePhase, { status: "ready" }>;
+
+async function readDismissedVersion(): Promise<string | undefined> {
+	try {
+		return await store.get(DISMISSED_UPDATE_KEY);
+	} catch {
+		return undefined;
+	}
+}
+
+async function runDownload(release: AppRelease, controller: AbortController, setPhase: SetPhase): Promise<void> {
+	const totalBytes = release.apkSize ?? 0;
+	try {
+		const file = await downloadUpdateAsync(release, {
+			signal: controller.signal,
+			onProgress: (progress) => {
+				setPhase({
+					status: "downloading",
+					release,
+					bytesWritten: progress.bytesWritten,
+					totalBytes: progress.totalBytes > 0 ? progress.totalBytes : totalBytes,
+				});
+			},
+		});
+		setPhase({ status: "verifying", release, totalBytes: file.size });
+		await verifyUpdateAsync(file, release);
+		setPhase({ status: "ready", release, fileUri: file.uri, size: file.size });
+		if (AppState.currentState !== "active") detach(notifyUpdateReady(release.version));
+	} catch (error) {
+		if (controller.signal.aborted) {
+			setPhase({ status: "available", release });
+		} else {
+			setPhase({ status: "error", release, failure: updateFailureOf(error) });
+		}
+	} finally {
+		activeDownload = undefined;
+	}
+}
+
+async function runInstall(ready: ReadyPhase, setPhase: SetPhase): Promise<void> {
+	try {
+		const file = new File(ready.fileUri);
+		if (!file.exists) {
+			setPhase({ status: "available", release: ready.release });
+			return;
+		}
+		await verifyUpdateAsync(file, ready.release);
+		await installApkAsync(file);
+		setPhase({ status: "ready", release: ready.release, fileUri: ready.fileUri, size: ready.size });
+	} catch (error) {
+		setPhase({ status: "error", release: ready.release, failure: updateFailureOf(error) });
+	}
+}
+
 export interface AppUpdateState {
 	installedVersion: string;
 	release: AppRelease | undefined;
@@ -51,14 +106,10 @@ export function useAppUpdate(): AppUpdateState {
 	useEffect(() => {
 		let active = true;
 		const loadDismissed = async (): Promise<void> => {
-			try {
-				const stored = await store.get(DISMISSED_UPDATE_KEY);
-				if (active) setDismissedVersion(stored);
-			} catch {
-				noop();
-			} finally {
-				if (active) setDismissedLoaded(true);
-			}
+			const stored = await readDismissedVersion();
+			if (!active) return;
+			setDismissedVersion(stored);
+			setDismissedLoaded(true);
 		};
 		detach(loadDismissed());
 		return () => {
@@ -114,72 +165,24 @@ export function useAppUpdate(): AppUpdateState {
 		}
 		const controller = new AbortController();
 		activeDownload = controller;
-		const totalBytes = targetRelease.apkSize ?? 0;
-		setPhase({ status: "downloading", release: targetRelease, bytesWritten: 0, totalBytes });
-		detach(
-			(async () => {
-				try {
-					const file = await downloadUpdateAsync(targetRelease, {
-						signal: controller.signal,
-						onProgress: (progress) => {
-							setPhase({
-								status: "downloading",
-								release: targetRelease,
-								bytesWritten: progress.bytesWritten,
-								totalBytes: progress.totalBytes > 0 ? progress.totalBytes : totalBytes,
-							});
-						},
-					});
-					setPhase({ status: "verifying", release: targetRelease, totalBytes: file.size });
-					await verifyUpdateAsync(file, targetRelease);
-					setPhase({ status: "ready", release: targetRelease, fileUri: file.uri, size: file.size });
-					if (AppState.currentState !== "active") detach(notifyUpdateReady(targetRelease.version));
-				} catch (error) {
-					if (controller.signal.aborted) {
-						setPhase({ status: "available", release: targetRelease });
-					} else {
-						setPhase({ status: "error", release: targetRelease, failure: updateFailureOf(error) });
-					}
-				} finally {
-					activeDownload = undefined;
-				}
-			})(),
-		);
+		setPhase({ status: "downloading", release: targetRelease, bytesWritten: 0, totalBytes: targetRelease.apkSize ?? 0 });
+		detach(runDownload(targetRelease, controller, setPhase));
 	}, [setPhase, targetRelease]);
 
 	const install = useCallback(() => {
 		if (phase.status !== "ready") return;
 		const ready = phase;
 		setPhase({ status: "installing", release: ready.release, fileUri: ready.fileUri, size: ready.size });
-		detach(
-			(async () => {
-				try {
-					const file = new File(ready.fileUri);
-					if (!file.exists) {
-						setPhase({ status: "available", release: ready.release });
-						return;
-					}
-					await verifyUpdateAsync(file, ready.release);
-					await installApkAsync(file);
-					setPhase({ status: "ready", release: ready.release, fileUri: ready.fileUri, size: ready.size });
-				} catch (error) {
-					setPhase({ status: "error", release: ready.release, failure: updateFailureOf(error) });
-				}
-			})(),
-		);
+		detach(runInstall(ready, setPhase));
 	}, [phase, setPhase]);
 
 	useEffect(() => {
-		const installing = phase.status === "installing" ? phase : undefined;
-		const subscription =
-			installing === undefined
-				? undefined
-				: AppState.addEventListener("change", (state) => {
-						if (state === "active") {
-							setPhase({ status: "ready", release: installing.release, fileUri: installing.fileUri, size: installing.size });
-						}
-					});
-		return () => subscription?.remove();
+		if (phase.status !== "installing") return noop;
+		const { release: installingRelease, fileUri, size } = phase;
+		const subscription = AppState.addEventListener("change", (state) => {
+			if (state === "active") setPhase({ status: "ready", release: installingRelease, fileUri, size });
+		});
+		return () => subscription.remove();
 	}, [phase, setPhase]);
 
 	const cancelDownload = useCallback(() => {

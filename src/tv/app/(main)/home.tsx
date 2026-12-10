@@ -1,15 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-	Animated,
-	type LayoutRectangle,
-	ScrollView,
-	type ScrollViewInstance,
-	StyleSheet,
-	useAnimatedValue,
-	useWindowDimensions,
-	View,
-} from "react-native";
+import { Animated, FlatList, StyleSheet, useAnimatedValue, useWindowDimensions, View } from "react-native";
 import { reelvault } from "@/client/runtime";
 import type { MediaCardModel } from "@/components/browse/media-card";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/features/browse/hooks";
@@ -18,7 +9,7 @@ import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { TvHomeBrowseRow } from "@/tv/home/tv-home-browse-row";
 import { TvHomeBackdrop, TvHomeHero } from "@/tv/home/tv-home-hero";
-import { buildHomeShelves, type HomeHeroItem, type HomeShelf, type HomeShelfKey, pickInitialHero } from "@/tv/home/tv-home-model";
+import { buildHomeShelves, type HomeHeroItem, type HomeShelf, pickInitialHero } from "@/tv/home/tv-home-model";
 import { TvHomeMessage, TvHomeSkeleton } from "@/tv/home/tv-home-states";
 import { TvUpdateNotice } from "@/tv/home/tv-update-notice";
 import { TvShelf } from "@/tv/ui/tv-shelf";
@@ -30,6 +21,25 @@ const DIM_DISTANCE = 320;
 const DIM_MAX_OPACITY = 0.93;
 const HERO_FOCUS_DEBOUNCE_MS = 250;
 const SHELF_ROW_GAP = tvMetrics.rowGap;
+
+const styles = StyleSheet.create({
+	root: {
+		flex: 1,
+		backgroundColor: tvColors.background,
+	},
+	dim: {
+		backgroundColor: tvColors.background,
+	},
+	list: {
+		flex: 1,
+	},
+	listContent: {
+		paddingBottom: tvMetrics.safeBottom * 2,
+	},
+	shelf: {
+		marginBottom: SHELF_ROW_GAP,
+	},
+});
 
 export default function TvHomeScreen() {
 	const router = useRouter();
@@ -53,52 +63,44 @@ export default function TvHomeScreen() {
 	const [focusedHero, setFocusedHero] = useState<HomeHeroItem | undefined>();
 	const hero = focusedHero ?? seedHero;
 
-	const scrollRef = useRef<ScrollViewInstance>(null);
+	const listRef = useRef<FlatList<HomeShelf>>(null);
 	const scrollY = useAnimatedValue(0);
 	const dimOpacity = scrollY.interpolate({ inputRange: [0, DIM_DISTANCE], outputRange: [0, DIM_MAX_OPACITY], extrapolate: "clamp" });
-	const shelfLayouts = useRef(new Map<HomeShelfKey, LayoutRectangle>());
-	const scrolledToRef = useRef<number | undefined>(undefined);
-	const heroTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const scrolledToRef = useRef<number | null>(null);
+	const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
 		return () => {
-			if (heroTimerRef.current !== undefined) clearTimeout(heroTimerRef.current);
+			if (heroTimerRef.current !== null) clearTimeout(heroTimerRef.current);
 		};
 	}, []);
 
 	const scheduleHero = useCallback((next: HomeHeroItem) => {
-		if (heroTimerRef.current !== undefined) clearTimeout(heroTimerRef.current);
+		if (heroTimerRef.current !== null) clearTimeout(heroTimerRef.current);
 		heroTimerRef.current = setTimeout(() => {
-			heroTimerRef.current = undefined;
+			heroTimerRef.current = null;
 			setFocusedHero(next);
 		}, HERO_FOCUS_DEBOUNCE_MS);
 	}, []);
 
-	const scrollTo = useCallback((offset: number) => {
-		if (scrolledToRef.current === offset) return;
-		scrolledToRef.current = offset;
-		scrollRef.current?.scrollTo({ y: offset, animated: true });
+	const scrollToShelf = useCallback((index: number) => {
+		if (scrolledToRef.current === index) return;
+		scrolledToRef.current = index;
+		listRef.current?.scrollToIndex({ index, viewPosition: 1, viewOffset: -tvMetrics.safeBottom, animated: true });
 	}, []);
 
-	const scrollToShelf = useCallback(
-		(key: HomeShelfKey) => {
-			const layout = shelfLayouts.current.get(key);
-			if (layout === undefined) return;
-			scrollTo(Math.max(0, layout.y - (windowHeight - layout.height - tvMetrics.safeBottom)));
-		},
-		[scrollTo, windowHeight],
-	);
-
-	const registerShelf = useCallback((key: HomeShelfKey, layout: LayoutRectangle) => {
-		shelfLayouts.current.set(key, layout);
+	const scrollToTop = useCallback(() => {
+		if (scrolledToRef.current === -1) return;
+		scrolledToRef.current = -1;
+		listRef.current?.scrollToOffset({ offset: 0, animated: true });
 	}, []);
 
 	const focusCard = useCallback(
-		(shelf: HomeShelf, card: MediaCardModel) => {
+		(shelf: HomeShelf, index: number, card: MediaCardModel) => {
 			const entry = shelf.entries.find((candidate) => candidate.card.id === card.id);
 			if (entry === undefined) return;
 			scheduleHero(entry.hero);
-			scrollToShelf(shelf.key);
+			scrollToShelf(index);
 		},
 		[scheduleHero, scrollToShelf],
 	);
@@ -132,10 +134,6 @@ export default function TvHomeScreen() {
 		[router],
 	);
 
-	const scrollToTop = useCallback(() => {
-		scrollTo(0);
-	}, [scrollTo]);
-
 	const loading = discover.isLoading || continueWatching.isLoading;
 	const failed = discover.isError;
 
@@ -147,50 +145,51 @@ export default function TvHomeScreen() {
 	if (shelves.length === 0) return <TvHomeMessage text={t().homeEmpty()} />;
 
 	return (
-		<View style={{ flex: 1, backgroundColor: tvColors.background }}>
+		<View style={styles.root}>
 			<TvHomeBackdrop item={hero} />
 			<TvUpdateNotice />
-			<Animated.View
-				pointerEvents="none"
-				style={[StyleSheet.absoluteFill, { backgroundColor: tvColors.background, opacity: dimOpacity }]}
-			/>
-			<ScrollView
-				ref={scrollRef}
+			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: dimOpacity }]} />
+			<FlatList
+				ref={listRef}
+				data={shelves}
+				keyExtractor={(shelf) => shelf.key}
+				initialNumToRender={shelves.length}
+				windowSize={shelves.length + 1}
 				scrollEventThrottle={16}
 				onScroll={(event) => scrollY.setValue(event.nativeEvent.contentOffset.y)}
+				onScrollToIndexFailed={({ averageItemLength, index }) => {
+					listRef.current?.scrollToOffset({ offset: averageItemLength * index + heroSectionHeight, animated: true });
+				}}
 				showsVerticalScrollIndicator={false}
-				style={{ flex: 1 }}
-				contentContainerStyle={{ paddingBottom: tvMetrics.safeBottom * 2 }}
-			>
-				<TvHomeHero
-					item={hero}
-					height={heroSectionHeight}
-					onPlay={() => {
-						if (hero !== undefined) detach(playHero(hero));
-					}}
-					onDetails={() => {
-						if (hero !== undefined) router.push(`/details/${hero.metadataId}`);
-					}}
-					onActionsFocus={scrollToTop}
-				/>
-				{shelves.map((shelf) => (
-					<View
-						key={shelf.key}
-						onLayout={(event) => registerShelf(shelf.key, event.nativeEvent.layout)}
-						style={{ marginBottom: SHELF_ROW_GAP }}
-					>
+				style={styles.list}
+				contentContainerStyle={styles.listContent}
+				ListHeaderComponent={
+					<TvHomeHero
+						item={hero}
+						height={heroSectionHeight}
+						onPlay={() => {
+							if (hero !== undefined) detach(playHero(hero));
+						}}
+						onDetails={() => {
+							if (hero !== undefined) router.push(`/details/${hero.metadataId}`);
+						}}
+						onActionsFocus={scrollToTop}
+					/>
+				}
+				ListFooterComponent={<TvHomeBrowseRow />}
+				renderItem={({ item, index }) => (
+					<View style={styles.shelf}>
 						<TvShelf
-							title={shelf.title}
-							items={shelf.cards}
-							shape={shelf.shape}
+							title={item.title}
+							items={item.cards}
+							shape={item.shape}
 							paddingLeft={tvMetrics.contentX}
-							onSelect={(card) => openCard(shelf, card)}
-							onFocusItem={(card) => focusCard(shelf, card)}
+							onSelect={(card) => openCard(item, card)}
+							onFocusItem={(card) => focusCard(item, index, card)}
 						/>
 					</View>
-				))}
-				<TvHomeBrowseRow />
-			</ScrollView>
+				)}
+			/>
 		</View>
 	);
 }

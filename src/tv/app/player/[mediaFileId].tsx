@@ -1,48 +1,20 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
-import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { ActivityIndicator, findNodeHandle, StyleSheet, View } from "react-native";
-import { queryKeys } from "@/client/queries/query-keys";
-import {
-	clampSeekTarget,
-	findActiveMarker,
-	formatTime,
-	isNearEnd,
-	isSpuriousEnd,
-	playNextEpisode,
-	SEEK_STEP_SECONDS,
-	type SkipMarker,
-} from "@/features/player/player-logic";
 import { usePlayerScreen } from "@/features/player/use-player-screen";
 import { VideoEngine } from "@/features/player/video-engine";
 import { t } from "@/i18n/messages";
-import { detach } from "@/lib/detach";
-import { noop } from "@/lib/noop";
 import { overlay } from "@/lib/theme";
 import { TvPlayerControls, TvSeekToast } from "@/tv/player/tv-player-controls";
-import {
-	controlDefaultFocus,
-	controlFocusRows,
-	moveFocus,
-	optionFocusId,
-	pickerFocusRows,
-	resolveFocus,
-	TV_FOCUS,
-} from "@/tv/player/tv-player-focus";
-import { pickerPanelFor, type TvPickerKind } from "@/tv/player/tv-player-options";
 import { TvPlayerPanel } from "@/tv/player/tv-player-panel";
-import { decideTvRemoteCommand, type TvPlayerCommand } from "@/tv/player/tv-player-remote";
 import { TvSkipPrompts } from "@/tv/player/tv-skip-button";
 import { TvSubtitleOverlay } from "@/tv/player/tv-subtitle-overlay";
-import { useTvControlsVisibility } from "@/tv/player/use-tv-controls-visibility";
-import { useTvBackPress, useTvRemoteKeys } from "@/tv/player/use-tv-player-input";
+import { useTvPlayerController } from "@/tv/player/use-tv-player-controller";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvStatePanel } from "@/tv/ui/tv-panels";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors } from "@/tv/ui/tv-theme";
-
-const SEEK_TOAST_MS = 1200;
 
 const styles = StyleSheet.create({
 	root: {
@@ -58,10 +30,8 @@ const styles = StyleSheet.create({
 	},
 });
 
-interface SeekToast {
-	label: string;
-	time: string;
-}
+type Player = ReturnType<typeof usePlayerScreen>;
+type Controller = ReturnType<typeof useTvPlayerController>;
 
 export default function TvPlayerScreen() {
 	const { mediaFileId } = useLocalSearchParams<{ mediaFileId: string }>();
@@ -70,279 +40,37 @@ export default function TvPlayerScreen() {
 	return <PlayerScreenContent key={`${fileId}:${retryNonce}`} fileId={fileId} onRetry={() => setRetryNonce((nonce) => nonce + 1)} />;
 }
 
-function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () => void }): ReactNode {
-	const queryClient = useQueryClient();
-	const {
-		router,
-		playback,
-		videoRef,
-		clock,
-		paused,
-		setPaused,
-		ended,
-		setEnded,
-		engineError,
-		markers,
-		nextEpisode,
-		autoplayNext,
-		shownDuration,
-		flushProgress,
-		completePlayback,
-		streamStartTime,
-		subtitleDelayMs,
-		pausedRef,
-		skippedMarkersRef,
-		handleLoad,
-		handleProgress,
-		handleEngineError,
-		readCurrentSeconds,
-		applySeek,
-		finishAndClose,
-	} = usePlayerScreen(fileId);
-	const [picker, setPicker] = useState<TvPickerKind | null>(null);
-	const [focusedId, setFocusedId] = useState<string | null>(null);
-	const [seekToast, setSeekToast] = useState<SeekToast | null>(null);
-	const {
-		visible: visibleControls,
-		reveal: revealControls,
-		hide: hideControls,
-	} = useTvControlsVisibility(paused || ended || picker !== null);
-	const controlsShown = visibleControls && picker === null;
+function PlayerFailure({ message, onBack, onRetry }: { message: string; onBack: () => void; onRetry: () => void }): ReactNode {
+	return (
+		<TvStatePanel icon={TriangleAlert} title={t().playerStartFailed()} message={message}>
+			<TvButton label={t().goBack()} onPress={onBack} />
+			<TvButton primary label={t().playerRetry()} onPress={onRetry} />
+		</TvStatePanel>
+	);
+}
+
+function PlayerLoading(): ReactNode {
+	return (
+		<View style={styles.loading}>
+			<ActivityIndicator color={tvColors.accent} size="large" />
+			<TvText variant="body">{t().loadingGeneric()}</TvText>
+		</View>
+	);
+}
+
+function useSurfaceTag() {
 	const [surfaceTag, setSurfaceTag] = useState<number | undefined>();
 	const attachSurface = useCallback((node: Parameters<typeof findNodeHandle>[0]) => {
 		setSurfaceTag(node === null ? undefined : (findNodeHandle(node) ?? undefined));
 	}, []);
+	return { surfaceTag, attachSurface };
+}
 
-	const mediaTitle = playback.view?.metadata.title ?? null;
-	const episode = playback.view?.episode ?? null;
-	const episodeLabel = episode?.episodeNumber === undefined ? null : t().detailsEpisodeLabel(episode.episodeNumber, episode.title ?? null);
-	const audioStreams = playback.view?.mediaFile.audioStreams ?? [];
-	const subtitleTracks = playback.view?.subtitles ?? [];
-	const playerReady = playback.error === undefined && engineError === undefined && playback.session !== undefined;
-
-	useEffect(() => {
-		if (seekToast === null) return noop;
-		const timer = setTimeout(() => {
-			setSeekToast(null);
-		}, SEEK_TOAST_MS);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [seekToast]);
-
-	const readSkipActive = useCallback(
-		(): boolean => !ended && findActiveMarker(markers, readCurrentSeconds()) !== null,
-		[ended, markers, readCurrentSeconds],
-	);
-
-	const readNextVisible = useCallback(
-		(): boolean => !ended && isNearEnd(shownDuration, nextEpisode, readCurrentSeconds()),
-		[ended, nextEpisode, readCurrentSeconds, shownDuration],
-	);
-
-	const skipVisible = useSyncExternalStore(clock.subscribe, readSkipActive);
-	const nextVisible = useSyncExternalStore(clock.subscribe, readNextVisible);
-
-	const seekByWithToast = useCallback(
-		(deltaSeconds: number) => {
-			const target = readCurrentSeconds() + deltaSeconds;
-			applySeek(target);
-			setSeekToast({
-				label: deltaSeconds < 0 ? t().playerSeekBack() : t().playerSeekForward(),
-				time: formatTime(clampSeekTarget(target, shownDuration)),
-			});
-		},
-		[applySeek, readCurrentSeconds, shownDuration],
-	);
-
-	const playNext = useCallback(() => {
-		playNextEpisode(router, nextEpisode);
-	}, [nextEpisode, router]);
-
-	const handleEnd = useCallback(() => {
-		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
-		setEnded(true);
-		setPaused(true);
-		setFocusedId(null);
-		revealControls();
-		completePlayback();
-		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-		if (autoplayNext && nextEpisode !== null) {
-			router.replace(`/player/${nextEpisode.mediaFileId}`);
-		}
-	}, [
-		autoplayNext,
-		completePlayback,
-		nextEpisode,
-		queryClient,
-		readCurrentSeconds,
-		revealControls,
-		router,
-		setEnded,
-		setPaused,
-		shownDuration,
-	]);
-
-	const setPlayback = useCallback(
-		(next: boolean): void => {
-			if (ended) return;
-			pausedRef.current = next;
-			setPaused(next);
-			if (next) flushProgress();
-		},
-		[ended, flushProgress, pausedRef, setPaused],
-	);
-
-	const showControls = useCallback((): void => {
-		if (!visibleControls) setFocusedId(null);
-		revealControls();
-	}, [revealControls, visibleControls]);
-
-	const togglePause = useCallback((): void => {
-		setPlayback(!pausedRef.current);
-		showControls();
-	}, [pausedRef, setPlayback, showControls]);
-
-	const skipMarker = useCallback(
-		(marker: SkipMarker): void => {
-			skippedMarkersRef.current.add(marker.id);
-			applySeek(marker.endSeconds);
-		},
-		[applySeek, skippedMarkersRef],
-	);
-
-	const activatePrompt = useCallback((): void => {
-		const marker = readSkipActive() ? findActiveMarker(markers, readCurrentSeconds()) : null;
-		if (marker !== null) {
-			skipMarker(marker);
-			return;
-		}
-		if (readNextVisible()) playNext();
-	}, [markers, playNext, readCurrentSeconds, readNextVisible, readSkipActive, skipMarker]);
-
-	const closePicker = useCallback((): void => {
-		setPicker(null);
-		showControls();
-	}, [showControls]);
-
-	const pickerContent = picker === null ? null : pickerPanelFor(picker, playback, closePicker);
-	const selectedOption = pickerContent?.options.find((option) => option.selected);
-	const controlRows = controlFocusRows({
-		ended,
-		hasNext: nextEpisode !== null,
-		showSubtitles: subtitleTracks.length > 0,
-		showAudio: audioStreams.length > 1,
-		skipVisible,
-		promptNextVisible: nextVisible,
-	});
-	const focusRows =
-		pickerContent !== null ? pickerFocusRows(pickerContent.options.map((option) => optionFocusId(option.key))) : controlRows;
-	const focusFallback =
-		pickerContent !== null ? optionFocusId(selectedOption?.key ?? pickerContent.options.at(0)?.key ?? "") : controlDefaultFocus(ended);
-	const effectiveFocus = controlsShown || pickerContent !== null ? resolveFocus(focusRows, focusedId, focusFallback) : null;
-
-	const activateFocus = useCallback(
-		(id: string | null): void => {
-			if (id === null) return;
-			if (id === TV_FOCUS.play || id === TV_FOCUS.bar) togglePause();
-			else if (id === TV_FOCUS.seekBack) seekByWithToast(-SEEK_STEP_SECONDS);
-			else if (id === TV_FOCUS.seekForward) seekByWithToast(SEEK_STEP_SECONDS);
-			else if (id === TV_FOCUS.subtitles) setPicker("subtitles");
-			else if (id === TV_FOCUS.audio) setPicker("audio");
-			else if (id === TV_FOCUS.nextEpisode || id === TV_FOCUS.promptNext) playNext();
-			else if (id === TV_FOCUS.skip) {
-				const marker = readSkipActive() ? findActiveMarker(markers, readCurrentSeconds()) : null;
-				if (marker !== null) skipMarker(marker);
-			} else if (id === TV_FOCUS.endPrimary) {
-				if (nextEpisode !== null) playNext();
-				else onRetry();
-			} else if (id === TV_FOCUS.endBack) finishAndClose();
-			else pickerContent?.options.find((option) => optionFocusId(option.key) === id)?.onSelect();
-		},
-		[
-			finishAndClose,
-			markers,
-			nextEpisode,
-			onRetry,
-			pickerContent,
-			playNext,
-			readCurrentSeconds,
-			readSkipActive,
-			seekByWithToast,
-			skipMarker,
-			togglePause,
-		],
-	);
-
-	const handleRemoteKey = useCallback(
-		(eventType: string): void => {
-			if (!playerReady) return;
-			const command: TvPlayerCommand = decideTvRemoteCommand(eventType, {
-				controlsVisible: controlsShown,
-				panelOpen: picker !== null,
-				focusedId: effectiveFocus,
-				promptAvailable: skipVisible || nextVisible,
-			});
-			if (command.kind === "move") setFocusedId(moveFocus(focusRows, effectiveFocus, command.direction));
-			else if (command.kind === "seek") seekByWithToast(command.deltaSeconds);
-			else if (command.kind === "togglePause") togglePause();
-			else if (command.kind === "play") setPlayback(false);
-			else if (command.kind === "pause") setPlayback(true);
-			else if (command.kind === "activatePrompt") activatePrompt();
-			else if (command.kind === "activateFocus") activateFocus(effectiveFocus);
-			else if (command.kind === "reveal") showControls();
-			if (command.kind !== "reveal" && controlsShown) revealControls();
-		},
-		[
-			activateFocus,
-			activatePrompt,
-			controlsShown,
-			effectiveFocus,
-			focusRows,
-			nextVisible,
-			picker,
-			playerReady,
-			revealControls,
-			seekByWithToast,
-			setPlayback,
-			showControls,
-			skipVisible,
-			togglePause,
-		],
-	);
-
-	useTvRemoteKeys(handleRemoteKey);
-
-	useTvBackPress(() => {
-		if (picker !== null) {
-			closePicker();
-			return true;
-		}
-		if (visibleControls) {
-			hideControls();
-			return true;
-		}
-		router.back();
-		return true;
-	});
-
-	if (playback.error !== undefined || engineError !== undefined) {
-		return (
-			<TvStatePanel icon={TriangleAlert} title={t().playerStartFailed()} message={playback.error ?? engineError ?? t().playerStartFailed()}>
-				<TvButton label={t().goBack()} onPress={() => router.back()} />
-				<TvButton primary label={t().playerRetry()} onPress={onRetry} />
-			</TvStatePanel>
-		);
-	}
-
-	if (playback.session === undefined) {
-		return (
-			<View style={styles.loading}>
-				<ActivityIndicator color={tvColors.accent} size="large" />
-				<TvText variant="body">{t().loadingGeneric()}</TvText>
-			</View>
-		);
-	}
+function PlayerSurface({ player, controller }: { player: Player; controller: Controller }): ReactNode {
+	const { playback, videoRef, clock, paused, ended, markers, nextEpisode, shownDuration, streamStartTime, subtitleDelayMs } = player;
+	const { handleLoad, handleProgress, handleEngineError } = player;
+	const { controlsShown, effectiveFocus, pickerContent, seekToast, skipVisible, nextVisible } = controller;
+	const { surfaceTag, attachSurface } = useSurfaceTag();
 
 	return (
 		<View style={styles.root}>
@@ -354,7 +82,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				videoRef={videoRef}
 				onLoad={handleLoad}
 				onProgress={handleProgress}
-				onEnd={handleEnd}
+				onEnd={controller.handleEnd}
 				onError={handleEngineError}
 			/>
 			<View
@@ -368,16 +96,16 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 			/>
 			{controlsShown ? (
 				<TvPlayerControls
-					title={mediaTitle}
-					episodeLabel={episodeLabel}
+					title={controller.mediaTitle}
+					episodeLabel={controller.episodeLabel}
 					paused={paused}
 					ended={ended}
 					clock={clock}
 					streamStartTime={streamStartTime}
 					shownDuration={shownDuration}
 					markers={markers}
-					showSubtitles={subtitleTracks.length > 0}
-					showAudio={audioStreams.length > 1}
+					showSubtitles={controller.showSubtitles}
+					showAudio={controller.showAudio}
 					hasNext={nextEpisode !== null}
 					focusedId={effectiveFocus}
 				/>
@@ -397,4 +125,15 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 			) : null}
 		</View>
 	);
+}
+
+function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () => void }): ReactNode {
+	const player = usePlayerScreen(fileId);
+	const controller = useTvPlayerController(player, onRetry);
+	const { playback, engineError, router } = player;
+	const failure = playback.error ?? engineError;
+
+	if (failure !== undefined) return <PlayerFailure message={failure} onBack={() => router.back()} onRetry={onRetry} />;
+	if (playback.session === undefined) return <PlayerLoading />;
+	return <PlayerSurface player={player} controller={controller} />;
 }

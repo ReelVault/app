@@ -10,7 +10,8 @@ import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
 import { fontFamily } from "@/lib/fonts";
 import { TvButton } from "@/tv/ui/tv-button";
-import { type TvGridItem, TvPosterGrid } from "@/tv/ui/tv-grid-screen";
+import type { TvGridItem } from "@/tv/ui/tv-grid-item";
+import { TvPosterGrid } from "@/tv/ui/tv-grid-screen";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvFont, tvMetrics } from "@/tv/ui/tv-theme";
 
@@ -119,36 +120,109 @@ function emptyMessage(state: { hasQuery: boolean; loading: boolean; failed: bool
 	return t().searchNoResults();
 }
 
-export default function TvSearchScreen() {
-	const router = useRouter();
-	const serverUrl = useServerUrl();
-	const [input, setInput] = useState("");
-	const [debounced, setDebounced] = useState("");
-	const search = useUniversalSearch(debounced);
-	const genresQuery = useGenres();
-	const genreList = genresQuery.data?.data ?? [];
-
-	useEffect(() => {
-		const timer = setTimeout(() => setDebounced(input), DEBOUNCE_MS);
-		return () => clearTimeout(timer);
-	}, [input]);
-
-	const hasQuery = debounced.trim().length >= MIN_QUERY_LENGTH;
-	const results = search.data?.pages.flatMap((page) => page.data) ?? [];
-	const total = search.data?.pages[0]?.total;
-	const { titles, people, collections, genres } = groupResults(results);
-	const titleItems: TvGridItem[] = titles.map((result) => ({
+function toTitleItem(serverUrl: string | undefined, result: SearchResult): TvGridItem {
+	return {
 		id: result.id,
 		title: result.title,
 		subtitle: result.year !== undefined ? String(result.year) : undefined,
 		imageUrl: resolveAssetUrl(serverUrl, result.imagePath),
-	}));
-
-	const openResult = (result: SearchResult): void => {
-		if (result.type === "person") router.push(`/person/${result.id}`);
-		else if (result.type === "collection") router.push(`/collections/${result.id}`);
-		else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
 	};
+}
+
+function ResultSection({
+	title,
+	results,
+	onOpen,
+}: {
+	title: string;
+	results: readonly SearchResult[];
+	onOpen: (result: SearchResult) => void;
+}) {
+	if (results.length === 0) return null;
+	return (
+		<View style={styles.section}>
+			<TvText variant="heading">{title}</TvText>
+			<View style={styles.chips}>
+				{results.map((result) => (
+					<TvButton key={result.id} label={result.title} onPress={() => onOpen(result)} />
+				))}
+			</View>
+		</View>
+	);
+}
+
+function QuerySidebar({
+	total,
+	groups,
+	onOpen,
+}: {
+	total: number | undefined;
+	groups: ReturnType<typeof groupResults>;
+	onOpen: (result: SearchResult) => void;
+}) {
+	return (
+		<>
+			{total !== undefined ? <TvText variant="body">{t().searchResultsCount(total)}</TvText> : null}
+			<ResultSection title={t().searchPeople()} results={groups.people} onOpen={onOpen} />
+			<ResultSection title={t().searchCollections()} results={groups.collections} onOpen={onOpen} />
+			<ResultSection title={t().searchGenres()} results={groups.genres} onOpen={onOpen} />
+		</>
+	);
+}
+
+function BrowseSidebar({ genres }: { genres: ReadonlyArray<{ id: string; name: string }> }) {
+	const router = useRouter();
+	return (
+		<>
+			<View style={styles.chips}>
+				<TvButton label={t().browseEntry()} onPress={() => router.push("/browse")} />
+			</View>
+			{genres.length > 0 ? (
+				<View style={styles.section}>
+					<TvText variant="heading">{t().searchBrowseGenres()}</TvText>
+					<View style={styles.chips}>
+						{genres.map((genre) => (
+							<TvButton
+								key={genre.id}
+								label={genre.name}
+								onPress={() => router.push({ pathname: `/genres/${genre.id}`, params: { name: genre.name } })}
+							/>
+						))}
+					</View>
+				</View>
+			) : null}
+		</>
+	);
+}
+
+function openSearchResult(router: ReturnType<typeof useRouter>, result: SearchResult): void {
+	if (result.type === "person") router.push(`/person/${result.id}`);
+	else if (result.type === "collection") router.push(`/collections/${result.id}`);
+	else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
+}
+
+function useDebouncedValue(value: string, delayMs: number): string {
+	const [debounced, setDebounced] = useState(value);
+	useEffect(() => {
+		const timer = setTimeout(() => setDebounced(value), delayMs);
+		return () => clearTimeout(timer);
+	}, [value, delayMs]);
+	return debounced;
+}
+
+export default function TvSearchScreen() {
+	const router = useRouter();
+	const serverUrl = useServerUrl();
+	const [input, setInput] = useState("");
+	const debounced = useDebouncedValue(input, DEBOUNCE_MS);
+	const search = useUniversalSearch(debounced);
+	const genresQuery = useGenres();
+	const genreList = genresQuery.data?.data ?? [];
+	const hasQuery = debounced.trim().length >= MIN_QUERY_LENGTH;
+	const results = search.data?.pages.flatMap((page) => page.data) ?? [];
+	const groups = groupResults(results);
+	const titleItems = groups.titles.map((result) => toTitleItem(serverUrl, result));
+	const openResult = (result: SearchResult): void => openSearchResult(router, result);
 
 	const resultsEmpty = (
 		<View style={styles.state}>
@@ -170,59 +244,9 @@ export default function TvSearchScreen() {
 			<ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
 				<SearchField value={input} onChangeText={setInput} />
 				{hasQuery ? (
-					<>
-						{total !== undefined ? <TvText variant="body">{t().searchResultsCount(total)}</TvText> : null}
-						{people.length > 0 ? (
-							<View style={styles.section}>
-								<TvText variant="heading">{t().searchPeople()}</TvText>
-								<View style={styles.chips}>
-									{people.map((result) => (
-										<TvButton key={result.id} label={result.title} onPress={() => openResult(result)} />
-									))}
-								</View>
-							</View>
-						) : null}
-						{collections.length > 0 ? (
-							<View style={styles.section}>
-								<TvText variant="heading">{t().searchCollections()}</TvText>
-								<View style={styles.chips}>
-									{collections.map((result) => (
-										<TvButton key={result.id} label={result.title} onPress={() => openResult(result)} />
-									))}
-								</View>
-							</View>
-						) : null}
-						{genres.length > 0 ? (
-							<View style={styles.section}>
-								<TvText variant="heading">{t().searchGenres()}</TvText>
-								<View style={styles.chips}>
-									{genres.map((result) => (
-										<TvButton key={result.id} label={result.title} onPress={() => openResult(result)} />
-									))}
-								</View>
-							</View>
-						) : null}
-					</>
+					<QuerySidebar total={search.data?.pages[0]?.total} groups={groups} onOpen={openResult} />
 				) : (
-					<>
-						<View style={styles.chips}>
-							<TvButton label={t().browseEntry()} onPress={() => router.push("/browse")} />
-						</View>
-						{genreList.length > 0 ? (
-							<View style={styles.section}>
-								<TvText variant="heading">{t().searchBrowseGenres()}</TvText>
-								<View style={styles.chips}>
-									{genreList.map((genre) => (
-										<TvButton
-											key={genre.id}
-											label={genre.name}
-											onPress={() => router.push({ pathname: `/genres/${genre.id}`, params: { name: genre.name } })}
-										/>
-									))}
-								</View>
-							</View>
-						) : null}
-					</>
+					<BrowseSidebar genres={genreList} />
 				)}
 			</ScrollView>
 			<View style={styles.results}>

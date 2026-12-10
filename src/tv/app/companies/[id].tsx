@@ -1,7 +1,8 @@
 import { useCompanyMetadataScreen } from "@/features/browse/use-company-metadata-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { metadataGridItem, TvGridScreen } from "@/tv/ui/tv-grid-screen";
+import { metadataGridItem } from "@/tv/ui/tv-grid-item";
+import { TvGridScreen } from "@/tv/ui/tv-grid-screen";
 
 export default function TvCompanyScreen() {
 	const { router, serverUrl, title, query } = useCompanyMetadataScreen();

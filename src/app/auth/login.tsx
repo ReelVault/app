@@ -4,7 +4,7 @@ import { AppText } from "@/components/ui/app-text";
 import { AppTextInput } from "@/components/ui/app-text-input";
 import { AuthLayout } from "@/components/ui/auth-layout";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { rowStyle } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { Screen } from "@/components/ui/screen";
 import { showToast } from "@/components/ui/toast-store";
 import { useLoginScreen } from "@/features/session/use-login-screen";

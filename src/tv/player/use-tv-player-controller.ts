@@ -1,0 +1,202 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+import { queryKeys } from "@/client/queries/query-keys";
+import { isSpuriousEnd, SEEK_STEP_SECONDS } from "@/features/player/player-logic";
+import type { usePlayerScreen } from "@/features/player/use-player-screen";
+import { t } from "@/i18n/messages";
+import { detach } from "@/lib/detach";
+import { activateFocusId, runRemoteCommand } from "./tv-player-dispatch";
+import { controlDefaultFocus, controlFocusRows, moveFocus, optionFocusId, pickerFocusRows, resolveFocus } from "./tv-player-focus";
+import { pickerPanelFor, type TvPickerKind } from "./tv-player-options";
+import { decideTvRemoteCommand } from "./tv-player-remote";
+import { useTvControlsVisibility } from "./use-tv-controls-visibility";
+import { useTvBackPress, useTvRemoteKeys } from "./use-tv-player-input";
+import { useTvSeekToast } from "./use-tv-seek-toast";
+import { useTvSkipPrompts } from "./use-tv-skip-prompts";
+
+type Player = ReturnType<typeof usePlayerScreen>;
+
+function useEndHandler(player: Player, onEnded: () => void) {
+	const queryClient = useQueryClient();
+	const { router, nextEpisode, autoplayNext, shownDuration, readCurrentSeconds, setEnded, setPaused, completePlayback } = player;
+	return useCallback(() => {
+		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
+		setEnded(true);
+		setPaused(true);
+		onEnded();
+		completePlayback();
+		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
+		if (autoplayNext && nextEpisode !== null) {
+			router.replace(`/player/${nextEpisode.mediaFileId}`);
+		}
+	}, [autoplayNext, completePlayback, nextEpisode, onEnded, queryClient, readCurrentSeconds, router, setEnded, setPaused, shownDuration]);
+}
+
+function useFocusModel(
+	player: Player,
+	picker: TvPickerKind | null,
+	focusedId: string | null,
+	controlsShown: boolean,
+	onClosePicker: () => void,
+) {
+	const { playback, ended, nextEpisode } = player;
+	const prompts = useTvSkipPrompts(player);
+	const pickerContent = picker === null ? null : pickerPanelFor(picker, playback, onClosePicker);
+	const optionIds = pickerContent === null ? [] : pickerContent.options.map((option) => optionFocusId(option.key));
+	const selectedKey = pickerContent?.options.find((option) => option.selected)?.key;
+	const controlRows = controlFocusRows({
+		ended,
+		hasNext: nextEpisode !== null,
+		showSubtitles: (playback.view?.subtitles ?? []).length > 0,
+		showAudio: (playback.view?.mediaFile.audioStreams ?? []).length > 1,
+		skipVisible: prompts.skipVisible,
+		promptNextVisible: prompts.nextVisible,
+	});
+	const focusRows = pickerContent === null ? controlRows : pickerFocusRows(optionIds);
+	const pickerFallback = optionFocusId(selectedKey ?? pickerContent?.options.at(0)?.key ?? "");
+	const focusFallback = pickerContent === null ? controlDefaultFocus(ended) : pickerFallback;
+	const active = controlsShown || pickerContent !== null;
+	const effectiveFocus = active ? resolveFocus(focusRows, focusedId, focusFallback) : null;
+	return { prompts, pickerContent, focusRows, effectiveFocus };
+}
+
+export function useTvPlayerController(player: Player, onRetry: () => void) {
+	const { router, playback, paused, setPaused, ended, engineError, nextEpisode, flushProgress, pausedRef, finishAndClose } = player;
+	const [picker, setPicker] = useState<TvPickerKind | null>(null);
+	const [focusedId, setFocusedId] = useState<string | null>(null);
+	const {
+		visible: visibleControls,
+		reveal: revealControls,
+		hide: hideControls,
+	} = useTvControlsVisibility(paused || ended || picker !== null);
+	const controlsShown = visibleControls && picker === null;
+	const { seekToast, seekByWithToast } = useTvSeekToast(player.applySeek, player.readCurrentSeconds, player.shownDuration);
+
+	const showControls = useCallback((): void => {
+		if (!visibleControls) setFocusedId(null);
+		revealControls();
+	}, [revealControls, visibleControls]);
+
+	const closePicker = useCallback((): void => {
+		setPicker(null);
+		showControls();
+	}, [showControls]);
+
+	const handleEnd = useEndHandler(
+		player,
+		useCallback(() => {
+			setFocusedId(null);
+			revealControls();
+		}, [revealControls]),
+	);
+
+	const { prompts, pickerContent, focusRows, effectiveFocus } = useFocusModel(player, picker, focusedId, controlsShown, closePicker);
+
+	const setPlayback = useCallback(
+		(next: boolean): void => {
+			if (ended) return;
+			pausedRef.current = next;
+			setPaused(next);
+			if (next) flushProgress();
+		},
+		[ended, flushProgress, pausedRef, setPaused],
+	);
+
+	const togglePause = useCallback((): void => {
+		setPlayback(!pausedRef.current);
+		showControls();
+	}, [pausedRef, setPlayback, showControls]);
+
+	const activateFocus = useCallback(
+		(id: string | null): void => {
+			if (id === null) return;
+			activateFocusId(id, {
+				togglePause,
+				seekBack: () => seekByWithToast(-SEEK_STEP_SECONDS),
+				seekForward: () => seekByWithToast(SEEK_STEP_SECONDS),
+				openSubtitles: () => setPicker("subtitles"),
+				openAudio: () => setPicker("audio"),
+				playNext: prompts.playNext,
+				skip: () => {
+					prompts.skipActiveMarker();
+				},
+				endPrimary: nextEpisode === null ? onRetry : prompts.playNext,
+				endBack: finishAndClose,
+				selectOption: (optionId) => {
+					pickerContent?.options.find((option) => optionFocusId(option.key) === optionId)?.onSelect();
+				},
+			});
+		},
+		[finishAndClose, nextEpisode, onRetry, pickerContent, prompts, seekByWithToast, togglePause],
+	);
+
+	const playerReady = playback.error === undefined && engineError === undefined && playback.session !== undefined;
+
+	const handleRemoteKey = useCallback(
+		(eventType: string): void => {
+			if (!playerReady) return;
+			const command = decideTvRemoteCommand(eventType, {
+				controlsVisible: controlsShown,
+				panelOpen: picker !== null,
+				focusedId: effectiveFocus,
+				promptAvailable: prompts.skipVisible || prompts.nextVisible,
+			});
+			runRemoteCommand(command, {
+				move: (direction) => setFocusedId(moveFocus(focusRows, effectiveFocus, direction)),
+				seek: seekByWithToast,
+				togglePause,
+				setPlayback,
+				activatePrompt: prompts.activatePrompt,
+				activateFocus: () => activateFocus(effectiveFocus),
+				reveal: showControls,
+			});
+			if (command.kind !== "reveal" && controlsShown) revealControls();
+		},
+		[
+			activateFocus,
+			controlsShown,
+			effectiveFocus,
+			focusRows,
+			picker,
+			playerReady,
+			prompts,
+			revealControls,
+			seekByWithToast,
+			setPlayback,
+			showControls,
+			togglePause,
+		],
+	);
+
+	useTvRemoteKeys(handleRemoteKey);
+
+	useTvBackPress(() => {
+		if (picker !== null) {
+			closePicker();
+			return true;
+		}
+		if (visibleControls) {
+			hideControls();
+			return true;
+		}
+		router.back();
+		return true;
+	});
+
+	const episode = playback.view?.episode ?? null;
+	const episodeLabel = episode?.episodeNumber === undefined ? null : t().detailsEpisodeLabel(episode.episodeNumber, episode.title ?? null);
+
+	return {
+		controlsShown,
+		effectiveFocus,
+		pickerContent,
+		seekToast,
+		skipVisible: prompts.skipVisible,
+		nextVisible: prompts.nextVisible,
+		handleEnd,
+		mediaTitle: playback.view?.metadata.title ?? null,
+		episodeLabel,
+		showSubtitles: (playback.view?.subtitles ?? []).length > 0,
+		showAudio: (playback.view?.mediaFile.audioStreams ?? []).length > 1,
+	};
+}

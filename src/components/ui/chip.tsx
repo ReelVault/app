@@ -1,7 +1,8 @@
 import { BlurView } from "expo-blur";
 import type { ComponentRef, ReactNode, RefObject } from "react";
 import { StyleSheet, View } from "react-native";
-import { Row, rowStyle } from "@/components/ui/row";
+import { Row } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { withAlpha } from "@/lib/color";
 import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";

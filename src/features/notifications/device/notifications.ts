@@ -79,16 +79,18 @@ function channelIdFor(category: DeviceNotificationCategory): "updates" | "librar
 
 export async function ensureNotificationChannels(): Promise<void> {
 	if (isTvBuild || Platform.OS !== "android") return;
-	for (const channel of CHANNELS) {
-		await setNotificationChannelAsync(channel.id, {
-			name: channel.name(),
-			importance: channel.importance,
-			lightColor: LIGHT_COLOR,
-			showBadge: false,
-			enableVibrate: channel.defaultSound,
-			...(channel.defaultSound ? {} : { sound: null }),
-		});
-	}
+	await Promise.all(
+		CHANNELS.map((channel) =>
+			setNotificationChannelAsync(channel.id, {
+				name: channel.name(),
+				importance: channel.importance,
+				lightColor: LIGHT_COLOR,
+				showBadge: false,
+				enableVibrate: channel.defaultSound,
+				...(channel.defaultSound ? {} : { sound: null }),
+			}),
+		),
+	);
 }
 
 export async function getNotificationPermissionStatus(): Promise<NotificationPermissionStatus> {

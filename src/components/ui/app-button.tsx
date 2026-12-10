@@ -1,5 +1,6 @@
 import { ActivityIndicator, type PressableProps, type StyleProp, StyleSheet, Text, type ViewStyle } from "react-native";
-import { Row, rowStyle } from "@/components/ui/row";
+import { Row } from "@/components/ui/row";
+import { rowStyle } from "@/components/ui/row-style";
 import { fontFamily } from "@/lib/fonts";
 import { layout, radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";

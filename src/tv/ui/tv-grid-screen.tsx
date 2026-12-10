@@ -3,32 +3,14 @@ import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import type { ReactElement } from "react";
 import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { t } from "@/i18n/messages";
-import { type MediaCardLike, toCardItem as toMediaCardItem } from "@/lib/media-images";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
 import { TvFocusable } from "./tv-focusable";
+import type { TvGridItem } from "./tv-grid-item";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
-export interface TvGridItem {
-	id: string;
-	title: string;
-	subtitle?: string;
-	imageUrl?: string;
-	progressPercent?: number;
-}
-
 type TvGridVariant = "poster" | "tile";
-
-export function metadataGridItem(serverUrl: string | undefined, metadata: MediaCardLike): TvGridItem {
-	const card = toMediaCardItem(serverUrl, metadata);
-	return {
-		id: card.id,
-		title: card.title,
-		imageUrl: card.posterUrl,
-		subtitle: card.releaseDate ? card.releaseDate.slice(0, 4) : undefined,
-	};
-}
 
 interface TvSortOption<T extends string> {
 	value: T;

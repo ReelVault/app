@@ -4,7 +4,8 @@ import { type GenreSort, useGenre, useGenreItems } from "@/features/browse/genre
 import { useServerUrl } from "@/features/browse/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { metadataGridItem, TvGridScreen, TvSortChips } from "@/tv/ui/tv-grid-screen";
+import { metadataGridItem } from "@/tv/ui/tv-grid-item";
+import { TvGridScreen, TvSortChips } from "@/tv/ui/tv-grid-screen";
 
 const SORTS: readonly GenreSort[] = ["createdAt", "sortTitle"];
 

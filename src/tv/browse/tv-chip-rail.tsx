@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvText } from "@/tv/ui/tv-text";
 
@@ -43,11 +43,17 @@ export function TvChipRail<T extends string>({ label, options, value, onChange }
 			<TvText variant="body" style={styles.label}>
 				{label}
 			</TvText>
-			<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.chips}>
-				{options.map((option) => (
-					<TvButton key={option.value} label={option.label} primary={option.value === value} onPress={() => onChange(option.value)} />
-				))}
-			</ScrollView>
+			<FlatList
+				horizontal
+				data={options}
+				extraData={value}
+				keyExtractor={(option) => option.value}
+				initialNumToRender={options.length}
+				showsHorizontalScrollIndicator={false}
+				style={styles.scroll}
+				contentContainerStyle={styles.chips}
+				renderItem={({ item }) => <TvButton label={item.label} primary={item.value === value} onPress={() => onChange(item.value)} />}
+			/>
 		</View>
 	);
 }

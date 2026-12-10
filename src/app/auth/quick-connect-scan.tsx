@@ -20,7 +20,7 @@ import {
 } from "@/features/session/quick-connect-payload";
 import { quickConnectNotice, selectSignedIn, useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
-import { withBusy } from "@/lib/async";
+import { withBusy, withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 import { iconSize, overlay } from "@/lib/theme";
@@ -162,6 +162,124 @@ function ScanOverlay({ detected, accent }: { detected: FrameRect | undefined; ac
 	);
 }
 
+function confirmMessageFor(scan: PendingScan | undefined, accountLabel: string, serverLabel: string): string {
+	return scan?.action === "approve"
+		? t().quickConnectConfirmApprove(accountLabel, serverLabel)
+		: t().quickConnectConfirmRedeem(serverLabel);
+}
+
+function CameraPanel({
+	detected,
+	accent,
+	onBarcodeScanned,
+	onStop,
+}: {
+	detected: FrameRect | undefined;
+	accent: string;
+	onBarcodeScanned: (barcode: ScannedBarcode) => void;
+	onStop: () => void;
+}) {
+	return (
+		<>
+			<View style={styles.camera}>
+				<CameraView style={StyleSheet.absoluteFill} barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={onBarcodeScanned} />
+				<ScanOverlay detected={detected} accent={accent} />
+			</View>
+			<AppButton label={t().quickConnectTypeCodeInstead()} variant="ghost" onPress={onStop} />
+		</>
+	);
+}
+
+function TypedCodeForm({
+	busy,
+	typedCode,
+	onChangeTypedCode,
+	onSubmit,
+}: {
+	busy: boolean;
+	typedCode: string;
+	onChangeTypedCode: (value: string) => void;
+	onSubmit: () => void;
+}) {
+	const { colors } = useTheme();
+	return (
+		<Stack gap="sm">
+			<AppTextInput
+				label={t().quickConnectTvCodeLabel()}
+				value={typedCode}
+				onChangeText={onChangeTypedCode}
+				autoCapitalize="characters"
+				autoCorrect={false}
+			/>
+			<AppButton label={t().quickConnectApproveButton()} loading={busy} onPress={onSubmit} />
+			<AppText variant="caption" color={colors.textMuted}>
+				{t().quickConnectOrDivider()}
+			</AppText>
+		</Stack>
+	);
+}
+
+function CameraDeniedNotice() {
+	return (
+		<Stack gap="sm">
+			<AppText variant="error">{t().quickConnectCameraDenied()}</AppText>
+			<AppButton label={t().quickConnectOpenSettings()} variant="ghost" onPress={() => detach(Linking.openSettings())} />
+		</Stack>
+	);
+}
+
+function ManualPanel({
+	signedIn,
+	busy,
+	typedCode,
+	onChangeTypedCode,
+	onSubmitTypedCode,
+	onStartScanning,
+	cameraDenied,
+}: {
+	signedIn: boolean;
+	busy: boolean;
+	typedCode: string;
+	onChangeTypedCode: (value: string) => void;
+	onSubmitTypedCode: () => void;
+	onStartScanning: () => void;
+	cameraDenied: boolean;
+}) {
+	const { colors } = useTheme();
+	return (
+		<>
+			<AppText variant="body">{signedIn ? t().approveScanIntro() : t().scanQrIntro()}</AppText>
+			{signedIn ? (
+				<TypedCodeForm busy={busy} typedCode={typedCode} onChangeTypedCode={onChangeTypedCode} onSubmit={onSubmitTypedCode} />
+			) : null}
+			<AppButton
+				label={t().scanQrButton()}
+				variant="tonal"
+				icon={<QrCode size={iconSize.md} color={colors.textPrimary} />}
+				onPress={onStartScanning}
+			/>
+			{cameraDenied ? <CameraDeniedNotice /> : null}
+		</>
+	);
+}
+
+function ScanMessages({ feedback, errorMessage }: { feedback: ScanFeedback | undefined; errorMessage: string | undefined }) {
+	return (
+		<>
+			{feedback ? <AppText variant={feedback.success ? "body" : "error"}>{feedback.text}</AppText> : null}
+			{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
+		</>
+	);
+}
+
+function BackButton({ signedIn, onPress }: { signedIn: boolean; onPress: () => void }) {
+	return (
+		<Stack gap="sm">
+			<AppButton label={signedIn ? t().goBack() : t().backToLoginButton()} variant="ghost" onPress={onPress} />
+		</Stack>
+	);
+}
+
 export default function QuickConnectScanScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
@@ -180,7 +298,7 @@ export default function QuickConnectScanScreen() {
 	const [feedback, setFeedback] = useState<ScanFeedback | undefined>();
 	const [pendingScan, setPendingScan] = useState<PendingScan | undefined>();
 	const inFlight = useRef(false);
-	const pendingRef = useRef<PendingScan | undefined>(undefined);
+	const pendingRef = useRef<PendingScan | null>(null);
 	const lastScan = useRef<LastScan | null>(null);
 	const approvedCode = useRef<string | null>(null);
 
@@ -197,11 +315,12 @@ export default function QuickConnectScanScreen() {
 	const runExclusive = async (task: () => Promise<void>): Promise<void> => {
 		if (inFlight.current) return;
 		inFlight.current = true;
-		try {
-			await withBusy(setBusy, task);
-		} finally {
-			inFlight.current = false;
-		}
+		await withCleanup(
+			() => withBusy(setBusy, task),
+			() => {
+				inFlight.current = false;
+			},
+		);
 	};
 
 	const showNotice = (decision: QuickConnectScanDecision): void => {
@@ -234,27 +353,27 @@ export default function QuickConnectScanScreen() {
 
 	const closeConfirmation = (scan: PendingScan): void => {
 		lastScan.current = { data: scan.data, until: Date.now() + DISMISSED_SCAN_COOLDOWN_MS };
-		pendingRef.current = undefined;
+		pendingRef.current = null;
 		setPendingScan(undefined);
 	};
 
 	const cancelConfirmation = (): void => {
 		const scan = pendingRef.current;
-		if (scan !== undefined && !inFlight.current) closeConfirmation(scan);
+		if (scan !== null && !inFlight.current) closeConfirmation(scan);
 	};
 
-	const runConfirmation = async (scan: PendingScan): Promise<void> => {
-		try {
-			if (scan.action === "approve") {
-				await approveTvCode(scan.code);
-				return;
-			}
-			const redeemed = await redeemQuickConnect(scan.code);
-			if (redeemed) router.replace(signedInDestination());
-		} finally {
-			closeConfirmation(scan);
-		}
-	};
+	const runConfirmation = (scan: PendingScan): Promise<void> =>
+		withCleanup(
+			async () => {
+				if (scan.action === "approve") {
+					await approveTvCode(scan.code);
+					return;
+				}
+				const redeemed = await redeemQuickConnect(scan.code);
+				if (redeemed) router.replace(signedInDestination());
+			},
+			() => closeConfirmation(scan),
+		);
 
 	const startScanning = async (): Promise<void> => {
 		const granted = permission?.granted === true || (await requestPermission()).granted;
@@ -267,7 +386,7 @@ export default function QuickConnectScanScreen() {
 	};
 
 	const onBarcodeScanned = ({ data, cornerPoints }: ScannedBarcode): void => {
-		if (inFlight.current || pendingRef.current !== undefined) return;
+		if (inFlight.current || pendingRef.current !== null) return;
 		setDetected(frameAroundPoints(cornerPoints));
 		const now = Date.now();
 		const previous = lastScan.current;
@@ -305,72 +424,31 @@ export default function QuickConnectScanScreen() {
 
 	const confirmPending = (): void => {
 		const scan = pendingRef.current;
-		if (scan !== undefined) detach(runExclusive(() => runConfirmation(scan)));
+		if (scan !== null) detach(runExclusive(() => runConfirmation(scan)));
 	};
 
-	const accountLabel = user?.email ?? t().quickConnectCurrentAccount();
-	const serverLabel = serverUrl ?? "";
-	const confirmMessage =
-		pendingScan?.action === "approve"
-			? t().quickConnectConfirmApprove(accountLabel, serverLabel)
-			: t().quickConnectConfirmRedeem(serverLabel);
 	const cameraVisible = scanning && permission?.granted === true;
+	const confirmMessage = confirmMessageFor(pendingScan, user?.email ?? t().quickConnectCurrentAccount(), serverUrl ?? "");
 
 	return (
 		<Screen>
 			<Stack gap="md" style={styles.container}>
 				<AppBar title={t().quickConnectTitle()} onBack={() => router.back()} />
 				{cameraVisible ? (
-					<>
-						<View style={styles.camera}>
-							<CameraView
-								style={StyleSheet.absoluteFill}
-								barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-								onBarcodeScanned={onBarcodeScanned}
-							/>
-							<ScanOverlay detected={detected} accent={colors.accent} />
-						</View>
-						<AppButton label={t().quickConnectTypeCodeInstead()} variant="ghost" onPress={stopScanning} />
-					</>
+					<CameraPanel detected={detected} accent={colors.accent} onBarcodeScanned={onBarcodeScanned} onStop={stopScanning} />
 				) : (
-					<>
-						<AppText variant="body">{signedIn ? t().approveScanIntro() : t().scanQrIntro()}</AppText>
-						{signedIn ? (
-							<Stack gap="sm">
-								<AppTextInput
-									label={t().quickConnectTvCodeLabel()}
-									value={typedCode}
-									onChangeText={setTypedCode}
-									autoCapitalize="characters"
-									autoCorrect={false}
-								/>
-								<AppButton label={t().quickConnectApproveButton()} loading={busy} onPress={submitTypedCode} />
-								<AppText variant="caption" color={colors.textMuted}>
-									{t().quickConnectOrDivider()}
-								</AppText>
-							</Stack>
-						) : null}
-						<AppButton
-							label={t().scanQrButton()}
-							variant="tonal"
-							icon={<QrCode size={iconSize.md} color={colors.textPrimary} />}
-							onPress={() => detach(startScanning())}
-						/>
-						{permission?.status === PermissionStatus.DENIED ? (
-							<Stack gap="sm">
-								<AppText variant="error">{t().quickConnectCameraDenied()}</AppText>
-								<AppButton label={t().quickConnectOpenSettings()} variant="ghost" onPress={() => detach(Linking.openSettings())} />
-							</Stack>
-						) : null}
-					</>
+					<ManualPanel
+						signedIn={signedIn}
+						busy={busy}
+						typedCode={typedCode}
+						onChangeTypedCode={setTypedCode}
+						onSubmitTypedCode={submitTypedCode}
+						onStartScanning={() => detach(startScanning())}
+						cameraDenied={permission?.status === PermissionStatus.DENIED}
+					/>
 				)}
-				{feedback ? <AppText variant={feedback.success ? "body" : "error"}>{feedback.text}</AppText> : null}
-				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
-				{cameraVisible ? null : (
-					<Stack gap="sm">
-						<AppButton label={signedIn ? t().goBack() : t().backToLoginButton()} variant="ghost" onPress={() => router.back()} />
-					</Stack>
-				)}
+				<ScanMessages feedback={feedback} errorMessage={errorMessage} />
+				{cameraVisible ? null : <BackButton signedIn={signedIn} onPress={() => router.back()} />}
 			</Stack>
 			<ConfirmDialog
 				visible={pendingScan !== undefined}
