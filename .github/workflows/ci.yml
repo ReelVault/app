@@ -18,28 +18,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One machine, every check side by side, and the step prints each failure: the
+  # whole suite takes under ten seconds, so five jobs would only add setup time.
   checks:
-    name: ${{ matrix.name }}
+    name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Lint
-            command: bun run lint
-          - name: Type-aware lint
-            command: bun run lint:ox
-          - name: Types
-            command: bun run typecheck
-          - name: Tests
-            command: bun test --randomize
-          - name: Unused code
-            command: bunx knip
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          # A blobless clone skips the file contents of history.
+          filter: blob:none
           persist-credentials: false
 
       - name: Set up Bun
@@ -47,20 +37,33 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - name: Cache Bun packages
+      - name: Cache node_modules
         uses: actions/cache@v6
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node_modules-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-node_modules-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: ${{ matrix.name }}
-        run: ${{ matrix.command }}
+      - name: Lint, type-aware lint, types, tests and unused code
+        run: |
+          set -uo pipefail
+          status=0
+          bun run lint > lint.log 2>&1 & p1=$!
+          bun run lint:ox > lint-ox.log 2>&1 & p2=$!
+          bun run typecheck > types.log 2>&1 & p3=$!
+          bun test --randomize > tests.log 2>&1 & p4=$!
+          bunx knip > knip.log 2>&1 & p5=$!
+          for p in "$p1" "$p2" "$p3" "$p4" "$p5"; do wait "$p" || status=1; done
+          for f in lint lint-ox types tests knip; do
+            echo "━━ $f ━━"
+            cat "$f.log"
+          done
+          exit "$status"
 
-  # A single required check name for branch protection. It stays green only when every matrix job passed.
+  # A single required check name for branch protection. It stays green only when every check passed.
   quality-gate:
     name: Code quality and tests
     needs: checks
