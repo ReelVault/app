@@ -87,7 +87,17 @@ function gradleArguments(variant: Variant): string[] {
 	const architecture = process.env.ANDROID_ARCHS ?? DEFAULT_ARCHITECTURE;
 	const task = variant === "release" ? "app:assembleRelease" : "app:assembleDebug";
 	const extra = variant === "debug" ? [`-PreactNativeDevServerPort=${DEV_SERVER_PORT}`] : [];
-	return [task, "-x", "lint", "-x", "test", "--configure-on-demand", `-PreactNativeArchitectures=${architecture}`, ...extra];
+	return [
+		task,
+		"-x",
+		"lint",
+		"-x",
+		"test",
+		"--configure-on-demand",
+		"--build-cache",
+		`-PreactNativeArchitectures=${architecture}`,
+		...extra,
+	];
 }
 
 function runInherited(command: string[], cwd: string, environment: Record<string, string>): Promise<number> {

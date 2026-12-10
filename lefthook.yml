@@ -10,6 +10,7 @@ pre-commit:
       run: bunx oxlint --type-aware {staged_files}
 
 pre-push:
+  parallel: true
   commands:
     biome:
       glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}"

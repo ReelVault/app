@@ -44,6 +44,14 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-node_modules-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-node_modules-
 
+      - name: Cache TypeScript build info
+        if: matrix.name == 'Types'
+        uses: actions/cache@v6
+        with:
+          path: tsconfig.tsbuildinfo
+          key: ${{ runner.os }}-tsc-${{ hashFiles('tsconfig.json', 'bun.lock', 'src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts', 'scripts/**/*.ts', 'plugins/**/*.ts', 'app.config.ts') }}
+          restore-keys: ${{ runner.os }}-tsc-
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 

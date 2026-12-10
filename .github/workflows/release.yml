@@ -136,6 +136,9 @@ jobs:
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.gate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 2G
     steps:
       - name: Verify release gate
         env:
@@ -174,6 +177,13 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Cache Metro
+        uses: actions/cache/restore@v6
+        with:
+          path: /tmp/metro-cache
+          key: ${{ runner.os }}-metro-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: ${{ runner.os }}-metro-
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
@@ -186,7 +196,9 @@ jobs:
         run: bun x expo prebuild --platform android --no-install
 
       - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
 
       - name: Decode release keystore
         env:
@@ -207,6 +219,17 @@ jobs:
           if [ "$missing" -ne 0 ]; then exit 1; fi
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
 
+      - name: Install ccache
+        run: command -v ccache >/dev/null 2>&1 || sudo apt-get install -y ccache
+
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-ccache-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-ccache-
+
       - name: Build release APK
         env:
           EXPO_TV: ${{ matrix.expo_tv }}
@@ -216,6 +239,10 @@ jobs:
           ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: bun run build:android
+
+      - name: Report ccache stats
+        if: always()
+        run: ccache -s -v
 
       - name: Check APK signing certificate
         env:
@@ -244,6 +271,7 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.file_prefix }}-${{ needs.verify.outputs.version }}.apk
           if-no-files-found: error
+          compression-level: 0
           retention-days: 7
 
   publish:

@@ -71,6 +71,7 @@ const config: ExpoConfig = {
 		"./plugins/with-release-signing.ts",
 		"./plugins/with-android-tv.ts",
 		"./plugins/with-dev-build-identity.ts",
+		"./plugins/with-gradle-performance.ts",
 		[
 			"expo-build-properties",
 			{

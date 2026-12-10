@@ -1,0 +1,116 @@
+name: Gradle cache
+
+# The release workflow runs on tags, and GitHub cache scoping only lets tags read caches written on
+# the default branch. This workflow builds a release APK on main (with a throwaway keystore) so the
+# Gradle build cache and ccache are populated for the next release. The schedule keeps the entries
+# from expiring after 7 days without access.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bun.lock"
+      - "package.json"
+      - "app.config.ts"
+      - "plugins/**"
+      - "modules/**/android/**"
+      - "scripts/android-build.ts"
+      - ".github/workflows/gradle-cache.yml"
+  schedule:
+    - cron: "17 3 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gradle-cache
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    name: Warm caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 2G
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Metro
+        uses: actions/cache@v6
+        with:
+          path: /tmp/metro-cache
+          key: ${{ runner.os }}-metro-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: ${{ runner.os }}-metro-
+
+      - name: Install ccache
+        run: command -v ccache >/dev/null 2>&1 || sudo apt-get install -y ccache
+
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-ccache-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-ccache-
+
+      - name: Generate native Android project
+        env:
+          EXPO_TV: "0"
+        run: bun x expo prebuild --platform android --no-install
+
+      - name: Generate warm keystore
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/warm.jks" -alias warm \
+            -storepass warmpass -keypass warmpass -keyalg RSA -keysize 2048 \
+            -validity 365 -dname "CN=ReelVault cache warm"
+
+      - name: Build release APK
+        env:
+          EXPO_TV: "0"
+          ANDROID_ARCHS: arm64-v8a
+          ORG_GRADLE_PROJECT_RELEASE_STORE_FILE: ${{ runner.temp }}/warm.jks
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: warmpass
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: warm
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: warmpass
+        run: bun run build:android
+
+      - name: Report ccache stats
+        if: always()
+        run: ccache -s -v
+
+      - name: Save ccache
+        if: success() && steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
