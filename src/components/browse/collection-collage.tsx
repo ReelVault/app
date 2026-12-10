@@ -44,6 +44,7 @@ function Tile({
 					style={StyleSheet.absoluteFill}
 					contentFit="cover"
 					transition={150}
+					recyclingKey={poster.imageId}
 				/>
 			) : null}
 		</View>

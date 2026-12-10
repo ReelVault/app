@@ -346,6 +346,7 @@ function ContinueCard({
 						}}
 						style={StyleSheet.absoluteFill}
 						contentFit="cover"
+						recyclingKey={item.mediaFileId}
 					/>
 				) : null}
 				<View style={styles.playCircle}>
@@ -500,7 +501,13 @@ function HomeHero({
 				renderItem={({ item: slide }) => (
 					<AppPressable style={[styles.hero, { width: windowWidth, height: heroHeight }]} onPress={() => onOpenDetails(slide.metadataId)}>
 						{slide.backdropUrl !== undefined ? (
-							<Image source={{ uri: slide.backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+							<Image
+								source={{ uri: slide.backdropUrl }}
+								style={StyleSheet.absoluteFill}
+								contentFit="cover"
+								transition={250}
+								recyclingKey={slide.key}
+							/>
 						) : null}
 						<LinearGradient
 							colors={[withAlpha(colors.background, 0.95), withAlpha(colors.background, 0.7), "transparent"]}

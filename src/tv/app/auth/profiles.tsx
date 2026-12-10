@@ -169,7 +169,7 @@ function ProfileCard({
 		>
 			{({ focused }) => (
 				<>
-					<TvAvatar uri={avatarUri} name={profile.name} size={AVATAR_SIZE} />
+					<TvAvatar uri={avatarUri} name={profile.name} size={AVATAR_SIZE} recyclingKey={profile.id} />
 					<TvText
 						variant="label"
 						numberOfLines={1}

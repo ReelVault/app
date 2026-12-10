@@ -208,7 +208,7 @@ function TvTile({ item, width, onPress }: { item: TvGridItem; width: number; onP
 		<TvFocusable onPress={onPress} accessibilityLabel={item.title}>
 			<View style={[styles.tile, { width, height }]}>
 				{item.imageUrl !== undefined ? (
-					<Image source={{ uri: item.imageUrl }} style={styles.fill} contentFit="cover" transition={150} />
+					<Image source={{ uri: item.imageUrl }} style={styles.fill} contentFit="cover" transition={150} recyclingKey={item.id} />
 				) : null}
 				{hasImage ? (
 					<View style={styles.tileOverlay}>

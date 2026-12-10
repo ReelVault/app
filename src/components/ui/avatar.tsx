@@ -23,11 +23,12 @@ interface AvatarProps {
 	uri?: string;
 	name: string;
 	size?: number;
+	recyclingKey?: string;
 }
 
 const WHITESPACE_SPLIT_REGEX = /\s+/;
 
-export function Avatar({ uri, name, size = 48 }: AvatarProps) {
+export function Avatar({ uri, name, size = 48, recyclingKey }: AvatarProps) {
 	const { colors } = useTheme();
 	const [failedUri, setFailedUri] = useState<string>();
 	const failed = uri !== undefined && failedUri === uri;
@@ -39,7 +40,14 @@ export function Avatar({ uri, name, size = 48 }: AvatarProps) {
 	return (
 		<View style={[styles.circle, { width: size, height: size, backgroundColor: colors.surfaceElevated }]}>
 			{uri && !failed ? (
-				<Image source={{ uri }} style={styles.image} contentFit="cover" transition={120} onError={() => setFailedUri(uri)} />
+				<Image
+					source={{ uri }}
+					style={styles.image}
+					contentFit="cover"
+					transition={120}
+					recyclingKey={recyclingKey}
+					onError={() => setFailedUri(uri)}
+				/>
 			) : (
 				<AppText style={{ fontSize: size * 0.36, fontFamily: fontFamily.title, color: colors.textPrimary }}>{initials}</AppText>
 			)}

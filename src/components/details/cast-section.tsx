@@ -35,6 +35,7 @@ export function CastSection({
 						<Avatar
 							name={person.name}
 							size={64}
+							recyclingKey={person.id}
 							uri={person.imageId !== null ? resolveImageUrl(serverUrl, person.imageId, { width: 200 }) : undefined}
 						/>
 						<AppText variant="caption" numberOfLines={2} style={detailsStyles.castText}>

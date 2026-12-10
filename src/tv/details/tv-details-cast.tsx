@@ -48,7 +48,13 @@ function TvCastCard({
 					}}
 				>
 					{imageUrl !== undefined ? (
-						<Image source={{ uri: imageUrl }} style={{ width: CAST_SIZE, height: CAST_SIZE }} contentFit="cover" transition={150} />
+						<Image
+							source={{ uri: imageUrl }}
+							style={{ width: CAST_SIZE, height: CAST_SIZE }}
+							contentFit="cover"
+							transition={150}
+							recyclingKey={person.id}
+						/>
 					) : (
 						<TvText variant="hero">{initialsOf(person.name)}</TvText>
 					)}

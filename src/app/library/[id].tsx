@@ -122,7 +122,7 @@ function LibraryHeroSlide({ slide, width, onPress }: { slide: MediaCardItem; wid
 	return (
 		<AppPressable style={[styles.hero, { width }]} onPress={onPress} accessibilityRole="button">
 			{heroUri !== undefined ? (
-				<Image source={{ uri: heroUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+				<Image source={{ uri: heroUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} recyclingKey={slide.id} />
 			) : null}
 			<LinearGradient colors={["transparent", "rgba(6,6,6,0.45)", colors.background]} style={styles.heroGradient} />
 			<Stack gap="sm" style={styles.heroBottom}>

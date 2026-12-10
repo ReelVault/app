@@ -33,7 +33,9 @@ export function TvCard({ item, shape = "poster", onPress, onFocus, showTitle = t
 		<View style={{ width }}>
 			<TvFocusable onPress={onPress} onFocus={onFocus} accessibilityLabel={item.title}>
 				<View style={{ width, height, borderRadius: tvMetrics.radius, overflow: "hidden", backgroundColor: tvColors.surface }}>
-					{uri !== undefined && <Image source={{ uri }} style={{ width, height }} contentFit="cover" transition={150} />}
+					{uri !== undefined && (
+						<Image source={{ uri }} style={{ width, height }} contentFit="cover" transition={150} recyclingKey={item.id} />
+					)}
 					{progress !== undefined && progress > 0 && (
 						<View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 4, backgroundColor: "rgba(255,255,255,0.25)" }}>
 							<View style={{ width: `${Math.min(100, progress)}%`, height: 4, backgroundColor: tvColors.accent }} />

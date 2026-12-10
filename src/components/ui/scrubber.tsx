@@ -1,5 +1,8 @@
-import { type ReactNode, useRef, useState } from "react";
-import { type GestureResponderEvent, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import type { ReactNode } from "react";
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { overlay, radius } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -27,6 +30,7 @@ const styles = StyleSheet.create({
 		height: THUMB_SIZE,
 		borderRadius: radius.full,
 		top: (THUMB_SIZE + HIT_SLOP_VERTICAL * 2 - THUMB_SIZE) / 2 - HIT_SLOP_VERTICAL,
+		marginLeft: -THUMB_SIZE / 2,
 	},
 });
 
@@ -38,67 +42,74 @@ interface ScrubberProps {
 	onSeekCancel?: () => void;
 }
 
-/** Draggable progress bar (responder props — works on web and native). Reports the committed target value. */
+function clampFraction(x: number, trackWidth: number, max: number): number {
+	"worklet";
+	if (trackWidth <= 0 || max <= 0) return 0;
+	return Math.min(1, Math.max(0, x / trackWidth));
+}
+
+function shownFraction(dragging: boolean, dragFraction: number, value: number, max: number): number {
+	"worklet";
+	if (dragging) return dragFraction;
+	if (max <= 0) return 0;
+	return Math.min(1, Math.max(0, value / max));
+}
+
+/** Draggable progress bar. Tracks the finger on the UI thread and reports the committed target value. */
 export function Scrubber({ value, max, style, onSeekCommit, onSeekCancel }: ScrubberProps): ReactNode {
 	const { colors } = useTheme();
-	const trackWidthRef = useRef(0);
-	const [dragFraction, setDragFraction] = useState<number | null>(null);
+	const trackWidth = useSharedValue(0);
+	const dragFraction = useSharedValue(0);
+	const dragging = useSharedValue(false);
 
-	const fractionFromX = (x: number): number => {
-		const trackWidth = trackWidthRef.current;
-		if (trackWidth <= 0 || max <= 0) return 0;
-		return Math.min(1, Math.max(0, x / trackWidth));
-	};
+	const panGesture = usePanGesture({
+		minDistance: 0,
+		onBegin: (event) => {
+			"worklet";
+			dragging.value = true;
+			dragFraction.value = clampFraction(event.x, trackWidth.value, max);
+		},
+		onUpdate: (event) => {
+			"worklet";
+			if (!dragging.value) return;
+			dragFraction.value = clampFraction(event.x, trackWidth.value, max);
+		},
+		onDeactivate: () => {
+			"worklet";
+			if (!dragging.value) return;
+			dragging.value = false;
+			scheduleOnRN(onSeekCommit, dragFraction.value * max);
+		},
+		onFinalize: (event) => {
+			"worklet";
+			if (!dragging.value) return;
+			dragging.value = false;
+			if (event.canceled && onSeekCancel) scheduleOnRN(onSeekCancel);
+		},
+	});
 
-	const grant = (event: GestureResponderEvent): void => {
-		setDragFraction(fractionFromX(event.nativeEvent.locationX));
-	};
+	const fillStyle = useAnimatedStyle(() => ({
+		width: shownFraction(dragging.value, dragFraction.value, value, max) * trackWidth.value,
+	}));
 
-	const move = (event: GestureResponderEvent): void => {
-		if (dragFraction === null) return;
-		setDragFraction(fractionFromX(event.nativeEvent.locationX));
-	};
-
-	const release = (): void => {
-		if (dragFraction === null) return;
-		onSeekCommit(dragFraction * max);
-		setDragFraction(null);
-	};
-
-	const terminate = (): void => {
-		setDragFraction(null);
-		onSeekCancel?.();
-	};
-
-	const shownFraction = dragFraction ?? (max > 0 ? Math.min(1, Math.max(0, value / max)) : 0);
+	const thumbStyle = useAnimatedStyle(() => ({
+		left: shownFraction(dragging.value, dragFraction.value, value, max) * trackWidth.value,
+		backgroundColor: dragging.value ? colors.accent : overlay.white,
+	}));
 
 	return (
-		<View
-			style={[styles.container, style]}
-			onStartShouldSetResponder={() => true}
-			onMoveShouldSetResponder={() => dragFraction !== null}
-			onResponderGrant={grant}
-			onResponderMove={move}
-			onResponderRelease={release}
-			onResponderTerminate={terminate}
-			onLayout={(event) => {
-				trackWidthRef.current = event.nativeEvent.layout.width;
-			}}
-		>
-			<View pointerEvents="none" style={[styles.track, { backgroundColor: colors.border }]}>
-				<View style={[styles.fill, { width: `${shownFraction * 100}%`, backgroundColor: colors.accent }]} />
-			</View>
+		<GestureDetector gesture={panGesture}>
 			<View
-				pointerEvents="none"
-				style={[
-					styles.thumb,
-					{
-						left: `${shownFraction * 100}%`,
-						marginLeft: -THUMB_SIZE / 2,
-						backgroundColor: dragFraction !== null ? colors.accent : overlay.white,
-					},
-				]}
-			/>
-		</View>
+				style={[styles.container, style]}
+				onLayout={(event) => {
+					trackWidth.set(event.nativeEvent.layout.width);
+				}}
+			>
+				<View pointerEvents="none" style={[styles.track, { backgroundColor: colors.border }]}>
+					<Animated.View style={[styles.fill, { backgroundColor: colors.accent }, fillStyle]} />
+				</View>
+				<Animated.View pointerEvents="none" style={[styles.thumb, thumbStyle]} />
+			</View>
+		</GestureDetector>
 	);
 }

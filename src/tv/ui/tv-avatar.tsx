@@ -12,9 +12,10 @@ export interface TvAvatarProps {
 	uri?: string;
 	name: string;
 	size: number;
+	recyclingKey?: string;
 }
 
-export function TvAvatar({ uri, name, size }: TvAvatarProps) {
+export function TvAvatar({ uri, name, size, recyclingKey }: TvAvatarProps) {
 	const [failedUri, setFailedUri] = useState<string>();
 	const showImage = uri !== undefined && uri !== failedUri;
 	const initials = name
@@ -40,6 +41,7 @@ export function TvAvatar({ uri, name, size }: TvAvatarProps) {
 					style={{ width: "100%", height: "100%" }}
 					contentFit="cover"
 					transition={120}
+					recyclingKey={recyclingKey}
 					onError={() => setFailedUri(uri)}
 				/>
 			) : (

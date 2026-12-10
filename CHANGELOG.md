@@ -15,6 +15,7 @@
 
 - **One secure-store write per response** — a response that rotates several cookies (session, profile, unlock) wrote the whole server list to the secure store once per `Set-Cookie`. The cookies are now applied together and persisted once, and a response that re-sends the cookies already stored writes nothing: three headers cost one write instead of three, and two unchanged responses cost zero instead of two.
 - **Faster subtitle parsing** — a subtitle block is scanned once instead of being split, filtered and searched repeatedly, markup is only stripped when it is present, and an already-ordered track is not sorted again. A 5,000-cue track parses in 3.4 ms instead of 4.2 ms (24% faster, Bun 1.4.5); cue lookup stays at ~18M ops/s.
+- **Scrubber drags without React re-renders** — the thumb and fill follow the finger through Reanimated shared values, so a drag no longer re-renders the component on every touch move: the seek is written back once on release (or cleared once on cancel).
 
 # v0.4.1
 

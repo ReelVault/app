@@ -106,6 +106,7 @@ function TvEpisodeCard({
 							style={{ width: EPISODE_WIDTH, height: EPISODE_HEIGHT }}
 							contentFit="cover"
 							transition={150}
+							recyclingKey={episode.id}
 						/>
 					) : null}
 					{progressPercent > 0 ? (
