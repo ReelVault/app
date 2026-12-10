@@ -22,4 +22,5 @@ base64 -w0 "$KEYSTORE" > "$KEYSTORE.base64"
 echo
 echo "Keystore: $KEYSTORE"
 echo "Base64 copy for the RELEASE_KEYSTORE_BASE64 secret: $KEYSTORE.base64"
+echo "For local release builds set ORG_GRADLE_PROJECT_RELEASE_STORE_FILE=$KEYSTORE, ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=$ALIAS, and ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD / ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD to the passwords you just chose."
 echo "Back up the .jks file somewhere safe. If you lose it, installed copies of the app can no longer be updated."

@@ -72,11 +72,11 @@ When the app opens, enter your server address and sign in. `http://` and `https:
 | `bun run lint`                                        | Biome check                                                             |
 | `bun run lint:ox`                                     | oxlint, type-aware                                                      |
 | `bun test`                                            | Unit tests                                                              |
-| `bun run build:android` / `bun run build:android:dev` | Build a standalone local APK for testing (no dev server needed)         |
+| `bun run build:android` / `bun run build:android:dev` | Build a standalone release APK for testing (needs a keystore)           |
 | `bun run build:android:dev-client`                    | Build a local dev-client APK that needs Metro                           |
 | `bun run release:check v0.3.0`                        | Check that a release tag is valid before you push it                    |
 
-`bun run build:android` (also available as `bun run build:android:dev`) builds the `release` variant locally. The result is `android/app/build/outputs/apk/release/app-release.apk`: it contains the JS bundle and is signed with `android/app/debug.keystore`, so you can copy it to a phone, install it with `adb install android/app/build/outputs/apk/release/app-release.apk`, and use it without a computer or a running Metro server.
+`bun run build:android` (also available as `bun run build:android:dev`) builds the `release` variant locally. The result is `android/app/build/outputs/apk/release/app-release.apk`: it contains the JS bundle, so you can copy it to a phone, install it with `adb install android/app/build/outputs/apk/release/app-release.apk`, and use it without a computer or a running Metro server. Release APKs are built by CI from the release keystore configured in the repository; for a local test build use `bun run build:android:dev-client`, which needs no keystore.
 
 `bun run build:android:dev-client` builds the `debug` variant instead. That APK is for iterating with Metro over USB or LAN: it contains no JS bundle, so it only works while the dev server is running. Its output is `android/app/build/outputs/apk/debug/app-debug.apk`; start Metro with `bun run start -- --host lan` and enter `http://<computer-ip>:8081` once in the dev client launcher.
 

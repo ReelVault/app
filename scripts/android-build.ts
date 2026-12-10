@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -9,6 +9,7 @@ const DEV_SERVER_PORT = "8081";
 const NATIVE_ACCESS_FLAG = "--enable-native-access=ALL-UNNAMED";
 const NATIVE_ACCESS_FROM_JAVA = 22;
 const JAVA_VERSION_PATTERN = /version "(\d+)/;
+const RELEASE_SIGNING_PROPERTIES = ["RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD"] as const;
 
 type Variant = "release" | "debug";
 type Mode = Variant | "run";
@@ -48,6 +49,36 @@ function writeLocalProperties(sdkPath: string): void {
 	writeFileSync(join(ANDROID_DIR, "local.properties"), `sdk.dir=${escaped}\n`);
 }
 
+function isSet(value: string | undefined): boolean {
+	return value !== undefined && value.trim() !== "";
+}
+
+function gradlePropertiesSigningProperties(): ReadonlySet<string> {
+	const path = join(ANDROID_DIR, "gradle.properties");
+	if (!existsSync(path)) return new Set();
+	const keys = new Set<string>();
+	for (const rawLine of readFileSync(path, "utf8").split("\n")) {
+		const line = rawLine.trim();
+		if (line === "" || line.startsWith("#")) continue;
+		const separator = line.indexOf("=");
+		if (separator <= 0) continue;
+		if (line.slice(separator + 1).trim() === "") continue;
+		keys.add(line.slice(0, separator).trim());
+	}
+	return keys;
+}
+
+function assertReleaseSigningConfigured(): void {
+	const fromGradleProperties = gradlePropertiesSigningProperties();
+	const missing = RELEASE_SIGNING_PROPERTIES.filter(
+		(name) => !(isSet(process.env[`ORG_GRADLE_PROJECT_${name}`]) || isSet(process.env[name]) || fromGradleProperties.has(name)),
+	).map((name) => `ORG_GRADLE_PROJECT_${name}`);
+	if (missing.length === 0) return;
+	throw new Error(
+		`Release signing is not configured (missing: ${missing.join(", ")}). Refusing to build a release APK without a release keystore instead of falling back to the debug keystore. Set ORG_GRADLE_PROJECT_RELEASE_STORE_FILE, ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD, ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS and ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD (see scripts/create-release-keystore.sh), or build the debug variant with bun run build:android:dev-client.`,
+	);
+}
+
 async function javaMajorVersion(): Promise<number | undefined> {
 	const javaHome = process.env.JAVA_HOME;
 	const javaBinary = javaHome === undefined ? "java" : join(javaHome, "bin", process.platform === "win32" ? "java.exe" : "java");
@@ -69,6 +100,12 @@ async function buildEnvironment(sdkPath: string | undefined): Promise<Record<str
 	if (sdkPath !== undefined) {
 		environment.ANDROID_HOME = sdkPath;
 		environment.ANDROID_SDK_ROOT = sdkPath;
+	}
+	for (const name of RELEASE_SIGNING_PROPERTIES) {
+		const plain = environment[name];
+		if (!isSet(environment[`ORG_GRADLE_PROJECT_${name}`]) && isSet(plain)) {
+			environment[`ORG_GRADLE_PROJECT_${name}`] = plain;
+		}
 	}
 	const major = await javaMajorVersion();
 	const existing = process.env.JAVA_TOOL_OPTIONS;
@@ -117,6 +154,7 @@ async function ensureNativeProject(environment: Record<string, string>): Promise
 
 async function main(): Promise<number> {
 	const mode = parseMode(process.argv[2]);
+	if (mode === "release") assertReleaseSigningConfigured();
 	const sdkPath = resolveSdkPath();
 	if (sdkPath === undefined) {
 		process.stderr.write(`Android SDK not found. Set ANDROID_HOME to your SDK folder (default: ${defaultSdkPath()}).\n`);
