@@ -9,7 +9,7 @@
 		"start": "expo start",
 		"android": "bun scripts/android-build.ts run",
 		"ios": "expo run:ios",
-		"typecheck": "bun check",
+		"typecheck": "tsc --noEmit",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"lint:ox": "oxlint --type-aware",
