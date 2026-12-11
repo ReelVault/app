@@ -27,7 +27,7 @@ export function useDetailsScreen() {
 			if (current === rating) {
 				await reelvault.me.deleteRating(metadataId);
 			} else {
-				await reelvault.me.rate({ metadataId, rating });
+				await reelvault.me.rate(metadataId, { rating });
 			}
 		},
 		onSuccess: () => {
