@@ -120,7 +120,7 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 
 	const generateCodes = (): void => {
 		runTwoFactor(async () => {
-			const result = await reelvault.auth.generateBackupCodes(disablePassword);
+			const result = await reelvault.me.regenerateBackupCodes(disablePassword);
 			setBackupCodes(result.backupCodes);
 			setDisablePassword("");
 		});
@@ -128,7 +128,7 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 
 	const enable = (): void => {
 		runTwoFactor(async () => {
-			const result = await reelvault.auth.enableTwoFactor(password);
+			const result = await reelvault.me.startTwoFactor(password);
 			setTotpUri(result.totpURI);
 			setBackupCodes(result.backupCodes);
 			setPassword("");
@@ -137,7 +137,7 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 
 	const verify = (): void => {
 		runTwoFactor(async () => {
-			await reelvault.auth.verifyTotp(totpCode);
+			await reelvault.me.confirmTwoFactor({ code: totpCode });
 			setTotpUri(undefined);
 			setBackupCodes(undefined);
 			setTotpCode("");
@@ -147,7 +147,7 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 
 	const disable = (): void => {
 		runTwoFactor(async () => {
-			await reelvault.auth.disableTwoFactor(disablePassword);
+			await reelvault.me.disableTwoFactor(disablePassword);
 			setDisablePassword("");
 			if (clearBackupCodesOnDisable) setBackupCodes(undefined);
 			await refresh();

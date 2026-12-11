@@ -241,7 +241,7 @@ describe("verifyTotp", () => {
 		await signIn(SERVER_A, "tok-a");
 		useSessionStore.setState({ status: "anonymous", totpRequired: true });
 		respond = answering({
-			[`${SERVER_A}/v1/auth/two-factor/verify-totp`]: { token: "tok-verified" },
+			[`${SERVER_A}/v1/auth/two-factor/verify`]: { token: "tok-verified" },
 			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
 		});
 

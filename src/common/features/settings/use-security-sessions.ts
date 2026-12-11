@@ -19,7 +19,7 @@ export function useSecuritySessions() {
 	const { data: sessions } = useAuthSessions();
 	const revoke = useRevokeSession();
 	const revokeOthers = useMutation({
-		mutationFn: () => reelvault.auth.revokeOtherSessions(),
+		mutationFn: () => reelvault.me.revokeOtherSessions(),
 		onSuccess: () => {
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
 		},

@@ -237,7 +237,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 	verifyTotp: async (code) => {
 		set({ errorMessage: undefined });
 		try {
-			const result = await reelvault.auth.verifyTotp(code);
+			const result = await reelvault.auth.verifyTwoFactor({ method: "totp", code });
 			if (result.token === null) {
 				set({ errorMessage: t().totpInvalidCode() });
 				return;

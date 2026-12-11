@@ -30,13 +30,13 @@ export function useUpdatePreferences() {
 export function useAuthSessions() {
 	return useQuery({
 		queryKey: [...queryKeys.me, "sessions"],
-		queryFn: () => reelvault.auth.listSessions(),
+		queryFn: () => reelvault.me.listSessions(),
 	});
 }
 
 export function useRevokeSession() {
 	return useMutation({
-		mutationFn: (sessionId: string) => reelvault.auth.revokeSession(sessionId),
+		mutationFn: (sessionId: string) => reelvault.me.revokeSession(sessionId),
 		onSuccess: () => {
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
 		},
@@ -70,7 +70,7 @@ export function useClearWatchedHistory() {
 
 export function useChangePassword() {
 	return useMutation({
-		mutationFn: (body: ChangePasswordRequest) => reelvault.auth.changePassword(body),
+		mutationFn: (body: ChangePasswordRequest) => reelvault.me.changePassword(body),
 		onSuccess: () => {
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
 		},
