@@ -1,74 +1,63 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import type { PlaybackCommand } from "@reelvault/sdk";
 import { useRouter } from "expo-router";
 import Cast from "lucide-react-native/icons/cast";
-import Pause from "lucide-react-native/icons/pause";
-import Play from "lucide-react-native/icons/play";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import Square from "lucide-react-native/icons/square";
+import ListX from "lucide-react-native/icons/list-x";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { queryKeys } from "@/client/queries/query-keys";
-import { reelvault } from "@/client/runtime";
+import { StyleSheet } from "react-native";
+import { RemoteSessionCard } from "@/components/remote/remote-session-card";
 import { AppBar } from "@/components/ui/app-bar";
-import { AppButton } from "@/components/ui/app-button";
-import { AppText } from "@/components/ui/app-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { QueryState } from "@/components/ui/query-state";
-import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
-import { showToast } from "@/components/ui/toast-store";
+import { useServerUrl } from "@/features/browse/hooks";
+import { useReleaseAllSessions, useRemoteCommand, useRemoteSessions } from "@/features/remote/use-remote";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { formatClock } from "@/lib/duration";
-import { iconSize, radius, spacing } from "@/lib/theme";
+import { iconSize, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
-const SEEK_STEP_SECONDS = 10;
+const MAX_CONTENT_WIDTH = 560;
 
 const styles = StyleSheet.create({
 	content: {
+		width: "100%",
+		maxWidth: MAX_CONTENT_WIDTH,
+		alignSelf: "center",
 		paddingBottom: spacing.xxl,
 	},
-	card: {
-		padding: spacing.lg,
-		borderRadius: radius.lg,
-		gap: spacing.md,
-	},
-	control: {
-		flex: 1,
-	},
 });
-
-function sessionStatus(paused: boolean | null | undefined, positionSeconds: number | null | undefined): string {
-	const state = paused === true ? t().remotePaused() : t().remotePlaying();
-	return `${state} · ${formatClock(positionSeconds)}`;
-}
 
 export default function RemoteScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
-	const query = useQuery({
-		queryKey: queryKeys.playbackSessions,
-		queryFn: () => reelvault.playbackSessions.listMine(),
-	});
+	const serverUrl = useServerUrl();
+	const query = useRemoteSessions();
+	const command = useRemoteCommand();
+	const releaseAll = useReleaseAllSessions();
 	const sessions = query.data?.data ?? [];
 	const [stopSessionId, setStopSessionId] = useState<string | null>(null);
+	const [confirmCloseAll, setConfirmCloseAll] = useState(false);
 
-	const command = useMutation({
-		mutationFn: ({ sessionId, body }: { sessionId: string; body: Parameters<typeof reelvault.playbackSessions.sendCommand>[1] }) =>
-			reelvault.playbackSessions.sendCommand(sessionId, body),
-		onSuccess: () => {
-			detach(query.refetch());
-		},
-		onError: () => showToast(t().errorGeneric(), "error"),
-	});
+	function sendCommand(sessionId: string, body: PlaybackCommand, onSettled: () => void) {
+		command.mutate({ sessionId, command: body }, { onSettled });
+	}
 
 	return (
 		<Screen scroll>
-			<AppBar title={t().remoteTitle()} onBack={() => router.back()} />
+			<AppBar
+				title={t().remoteTitle()}
+				onBack={() => router.back()}
+				actions={
+					sessions.length > 0 ? (
+						<IconButton label={t().remoteCloseAll()} onPress={() => setConfirmCloseAll(true)}>
+							<ListX size={iconSize.md} color={colors.textPrimary} />
+						</IconButton>
+					) : undefined
+				}
+			/>
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError}
@@ -80,57 +69,15 @@ export default function RemoteScreen() {
 				skeleton={<SkeletonGrid rows={1} />}
 			>
 				<Stack gap="lg" style={styles.content}>
-					{sessions.map((session) => {
-						const busy = command.isPending;
-						return (
-							<View key={session.sessionId} style={[styles.card, { backgroundColor: colors.surface }]}>
-								<AppText variant="heading" numberOfLines={2}>
-									{session.title}
-								</AppText>
-								<AppText variant="caption">{sessionStatus(session.paused, session.positionSeconds)}</AppText>
-								<Row gap="sm">
-									<AppButton
-										label={`-${SEEK_STEP_SECONDS}s`}
-										variant="ghost"
-										icon={<RotateCcw size={iconSize.md} color={colors.textPrimary} />}
-										disabled={busy}
-										style={styles.control}
-										onPress={() => command.mutate({ sessionId: session.sessionId, body: { type: "seek", relative: -SEEK_STEP_SECONDS } })}
-									/>
-									<AppButton
-										label={session.paused ? t().remotePlay() : t().remotePause()}
-										variant="primary"
-										icon={
-											session.paused ? (
-												<Play size={iconSize.md} color={colors.onAccent} />
-											) : (
-												<Pause size={iconSize.md} color={colors.onAccent} />
-											)
-										}
-										disabled={busy}
-										style={styles.control}
-										onPress={() => command.mutate({ sessionId: session.sessionId, body: { type: session.paused ? "play" : "pause" } })}
-									/>
-									<AppButton
-										label={`+${SEEK_STEP_SECONDS}s`}
-										variant="ghost"
-										icon={<RotateCw size={iconSize.md} color={colors.textPrimary} />}
-										disabled={busy}
-										style={styles.control}
-										onPress={() => command.mutate({ sessionId: session.sessionId, body: { type: "seek", relative: SEEK_STEP_SECONDS } })}
-									/>
-									<AppButton
-										label={t().remoteStop()}
-										variant="danger"
-										icon={<Square size={iconSize.md} color={colors.textPrimary} />}
-										disabled={busy}
-										style={styles.control}
-										onPress={() => setStopSessionId(session.sessionId)}
-									/>
-								</Row>
-							</View>
-						);
-					})}
+					{sessions.map((session) => (
+						<RemoteSessionCard
+							key={session.sessionId}
+							session={session}
+							serverUrl={serverUrl}
+							onCommand={sendCommand}
+							onStop={setStopSessionId}
+						/>
+					))}
 				</Stack>
 			</QueryState>
 			<ConfirmDialog
@@ -141,10 +88,24 @@ export default function RemoteScreen() {
 				cancelLabel={t().confirmCancel()}
 				destructive
 				onConfirm={() => {
-					if (stopSessionId !== null) command.mutate({ sessionId: stopSessionId, body: { type: "stop" } });
+					if (stopSessionId !== null) command.mutate({ sessionId: stopSessionId, command: { type: "stop" } });
 					setStopSessionId(null);
 				}}
 				onCancel={() => setStopSessionId(null)}
+			/>
+			<ConfirmDialog
+				visible={confirmCloseAll}
+				title={t().remoteCloseAllTitle()}
+				message={t().remoteCloseAllMessage()}
+				confirmLabel={t().remoteCloseAll()}
+				cancelLabel={t().confirmCancel()}
+				destructive
+				loading={releaseAll.isPending}
+				onConfirm={() => {
+					releaseAll.mutate();
+					setConfirmCloseAll(false);
+				}}
+				onCancel={() => setConfirmCloseAll(false)}
 			/>
 		</Screen>
 	);

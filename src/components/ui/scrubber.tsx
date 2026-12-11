@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
 		width: THUMB_SIZE,
 		height: THUMB_SIZE,
 		borderRadius: radius.full,
-		top: (THUMB_SIZE + HIT_SLOP_VERTICAL * 2 - THUMB_SIZE) / 2 - HIT_SLOP_VERTICAL,
+		top: HIT_SLOP_VERTICAL,
 		marginLeft: -THUMB_SIZE / 2,
 	},
 });

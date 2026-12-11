@@ -1,5 +1,9 @@
 # v0.5.1
 
+### Features
+
+- **Remote control rebuilt** — each playing session is a card with its poster, title, status and mode (direct play or transcoding), a seek bar with elapsed and total time, play/pause (resume was missing before), 10-second back and forward, a volume slider with mute, and Stop. A button in the header ends every session after a confirmation, and the screen tells you when the player did not receive a command. Content is centered and capped at a readable width instead of stretching across the screen, and the card updates immediately while the player confirms.
+
 ### Performance
 
 - **TV screens render only what is on screen** — the TV home, shelves, poster grids, details, cast and episode rows now mount a small window around the viewport instead of every item, with fixed-size rows measured up front. The home screen no longer keeps every shelf mounted at once, and the TV details screen is a virtualized list of sections. The same tuning was applied to the TV notifications list, which also translates and formats each row once per list instead of once per redraw.
@@ -12,6 +16,7 @@
 
 ### Fixes
 
+- **The seek bar thumb sits on the track** — the draggable thumb was drawn above the bar instead of on it.
 - **Changing audio or subtitles no longer tears down the video surface** — when a playback session is recreated, the player stays mounted on the last stream until the new one is ready, so there is no black flash or full reload in between. End and error events from the released stream are ignored during the swap.
 - **The phone PIN field accepts digits only, and both platforms unlock the same way** — non-digits are stripped as they are typed, and the unlock button follows the same rules on phone and TV. Short legacy PINs still submit; the 4-digit minimum applies only when creating or editing a PIN.
 - **One download action no longer disables every TV download card** — each card shows its own busy state, like on the phone.
