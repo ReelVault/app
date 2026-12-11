@@ -124,7 +124,7 @@ export function usePlayerScreen(fileId: string) {
 	const { recoverFromDecodeFailure } = playback;
 	const handleEngineError = useCallback(
 		(message: string) => {
-			if (recoverFromDecodeFailure()) return;
+			if (recoverFromDecodeFailure(message)) return;
 			setEngineError(message);
 		},
 		[recoverFromDecodeFailure],

@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+	classifyPlaybackFailure,
 	degradeCapabilities,
 	FALLBACK_CAPABILITIES,
 	formatCapabilityReport,
-	nextCompatibilityLevel,
+	INITIAL_COMPATIBILITY,
+	nextCompatibility,
 	readHdrTransfers,
 	readNativeCapabilities,
 } from "../src/features/player/native-capabilities";
@@ -95,22 +97,46 @@ describe("compatibility ladder", () => {
 		hdrTransfers: ["smpte2084"],
 	};
 
-	test("level 0 keeps what the device reported", () => {
-		expect(degradeCapabilities(full, 0)).toBe(full);
+	test("the initial state keeps what the device reported", () => {
+		expect(degradeCapabilities(full, INITIAL_COMPATIBILITY)).toEqual(full);
 	});
 
-	test("level 1 drops HDR, 10-bit, AV1/VP9 and passthrough-only audio", () => {
-		expect(degradeCapabilities(full, 1)).toEqual({ videoCodecs: ["h264", "h265", "vp8"], audioCodecs: ["aac", "flac"], hdrTransfers: [] });
+	test("video level 1 drops HDR, 10-bit and AV1/VP9 but leaves audio alone", () => {
+		const degraded = degradeCapabilities(full, { video: 1, audio: 0 });
+
+		expect(degraded.videoCodecs).toEqual(["h264", "h265"]);
+		expect(degraded.hdrTransfers).toEqual([]);
+		expect(degraded.audioCodecs).toEqual(full.audioCodecs);
 	});
 
-	test("level 2 is the conservative fallback", () => {
-		expect(degradeCapabilities(full, 2)).toBe(FALLBACK_CAPABILITIES);
+	test("audio level 1 drops passthrough-only audio but keeps the video claims and HDR", () => {
+		const degraded = degradeCapabilities(full, { video: 0, audio: 1 });
+
+		expect(degraded.audioCodecs).toEqual(["aac", "flac"]);
+		expect(degraded.videoCodecs).toEqual(full.videoCodecs);
+		expect(degraded.hdrTransfers).toEqual(["smpte2084"]);
 	});
 
-	test("steps 0 to 1 to 2, then runs out", () => {
-		expect(nextCompatibilityLevel(0)).toBe(1);
-		expect(nextCompatibilityLevel(1)).toBe(2);
-		expect(nextCompatibilityLevel(2)).toBeNull();
+	test("level 2 is the conservative fallback per half", () => {
+		expect(degradeCapabilities(full, { video: 2, audio: 2 })).toEqual(FALLBACK_CAPABILITIES);
+	});
+
+	test("an audio failure only steps audio, a video failure only video, an unknown one both", () => {
+		expect(nextCompatibility(INITIAL_COMPATIBILITY, "audio")).toEqual({ video: 0, audio: 1 });
+		expect(nextCompatibility(INITIAL_COMPATIBILITY, "video")).toEqual({ video: 1, audio: 0 });
+		expect(nextCompatibility(INITIAL_COMPATIBILITY, "unknown")).toEqual({ video: 1, audio: 1 });
+	});
+
+	test("runs out of steps per half", () => {
+		expect(nextCompatibility({ video: 0, audio: 2 }, "audio")).toBeNull();
+		expect(nextCompatibility({ video: 2, audio: 2 }, "unknown")).toBeNull();
+		expect(nextCompatibility({ video: 1, audio: 2 }, "unknown")).toEqual({ video: 2, audio: 2 });
+	});
+
+	test("blames the renderer the engine error names", () => {
+		expect(classifyPlaybackFailure("MediaCodecAudioRenderer error, index=1, format=Format(2, null, video/mp4, audio/eac3)")).toBe("audio");
+		expect(classifyPlaybackFailure("MediaCodecVideoRenderer error, index=0")).toBe("video");
+		expect(classifyPlaybackFailure("Source error")).toBe("unknown");
 	});
 });
 
@@ -125,9 +151,9 @@ describe("formatCapabilityReport", () => {
 			},
 		};
 
-		expect(formatCapabilityReport(sent, 1, module)).toContain("compatibilityLevel=1");
-		expect(formatCapabilityReport(sent, 1, module)).toContain("device=Test");
-		expect(formatCapabilityReport(sent, 0, broken)).toContain("native probe failed");
-		expect(formatCapabilityReport(sent, 0, null)).toContain("native probe unavailable");
+		expect(formatCapabilityReport(sent, { video: 1, audio: 0 }, module)).toContain("compatibility=video:1,audio:0");
+		expect(formatCapabilityReport(sent, INITIAL_COMPATIBILITY, module)).toContain("device=Test");
+		expect(formatCapabilityReport(sent, INITIAL_COMPATIBILITY, broken)).toContain("native probe failed");
+		expect(formatCapabilityReport(sent, INITIAL_COMPATIBILITY, null)).toContain("native probe unavailable");
 	});
 });

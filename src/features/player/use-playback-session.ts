@@ -9,6 +9,7 @@ import { detach } from "@/lib/detach";
 import { noop } from "@/lib/noop";
 import { parseSubtitleTrack, type SubtitleCue } from "@/lib/srt";
 import { safeUuid } from "@/lib/uuid";
+import { classifyPlaybackFailure } from "./native-capabilities";
 import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
 import { pickHttpStatus, releasePlaybackSession } from "./player-logic";
 
@@ -57,7 +58,7 @@ export interface PlaybackSessionController {
 	 * Called when the engine cannot decode a direct-stream session: recreates it with safer
 	 * capabilities so the server transcodes. False when nothing safer is left (show the error).
 	 */
-	recoverFromDecodeFailure: () => boolean;
+	recoverFromDecodeFailure: (engineMessage: string) => boolean;
 	/** Local offset the new playlist must start at after a reload — null when nothing is pending. */
 	consumePendingSeekOnLoad: () => number | null;
 }
@@ -177,7 +178,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 					return await reelvault.playbackSessions.create(
 						{
 							mediaFileId,
-							...getNativeCapabilities(),
+							...getNativeCapabilities(mediaFileId),
 							audioStreamIndex: audioStreamIndex ?? null,
 							subtitlesEnabled: subtitlesEnabledForCreate,
 						},
@@ -336,15 +337,19 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		return result;
 	}, []);
 
-	const recoverFromDecodeFailure = useCallback((): boolean => {
-		// A transcode already outputs the safest format; failing there is not a capability problem.
-		if (recoveringRef.current) return true;
-		if (sessionModeRef.current !== "direct-stream" || !escalateCompatibility()) return false;
-		recoveringRef.current = true;
-		setView((latest) => (latest === undefined ? latest : { ...latest }));
+	const recoverFromDecodeFailure = useCallback(
+		(engineMessage: string): boolean => {
+			// A transcode already outputs the safest format; failing there is not a capability problem.
+			if (recoveringRef.current) return true;
+			if (sessionModeRef.current !== "direct-stream" || !escalateCompatibility(mediaFileId, classifyPlaybackFailure(engineMessage)))
+				return false;
+			recoveringRef.current = true;
+			setView((latest) => (latest === undefined ? latest : { ...latest }));
 
-		return true;
-	}, []);
+			return true;
+		},
+		[mediaFileId],
+	);
 
 	const consumePendingSeekOnLoad = useCallback((): number | null => {
 		const pending = pendingSeekRef.current;

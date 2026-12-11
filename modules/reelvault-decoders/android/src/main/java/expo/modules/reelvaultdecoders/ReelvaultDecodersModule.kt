@@ -22,8 +22,6 @@ private const val PROBE_WIDTH = 1920
 private const val PROBE_HEIGHT = 1080
 private const val PROBE_FRAME_RATE = 30.0
 
-private val HEVC_MAIN10_UNSTABLE_DECODERS = setOf("OMX.MS.HEVC.Decoder", "OMX.MS.HEVC.Decoder.secure")
-
 class ReelvaultDecodersModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("ReelvaultDecoders")
@@ -41,13 +39,11 @@ private val allDecoders: List<MediaCodecInfo> by lazy {
 
 private fun decoders(
     mime: String,
-    excluded: Set<String> = emptySet(),
     hardwareOnly: Boolean,
 ): List<CodecCapabilities> =
     allDecoders
         .filter { codecInfo ->
-            codecInfo.name !in excluded &&
-                codecInfo.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } &&
+            codecInfo.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } &&
                 (!hardwareOnly || isHardwareDecoder(codecInfo))
         }
         .mapNotNull { codecInfo -> runCatching { codecInfo.getCapabilitiesForType(mime) }.getOrNull() }
@@ -72,9 +68,8 @@ private fun CodecCapabilities.sustainsHd(): Boolean =
 private fun hasProfile(
     mime: String,
     profiles: Set<Int>,
-    excluded: Set<String> = emptySet(),
 ): Boolean =
-    decoders(mime, excluded, hardwareOnly = true).any { caps ->
+    decoders(mime, hardwareOnly = true).any { caps ->
         caps.sustainsHd() && caps.profileLevels.any { it.profile in profiles }
     }
 
@@ -82,7 +77,7 @@ private fun hasProfile(
 private fun hasBaseDecoder(mime: String): Boolean =
     decoders(mime, hardwareOnly = true).any { caps -> caps.sustainsHd() }
 
-// SD-era codecs decode in software on any CPU, so a software decoder is a legitimate direct-play path.
+// Audio decoders count in software too, so any decoder is a legitimate direct-play path.
 private fun hasAnyDecoder(mime: String): Boolean = decoders(mime, hardwareOnly = false).isNotEmpty()
 
 private fun detectVideoCodecs(): List<String> {
@@ -90,7 +85,7 @@ private fun detectVideoCodecs(): List<String> {
     val hevc = MediaFormat.MIMETYPE_VIDEO_HEVC
     if (hasProfile(hevc, setOf(CodecProfileLevel.HEVCProfileMain)) || hasBaseDecoder(hevc)) found.add("h265")
     val main10 = setOf(CodecProfileLevel.HEVCProfileMain10, CodecProfileLevel.HEVCProfileMain10HDR10, CodecProfileLevel.HEVCProfileMain10HDR10Plus)
-    if (hasProfile(hevc, main10, HEVC_MAIN10_UNSTABLE_DECODERS)) found.add("h265-10bit")
+    if (hasProfile(hevc, main10)) found.add("h265-10bit")
     val vp9 = MediaFormat.MIMETYPE_VIDEO_VP9
     if (hasProfile(vp9, setOf(CodecProfileLevel.VP9Profile0)) || hasBaseDecoder(vp9)) found.add("vp9")
     if (hasProfile(vp9, setOf(CodecProfileLevel.VP9Profile2, CodecProfileLevel.VP9Profile2HDR, CodecProfileLevel.VP9Profile2HDR10Plus))) {
@@ -98,9 +93,8 @@ private fun detectVideoCodecs(): List<String> {
     }
     val av1Profiles = setOf(CodecProfileLevel.AV1ProfileMain8, CodecProfileLevel.AV1ProfileMain10)
     if (hasProfile(MediaFormat.MIMETYPE_VIDEO_AV1, av1Profiles)) found.add("av1")
-    if (hasAnyDecoder(MediaFormat.MIMETYPE_VIDEO_VP8)) found.add("vp8")
-    if (hasAnyDecoder(MediaFormat.MIMETYPE_VIDEO_MPEG2)) found.add("mpeg2")
-    if (hasAnyDecoder(MediaFormat.MIMETYPE_VIDEO_MPEG4)) found.add("mpeg4")
+    // VP8, MPEG-2 and MPEG-4 part 2 are deliberately not claimed: a decoder exists, but the server
+    // delivers fMP4 HLS, which ExoPlayer does not play for them (verified on a MediaTek TV).
     return found
 }
 

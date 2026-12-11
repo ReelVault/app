@@ -98,34 +98,65 @@ export function readNativeCapabilities(module: NativeDecodersModule | null): Nat
 /**
  * Vendor decoder flags can lie, so a direct-stream session that fails to decode is retried with
  * progressively safer capabilities until the server transcodes to something every device plays.
+ * Video and audio degrade independently, so a broken audio decoder does not cost a video transcode.
  * 0 = as probed, 1 = no HDR passthrough, 10-bit, AV1/VP9 or passthrough-only audio, 2 = the conservative fallback.
  */
-export type CompatibilityLevel = 0 | 1 | 2;
+type CompatibilityLevel = 0 | 1 | 2;
 
-const SAFE_VIDEO_CODECS: ReadonlySet<string> = new Set(["h264", "h265", "vp8", "mpeg2", "mpeg4"]);
+export interface CompatibilityState {
+	video: CompatibilityLevel;
+	audio: CompatibilityLevel;
+}
+
+export const INITIAL_COMPATIBILITY: CompatibilityState = { video: 0, audio: 0 };
+
+export type FailureScope = "video" | "audio" | "unknown";
+
+const SAFE_VIDEO_CODECS: ReadonlySet<string> = new Set(["h264", "h265"]);
 const SAFE_AUDIO_CODECS: ReadonlySet<string> = new Set(["aac", "mp3", "opus", "flac", "pcm"]);
+const AUDIO_RENDERER_MARKERS = ["MediaCodecAudioRenderer", "AudioSink", "AudioTrack"];
+const VIDEO_RENDERER_MARKERS = ["MediaCodecVideoRenderer"];
 
-export function degradeCapabilities(capabilities: NativeCapabilities, level: CompatibilityLevel): NativeCapabilities {
-	if (level === 0) return capabilities;
-	if (level === 2) return FALLBACK_CAPABILITIES;
+/** Which half of the pipeline an engine error message blames; unknown when it names neither renderer. */
+export function classifyPlaybackFailure(message: string): FailureScope {
+	const audio = AUDIO_RENDERER_MARKERS.some((marker) => message.includes(marker));
+	const video = VIDEO_RENDERER_MARKERS.some((marker) => message.includes(marker));
+	if (audio && !video) return "audio";
+	if (video && !audio) return "video";
 
+	return "unknown";
+}
+
+function degradeCodecs(codecs: string[], level: CompatibilityLevel, safe: ReadonlySet<string>, fallback: string[]): string[] {
+	if (level === 0) return codecs;
+	if (level === 1) return codecs.filter((codec) => safe.has(codec));
+
+	return fallback;
+}
+
+export function degradeCapabilities(capabilities: NativeCapabilities, state: CompatibilityState): NativeCapabilities {
 	return {
-		videoCodecs: capabilities.videoCodecs.filter((codec) => SAFE_VIDEO_CODECS.has(codec)),
-		audioCodecs: capabilities.audioCodecs.filter((codec) => SAFE_AUDIO_CODECS.has(codec)),
-		hdrTransfers: [],
+		videoCodecs: degradeCodecs(capabilities.videoCodecs, state.video, SAFE_VIDEO_CODECS, FALLBACK_CAPABILITIES.videoCodecs),
+		audioCodecs: degradeCodecs(capabilities.audioCodecs, state.audio, SAFE_AUDIO_CODECS, FALLBACK_CAPABILITIES.audioCodecs),
+		hdrTransfers: state.video === 0 ? capabilities.hdrTransfers : [],
 	};
 }
 
-/** The next safer level after a decode failure, or null when nothing safer is left. */
-export function nextCompatibilityLevel(level: CompatibilityLevel): 1 | 2 | null {
-	if (level === 0) return 1;
-	if (level === 1) return 2;
+function stepUp(level: CompatibilityLevel): CompatibilityLevel {
+	return level === 0 ? 1 : 2;
+}
 
-	return null;
+/** The next safer state after a decode failure, or null when nothing safer is left for what failed. */
+export function nextCompatibility(state: CompatibilityState, scope: FailureScope): CompatibilityState | null {
+	const video = scope === "audio" ? state.video : stepUp(state.video);
+	const audio = scope === "video" ? state.audio : stepUp(state.audio);
+	if (video === state.video && audio === state.audio) return null;
+
+	return { video, audio };
 }
 
 /** Plain-text report of what the app sends the server and what the platform probe saw, for support and tuning. */
-export function formatCapabilityReport(sent: NativeCapabilities, level: CompatibilityLevel, module: NativeDecodersModule | null): string {
+export function formatCapabilityReport(sent: NativeCapabilities, state: CompatibilityState, module: NativeDecodersModule | null): string {
 	let platform = "native probe unavailable";
 	try {
 		platform = module?.report?.() ?? platform;
@@ -134,7 +165,7 @@ export function formatCapabilityReport(sent: NativeCapabilities, level: Compatib
 	}
 
 	return [
-		`compatibilityLevel=${level}`,
+		`compatibility=video:${state.video},audio:${state.audio}`,
 		`sent.videoCodecs=${sent.videoCodecs.join(",")}`,
 		`sent.audioCodecs=${sent.audioCodecs.join(",")}`,
 		`sent.hdrTransfers=${sent.hdrTransfers.join(",")}`,
