@@ -17,11 +17,10 @@ export function useAnnouncement(): {
 	dismiss: () => void;
 } {
 	const [dismissedId, setDismissedId] = useState<string | undefined>();
-	const bootstrap = useQuery({
-		queryKey: ["bootstrap"],
-		queryFn: () => reelvault.bootstrap.get(),
+	const published = useQuery({
+		queryKey: ["announcement"],
+		queryFn: () => reelvault.announcement.get(),
 		staleTime: STALE_TIME,
-		select: (data) => data.announcement,
 	});
 
 	useEffect(() => {
@@ -40,7 +39,7 @@ export function useAnnouncement(): {
 		};
 	}, []);
 
-	const selected = bootstrap.data;
+	const selected = published.data;
 	const announcement = selected?.active === true ? selected : undefined;
 	const dismissed = announcement !== undefined && dismissedId === announcement.id;
 

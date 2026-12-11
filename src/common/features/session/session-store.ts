@@ -185,7 +185,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		set({ errorMessage: undefined });
 		try {
 			const probe = createProbeClient(url);
-			const setup = await probe.setup.getStatus();
+			const setup = await probe.setup.get();
 			await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
 			await sessionController.addServer(url);
 			set({

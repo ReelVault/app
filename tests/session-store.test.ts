@@ -209,10 +209,10 @@ describe("connect to an address that does not answer", () => {
 
 		expect(first).toBe(false);
 		expect(useSessionStore.getState().errorMessage).toBe("Nie udało się połączyć z serwerem. Sprawdź adres i sieć.");
-		expect(requests.filter((request) => request.url === `${SERVER_B}/v1/setup/status`)).toHaveLength(1);
+		expect(requests.filter((request) => request.url === `${SERVER_B}/v1/setup`)).toHaveLength(1);
 
 		stalled = false;
-		respond = answering({ [`${SERVER_B}/v1/setup/status`]: { required: false } });
+		respond = answering({ [`${SERVER_B}/v1/setup`]: { required: false } });
 
 		const second = await useSessionStore.getState().connect(SERVER_B);
 
@@ -515,7 +515,7 @@ describe("push registration release", () => {
 	test("connecting to another server releases the server being left", async () => {
 		const idA = await signIn(SERVER_A, "tok-a");
 		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
-		respond = answering({ [`${SERVER_B}/v1/setup/status`]: { required: false } });
+		respond = answering({ [`${SERVER_B}/v1/setup`]: { required: false } });
 
 		const connected = await useSessionStore.getState().connect(SERVER_B);
 
