@@ -2,10 +2,15 @@ import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
 import { Image } from "expo-image";
 import { memo, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
-import { episodeProgress, firstPlayableFile, formatRuntime } from "@/features/details/details-logic";
+import {
+	type DetailsUserProgress,
+	episodeProgress,
+	firstPlayableFile,
+	formatRuntime,
+	runtimeMinutesFromSeconds,
+} from "@/features/details/details-logic";
 import { t } from "@/i18n/messages";
 import { resolveImageUrl } from "@/lib/media-images";
-import type { DetailsUserProgress } from "@/tv/details/tv-details-logic";
 import { TvFocusable } from "@/tv/ui/tv-focusable";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
@@ -74,9 +79,7 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 	onFocus: () => void;
 }): ReactNode {
 	const defaultFile = firstPlayableFile(episode.mediaFiles);
-	const runtimeSeconds = defaultFile?.duration ?? null;
-	const runtimeMinutes = runtimeSeconds !== null && runtimeSeconds >= 60 ? Math.round(runtimeSeconds / 60) : null;
-	const runtimeLabel = formatRuntime(runtimeMinutes);
+	const runtimeLabel = formatRuntime(runtimeMinutesFromSeconds(defaultFile?.duration ?? null));
 	const label = t().detailsEpisodeLabel(episode.episodeNumber, episode.title);
 	const imageUrl = episode.imageId !== null ? resolveImageUrl(serverUrl, episode.imageId, { width: 560 }) : undefined;
 	return (
@@ -105,8 +108,11 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 							source={{ uri: imageUrl }}
 							style={{ width: EPISODE_WIDTH, height: EPISODE_HEIGHT }}
 							contentFit="cover"
-							transition={150}
+							transition={{ duration: 150, skipOnCacheHit: "all" }}
 							recyclingKey={episode.id}
+							cachePolicy="memory-disk"
+							allowDownscaling
+							priority="low"
 						/>
 					) : null}
 					{progressPercent > 0 ? (
@@ -128,7 +134,7 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 	);
 });
 
-export function TvEpisodesShelf({
+export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	seasons,
 	selectedSeasonIndex,
 	onSelectSeason,
@@ -196,4 +202,4 @@ export function TvEpisodesShelf({
 			/>
 		</View>
 	);
-}
+});

@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import { type ReactElement, useCallback, useMemo } from "react";
+import { memo, type ReactElement, useCallback, useMemo } from "react";
 import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import { t } from "@/i18n/messages";
 import { TvButton } from "./tv-button";
@@ -151,6 +151,20 @@ function toTvCardItem(item: TvGridItem) {
 	};
 }
 
+interface TvPosterCellProps {
+	item: TvGridItem;
+	onSelect(this: void, item: TvGridItem): void;
+}
+
+const TvPosterCell = memo(function TvPosterCell({ item, onSelect }: TvPosterCellProps) {
+	const handlePress = useCallback(() => onSelect(item), [item, onSelect]);
+	return (
+		<View style={styles.posterCell}>
+			<TvCard item={toTvCardItem(item)} onPress={handlePress} />
+		</View>
+	);
+});
+
 function padToColumns<T>(items: readonly T[], columns: number): Array<T | null> {
 	const remainder = items.length % columns;
 	if (columns <= 1 || remainder === 0) return [...items];
@@ -176,9 +190,7 @@ export function TvPosterGrid<T extends TvGridItem>({
 			item === null ? (
 				<View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />
 			) : (
-				<View style={styles.posterCell}>
-					<TvCard item={toTvCardItem(item)} onPress={() => onSelect(item)} />
-				</View>
+				<TvPosterCell item={item} onSelect={onSelect} />
 			),
 		[onSelect],
 	);
@@ -213,14 +225,28 @@ export function TvPosterGrid<T extends TvGridItem>({
 	);
 }
 
-function TvTile({ item, width, onPress }: { item: TvGridItem; width: number; onPress: () => void }) {
+interface TvTileProps {
+	item: TvGridItem;
+	width: number;
+	onPress: () => void;
+}
+
+const TvTile = memo(function TvTile({ item, width, onPress }: TvTileProps) {
 	const height = Math.round(width * TILE_ASPECT);
 	const hasImage = item.imageUrl !== undefined;
 	return (
 		<TvFocusable onPress={onPress} accessibilityLabel={item.title}>
 			<View style={[styles.tile, { width, height }]}>
 				{item.imageUrl !== undefined ? (
-					<Image source={{ uri: item.imageUrl }} style={styles.fill} contentFit="cover" transition={150} recyclingKey={item.id} />
+					<Image
+						source={{ uri: item.imageUrl }}
+						style={styles.fill}
+						contentFit="cover"
+						transition={{ duration: 150, skipOnCacheHit: "all" }}
+						recyclingKey={item.id}
+						cachePolicy="memory-disk"
+						allowDownscaling
+					/>
 				) : null}
 				{hasImage ? (
 					<View style={styles.tileOverlay}>
@@ -248,7 +274,22 @@ function TvTile({ item, width, onPress }: { item: TvGridItem; width: number; onP
 			</View>
 		</TvFocusable>
 	);
+});
+
+interface TvTileCellProps {
+	item: TvGridItem;
+	width: number;
+	onSelect(this: void, item: TvGridItem): void;
 }
+
+const TvTileCell = memo(function TvTileCell({ item, width, onSelect }: TvTileCellProps) {
+	const handlePress = useCallback(() => onSelect(item), [item, onSelect]);
+	return (
+		<View style={styles.tileCell}>
+			<TvTile item={item} width={width} onPress={handlePress} />
+		</View>
+	);
+});
 
 function TvTileGrid<T extends TvGridItem>({
 	items,
@@ -263,11 +304,7 @@ function TvTileGrid<T extends TvGridItem>({
 	const available = width - tvMetrics.safeX * 2;
 	const tileWidth = Math.floor((available - TILE_GAP * (columns - 1)) / columns);
 	const renderItem = useCallback<ListRenderItem<T>>(
-		({ item }) => (
-			<View style={styles.tileCell}>
-				<TvTile item={item} width={tileWidth} onPress={() => onSelect(item)} />
-			</View>
-		),
+		({ item }) => <TvTileCell item={item} width={tileWidth} onSelect={onSelect} />,
 		[tileWidth, onSelect],
 	);
 	if (items.length === 0) {

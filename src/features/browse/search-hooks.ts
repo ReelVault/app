@@ -1,12 +1,44 @@
-import type { UniversalSearchResponse } from "@reelvault/sdk/common";
+import type { SearchResult, UniversalSearchResponse } from "@reelvault/sdk/common";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import type { useRouter } from "expo-router";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 
 const PAGE_SIZE = 30;
-const MIN_QUERY_LENGTH = 2;
+export const MIN_QUERY_LENGTH = 2;
+export const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_STALE_TIME = 300_000;
 const SEARCH_TYPES = "movie,tv_show,person,collection,genre";
+
+export type TitleSearchResult = SearchResult & { type: "movie" | "tv_show" };
+
+export interface SearchResultGroups {
+	titles: TitleSearchResult[];
+	people: SearchResult[];
+	collections: SearchResult[];
+	genres: SearchResult[];
+}
+
+export function groupResults(results: readonly SearchResult[]): SearchResultGroups {
+	const titles: TitleSearchResult[] = [];
+	const people: SearchResult[] = [];
+	const collections: SearchResult[] = [];
+	const genres: SearchResult[] = [];
+	for (const result of results) {
+		if (result.type === "movie" || result.type === "tv_show") titles.push({ ...result, type: result.type });
+		else if (result.type === "person") people.push(result);
+		else if (result.type === "collection") collections.push(result);
+		else if (result.type === "genre") genres.push(result);
+	}
+	return { titles, people, collections, genres };
+}
+
+export function openSearchResult(router: ReturnType<typeof useRouter>, result: SearchResult, onOpened?: () => void): void {
+	onOpened?.();
+	if (result.type === "person") router.push(`/person/${result.id}`);
+	else if (result.type === "collection") router.push(`/collections/${result.id}`);
+	else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
+}
 
 function fetchSearchPage(q: string, page: number): Promise<UniversalSearchResponse> {
 	return reelvault.search.get({ q, types: SEARCH_TYPES, page, limit: PAGE_SIZE });

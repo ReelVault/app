@@ -10,6 +10,7 @@ import { AppText } from "@/components/ui/app-text";
 import { QueryState } from "@/components/ui/query-state";
 import { Screen } from "@/components/ui/screen";
 import { useCollections, useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { layout, radius, spacing } from "@/lib/theme";
@@ -69,10 +70,10 @@ export default function CollectionsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const query = useCollections();
-	const collections = (query.data?.pages ?? []).flatMap((page) => page.data);
+	const collections = flattenPages(query.data?.pages);
 
 	const loadMore = (): void => {
-		if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+		loadNextPage(query);
 	};
 
 	return (

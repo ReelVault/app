@@ -15,12 +15,12 @@ import Play from "lucide-react-native/icons/play";
 import Popcorn from "lucide-react-native/icons/popcorn";
 import Star from "lucide-react-native/icons/star";
 import X from "lucide-react-native/icons/x";
-import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
-import type { MediaCardModel } from "@/components/browse/media-card";
 import { MediaRow } from "@/components/browse/media-row";
+import { useHeroRotation } from "@/components/browse/use-hero-rotation";
 import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
@@ -37,17 +37,22 @@ import { SkeletonHero, SkeletonRail } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
 import { useAnnouncement } from "@/features/announcement/use-announcement";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/features/browse/hooks";
-import { resolvePlayTarget } from "@/features/details/details-logic";
+import {
+	continueWatchingEpisodeLabel,
+	continueWatchingHeroMeta,
+	homeShelfDescriptors,
+	metadataHeroMeta,
+	playMetadata,
+} from "@/features/home/home-model";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { withAlpha } from "@/lib/color";
 import { detach } from "@/lib/detach";
 import { fontFamily } from "@/lib/fonts";
-import { type MediaCardLike, resolveImageUrl, toCardItem } from "@/lib/media-images";
+import { resolveImageUrl, toCardItem } from "@/lib/media-images";
 import { iconSize, layout, overlay, radius, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
-const HERO_ROTATION_MS = 6000;
 const HERO_SLIDES_MAX = 5;
 const CW_CARD_WIDTH = 210;
 const HTTP_URL_REGEX = /^https?:\/\//i;
@@ -278,50 +283,48 @@ function AnnouncementBanner({
 	);
 }
 
-function cwEpisodeLabel(item: ContinueWatchingItem): string | undefined {
-	const episode = item.episode;
-	if (episode === null) return undefined;
-	const prefix = `S${episode.seasonNumber}:E${episode.episodeNumber}`;
-	return episode.title === null ? prefix : `${prefix} • ${episode.title}`;
-}
-
 function buildHeroSlides(
 	serverUrl: string | undefined,
 	discover: ReturnType<typeof useDiscover>["data"] | undefined,
 	cwItems: readonly ContinueWatchingItem[],
 ): HeroSlide[] {
-	const source = discover?.recommendations ?? [];
-	const slides: HeroSlide[] = [];
-	for (const item of source.slice(0, HERO_SLIDES_MAX)) {
-		const backdrop =
-			item.images.find((image) => image.data !== null && image.imageType === "backdrop") ??
-			item.images.find((image) => image.data !== null);
-		slides.push({
+	const recommendations = discover?.recommendations ?? [];
+	const recSlides: HeroSlide[] = recommendations.slice(0, HERO_SLIDES_MAX).map((item) => {
+		const meta = metadataHeroMeta(serverUrl, item, {
+			eyebrow: t().homeRecommendedFor(),
+			backdropWidth: 1000,
+			backdropFallback: "anyImage",
+			yearMode: "slice",
+		});
+		return {
 			key: `rec-${item.id}`,
 			metadataId: item.id,
 			title: item.title,
-			releaseDate: item.releaseDate.slice(0, 4),
-			seasonsLabel: item.type === "tv_show" ? t().metaSeries() : t().metaMovie(),
-			rating: item.rating.avgScore > 0 ? item.rating.avgScore : undefined,
-			backdropUrl:
-				backdrop?.data !== undefined && backdrop.data !== null
-					? resolveImageUrl(serverUrl, backdrop.data.id, { width: 1000, cacheKey: backdrop.data.updatedAt })
-					: undefined,
+			releaseDate: meta.year,
+			seasonsLabel: meta.typeLabel,
+			rating: meta.rating,
+			backdropUrl: meta.backdropUrl,
+		};
+	});
+	if (recSlides.length > 0) return recSlides;
+	return cwItems.slice(0, HERO_SLIDES_MAX).map((item) => {
+		const meta = continueWatchingHeroMeta(serverUrl, item, {
+			eyebrow: t().homeRecommendedFor(),
+			backdropWidth: 1000,
+			includeEpisodeTitle: true,
+			fallbackToTypeLabel: false,
+			backdropCacheKey: false,
 		});
-	}
-	if (slides.length > 0) return slides;
-	for (const item of cwItems.slice(0, HERO_SLIDES_MAX)) {
-		slides.push({
+		return {
 			key: `cw-${item.mediaFileId}`,
 			metadataId: item.metadata.id,
 			title: item.metadata.title,
 			releaseDate: undefined,
-			seasonsLabel: cwEpisodeLabel(item),
+			seasonsLabel: meta.typeLabel,
 			rating: undefined,
-			backdropUrl: item.backdropId === null ? undefined : resolveImageUrl(serverUrl, item.backdropId, { width: 1000 }),
-		});
-	}
-	return slides;
+			backdropUrl: meta.backdropUrl,
+		};
+	});
 }
 
 function ContinueCard({
@@ -336,7 +339,7 @@ function ContinueCard({
 	onLongPress: () => void;
 }): ReactNode {
 	const { colors } = useTheme();
-	const episodeLabel = cwEpisodeLabel(item);
+	const episodeLabel = continueWatchingEpisodeLabel(item, { includeEpisodeTitle: true });
 	return (
 		<AppPressable style={styles.cwCard} onPress={onPress} onLongPress={onLongPress}>
 			<View style={[styles.cwBackdrop, { backgroundColor: colors.surfaceElevated }]}>
@@ -446,42 +449,12 @@ function HomeHero({
 	const { colors } = useTheme();
 	const { height: windowHeight, width: windowWidth } = useWindowDimensions();
 	const heroHeight = windowHeight * 0.6;
-	const [heroIndex, setHeroIndex] = useState(0);
-	const rotationRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const heroScrollRef = useRef<FlatList<HeroSlide>>(null);
-	const activeIndex = slides.length === 0 ? 0 : heroIndex % slides.length;
-
-	const startRotation = useCallback(() => {
-		if (rotationRef.current !== null) clearInterval(rotationRef.current);
-		if (slides.length < 2) return;
-		rotationRef.current = setInterval(() => {
-			setHeroIndex((index) => index + 1);
-		}, HERO_ROTATION_MS);
-	}, [slides.length]);
-
-	const stopRotation = useCallback(() => {
-		if (rotationRef.current !== null) clearInterval(rotationRef.current);
-		rotationRef.current = null;
-	}, []);
-
-	useEffect(() => {
-		startRotation();
-		return () => {
-			if (rotationRef.current !== null) clearInterval(rotationRef.current);
-		};
-	}, [startRotation]);
-
-	useEffect(() => {
-		heroScrollRef.current?.scrollToOffset({ offset: activeIndex * windowWidth, animated: true });
-	}, [activeIndex, windowWidth]);
-
-	const onDotPress = useCallback(
-		(index: number) => {
-			setHeroIndex(index);
-			startRotation();
-		},
-		[startRotation],
-	);
+	const { activeIndex, onDotPress, onMomentumScrollEnd, onScrollBeginDrag } = useHeroRotation<HeroSlide>({
+		count: slides.length,
+		pageWidth: windowWidth,
+		listRef: heroScrollRef,
+	});
 
 	return (
 		<>
@@ -494,11 +467,8 @@ function HomeHero({
 				data={slides}
 				keyExtractor={(slide) => slide.key}
 				getItemLayout={(_data, index) => ({ length: windowWidth, offset: windowWidth * index, index })}
-				onScrollBeginDrag={stopRotation}
-				onMomentumScrollEnd={(event) => {
-					setHeroIndex(Math.round(event.nativeEvent.contentOffset.x / windowWidth));
-					startRotation();
-				}}
+				onScrollBeginDrag={onScrollBeginDrag}
+				onMomentumScrollEnd={onMomentumScrollEnd}
 				renderItem={({ item: slide }) => (
 					<AppPressable style={[styles.hero, { width: windowWidth, height: heroHeight }]} onPress={() => onOpenDetails(slide.metadataId)}>
 						{slide.backdropUrl !== undefined ? (
@@ -616,20 +586,6 @@ export default function HomeScreen() {
 		[router],
 	);
 
-	const playHero = useCallback(
-		async (metadataId: string) => {
-			try {
-				const view = await reelvault.metadata.getDetailsView(metadataId);
-				const mediaFileId = resolvePlayTarget(view).mediaFileId;
-				if (mediaFileId === undefined) openDetails(metadataId);
-				else openPlayer(mediaFileId);
-			} catch {
-				openDetails(metadataId);
-			}
-		},
-		[openDetails, openPlayer],
-	);
-
 	const refreshAll = useCallback(() => {
 		detach(discover.refetch());
 		detach(continueWatching.refetch());
@@ -637,31 +593,44 @@ export default function HomeScreen() {
 	}, [continueWatching, discover, popular]);
 
 	const renderRails = (): ReactNode => {
-		const toCards = (items: readonly MediaCardLike[]): MediaCardModel[] => items.map((item) => toCardItem(serverUrl, item));
-		const recentlyMovies = toCards(discover.data?.recentlyAddedMovies ?? []);
-		const recentlyShows = toCards(discover.data?.recentlyAddedShows ?? []);
-		const forYou = (discover.data?.recommendations.slice(HERO_SLIDES_MAX) ?? []).map((item) => toCardItem(serverUrl, item));
-		const popularItems = (popular.data?.data ?? []).map((item) => toCardItem(serverUrl, item));
-		const mediaSection = (title: string, items: readonly MediaCardModel[]): ReactNode =>
-			items.length > 0 ? (
-				<View style={styles.section}>
-					<MediaRow title={title} items={items} onPressItem={openDetails} />
-				</View>
-			) : null;
+		const descriptors = homeShelfDescriptors(
+			{
+				continueItems: cwItems,
+				recentlyAddedMovies: discover.data?.recentlyAddedMovies ?? [],
+				recentlyAddedShows: discover.data?.recentlyAddedShows ?? [],
+				recommendations: discover.data?.recommendations ?? [],
+				popularItems: popular.data?.data ?? [],
+			},
+			{
+				order: ["continue", "popular", "recommended", "recentMovies", "recentShows"],
+				recommendationsOffset: HERO_SLIDES_MAX,
+			},
+		);
 		return (
 			<>
-				{cwItems.length > 0 ? (
-					<View style={styles.section}>
-						<AppText variant="heading" style={styles.sectionHeader}>
-							{t().homeContinueWatching()}
-						</AppText>
-						<CwRail items={cwItems} serverUrl={serverUrl} onPlay={(item) => openPlayer(item.mediaFileId)} onLongPress={setCwMenuItem} />
-					</View>
-				) : null}
-				{mediaSection(t().homePopular(), popularItems)}
-				{mediaSection(t().homeRecommendations(), forYou)}
-				{mediaSection(t().homeRecentlyAddedMovies(), recentlyMovies)}
-				{mediaSection(t().homeRecentlyAddedShows(), recentlyShows)}
+				{descriptors.map((descriptor) =>
+					descriptor.key === "continue" ? (
+						<View key={descriptor.key} style={styles.section}>
+							<AppText variant="heading" style={styles.sectionHeader}>
+								{descriptor.title}
+							</AppText>
+							<CwRail
+								items={descriptor.items}
+								serverUrl={serverUrl}
+								onPlay={(item) => openPlayer(item.mediaFileId)}
+								onLongPress={setCwMenuItem}
+							/>
+						</View>
+					) : (
+						<View key={descriptor.key} style={styles.section}>
+							<MediaRow
+								title={descriptor.title}
+								items={descriptor.items.map((item) => toCardItem(serverUrl, item))}
+								onPressItem={openDetails}
+							/>
+						</View>
+					),
+				)}
 			</>
 		);
 	};
@@ -683,7 +652,7 @@ export default function HomeScreen() {
 					</View>
 				}
 			>
-				<HomeHero slides={slides} onOpenDetails={openDetails} onPlay={(metadataId) => detach(playHero(metadataId))} />
+				<HomeHero slides={slides} onOpenDetails={openDetails} onPlay={(metadataId) => detach(playMetadata(router, metadataId))} />
 				{announcementState.announcement !== undefined && !announcementState.dismissed ? (
 					<AnnouncementBanner announcement={announcementState.announcement} serverUrl={serverUrl} onDismiss={announcementState.dismiss} />
 				) : null}

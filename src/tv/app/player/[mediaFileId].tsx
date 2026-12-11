@@ -108,22 +108,21 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				nextFocusRight={surfaceTag}
 				style={StyleSheet.absoluteFill}
 			/>
-			{controlsShown ? (
-				<TvPlayerControls
-					title={controller.mediaTitle}
-					episodeLabel={controller.episodeLabel}
-					paused={paused}
-					ended={ended}
-					clock={clock}
-					streamStartTime={streamStartTime}
-					shownDuration={shownDuration}
-					markers={markers}
-					showSubtitles={controller.showSubtitles}
-					showAudio={controller.showAudio}
-					hasNext={nextEpisode !== null}
-					focusedId={effectiveFocus}
-				/>
-			) : null}
+			<TvPlayerControls
+				visible={controlsShown}
+				title={controller.mediaTitle}
+				episodeLabel={controller.episodeLabel}
+				paused={paused}
+				ended={ended}
+				clock={clock}
+				streamStartTime={streamStartTime}
+				shownDuration={shownDuration}
+				markers={markers}
+				showSubtitles={controller.showSubtitles}
+				showAudio={controller.showAudio}
+				hasNext={nextEpisode !== null}
+				focusedId={effectiveFocus}
+			/>
 			<TvSubtitleOverlay
 				clock={clock}
 				streamStartTime={streamStartTime}

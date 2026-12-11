@@ -1,17 +1,17 @@
-import { type ReactNode, useCallback, useMemo, useRef } from "react";
-import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
-import { castMembers, formatRuntime, resolvePlayTarget, watchableFileIds } from "@/features/details/details-logic";
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
+import type { MediaCardModel } from "@/components/browse/media-card";
+import { castMembers, detailsHeroModel, resumePercent, watchableFileIds } from "@/features/details/details-logic";
 import { useDetailsScreen } from "@/features/details/use-details-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { pickImageUrl, resolveImageUrl, toCardItem } from "@/lib/media-images";
+import { toCardItem } from "@/lib/media-images";
 import { TvDetailsActions } from "@/tv/details/tv-details-actions";
 import { TvCastShelf } from "@/tv/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/tv/details/tv-details-episodes";
 import { TvDetailsHero } from "@/tv/details/tv-details-hero";
-import { genreSummary, resumePercent } from "@/tv/details/tv-details-logic";
 import { TvButton } from "@/tv/ui/tv-button";
-import { TvShelf } from "@/tv/ui/tv-shelf";
+import { TvShelf, type TvShelfProps } from "@/tv/ui/tv-shelf";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 
@@ -21,6 +21,7 @@ type DetailsData = NonNullable<DetailsScreen["details"]["data"]>;
 
 const SECTION_PADDING_TOP = 32;
 const HERO_HEIGHT_RATIO = 0.68;
+const EMPTY_SECTIONS: readonly TvDetailsSection[] = [];
 
 const styles = StyleSheet.create({
 	root: {
@@ -42,26 +43,6 @@ const styles = StyleSheet.create({
 	},
 });
 
-function heroModel(data: DetailsData, serverUrl: DetailsScreen["serverUrl"]) {
-	const { metadata } = data;
-	const backdrop = metadata.images.find((image) => image.data !== null && image.imageType === "backdrop");
-	const backdropUrl =
-		backdrop?.data !== undefined && backdrop.data !== null ? resolveImageUrl(serverUrl, backdrop.data.id, { width: 1920 }) : undefined;
-	const posterUrl = pickImageUrl(serverUrl, metadata.images, ["poster", "primary"], { width: 600 });
-	const firstDuration = data.mediaFiles.at(0)?.duration ?? null;
-	const durationMinutes = firstDuration !== null && firstDuration >= 60 ? Math.round(firstDuration / 60) : null;
-	const playTarget = resolvePlayTarget(data);
-	const typeOrRuntime = metadata.type === "tv_show" ? t().metaSeries() : formatRuntime(durationMinutes);
-	return {
-		backdropUrl: backdropUrl ?? posterUrl,
-		metaParts: [metadata.releaseDate.slice(0, 4), typeOrRuntime, genreSummary(metadata.genres)].filter((part) => part.length > 0),
-		ratingLabel: metadata.rating.avgScore > 0 ? metadata.rating.avgScore.toFixed(1) : undefined,
-		playTargetId: playTarget.mediaFileId,
-		playDisabled: playTarget.mediaFileId === undefined,
-		resumeFileId: playTarget.resumeFileId,
-	};
-}
-
 function useSectionScroll() {
 	const scrollRef = useRef<FlatList<TvDetailsSection>>(null);
 	const sectionTops = useRef<Partial<Record<TvDetailsSection, number>>>({});
@@ -82,57 +63,88 @@ function useSectionScroll() {
 	return { scrollRef, recordSectionTop, focusSection };
 }
 
+const SimilarSection = memo(function SimilarSection({ title, items, shape, onSelect, onFocusItem, paddingLeft }: TvShelfProps): ReactNode {
+	return <TvShelf title={title} items={items} shape={shape} onSelect={onSelect} onFocusItem={onFocusItem} paddingLeft={paddingLeft} />;
+});
+
 function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsData }): ReactNode {
 	const { router, metadataId, serverUrl, similar, toggleWatchlist, ratingMutation, selectedSeasonIndex, setSelectedSeasonIndex } = screen;
 	const { height: windowHeight } = useWindowDimensions();
 	const { scrollRef, recordSectionTop, focusSection } = useSectionScroll();
 	const { metadata, userState } = data;
-	const hero = heroModel(data, serverUrl);
-	const similarItems = (similar.data?.data ?? []).map((item) => toCardItem(serverUrl, item));
+	const hero = useMemo(
+		() => detailsHeroModel(data, serverUrl, { backdropWidth: 1920, posterWidth: 600, seriesLabel: t().metaSeries() }),
+		[data, serverUrl],
+	);
+	const similarItems = useMemo(() => (similar.data?.data ?? []).map((item) => toCardItem(serverUrl, item)), [similar.data, serverUrl]);
+	const cast = useMemo(() => castMembers(metadata.cast), [metadata.cast]);
+	const watchableIds = useMemo(() => watchableFileIds(data), [data]);
 	const sectionKeys = useMemo<readonly TvDetailsSection[]>(
 		() => (metadata.type === "tv_show" ? ["episodes", "cast", "similar"] : ["cast", "similar"]),
 		[metadata.type],
 	);
+	const [sectionsReady, setSectionsReady] = useState(false);
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => setSectionsReady(true));
+		return () => cancelAnimationFrame(frame);
+	}, []);
 	const onOpenEpisode = useCallback((mediaFileId: string) => router.push(`/player/${mediaFileId}`), [router]);
 	const onOpenPerson = useCallback((personId: string) => router.push(`/person/${personId}`), [router]);
 	const onFocusEpisodes = useCallback(() => focusSection("episodes"), [focusSection]);
 	const onFocusCast = useCallback(() => focusSection("cast"), [focusSection]);
 	const onFocusSimilar = useCallback(() => focusSection("similar"), [focusSection]);
+	const onSelectSimilar = useCallback((card: MediaCardModel) => router.push(`/details/${card.id}`), [router]);
 
-	const renderSection = (section: TvDetailsSection): ReactNode => {
-		if (section === "episodes") {
-			return (
-				<TvEpisodesShelf
-					seasons={data.seasons}
-					selectedSeasonIndex={selectedSeasonIndex}
-					onSelectSeason={setSelectedSeasonIndex}
-					progress={userState.progress}
-					serverUrl={serverUrl}
-					onOpenEpisode={onOpenEpisode}
-					onFocusSection={onFocusEpisodes}
-				/>
-			);
-		}
-		if (section === "cast") {
-			return (
-				<TvCastShelf cast={castMembers(metadata.cast)} serverUrl={serverUrl} onOpenPerson={onOpenPerson} onFocusSection={onFocusCast} />
-			);
-		}
-		return (
-			<TvShelf
-				title={t().detailsSimilar()}
-				items={similarItems}
-				onSelect={(card) => router.push(`/details/${card.id}`)}
-				onFocusItem={onFocusSimilar}
-			/>
-		);
-	};
+	const renderSection = useCallback(
+		(section: TvDetailsSection): ReactNode => {
+			if (section === "episodes") {
+				return (
+					<TvEpisodesShelf
+						seasons={data.seasons}
+						selectedSeasonIndex={selectedSeasonIndex}
+						onSelectSeason={setSelectedSeasonIndex}
+						progress={userState.progress}
+						serverUrl={serverUrl}
+						onOpenEpisode={onOpenEpisode}
+						onFocusSection={onFocusEpisodes}
+					/>
+				);
+			}
+			if (section === "cast") {
+				return <TvCastShelf cast={cast} serverUrl={serverUrl} onOpenPerson={onOpenPerson} onFocusSection={onFocusCast} />;
+			}
+			return <SimilarSection title={t().detailsSimilar()} items={similarItems} onSelect={onSelectSimilar} onFocusItem={onFocusSimilar} />;
+		},
+		[
+			data.seasons,
+			selectedSeasonIndex,
+			setSelectedSeasonIndex,
+			userState.progress,
+			serverUrl,
+			onOpenEpisode,
+			onFocusEpisodes,
+			cast,
+			onOpenPerson,
+			onFocusCast,
+			similarItems,
+			onSelectSimilar,
+			onFocusSimilar,
+		],
+	);
+	const renderItem = useCallback<ListRenderItem<TvDetailsSection>>(
+		({ item }) => (
+			<View style={styles.section} onLayout={(event) => recordSectionTop(item, event.nativeEvent.layout.y)}>
+				{renderSection(item)}
+			</View>
+		),
+		[renderSection, recordSectionTop],
+	);
 
 	return (
 		<View style={styles.root}>
 			<FlatList
 				ref={scrollRef}
-				data={sectionKeys}
+				data={sectionsReady ? sectionKeys : EMPTY_SECTIONS}
 				keyExtractor={(section) => section}
 				showsVerticalScrollIndicator={false}
 				contentContainerStyle={styles.content}
@@ -143,7 +155,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 				ListHeaderComponent={
 					<TvDetailsHero
 						height={Math.round(windowHeight * HERO_HEIGHT_RATIO)}
-						backdropUrl={hero.backdropUrl}
+						backdropUrl={hero.backdropOrPosterUrl}
 						title={metadata.title}
 						rating={hero.ratingLabel}
 						metaParts={hero.metaParts}
@@ -151,12 +163,14 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 					>
 						<TvDetailsActions
 							metadataId={metadataId}
-							watchableFileIds={watchableFileIds(data)}
-							resumeAvailable={hero.resumeFileId !== undefined}
-							playDisabled={hero.playDisabled}
-							progressPercent={hero.resumeFileId !== undefined ? resumePercent(userState.progress, hero.resumeFileId) : 0}
+							watchableFileIds={watchableIds}
+							resumeAvailable={hero.playTarget.resumeFileId !== undefined}
+							playDisabled={hero.playTarget.mediaFileId === undefined}
+							progressPercent={
+								hero.playTarget.resumeFileId !== undefined ? resumePercent(userState.progress, hero.playTarget.resumeFileId) : 0
+							}
 							onPlay={() => {
-								if (hero.playTargetId !== undefined) router.push(`/player/${hero.playTargetId}`);
+								if (hero.playTarget.mediaFileId !== undefined) router.push(`/player/${hero.playTarget.mediaFileId}`);
 							}}
 							inWatchlist={userState.inWatchlist}
 							watchlistPending={toggleWatchlist.isPending}
@@ -167,11 +181,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 						/>
 					</TvDetailsHero>
 				}
-				renderItem={({ item }) => (
-					<View style={styles.section} onLayout={(event) => recordSectionTop(item, event.nativeEvent.layout.y)}>
-						{renderSection(item)}
-					</View>
-				)}
+				renderItem={renderItem}
 			/>
 		</View>
 	);

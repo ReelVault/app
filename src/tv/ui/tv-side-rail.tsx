@@ -5,7 +5,7 @@ import LibraryBig from "lucide-react-native/icons/library-big";
 import ListChecks from "lucide-react-native/icons/list-checks";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
-import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { BrandLogo, ClapperIcon } from "@/components/ui/brand-logo";
@@ -44,6 +44,7 @@ const LABEL_END = 16;
 const ACTIVE_BAR_HEIGHT = 20;
 const ACTIVE_BAR_WIDTH = 3;
 const EXPANSION_MS = 160;
+const COLLAPSE_DELAY_MS = 80;
 const ITEM_SCALE = 1.04;
 
 const styles = StyleSheet.create({
@@ -87,12 +88,31 @@ const styles = StyleSheet.create({
 		flex: 1,
 		justifyContent: "center",
 	},
+	hitArea: {
+		width: ITEM_WIDTH,
+	},
 	item: {
+		width: ITEM_WIDTH,
 		height: ITEM_HEIGHT,
 		flexDirection: "row",
 		alignItems: "center",
 		borderRadius: ITEM_RADIUS,
-		overflow: "hidden",
+	},
+	highlightCap: {
+		position: "absolute",
+		left: 0,
+		top: 0,
+		width: ITEM_WIDTH,
+		height: ITEM_HEIGHT,
+		borderRadius: ITEM_RADIUS,
+		backgroundColor: tvColors.focusFill,
+	},
+	highlightFill: {
+		position: "absolute",
+		left: ITEM_HEIGHT / 2,
+		top: 0,
+		height: ITEM_HEIGHT,
+		backgroundColor: tvColors.focusFill,
 	},
 	activeBar: {
 		position: "absolute",
@@ -104,7 +124,10 @@ const styles = StyleSheet.create({
 		backgroundColor: tvColors.accent,
 	},
 	label: {
-		flex: 1,
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		justifyContent: "center",
 		paddingLeft: LABEL_GAP,
 		paddingRight: LABEL_END,
 	},
@@ -120,6 +143,7 @@ interface RailItemProps {
 	label: string;
 	active: boolean;
 	inset: number;
+	expandedItemWidth: number;
 	expansion: SharedValue<number>;
 	icon?: LucideIcon;
 	leading?: ReactNode;
@@ -133,6 +157,7 @@ const RailItem = memo(function RailItem({
 	active,
 	itemKey,
 	inset,
+	expandedItemWidth,
 	expansion,
 	icon: Icon,
 	leading,
@@ -141,31 +166,54 @@ const RailItem = memo(function RailItem({
 	onItemBlur,
 }: RailItemProps) {
 	const labelStyle = useAnimatedStyle(() => ({ opacity: expansion.value }));
+	// The pill is composed of two fixed caps and a stretched fill so it can reach the expanded width by transform alone, with no layout pass per frame.
+	const highlightTravel = expandedItemWidth - ITEM_WIDTH;
+	const highlightFillStyle = useAnimatedStyle(() => ({
+		transform: [{ scaleX: expansion.value }],
+		transformOrigin: "left center",
+	}));
+	const highlightCapStyle = useAnimatedStyle(() => ({
+		transform: [{ translateX: interpolate(expansion.value, [0, 1], [0, highlightTravel]) }],
+	}));
+	const leadingSize = Icon !== undefined ? ICON_SIZE : AVATAR_SIZE;
+	const labelLeft = inset + leadingSize;
 	return (
-		<TvFocusable
-			ring={false}
-			scale={ITEM_SCALE}
-			borderRadius={ITEM_RADIUS}
-			accessibilityLabel={label}
-			onPress={onPress}
-			onFocus={() => onItemFocus(itemKey)}
-			onBlur={() => onItemBlur(itemKey)}
-		>
-			{({ focused }) => {
-				const foreground = railForeground(focused, active);
-				return (
-					<View style={[styles.item, { paddingLeft: inset, backgroundColor: focused ? tvColors.focusFill : "transparent" }]}>
-						{active && !focused ? <View style={styles.activeBar} /> : null}
-						{Icon !== undefined ? <Icon size={ICON_SIZE} color={foreground} /> : leading}
-						<Animated.View style={[styles.label, labelStyle]}>
-							<TvText variant="label" numberOfLines={1} color={foreground}>
-								{label}
-							</TvText>
-						</Animated.View>
-					</View>
-				);
-			}}
-		</TvFocusable>
+		<View style={styles.hitArea}>
+			<TvFocusable
+				ring={false}
+				scale={ITEM_SCALE}
+				borderRadius={ITEM_RADIUS}
+				accessibilityLabel={label}
+				onPress={onPress}
+				onFocus={() => onItemFocus(itemKey)}
+				onBlur={() => onItemBlur(itemKey)}
+			>
+				{({ focused }) => {
+					const foreground = railForeground(focused, active);
+					return (
+						<View style={[styles.item, { paddingLeft: inset }]}>
+							{focused && (
+								<>
+									<View pointerEvents="none" style={styles.highlightCap} />
+									<Animated.View pointerEvents="none" style={[styles.highlightFill, { width: highlightTravel }, highlightFillStyle]} />
+									<Animated.View pointerEvents="none" style={[styles.highlightCap, highlightCapStyle]} />
+								</>
+							)}
+							{active && !focused ? <View style={styles.activeBar} /> : null}
+							{Icon !== undefined ? <Icon size={ICON_SIZE} color={foreground} /> : leading}
+							<Animated.View
+								pointerEvents="none"
+								style={[styles.label, labelStyle, { left: labelLeft, width: expandedItemWidth - labelLeft }]}
+							>
+								<TvText variant="label" numberOfLines={1} color={foreground}>
+									{label}
+								</TvText>
+							</Animated.View>
+						</View>
+					);
+				}}
+			</TvFocusable>
+		</View>
 	);
 });
 
@@ -177,13 +225,41 @@ export function TvSideRail() {
 	const [focusedKey, setFocusedKey] = useState<RailKey>();
 	const expanded = focusedKey !== undefined;
 	const expansion = useSharedValue(0);
+	const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const clearPendingCollapse = useCallback(() => {
+		if (collapseTimerRef.current !== null) clearTimeout(collapseTimerRef.current);
+		collapseTimerRef.current = null;
+	}, []);
 
 	useEffect(() => {
 		expansion.set(withTiming(expanded ? 1 : 0, { duration: EXPANSION_MS }));
 	}, [expanded, expansion]);
 
-	const handleItemFocus = useCallback((key: RailKey) => setFocusedKey(key), []);
-	const handleItemBlur = useCallback((key: RailKey) => setFocusedKey((current) => (current === key ? undefined : current)), []);
+	useEffect(() => {
+		return clearPendingCollapse;
+	}, [clearPendingCollapse]);
+
+	const handleItemFocus = useCallback(
+		(key: RailKey) => {
+			clearPendingCollapse();
+			setFocusedKey(key);
+		},
+		[clearPendingCollapse],
+	);
+	// Blur fires before the next item's focus on a D-pad move; delaying the collapse avoids a collapse/re-expand flicker within the rail.
+	const handleItemBlur = useCallback(
+		(key: RailKey) => {
+			clearPendingCollapse();
+			collapseTimerRef.current = setTimeout(() => {
+				collapseTimerRef.current = null;
+				setFocusedKey((current) => (current === key ? undefined : current));
+			}, COLLAPSE_DELAY_MS);
+		},
+		[clearPendingCollapse],
+	);
+	const handleSettingsPress = useCallback(() => router.push("/settings"), [router]);
+	const handleProfilePress = useCallback(() => router.replace("/(main)/profile"), [router]);
 
 	const mainEntries = useMemo<readonly RailEntry[]>(
 		() => [
@@ -217,22 +293,29 @@ export function TvSideRail() {
 		...[...mainEntries.map((entry) => entry.label), t().tabSettings(), profileName].map((label) => label.length),
 	);
 	const expandedWidth = RAIL_INSET * 2 + ITEM_WIDTH + LABEL_GAP + Math.ceil(longestLabel * LABEL_CHAR_WIDTH) + LABEL_END;
-	const railStyle = useAnimatedStyle(() => ({
-		width: interpolate(expansion.value, [0, 1], [tvMetrics.railWidth, expandedWidth]),
+	const expandedItemWidth = expandedWidth - RAIL_INSET * 2;
+	// The rail keeps its expanded width; the scrim grows by transform so expanding never relayouts the items behind it.
+	const scrimStyle = useAnimatedStyle(() => ({
+		opacity: expansion.value,
+		transform: [{ scaleX: interpolate(expansion.value, [0, 1], [tvMetrics.railWidth / expandedWidth, 1]) }],
+		transformOrigin: "left center",
 	}));
-	const scrimStyle = useAnimatedStyle(() => ({ opacity: expansion.value }));
+	// The logo row spans the expanded width, so offsetting keeps the clapper centred on the collapsed rail.
 	const collapsedLogoStyle = useAnimatedStyle(() => ({
 		opacity: 1 - expansion.value,
-		transform: [{ translateX: 5 }],
+		transform: [{ translateX: 5 - (expandedWidth - tvMetrics.railWidth) / 2 }],
 	}));
-	const expandedLogoStyle = useAnimatedStyle(() => ({ opacity: expansion.value }));
+	const expandedLogoStyle = useAnimatedStyle(() => ({
+		opacity: expansion.value,
+		transform: [{ translateX: interpolate(expansion.value, [0, 1], [-(expandedWidth - tvMetrics.railWidth) / 2, 0]) }],
+	}));
 	const avatar = useMemo(
 		() => <TvAvatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={profileName} size={AVATAR_SIZE} />,
 		[serverUrl, activeProfile?.avatarUrl, profileName],
 	);
 
 	return (
-		<Animated.View style={[styles.rail, railStyle]}>
+		<View pointerEvents="box-none" style={[styles.rail, { width: expandedWidth }]}>
 			<Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
 			<View pointerEvents="none" style={styles.logo}>
 				<Animated.View style={collapsedLogoStyle}>
@@ -242,8 +325,8 @@ export function TvSideRail() {
 					<BrandLogo size={LOGO_WORDMARK_SIZE} />
 				</Animated.View>
 			</View>
-			<View style={styles.centerGroup}>
-				<View style={styles.group}>
+			<View pointerEvents="box-none" style={styles.centerGroup}>
+				<View pointerEvents="box-none" style={styles.group}>
 					{mainEntries.map((entry) => (
 						<RailItem
 							key={entry.key}
@@ -251,6 +334,7 @@ export function TvSideRail() {
 							label={entry.label}
 							active={entry.active}
 							inset={ICON_INSET}
+							expandedItemWidth={expandedItemWidth}
 							expansion={expansion}
 							icon={entry.icon}
 							onPress={entry.onPress}
@@ -260,15 +344,16 @@ export function TvSideRail() {
 					))}
 				</View>
 			</View>
-			<View style={styles.group}>
+			<View pointerEvents="box-none" style={styles.group}>
 				<RailItem
 					itemKey="settings"
 					label={t().tabSettings()}
 					active={pathname === "/settings"}
 					inset={ICON_INSET}
+					expandedItemWidth={expandedItemWidth}
 					expansion={expansion}
 					icon={Settings}
-					onPress={() => router.push("/settings")}
+					onPress={handleSettingsPress}
 					onItemFocus={handleItemFocus}
 					onItemBlur={handleItemBlur}
 				/>
@@ -277,13 +362,14 @@ export function TvSideRail() {
 					label={profileName}
 					active={pathname === "/profile"}
 					inset={AVATAR_INSET}
+					expandedItemWidth={expandedItemWidth}
 					expansion={expansion}
 					leading={avatar}
-					onPress={() => router.replace("/(main)/profile")}
+					onPress={handleProfilePress}
 					onItemFocus={handleItemFocus}
 					onItemBlur={handleItemBlur}
 				/>
 			</View>
-		</Animated.View>
+		</View>
 	);
 }

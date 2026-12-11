@@ -6,14 +6,12 @@ import History from "lucide-react-native/icons/history";
 import LogOut from "lucide-react-native/icons/log-out";
 import Settings from "lucide-react-native/icons/settings";
 import Users from "lucide-react-native/icons/users";
-import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
 import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/features/notifications/hooks";
-import { useSessionStore } from "@/features/session/session-store";
+import { useLogoutConfirm } from "@/features/session/use-logout-confirm";
+import { useProfileIdentity } from "@/features/session/use-profile-identity";
 import { t } from "@/i18n/messages";
-import { resolveAssetUrl } from "@/lib/asset-url";
-import { detach } from "@/lib/detach";
 import { TvAvatar } from "@/tv/ui/tv-avatar";
 import { TvListRow } from "@/tv/ui/tv-list-row";
 import { TvConfirmPanel } from "@/tv/ui/tv-panels";
@@ -25,19 +23,11 @@ const HEADER_WIDTH = 300;
 
 export default function TvProfileScreen() {
 	const router = useRouter();
-	const user = useSessionStore((state) => state.user);
-	const activeProfile = useSessionStore((state) => state.activeProfile);
-	const serverUrl = useSessionStore((state) => state.serverUrl);
-	const logout = useSessionStore((state) => state.logout);
+	const identity = useProfileIdentity();
+	const logoutConfirm = useLogoutConfirm();
 	const { update } = useAppUpdate();
 	const { data: unreadCount } = useUnreadNotificationCount();
 	const { data: unreadDownloads } = useUnreadDownloadCount();
-	const [confirmVisible, setConfirmVisible] = useState(false);
-
-	const performLogout = async (): Promise<void> => {
-		await logout();
-		setConfirmVisible(false);
-	};
 
 	const menu = [
 		{
@@ -80,32 +70,32 @@ export default function TvProfileScreen() {
 			}}
 		>
 			<View style={{ width: HEADER_WIDTH, gap: 10, justifyContent: "center" }}>
-				<TvAvatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={activeProfile?.name ?? "?"} size={AVATAR_SIZE} />
-				<TvText variant="title">{activeProfile?.name ?? "—"}</TvText>
-				{activeProfile?.policy.name ? (
+				<TvAvatar uri={identity.avatarUri} name={identity.avatarName} size={AVATAR_SIZE} />
+				<TvText variant="title">{identity.displayName}</TvText>
+				{identity.policyName ? (
 					<TvText variant="label" color={tvColors.accent}>
-						{activeProfile.policy.name}
+						{identity.policyName}
 					</TvText>
 				) : null}
-				<TvText variant="caption">{user?.email ?? ""}</TvText>
-				{serverUrl ? <TvText variant="caption">{t().serverLabel(serverUrl)}</TvText> : null}
+				<TvText variant="caption">{identity.email}</TvText>
+				{identity.serverLabel ? <TvText variant="caption">{identity.serverLabel}</TvText> : null}
 			</View>
 			<ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10, justifyContent: "center", paddingVertical: 8 }}>
-				{confirmVisible ? (
+				{logoutConfirm.visible ? (
 					<TvConfirmPanel
 						title={t().logoutConfirmTitle()}
 						message={t().logoutConfirmMessage()}
 						confirmLabel={t().logoutButton()}
 						cancelLabel={t().confirmCancel()}
-						onConfirm={() => detach(performLogout())}
-						onCancel={() => setConfirmVisible(false)}
+						onConfirm={logoutConfirm.confirm}
+						onCancel={logoutConfirm.cancel}
 					/>
 				) : (
 					<>
 						{menu.map((item) => (
 							<TvListRow key={item.key} icon={item.icon} label={item.label} value={item.value} onPress={() => router.push(item.path)} />
 						))}
-						<TvListRow icon={LogOut} label={t().logoutButton()} destructive onPress={() => setConfirmVisible(true)} />
+						<TvListRow icon={LogOut} label={t().logoutButton()} destructive onPress={logoutConfirm.request} />
 					</>
 				)}
 			</ScrollView>

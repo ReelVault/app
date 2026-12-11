@@ -1,12 +1,10 @@
 import { FlashList } from "@shopify/flash-list";
-import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import Activity from "lucide-react-native/icons/activity";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
@@ -18,15 +16,24 @@ import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
 import { useServerUrl } from "@/features/browse/hooks";
+import {
+	DEFAULT_INSIGHTS_RANGE,
+	genreBarWidth,
+	genreShare,
+	INSIGHTS_RANGES,
+	type InsightsRange,
+	insightsStats,
+	rangeLabel,
+	visibleGenres,
+	visibleWrapped,
+} from "@/features/insights/insights-logic";
+import { useInsights, useWrappedInsights } from "@/features/insights/use-insights";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
 import { formatMinutes } from "@/lib/duration";
 import { layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
-
-const RANGES = ["7d", "30d", "90d", "1y", "all"] as const;
-type InsightsRange = (typeof RANGES)[number];
 
 const POSTER_WIDTH = 112;
 
@@ -83,20 +90,8 @@ const styles = StyleSheet.create({
 	},
 });
 
-const RANGE_LABELS: Record<InsightsRange, () => string> = {
-	"7d": () => t().insightsRange7d(),
-	"30d": () => t().insightsRange30d(),
-	"90d": () => t().insightsRange90d(),
-	"1y": () => t().insightsRange1y(),
-	all: () => t().insightsRangeAll(),
-};
-
 function PosterGap(): ReactNode {
 	return <View style={styles.posterGap} />;
-}
-
-function genreShare(genre: { percentage: number; minutes: number }): string {
-	return `${Math.round(genre.percentage)}% · ${formatMinutes(genre.minutes)}`;
 }
 
 function StatCard({ label, value, color, background }: { label: string; value: string; color: string; background: string }): ReactNode {
@@ -112,13 +107,9 @@ function StatCard({ label, value, color, background }: { label: string; value: s
 
 function WrappedCard(): ReactNode {
 	const { colors } = useTheme();
-	const wrapped = useQuery({
-		queryKey: ["wrapped"],
-		queryFn: () => reelvault.me.getWrapped(),
-		staleTime: 300_000,
-	});
-	const data = wrapped.data;
-	if (data === undefined || data.titlesWatched === 0) return null;
+	const wrapped = useWrappedInsights();
+	const data = visibleWrapped(wrapped.data);
+	if (data === undefined) return null;
 	return (
 		<Stack gap="sm" style={[styles.wrapped, { backgroundColor: colors.surface, borderColor: colors.border }]}>
 			<AppText variant="label" color={colors.accent}>
@@ -137,12 +128,8 @@ export default function InsightsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const { colors } = useTheme();
-	const [range, setRange] = useState<InsightsRange>("30d");
-	const query = useQuery({
-		queryKey: ["insights", range],
-		queryFn: () => reelvault.me.getInsights(range),
-		staleTime: 60_000,
-	});
+	const [range, setRange] = useState<InsightsRange>(DEFAULT_INSIGHTS_RANGE);
+	const query = useInsights(range);
 	const insights = query.data;
 
 	const renderBody = (): ReactNode => {
@@ -150,60 +137,36 @@ export default function InsightsScreen() {
 		const topTitles = [...insights.topMovies, ...insights.topShows].filter(
 			(item, index, all) => all.findIndex((other) => other.id === item.id) === index,
 		);
+		const stats = insightsStats(insights);
+		const genres = visibleGenres(insights.genresDistribution);
 		return (
 			<>
 				<ChoiceRow
-					options={RANGES.map((option) => ({ key: option, label: RANGE_LABELS[option]() }))}
+					options={INSIGHTS_RANGES.map((option) => ({ key: option, label: rangeLabel(option) }))}
 					selected={range}
 					onSelect={setRange}
 				/>
 				<Row gap="md" wrap>
-					<StatCard
-						label={t().insightsTotal()}
-						value={formatMinutes(insights.totalMinutes)}
-						color={colors.textMuted}
-						background={colors.surface}
-					/>
-					<StatCard
-						label={t().insightsTitles()}
-						value={String(insights.titlesWatched)}
-						color={colors.textMuted}
-						background={colors.surface}
-					/>
-					<StatCard
-						label={t().insightsDailyAverage()}
-						value={formatMinutes(insights.dailyAverageMinutes)}
-						color={colors.textMuted}
-						background={colors.surface}
-					/>
-					<StatCard
-						label={t().insightsLongest()}
-						value={formatMinutes(insights.longestSessionMinutes)}
-						color={colors.textMuted}
-						background={colors.surface}
-					/>
+					{stats.map((stat) => (
+						<StatCard key={stat.label} label={stat.label} value={stat.value} color={colors.textMuted} background={colors.surface} />
+					))}
 				</Row>
 				{insights.topGenre !== null ? (
 					<AppText variant="body" color={colors.textMuted}>
 						{t().insightsTopGenre(insights.topGenre.name)}
 					</AppText>
 				) : null}
-				{insights.genresDistribution.length > 0 ? (
+				{genres.length > 0 ? (
 					<View style={styles.section}>
 						<AppText variant="heading">{t().insightsGenres()}</AppText>
-						{insights.genresDistribution.map((genre) => (
+						{genres.map((genre) => (
 							<Stack gap="xs" key={genre.name}>
 								<Row justify="space-between">
 									<AppText variant="label">{genre.name}</AppText>
 									<AppText variant="caption">{genreShare(genre)}</AppText>
 								</Row>
 								<View style={[styles.genreTrack, { backgroundColor: colors.surfaceElevated }]}>
-									<View
-										style={[
-											styles.genreFill,
-											{ width: `${Math.min(100, Math.max(0, genre.percentage))}%`, backgroundColor: colors.accent },
-										]}
-									/>
+									<View style={[styles.genreFill, { width: genreBarWidth(genre), backgroundColor: colors.accent }]} />
 								</View>
 							</Stack>
 						))}

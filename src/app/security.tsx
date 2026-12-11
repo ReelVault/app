@@ -1,6 +1,5 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { reelvault } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppText } from "@/components/ui/app-text";
@@ -10,13 +9,9 @@ import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { SettingsBlock, SettingsSection } from "@/components/ui/settings-controls";
 import { Stack } from "@/components/ui/stack";
-import { showToast } from "@/components/ui/toast-store";
-import { useChangePassword } from "@/features/settings/hooks";
-import { deviceLabel, ipLabel, useSecuritySessions } from "@/features/settings/use-security-sessions";
-import { translateError } from "@/i18n/error-text";
+import { useSecurityScreen } from "@/features/settings/use-security-screen";
+import { deviceLabel, sessionMeta, useSecuritySessions } from "@/features/settings/use-security-sessions";
 import { t } from "@/i18n/messages";
-import { withBusy } from "@/lib/async";
-import { detach } from "@/lib/detach";
 import { layout, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -39,104 +34,37 @@ const styles = StyleSheet.create({
 });
 
 export default function SecurityScreen() {
-	const { router, user, refresh, sessions, revoke, revokeOthers } = useSecuritySessions();
-	const changePassword = useChangePassword();
-	const [password, setPassword] = useState("");
-	const [currentPassword, setCurrentPassword] = useState("");
-	const [newPassword, setNewPassword] = useState("");
-	const [confirmPassword, setConfirmPassword] = useState("");
-	const [totpCode, setTotpCode] = useState("");
-	const [totpUri, setTotpUri] = useState<string | undefined>();
-	const [backupCodes, setBackupCodes] = useState<string[] | undefined>();
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | undefined>();
-	const [disablePassword, setDisablePassword] = useState("");
+	const { router, sessions, revoke, revokeOthers } = useSecuritySessions();
+	const {
+		phase,
+		busy,
+		error,
+		password,
+		setPassword,
+		currentPassword,
+		setCurrentPassword,
+		newPassword,
+		setNewPassword,
+		confirmPassword,
+		setConfirmPassword,
+		totpCode,
+		setTotpCode,
+		totpUri,
+		backupCodes,
+		disablePassword,
+		setDisablePassword,
+		changePassword,
+		submitPasswordChange,
+		enable,
+		verify,
+		disable,
+		generateCodes,
+	} = useSecurityScreen();
 
 	const { colors } = useTheme();
-	const twoFactorEnabled = user?.twoFactorEnabled === true;
-
-	const runTwoFactor = async (action: () => Promise<void>): Promise<void> => {
-		setError(undefined);
-		await withBusy(setBusy, async () => {
-			try {
-				await action();
-			} catch (actionError) {
-				setError(translateError(actionError));
-			}
-		});
-	};
-
-	const submitPasswordChange = (): void => {
-		setError(undefined);
-		if (newPassword.length < 8) {
-			setError(t().errorGeneric());
-			return;
-		}
-		if (newPassword !== confirmPassword) {
-			setError(t().securityPasswordMismatch());
-			return;
-		}
-		changePassword.mutate(
-			{ currentPassword, newPassword },
-			{
-				onSuccess: () => {
-					setCurrentPassword("");
-					setNewPassword("");
-					setConfirmPassword("");
-					showToast(t().securityPasswordChanged(), "success");
-				},
-				onError: (mutationError) => {
-					setError(translateError(mutationError));
-				},
-			},
-		);
-	};
-
-	const generateCodes = (): void => {
-		detach(
-			runTwoFactor(async () => {
-				const result = await reelvault.auth.generateBackupCodes(disablePassword);
-				setBackupCodes(result.backupCodes);
-				setDisablePassword("");
-			}),
-		);
-	};
-
-	const enable = (): void => {
-		detach(
-			runTwoFactor(async () => {
-				const result = await reelvault.auth.enableTwoFactor(password);
-				setTotpUri(result.totpURI);
-				setBackupCodes(result.backupCodes);
-				setPassword("");
-			}),
-		);
-	};
-
-	const verify = (): void => {
-		detach(
-			runTwoFactor(async () => {
-				await reelvault.auth.verifyTotp(totpCode);
-				setTotpUri(undefined);
-				setBackupCodes(undefined);
-				setTotpCode("");
-				await refresh();
-			}),
-		);
-	};
-
-	const disable = (): void => {
-		detach(
-			runTwoFactor(async () => {
-				await reelvault.auth.disableTwoFactor(disablePassword);
-				setDisablePassword("");
-				await refresh();
-			}),
-		);
-	};
 
 	const renderTwoFactor = (): ReactNode => {
-		if (twoFactorEnabled) {
+		if (phase === "enabled") {
 			return (
 				<SettingsBlock>
 					<AppText variant="body">{t().securityTwoFactorOn()}</AppText>
@@ -152,7 +80,7 @@ export default function SecurityScreen() {
 				</SettingsBlock>
 			);
 		}
-		if (totpUri) {
+		if (phase === "enrolling") {
 			return (
 				<SettingsBlock>
 					<AppText variant="body">{t().securityTwoFactorScan()}</AppText>
@@ -195,14 +123,13 @@ export default function SecurityScreen() {
 				<SettingsSection title={t().securityTwoFactorSection()}>{renderTwoFactor()}</SettingsSection>
 				<SettingsSection title={t().securitySessionsSection()}>
 					{(sessions?.data ?? []).map((session) => {
-						const sessionMeta = `${ipLabel(session.ipAddress)} • ${new Date(session.createdAt).toLocaleDateString()}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
 						return (
 							<Row gap="md" align="center" justify="space-between" key={session.id} style={styles.sessionRow}>
 								<View style={styles.sessionInfo}>
 									<AppText variant="body" numberOfLines={1}>
 										{deviceLabel(session.userAgent)}
 									</AppText>
-									<AppText variant="caption">{sessionMeta}</AppText>
+									<AppText variant="caption">{sessionMeta(session)}</AppText>
 								</View>
 								{session.isCurrent ? null : (
 									<AppButton label={t().securityRevoke()} variant="ghost" onPress={() => revoke.mutate(session.id)} />

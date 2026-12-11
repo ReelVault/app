@@ -6,27 +6,30 @@ import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
 import { withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
+import { serverHost } from "@/lib/server-url";
 
 export type Reachability = "checking" | "online" | "offline";
 
-export function hostOf(serverUrl: string): string {
-	return new URL(serverUrl).host;
-}
-
 function announceSwitch(server: ServerSummary): void {
 	const state = useSessionStore.getState();
-	const host = hostOf(server.serverUrl);
+	const host = serverHost(server.serverUrl);
 	if (state.errorMessage !== undefined || state.status === "serverUnreachable") showToast(t().serversSwitchFail(), "error");
 	else if (state.status === "ready") showToast(t().serverConnected(host), "success");
 	else showToast(t().serversSwitchedLogin(host), "info");
 }
 
+interface ServersScreenOptions {
+	onAfterRemoval?: () => void;
+}
+
 /**
  * The server-list state shared by the phone and TV screens: the saved
- * servers, a reachability probe for each, and the switch guard. The screens
- * keep only their own layout and removal confirmation.
+ * servers, a reachability probe for each, the switch guard, and the
+ * removal-confirmation flow. The screens keep only their own layout,
+ * dialog presentation, and copy; the phone screen passes `onAfterRemoval`
+ * for its onboarding redirect, which TV does not perform.
  */
-export function useServersScreen() {
+export function useServersScreen(options: ServersScreenOptions = {}) {
 	const switchServer = useSessionStore((state) => state.switchServer);
 	const removeServer = useSessionStore((state) => state.removeServer);
 	const errorMessage = useSessionStore((state) => state.errorMessage);
@@ -72,16 +75,38 @@ export function useServersScreen() {
 		);
 	};
 
+	const requestRemoval = (server: ServerSummary): void => {
+		setRemovalTarget(server);
+	};
+
+	const cancelRemoval = (): void => {
+		setRemovalTarget(undefined);
+	};
+
+	const confirmRemoval = (): void => {
+		if (removalTarget === undefined) return;
+		const target = removalTarget;
+		setRemovalTarget(undefined);
+		detach(
+			(async () => {
+				await removeServer(target.id);
+				setServers(sessionController.listServers());
+				showToast(t().serversRemoveConfirmTitle(), "info");
+				options.onAfterRemoval?.();
+			})(),
+		);
+	};
+
 	return {
 		servers,
-		setServers,
 		reachability,
 		removalTarget,
-		setRemovalTarget,
 		switchingId,
 		errorMessage,
 		activeServerUrl,
 		pick,
-		removeServer,
+		requestRemoval,
+		confirmRemoval,
+		cancelRemoval,
 	};
 }

@@ -1,17 +1,14 @@
 import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { FlatList, View } from "react-native";
-import { queryKeys } from "@/client/queries/query-keys";
-import { reelvault } from "@/client/runtime";
-import { isValidPin, PIN_MAX_LENGTH, sanitizePin } from "@/features/session/pin-policy";
+import { PIN_MAX_LENGTH } from "@/features/session/pin-policy";
 import { useSessionStore } from "@/features/session/session-store";
-import { usePinUnlock, useProfilesQueries } from "@/features/session/use-profiles";
-import { translateError } from "@/i18n/error-text";
+import { useLogoutConfirm } from "@/features/session/use-logout-confirm";
+import { useProfileIdentity } from "@/features/session/use-profile-identity";
+import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries } from "@/features/session/use-profiles";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
-import { withBusy, withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { TvAvatar } from "@/tv/ui/tv-avatar";
 import { TvButton } from "@/tv/ui/tv-button";
@@ -27,7 +24,7 @@ const AVATAR_SIZE = 144;
 const CARD_WIDTH = 200;
 const FORM_WIDTH = 420;
 
-type ProfilesMode = "pick" | "pin" | "create" | "logout";
+type ProfilesMode = "pick" | "pin" | "create";
 
 function PinEntry({ profile, onCancel, onSelected }: { profile: Profile; onCancel: () => void; onSelected: () => void }): ReactNode {
 	const { pin, setPin, errorMessage, submit, canSubmit } = usePinUnlock(profile, onSelected);
@@ -64,41 +61,12 @@ function CreateProfileForm({
 	onDone: () => void;
 	onCancel: () => void;
 }): ReactNode {
-	const queryClient = useQueryClient();
-	const [name, setName] = useState("");
-	const [pin, setPin] = useState("");
-	const [policyId, setPolicyId] = useState(NO_POLICY);
-	const [creating, setCreating] = useState(false);
-	const [error, setError] = useState<string | undefined>();
+	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, create } = useCreateProfile({ onCreated: onDone });
 	const policyChoices = [NO_POLICY, ...policies.map((policy) => policy.id)];
 	const policyLabel = policies.find((policy) => policy.id === policyId)?.name ?? t().profilePolicyNone();
 	const cyclePolicy = (): void => {
 		const index = policyChoices.indexOf(policyId);
 		setPolicyId(policyChoices[(index + 1) % policyChoices.length] ?? NO_POLICY);
-	};
-	const create = (): void => {
-		const trimmedName = name.trim();
-		if (trimmedName.length === 0 || creating) return;
-		if (!isValidPin(pin)) {
-			setError(t().pinHint());
-			return;
-		}
-		setError(undefined);
-		detach(
-			withBusy(setCreating, async () => {
-				try {
-					await reelvault.profiles.create({
-						name: trimmedName,
-						policyId: policyId === NO_POLICY ? null : policyId,
-						...(pin.length > 0 ? { pin } : {}),
-					});
-					await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
-					onDone();
-				} catch (createError) {
-					setError(translateError(createError));
-				}
-			}),
-		);
 	};
 	return (
 		<View style={{ width: FORM_WIDTH, gap: 16 }}>
@@ -107,7 +75,7 @@ function CreateProfileForm({
 			<TvTextField
 				label={t().pinOptional()}
 				value={pin}
-				onChangeText={(value) => setPin(sanitizePin(value))}
+				onChangeText={setPin}
 				secureTextEntry
 				keyboardType="number-pad"
 				maxLength={PIN_MAX_LENGTH}
@@ -116,9 +84,9 @@ function CreateProfileForm({
 			/>
 			<TvText variant="caption">{t().pinHint()}</TvText>
 			{policies.length > 0 ? <TvListRow label={t().profilePolicyLabel()} value={policyLabel} onPress={cyclePolicy} /> : null}
-			{error ? (
+			{displayedError ? (
 				<TvText variant="caption" color={tvColors.danger}>
-					{error}
+					{displayedError}
 				</TvText>
 			) : null}
 			<TvButton primary label={t().createProfileButton()} disabled={creating} onPress={create} />
@@ -165,16 +133,19 @@ function ProfileCard({
 export default function TvProfilesScreen() {
 	const router = useRouter();
 	const status = useSessionStore((state) => state.status);
-	const serverUrl = useSessionStore((state) => state.serverUrl);
+	const { serverUrl } = useProfileIdentity();
 	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const selectProfile = useSessionStore((state) => state.selectProfile);
-	const logout = useSessionStore((state) => state.logout);
-	const clearError = useSessionStore((state) => state.clearError);
+	const logoutConfirm = useLogoutConfirm({ closeOnLogout: false });
 	const [mode, setMode] = useState<ProfilesMode>("pick");
 	const [pinTarget, setPinTarget] = useState<Profile | undefined>();
-	const switchingRef = useRef<string | null>(null);
-	const [localError, setLocalError] = useState<string | undefined>();
-	const [loggingOut, setLoggingOut] = useState(false);
+	const { choose, error: selectionError } = useProfileSelection({
+		onSelected: () => router.replace("/(main)/home"),
+		onPinRequired: (profile) => {
+			setPinTarget(profile);
+			setMode("pin");
+		},
+		clearSessionError: true,
+	});
 
 	useEffect(() => {
 		if (status === "anonymous") router.replace("/auth/login");
@@ -182,32 +153,6 @@ export default function TvProfilesScreen() {
 
 	const sessionReady = status === "profileRequired" || status === "ready";
 	const { profilesQuery, profiles, policies } = useProfilesQueries(sessionReady);
-
-	const choose = async (profile: Profile): Promise<void> => {
-		if (switchingRef.current !== null) return;
-		setLocalError(undefined);
-		clearError();
-		switchingRef.current = profile.id;
-		await withCleanup(
-			async () => {
-				try {
-					const { hasPin } = await reelvault.profiles.getPinStatus(profile.id);
-					if (hasPin) {
-						setPinTarget(profile);
-						setMode("pin");
-						return;
-					}
-					const switched = await selectProfile(profile.id);
-					if (switched) router.replace("/(main)/home");
-				} catch {
-					setLocalError(t().errorGeneric());
-				}
-			},
-			() => {
-				switchingRef.current = null;
-			},
-		);
-	};
 
 	const pickView = (
 		<View style={{ alignItems: "center", gap: 40, width: "100%" }}>
@@ -234,14 +179,14 @@ export default function TvProfilesScreen() {
 					)}
 				/>
 			) : null}
-			{localError || errorMessage ? (
+			{selectionError || errorMessage ? (
 				<TvText variant="caption" color={tvColors.danger}>
-					{localError ?? errorMessage}
+					{selectionError ?? errorMessage}
 				</TvText>
 			) : null}
 			<View style={{ flexDirection: "row", gap: 16 }}>
 				<TvButton label={t().addProfile()} onPress={() => setMode("create")} />
-				<TvButton label={t().logoutButton()} onPress={() => setMode("logout")} />
+				<TvButton label={t().logoutButton()} onPress={logoutConfirm.request} />
 			</View>
 		</View>
 	);
@@ -262,21 +207,15 @@ export default function TvProfilesScreen() {
 		if (mode === "create") {
 			return <CreateProfileForm policies={policies} onDone={() => setMode("pick")} onCancel={() => setMode("pick")} />;
 		}
-		if (mode === "logout") {
+		if (logoutConfirm.visible) {
 			return (
 				<TvConfirmPanel
 					title={t().logoutConfirmTitle()}
 					message={t().logoutConfirmMessage()}
 					confirmLabel={t().logoutButton()}
 					cancelLabel={t().confirmCancel()}
-					onConfirm={() =>
-						detach(
-							withBusy(setLoggingOut, async () => {
-								await logout();
-							}),
-						)
-					}
-					onCancel={() => setMode("pick")}
+					onConfirm={logoutConfirm.confirm}
+					onCancel={logoutConfirm.cancel}
 				/>
 			);
 		}
@@ -295,8 +234,8 @@ export default function TvProfilesScreen() {
 				backgroundColor: tvColors.background,
 			}}
 		>
-			{mode === "pick" ? <TvText variant="hero">{t().profilesTitle()}</TvText> : null}
-			{loggingOut ? <TvText variant="body">{t().loadingGeneric()}</TvText> : null}
+			{mode === "pick" && !logoutConfirm.visible ? <TvText variant="hero">{t().profilesTitle()}</TvText> : null}
+			{logoutConfirm.loggingOut ? <TvText variant="body">{t().loadingGeneric()}</TvText> : null}
 			{content}
 		</View>
 	);

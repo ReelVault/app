@@ -1,6 +1,6 @@
 import Check from "lucide-react-native/icons/check";
-import type { ReactNode } from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import { memo, type ReactNode, useCallback } from "react";
+import { FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 import { optionFocusId } from "./tv-player-focus";
@@ -64,29 +64,45 @@ function rowBackground(focused: boolean, selected: boolean) {
 	return selected ? tvColors.surfaceElevated : "transparent";
 }
 
-function PanelRow({ option, focused }: { option: TvPlayerPanelOption; focused: boolean }): ReactNode {
+interface PanelRowProps {
+	label: string;
+	selected: boolean;
+	focused: boolean;
+}
+
+const PanelRow = memo(function PanelRow({ label, selected, focused }: PanelRowProps): ReactNode {
 	const foreground = focused ? tvColors.focusText : tvColors.textPrimary;
 	return (
-		<View style={[styles.row, { backgroundColor: rowBackground(focused, option.selected) }]}>
-			<View style={styles.check}>{option.selected ? <Check size={CHECK_SIZE} color={foreground} /> : null}</View>
+		<View style={[styles.row, { backgroundColor: rowBackground(focused, selected) }]}>
+			<View style={styles.check}>{selected ? <Check size={CHECK_SIZE} color={foreground} /> : null}</View>
 			<TvText variant="label" color={foreground} style={styles.label}>
-				{option.label}
+				{label}
 			</TvText>
 		</View>
 	);
+});
+
+function optionKey(option: TvPlayerPanelOption): string {
+	return option.key;
 }
 
 export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps): ReactNode {
+	const renderItem = useCallback<ListRenderItem<TvPlayerPanelOption>>(
+		({ item }) => <PanelRow label={item.label} selected={item.selected} focused={focusedId === optionFocusId(item.key)} />,
+		[focusedId],
+	);
 	return (
 		<View style={styles.panel}>
 			<TvText variant="heading">{title}</TvText>
 			<FlatList
 				data={options}
-				extraData={focusedId}
-				keyExtractor={(option) => option.key}
-				initialNumToRender={options.length}
+				keyExtractor={optionKey}
+				initialNumToRender={8}
+				maxToRenderPerBatch={4}
+				windowSize={3}
+				updateCellsBatchingPeriod={50}
 				contentContainerStyle={styles.list}
-				renderItem={({ item }) => <PanelRow option={item} focused={focusedId === optionFocusId(item.key)} />}
+				renderItem={renderItem}
 			/>
 		</View>
 	);

@@ -16,9 +16,11 @@ import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
 import { StateView } from "@/components/ui/state-view";
 import { useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/features/browse/person-hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
+import { formatBirthday } from "@/lib/format";
 import { resolveImageUrl, toCardItem } from "@/lib/media-images";
 import { iconSize, layout, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -61,13 +63,6 @@ const styles = StyleSheet.create({
 		height: spacing.xl,
 	},
 });
-
-function formatBirthday(birthday: string | null): string | undefined {
-	if (birthday === null) return undefined;
-	const date = new Date(birthday);
-	if (Number.isNaN(date.getTime())) return undefined;
-	return date.toLocaleDateString();
-}
 
 interface PersonHeaderProps {
 	person: PersonWithRelations;
@@ -150,9 +145,9 @@ export default function PersonScreen(): ReactNode {
 	const credits = usePersonCredits(personId);
 	const person = personQuery.data;
 
-	const items = (credits.data?.pages ?? []).flatMap((page) => page.data.map((item) => toCardItem(serverUrl, item)));
+	const items = flattenPages(credits.data?.pages).map((item) => toCardItem(serverUrl, item));
 	const loadMore = (): void => {
-		if (credits.hasNextPage && !credits.isFetchingNextPage) detach(credits.fetchNextPage());
+		loadNextPage(credits);
 	};
 
 	return (

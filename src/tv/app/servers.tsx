@@ -1,12 +1,10 @@
 import { useRouter } from "expo-router";
 import Plus from "lucide-react-native/icons/plus";
 import { ScrollView, View } from "react-native";
-import { sessionController } from "@/client/runtime";
 import type { ServerSummary } from "@/client/session-controller";
-import { showToast } from "@/components/ui/toast-store";
-import { hostOf, type Reachability, useServersScreen } from "@/features/session/use-servers-screen";
+import { type Reachability, useServersScreen } from "@/features/session/use-servers-screen";
 import { t } from "@/i18n/messages";
-import { detach } from "@/lib/detach";
+import { serverHost } from "@/lib/server-url";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvFocusable } from "@/tv/ui/tv-focusable";
 import { TvPage } from "@/tv/ui/tv-page";
@@ -66,7 +64,7 @@ function ServerRow({ server, state, active, onPick, onRemove }: ServerRowProps) 
 								/>
 								<View style={{ flex: 1, gap: 2 }}>
 									<TvText variant="label" color={primary} numberOfLines={1}>
-										{server.userLabel ?? hostOf(server.serverUrl)}
+										{server.userLabel ?? serverHost(server.serverUrl)}
 									</TvText>
 									<TvText variant="caption" color={secondary} numberOfLines={1}>
 										{server.serverUrl}
@@ -91,29 +89,16 @@ export default function TvServersScreen() {
 	const router = useRouter();
 	const {
 		servers,
-		setServers,
 		reachability,
 		removalTarget,
-		setRemovalTarget,
 		switchingId,
 		errorMessage,
 		activeServerUrl,
 		pick,
-		removeServer,
+		requestRemoval,
+		confirmRemoval,
+		cancelRemoval,
 	} = useServersScreen();
-
-	const confirmRemoval = (): void => {
-		if (removalTarget === undefined) return;
-		const target = removalTarget;
-		setRemovalTarget(undefined);
-		detach(
-			(async () => {
-				await removeServer(target.id);
-				setServers(sessionController.listServers());
-				showToast(t().serversRemoveConfirmTitle(), "info");
-			})(),
-		);
-	};
 
 	return (
 		<TvPage title={t().serversTitle()} onBack={() => router.back()}>
@@ -121,11 +106,11 @@ export default function TvServersScreen() {
 				{removalTarget !== undefined ? (
 					<TvConfirmPanel
 						title={t().serversRemoveConfirmTitle()}
-						message={`${hostOf(removalTarget.serverUrl)}. ${t().serversRemoveConfirmMessage()}`}
+						message={`${serverHost(removalTarget.serverUrl)}. ${t().serversRemoveConfirmMessage()}`}
 						confirmLabel={t().serversRemove()}
 						cancelLabel={t().confirmCancel()}
 						onConfirm={confirmRemoval}
-						onCancel={() => setRemovalTarget(undefined)}
+						onCancel={cancelRemoval}
 					/>
 				) : (
 					<>
@@ -137,7 +122,7 @@ export default function TvServersScreen() {
 								state={reachability[server.id] ?? "checking"}
 								active={server.serverUrl === activeServerUrl}
 								onPick={() => pick(server)}
-								onRemove={() => setRemovalTarget(server)}
+								onRemove={() => requestRemoval(server)}
 							/>
 						))}
 						<View style={{ alignItems: "flex-start" }}>

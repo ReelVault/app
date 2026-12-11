@@ -25,11 +25,12 @@ import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
 import { isValidPin, PIN_MAX_LENGTH, sanitizePin } from "@/features/session/pin-policy";
 import { useSessionStore } from "@/features/session/session-store";
-import { usePinUnlock, useProfilesQueries } from "@/features/session/use-profiles";
-import { translateError } from "@/i18n/error-text";
+import { useLogoutConfirm } from "@/features/session/use-logout-confirm";
+import { useProfileIdentity } from "@/features/session/use-profile-identity";
+import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries } from "@/features/session/use-profiles";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
-import { withBusy, withCleanup } from "@/lib/async";
+import { withCleanup } from "@/lib/async";
 import { detach } from "@/lib/detach";
 import { fetchBlob } from "@/lib/http";
 import type { ThemeColors } from "@/lib/theme";
@@ -160,33 +161,17 @@ function ProfileCard({
 }): ReactNode {
 	const { colors } = useTheme();
 	const styles = useProfilesStyles();
-	const selectProfile = useSessionStore((state) => state.selectProfile);
 	const [selecting, setSelecting] = useState(false);
 	const [pinVisible, setPinVisible] = useState(false);
+	const { choose } = useProfileSelection({
+		onSelected,
+		onPinRequired: () => setPinVisible(true),
+		onError: (message) => showToast(message, "error"),
+		setBusy: setSelecting,
+	});
 	const policyName = policies.find((policy) => policy.id === profile.policyId)?.name;
 
-	const handlePress = (): void => {
-		if (selecting) return;
-		setSelecting(true);
-		detach(
-			withCleanup(
-				async () => {
-					try {
-						const { hasPin } = await reelvault.profiles.getPinStatus(profile.id);
-						if (hasPin) {
-							setPinVisible(true);
-							return;
-						}
-						const switched = await selectProfile(profile.id);
-						if (switched) onSelected();
-					} catch {
-						showToast(t().errorGeneric(), "error");
-					}
-				},
-				() => setSelecting(false),
-			),
-		);
-	};
+	const handlePress = (): void => detach(choose(profile));
 
 	return (
 		<>
@@ -233,37 +218,11 @@ function ProfileCard({
 }
 
 function CreateProfileDialog({ policies, onClose }: { policies: readonly ProfilePolicy[]; onClose: () => void }): ReactNode {
-	const queryClient = useQueryClient();
-	const clearError = useSessionStore((state) => state.clearError);
-	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const [name, setName] = useState("");
-	const [pin, setPin] = useState("");
-	const [policyId, setPolicyId] = useState(NO_POLICY);
-	const [creating, setCreating] = useState(false);
-	const [error, setError] = useState<string | undefined>();
-	const displayedError = error ?? errorMessage;
-
-	const createProfile = (): void => {
-		const trimmedName = name.trim();
-		if (trimmedName.length === 0) return;
-		if (!isValidPin(pin)) {
-			setError(t().pinHint());
-			return;
-		}
-		setError(undefined);
-		clearError();
-		detach(
-			withBusy(setCreating, async () => {
-				try {
-					await reelvault.profiles.create({ name: trimmedName, policyId: toPolicyId(policyId), ...(pin.length > 0 ? { pin } : {}) });
-					await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
-					onClose();
-				} catch (createError) {
-					setError(translateError(createError));
-				}
-			}),
-		);
-	};
+	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, create } = useCreateProfile({
+		onCreated: onClose,
+		clearSessionError: true,
+		fallbackToSessionError: true,
+	});
 
 	return (
 		<Dialog onClose={onClose}>
@@ -272,7 +231,7 @@ function CreateProfileDialog({ policies, onClose }: { policies: readonly Profile
 			<AppTextInput
 				label={t().pinOptional()}
 				value={pin}
-				onChangeText={(value) => setPin(sanitizePin(value))}
+				onChangeText={setPin}
 				secureTextEntry
 				keyboardType="number-pad"
 				maxLength={PIN_MAX_LENGTH}
@@ -280,7 +239,7 @@ function CreateProfileDialog({ policies, onClose }: { policies: readonly Profile
 			<AppText variant="caption">{t().pinHint()}</AppText>
 			<PolicyPicker policies={policies} value={policyId} onChange={setPolicyId} />
 			{displayedError ? <AppText variant="error">{displayedError}</AppText> : null}
-			<AppButton label={t().createProfileButton()} loading={creating} disabled={creating} onPress={createProfile} />
+			<AppButton label={t().createProfileButton()} loading={creating} disabled={creating} onPress={create} />
 		</Dialog>
 	);
 }
@@ -288,14 +247,15 @@ function CreateProfileDialog({ policies, onClose }: { policies: readonly Profile
 function EditProfileDialog({
 	profile,
 	policies,
+	serverUrl,
 	onClose,
 }: {
 	profile: Profile;
 	policies: readonly ProfilePolicy[];
+	serverUrl: string | undefined;
 	onClose: () => void;
 }): ReactNode {
 	const queryClient = useQueryClient();
-	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const initialPolicyId = profile.policyId ?? NO_POLICY;
 	const [name, setName] = useState(profile.name);
 	const [pin, setPin] = useState("");
@@ -468,12 +428,10 @@ export default function ProfilesScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const status = useSessionStore((state) => state.status);
-	const serverUrl = useSessionStore((state) => state.serverUrl);
+	const { serverUrl } = useProfileIdentity();
 	const errorMessage = useSessionStore((state) => state.errorMessage);
-	const logout = useSessionStore((state) => state.logout);
 	const clearError = useSessionStore((state) => state.clearError);
-	const [loggingOut, setLoggingOut] = useState(false);
-	const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
+	const logoutConfirm = useLogoutConfirm();
 	const [createVisible, setCreateVisible] = useState(false);
 	const [editTarget, setEditTarget] = useState<Profile | undefined>();
 
@@ -528,35 +486,24 @@ export default function ProfilesScreen() {
 					variant="ghost"
 					style={styles.authButton}
 					icon={<LogOut size={iconSize.md} color={colors.textPrimary} />}
-					loading={loggingOut}
-					onPress={() => setLogoutConfirmVisible(true)}
+					loading={logoutConfirm.loggingOut}
+					onPress={logoutConfirm.request}
 				/>
 			</Stack>
 			{createVisible ? <CreateProfileDialog policies={policies} onClose={() => setCreateVisible(false)} /> : null}
 			{editTarget !== undefined ? (
-				<EditProfileDialog profile={editTarget} policies={policies} onClose={() => setEditTarget(undefined)} />
+				<EditProfileDialog profile={editTarget} policies={policies} serverUrl={serverUrl} onClose={() => setEditTarget(undefined)} />
 			) : null}
 			<ConfirmDialog
-				visible={logoutConfirmVisible}
+				visible={logoutConfirm.visible}
 				title={t().logoutConfirmTitle()}
 				message={t().logoutConfirmMessage()}
 				confirmLabel={t().logoutButton()}
 				cancelLabel={t().confirmCancel()}
 				destructive
-				loading={loggingOut}
-				onConfirm={() => {
-					setLoggingOut(true);
-					detach(
-						withCleanup(
-							async () => {
-								await logout();
-								setLogoutConfirmVisible(false);
-							},
-							() => setLoggingOut(false),
-						),
-					);
-				}}
-				onCancel={() => setLogoutConfirmVisible(false)}
+				loading={logoutConfirm.loggingOut}
+				onConfirm={logoutConfirm.confirm}
+				onCancel={logoutConfirm.cancel}
 			/>
 		</Screen>
 	);

@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, type PressableProps, type StyleProp, useAnimatedValue, type ViewStyle } from "react-native";
 import { tvColors, tvMetrics } from "./tv-theme";
 
@@ -25,31 +25,57 @@ export function TvFocusable({
 }: TvFocusableProps) {
 	const [focused, setFocused] = useState(false);
 	const progress = useAnimatedValue(0);
+	const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+	// Only re-render on focus when a consumer actually reads the focused boolean; ring/scale run on the native driver either way.
+	const trackFocusedState = typeof children === "function" || focusedStyle !== undefined;
+
+	const startAnimation = useCallback(
+		(toValue: number) => {
+			animationRef.current?.stop();
+			const animation = Animated.timing(progress, { toValue, duration: 140, useNativeDriver: true });
+			animationRef.current = animation;
+			animation.start();
+			return animation;
+		},
+		[progress],
+	);
 
 	useEffect(() => {
-		Animated.timing(progress, { toValue: focused ? 1 : 0, duration: 140, useNativeDriver: true }).start();
-	}, [focused, progress]);
+		const animation = startAnimation(focused ? 1 : 0);
+		return () => animation.stop();
+	}, [focused, startAnimation]);
 
 	const handleFocus = useCallback<NonNullable<PressableProps["onFocus"]>>(
 		(event) => {
-			setFocused(true);
+			if (trackFocusedState) {
+				setFocused(true);
+			} else {
+				startAnimation(1);
+			}
 			onFocus?.(event);
 		},
-		[onFocus],
+		[onFocus, startAnimation, trackFocusedState],
 	);
 	const handleBlur = useCallback<NonNullable<PressableProps["onBlur"]>>(
 		(event) => {
-			setFocused(false);
+			if (trackFocusedState) {
+				setFocused(false);
+			} else {
+				startAnimation(0);
+			}
 			onBlur?.(event);
 		},
-		[onBlur],
+		[onBlur, startAnimation, trackFocusedState],
 	);
 
-	const scaleValue = progress.interpolate({ inputRange: [0, 1], outputRange: [1, scale] });
+	const scaleValue = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [1, scale] }), [progress, scale]);
 
+	// scale={1} must not attach an identity transform: it would still push the poster subtree through the transform pipeline every frame the ring fades.
 	return (
 		<Pressable accessibilityRole={accessibilityRole} onFocus={handleFocus} onBlur={handleBlur} {...props}>
-			<Animated.View style={[{ borderRadius, transform: [{ scale: scaleValue }] }, style, focused && focusedStyle]}>
+			<Animated.View
+				style={[{ borderRadius, ...(scale === 1 ? null : { transform: [{ scale: scaleValue }] }) }, style, focused && focusedStyle]}
+			>
 				{typeof children === "function" ? children({ focused }) : children}
 				{ring && (
 					<Animated.View

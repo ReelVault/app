@@ -17,7 +17,15 @@ import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { useGenres } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
-import { useUniversalSearch } from "@/features/browse/search-hooks";
+import { flattenPages } from "@/features/browse/infinite-list";
+import {
+	groupResults,
+	MIN_QUERY_LENGTH,
+	openSearchResult,
+	SEARCH_DEBOUNCE_MS,
+	type TitleSearchResult,
+	useUniversalSearch,
+} from "@/features/browse/search-hooks";
 import { useSearchHistory } from "@/features/search/search-history-store";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -25,24 +33,6 @@ import { detach } from "@/lib/detach";
 import { iconSize, layout, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-
-const DEBOUNCE_MS = 300;
-
-type TitleResult = SearchResult & { type: "movie" | "tv_show" };
-
-function groupSearchResults(results: readonly SearchResult[]) {
-	const titles: TitleResult[] = [];
-	const people: SearchResult[] = [];
-	const collections: SearchResult[] = [];
-	const genres: SearchResult[] = [];
-	for (const result of results) {
-		if (result.type === "movie" || result.type === "tv_show") titles.push({ ...result, type: result.type });
-		else if (result.type === "person") people.push(result);
-		else if (result.type === "collection") collections.push(result);
-		else if (result.type === "genre") genres.push(result);
-	}
-	return { titles, people, collections, genres };
-}
 
 const styles = StyleSheet.create({
 	container: {
@@ -93,7 +83,7 @@ function TitleResults({
 	serverUrl,
 	onOpen,
 }: {
-	results: TitleResult[];
+	results: TitleSearchResult[];
 	serverUrl: string | undefined;
 	onOpen: (id: string) => void;
 }): ReactNode {
@@ -156,13 +146,8 @@ function SearchResultSections({
 	onOpened: () => void;
 }): ReactNode {
 	const router = useRouter();
-	const { titles, people, collections, genres } = groupSearchResults(results);
-	const openResult = (result: SearchResult): void => {
-		onOpened();
-		if (result.type === "person") router.push(`/person/${result.id}`);
-		else if (result.type === "collection") router.push(`/collections/${result.id}`);
-		else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
-	};
+	const { titles, people, collections, genres } = groupResults(results);
+	const openResult = (result: SearchResult): void => openSearchResult(router, result, onOpened);
 	return (
 		<>
 			<TitleResults
@@ -194,14 +179,14 @@ export default function SearchScreen() {
 	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
 	const [input, setInput] = useState("");
-	const debounced = useDebouncedValue(input, DEBOUNCE_MS);
+	const debounced = useDebouncedValue(input, SEARCH_DEBOUNCE_MS);
 	const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useUniversalSearch(debounced);
 	const genresQuery = useGenres();
 	const genreList = genresQuery.data?.data ?? [];
 	const searchHistory = useSearchHistory();
 
-	const hasQuery = debounced.trim().length >= 2;
-	const results = data?.pages.flatMap((page) => page.data) ?? [];
+	const hasQuery = debounced.trim().length >= MIN_QUERY_LENGTH;
+	const results = flattenPages(data?.pages);
 	const total = data?.pages[0]?.total;
 
 	return (

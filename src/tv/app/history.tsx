@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { useClearWatchedHistory, useWatchedHistory } from "@/features/settings/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
@@ -33,22 +34,26 @@ export default function TvHistoryScreen() {
 	const query = useWatchedHistory();
 	const clearHistory = useClearWatchedHistory();
 	const [clearArmed, setClearArmed] = useState(false);
-	const rows = (query.data?.pages ?? []).flatMap((page) => page.data);
-	const items = rows.map((entry) => {
-		const thumbId = entry.episode?.imageId ?? entry.backdrop?.id ?? null;
-		const watched = new Date(entry.watchedAt).toLocaleDateString();
-		const episodeLabel = entry.episode ? t().detailsEpisodeLabel(entry.episode.episodeNumber, entry.episode.title) : undefined;
-		return {
-			id: entry.id,
-			metadataId: entry.metadata.id,
-			title: entry.metadata.title,
-			subtitle: episodeLabel !== undefined ? `${episodeLabel} · ${watched}` : watched,
-			imageUrl:
-				thumbId !== null
-					? resolveImageUrl(serverUrl, thumbId, { width: THUMB_WIDTH, cacheKey: entry.backdrop?.updatedAt ?? undefined })
-					: undefined,
-		};
-	});
+	const items = useMemo(
+		() =>
+			flattenPages(query.data?.pages).map((entry) => {
+				const thumbId = entry.episode?.imageId ?? entry.backdrop?.id ?? null;
+				const watched = new Date(entry.watchedAt).toLocaleDateString();
+				const episodeLabel = entry.episode ? t().detailsEpisodeLabel(entry.episode.episodeNumber, entry.episode.title) : undefined;
+				return {
+					id: entry.id,
+					metadataId: entry.metadata.id,
+					title: entry.metadata.title,
+					subtitle: episodeLabel !== undefined ? `${episodeLabel} · ${watched}` : watched,
+					imageUrl:
+						thumbId !== null
+							? resolveImageUrl(serverUrl, thumbId, { width: THUMB_WIDTH, cacheKey: entry.backdrop?.updatedAt ?? undefined })
+							: undefined,
+				};
+			}),
+		[query.data?.pages, serverUrl],
+	);
+	const handleSelect = useCallback((item: (typeof items)[number]) => router.push(`/details/${item.metadataId}`), [router]);
 	const title = typeof name === "string" && name.length > 0 ? name : t().settingsHistory();
 
 	const header = (
@@ -82,14 +87,14 @@ export default function TvHistoryScreen() {
 			columns={TILE_COLUMNS}
 			items={items}
 			header={header}
-			onSelect={(item) => router.push(`/details/${item.metadataId}`)}
+			onSelect={handleSelect}
 			loading={query.isLoading}
 			failed={query.isError && items.length === 0}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().historyEmpty()}
 			loadingMore={query.isFetchingNextPage}
 			onEndReached={() => {
-				if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+				loadNextPage(query);
 			}}
 			onBack={() => router.back()}
 		/>

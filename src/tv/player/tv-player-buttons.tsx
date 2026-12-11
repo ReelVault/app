@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
@@ -61,7 +61,12 @@ export interface TvPlayerPillButtonProps {
 	primary?: boolean;
 }
 
-export function TvPlayerRoundButton({ icon: Icon, label, focused, primary = false }: TvPlayerRoundButtonProps): ReactNode {
+export const TvPlayerRoundButton = memo(function TvPlayerRoundButton({
+	icon: Icon,
+	label,
+	focused,
+	primary = false,
+}: TvPlayerRoundButtonProps): ReactNode {
 	return (
 		<View style={styles.roundColumn}>
 			<View style={[styles.round, { backgroundColor: fillFor(focused, primary), transform: [{ scale: focused ? FOCUS_SCALE : 1 }] }]}>
@@ -74,9 +79,14 @@ export function TvPlayerRoundButton({ icon: Icon, label, focused, primary = fals
 			) : null}
 		</View>
 	);
-}
+});
 
-export function TvPlayerPillButton({ icon: Icon, label, focused, primary = false }: TvPlayerPillButtonProps): ReactNode {
+export const TvPlayerPillButton = memo(function TvPlayerPillButton({
+	icon: Icon,
+	label,
+	focused,
+	primary = false,
+}: TvPlayerPillButtonProps): ReactNode {
 	return (
 		<View style={[styles.pill, { backgroundColor: fillFor(focused, primary), transform: [{ scale: focused ? FOCUS_SCALE : 1 }] }]}>
 			<Icon size={PILL_ICON_SIZE} color={ink(focused, primary)} />
@@ -85,4 +95,4 @@ export function TvPlayerPillButton({ icon: Icon, label, focused, primary = false
 			</TvText>
 		</View>
 	);
-}
+});

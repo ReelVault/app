@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { OptionSheet } from "@/components/ui/option-sheet";
+import { audioPickerOptions, subtitlePickerOptions } from "@/features/player/player-picker-options";
 import type { usePlaybackSession } from "@/features/player/use-playback-session";
 import { t } from "@/i18n/messages";
 
@@ -19,18 +20,7 @@ export function PlayerPickers({
 			<OptionSheet
 				title={t().playerAudio()}
 				onClose={onClose}
-				options={(playback.view?.mediaFile.audioStreams ?? []).map((stream, listIndex) => {
-					const baseLabel = stream.title ?? stream.language ?? t().playerAudioTrackNo(listIndex + 1);
-					return {
-						key: String(stream.index),
-						label: stream.isVisualImpaired === true ? `${baseLabel} • AD` : baseLabel,
-						selected: playback.session?.audioStreamIndex === stream.index,
-						onPress: () => {
-							if (typeof stream.index === "number") playback.changeAudioStream(stream.index);
-							onClose();
-						},
-					};
-				})}
+				options={audioPickerOptions(playback, onClose).map(({ onSelect, ...option }) => ({ ...option, onPress: onSelect }))}
 			/>
 		);
 	}
@@ -39,34 +29,7 @@ export function PlayerPickers({
 			<OptionSheet
 				title={t().playerSubtitles()}
 				onClose={onClose}
-				options={[
-					{
-						key: "off",
-						label: t().playerSubtitlesOff(),
-						selected: !playback.subtitlesVisible,
-						onPress: () => {
-							playback.changeSubtitle(null);
-							onClose();
-						},
-					},
-					...(playback.view?.subtitles ?? []).map((track) => {
-						const tags = [
-							track.isForced ? "Forced" : null,
-							track.isHearingImpaired ? "SDH" : null,
-							track.machineTranslated === true ? "MT" : null,
-						];
-						const parts = [track.language, track.label, ...tags].filter((part) => part !== null);
-						return {
-							key: track.id,
-							label: [...new Set(parts)].join(" • "),
-							selected: playback.subtitlesVisible && playback.session?.subtitleId === track.id,
-							onPress: () => {
-								playback.changeSubtitle(track.id);
-								onClose();
-							},
-						};
-					}),
-				]}
+				options={subtitlePickerOptions(playback, onClose).map(({ onSelect, ...option }) => ({ ...option, onPress: onSelect }))}
 			/>
 		);
 	}

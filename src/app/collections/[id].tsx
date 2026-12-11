@@ -11,6 +11,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { useCollection, useCollectionItems, useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { fontFamily } from "@/lib/fonts";
@@ -69,14 +70,14 @@ export default function CollectionScreen() {
 	const collectionQuery = useCollection(collectionId);
 	const collection = collectionQuery.data;
 	const itemsQuery = useCollectionItems(collection?.id ?? "", collection?.sortMode);
-	const items = (itemsQuery.data?.pages ?? []).flatMap((page) => page.data.map((item) => toCardItem(serverUrl, item)));
+	const items = flattenPages(itemsQuery.data?.pages).map((item) => toCardItem(serverUrl, item));
 	const title = name ?? collection?.name ?? t().collectionsTitle();
 	const heroPoster = collection?.posterImages.at(0);
 	const heroPosterUrl =
 		heroPoster !== undefined ? resolveImageUrl(serverUrl, heroPoster.imageId, { width: 900, cacheKey: heroPoster.updatedAt }) : undefined;
 
 	const loadMore = (): void => {
-		if (itemsQuery.hasNextPage && !itemsQuery.isFetchingNextPage) detach(itemsQuery.fetchNextPage());
+		loadNextPage(itemsQuery);
 	};
 
 	const retry = (): void => {

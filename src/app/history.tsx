@@ -14,6 +14,7 @@ import { Screen } from "@/components/ui/screen";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { showToast } from "@/components/ui/toast-store";
 import { useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { useClearWatchedHistory, useWatchedHistory } from "@/features/settings/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
@@ -52,7 +53,7 @@ export default function HistoryScreen() {
 	const query = useWatchedHistory();
 	const clearHistory = useClearWatchedHistory();
 	const [clearVisible, setClearVisible] = useState(false);
-	const items = (query.data?.pages ?? []).flatMap((page) => page.data);
+	const items = flattenPages(query.data?.pages);
 	const title = typeof name === "string" && name.length > 0 ? name : t().settingsHistory();
 
 	return (
@@ -103,7 +104,7 @@ export default function HistoryScreen() {
 					keyExtractor={(item) => item.id}
 					onEndReachedThreshold={0.5}
 					onEndReached={() => {
-						if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+						loadNextPage(query);
 					}}
 				/>
 			</QueryState>

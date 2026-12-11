@@ -10,6 +10,7 @@ import { showToast } from "@/components/ui/toast-store";
 import { useLoginScreen } from "@/features/session/use-login-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
+import { serverHost } from "@/lib/server-url";
 import { spacing } from "@/lib/theme";
 import { ThemeProvider, useTheme } from "@/lib/theme-context";
 
@@ -58,7 +59,7 @@ export default function LoginScreen() {
 						<BrandLogo size={26} />
 					</View>
 					<AppButton
-						label={`${t().currentServerLabel()}: ${activeServerUrl ? new URL(activeServerUrl).host : "—"}`}
+						label={`${t().currentServerLabel()}: ${serverHost(activeServerUrl)}`}
 						variant="ghost"
 						onPress={() => setServerVisible((visible) => !visible)}
 					/>

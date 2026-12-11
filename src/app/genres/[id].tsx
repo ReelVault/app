@@ -11,8 +11,9 @@ import { QueryState } from "@/components/ui/query-state";
 import { rowStyle } from "@/components/ui/row-style";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
-import { type GenreSort, useGenre, useGenreItems } from "@/features/browse/genre-hooks";
+import { type GenreSort, sortLabel, useGenre, useGenreItems } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { toCardItem } from "@/lib/media-images";
@@ -31,10 +32,6 @@ const styles = StyleSheet.create({
 	},
 });
 
-function sortLabel(sort: GenreSort): string {
-	return sort === "createdAt" ? t().sortNewest() : t().sortTitle();
-}
-
 export default function GenreScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
@@ -46,10 +43,10 @@ export default function GenreScreen() {
 	const title = paramName ?? genreQuery.data?.name ?? t().genresTitle();
 	const [sort, setSort] = useState<GenreSort>("createdAt");
 	const query = useGenreItems(genreId, sort);
-	const items = (query.data?.pages ?? []).flatMap((page) => page.data.map((item) => toCardItem(serverUrl, item)));
+	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
 	const sortPrefix = `${t().filterSort()}: `;
 	const loadMore = (): void => {
-		if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+		loadNextPage(query);
 	};
 
 	return (

@@ -1,13 +1,8 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { FlatList, ScrollView, View } from "react-native";
-import { reelvault } from "@/client/runtime";
-import { showToast } from "@/components/ui/toast-store";
-import { useChangePassword } from "@/features/settings/hooks";
-import { deviceLabel, ipLabel, useSecuritySessions } from "@/features/settings/use-security-sessions";
-import { translateError } from "@/i18n/error-text";
+import { useSecurityScreen } from "@/features/settings/use-security-screen";
+import { deviceLabel, sessionMeta, useSecuritySessions } from "@/features/settings/use-security-sessions";
 import { t } from "@/i18n/messages";
-import { withBusy } from "@/lib/async";
-import { detach } from "@/lib/detach";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvPage } from "@/tv/ui/tv-page";
 import { TvText } from "@/tv/ui/tv-text";
@@ -17,10 +12,8 @@ import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 type SecuritySession = NonNullable<ReturnType<typeof useSecuritySessions>["sessions"]>["data"][number];
 
 const FORM_COLUMN_WIDTH = 380;
-const MIN_PASSWORD_LENGTH = 8;
 
 function SessionRow({ session, onRevoke }: { session: SecuritySession; onRevoke: () => void }): ReactNode {
-	const sessionMeta = `${ipLabel(session.ipAddress)} • ${new Date(session.createdAt).toLocaleDateString()}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
 	return (
 		<View
 			style={{
@@ -37,7 +30,7 @@ function SessionRow({ session, onRevoke }: { session: SecuritySession; onRevoke:
 					{deviceLabel(session.userAgent)}
 				</TvText>
 				<TvText variant="caption" numberOfLines={1}>
-					{sessionMeta}
+					{sessionMeta(session)}
 				</TvText>
 			</View>
 			{session.isCurrent ? null : <TvButton label={t().securityRevoke()} onPress={onRevoke} />}
@@ -46,73 +39,26 @@ function SessionRow({ session, onRevoke }: { session: SecuritySession; onRevoke:
 }
 
 export default function TvSecurityScreen() {
-	const { router, user, refresh, sessions, revoke, revokeOthers } = useSecuritySessions();
-	const changePassword = useChangePassword();
-	const [currentPassword, setCurrentPassword] = useState("");
-	const [newPassword, setNewPassword] = useState("");
-	const [confirmPassword, setConfirmPassword] = useState("");
-	const [passwordError, setPasswordError] = useState<string | undefined>();
-	const [disablePassword, setDisablePassword] = useState("");
-	const [backupCodes, setBackupCodes] = useState<string[] | undefined>();
-	const [twoFactorBusy, setTwoFactorBusy] = useState(false);
-	const [twoFactorError, setTwoFactorError] = useState<string | undefined>();
-	const twoFactorEnabled = user?.twoFactorEnabled === true;
-
-	const runTwoFactor = (action: () => Promise<void>): void => {
-		setTwoFactorError(undefined);
-		detach(
-			withBusy(setTwoFactorBusy, async () => {
-				try {
-					await action();
-				} catch (actionError) {
-					setTwoFactorError(translateError(actionError));
-				}
-			}),
-		);
-	};
-
-	const submitPasswordChange = (): void => {
-		setPasswordError(undefined);
-		if (newPassword.length < MIN_PASSWORD_LENGTH) {
-			setPasswordError(t().errorGeneric());
-			return;
-		}
-		if (newPassword !== confirmPassword) {
-			setPasswordError(t().securityPasswordMismatch());
-			return;
-		}
-		changePassword.mutate(
-			{ currentPassword, newPassword },
-			{
-				onSuccess: () => {
-					setCurrentPassword("");
-					setNewPassword("");
-					setConfirmPassword("");
-					showToast(t().securityPasswordChanged(), "success");
-				},
-				onError: (mutationError) => {
-					setPasswordError(translateError(mutationError));
-				},
-			},
-		);
-	};
-
-	const generateCodes = (): void => {
-		runTwoFactor(async () => {
-			const result = await reelvault.auth.generateBackupCodes(disablePassword);
-			setBackupCodes(result.backupCodes);
-			setDisablePassword("");
-		});
-	};
-
-	const disable = (): void => {
-		runTwoFactor(async () => {
-			await reelvault.auth.disableTwoFactor(disablePassword);
-			setDisablePassword("");
-			setBackupCodes(undefined);
-			await refresh();
-		});
-	};
+	const { router, sessions, revoke, revokeOthers } = useSecuritySessions();
+	const {
+		busy,
+		passwordError,
+		twoFactorError,
+		twoFactorEnabled,
+		currentPassword,
+		setCurrentPassword,
+		newPassword,
+		setNewPassword,
+		confirmPassword,
+		setConfirmPassword,
+		disablePassword,
+		setDisablePassword,
+		backupCodes,
+		changePassword,
+		submitPasswordChange,
+		disable,
+		generateCodes,
+	} = useSecurityScreen({ clearBackupCodesOnDisable: true, separateErrors: true });
 
 	return (
 		<TvPage title={t().settingsSecurity()} onBack={() => router.back()}>
@@ -170,8 +116,8 @@ export default function TvSecurityScreen() {
 										autoCorrect={false}
 									/>
 									<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
-										<TvButton label={t().securityTwoFactorDisable()} disabled={twoFactorBusy} onPress={disable} />
-										<TvButton label={t().securityGenerateBackupCodes()} disabled={twoFactorBusy} onPress={generateCodes} />
+										<TvButton label={t().securityTwoFactorDisable()} disabled={busy} onPress={disable} />
+										<TvButton label={t().securityGenerateBackupCodes()} disabled={busy} onPress={generateCodes} />
 									</View>
 									{backupCodes ? (
 										<View style={{ gap: 4 }}>

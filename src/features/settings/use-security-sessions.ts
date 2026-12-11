@@ -10,7 +10,7 @@ import { detach } from "@/lib/detach";
 
 /**
  * The signed-in device list and its actions, shared by the phone and TV
- * security screens. The password and two-factor flows stay per screen.
+ * security screens.
  */
 export function useSecuritySessions() {
 	const router = useRouter();
@@ -33,7 +33,11 @@ export function deviceLabel(userAgent: string | null): string {
 	return userAgent;
 }
 
-export function ipLabel(ipAddress: string | null): string {
+function ipLabel(ipAddress: string | null): string {
 	if (ipAddress === null || ipAddress.length === 0) return "—";
 	return ipAddress;
+}
+
+export function sessionMeta(session: { ipAddress: string | null; createdAt: string; isCurrent: boolean }): string {
+	return `${ipLabel(session.ipAddress)} • ${new Date(session.createdAt).toLocaleDateString()}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
 }

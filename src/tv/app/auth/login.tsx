@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { useLoginScreen } from "@/features/session/use-login-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
+import { serverHost } from "@/lib/server-url";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvListRow } from "@/tv/ui/tv-list-row";
 import { TvSplitLayout } from "@/tv/ui/tv-split-layout";
@@ -35,7 +36,6 @@ export default function TvLoginScreen() {
 		submitIfReady,
 		connectServer,
 	} = useLoginScreen();
-	const serverHost = activeServerUrl ? new URL(activeServerUrl).host : "—";
 	const errorLine =
 		errorMessage && !serverVisible ? (
 			<TvText variant="caption" color={tvColors.danger}>
@@ -55,7 +55,7 @@ export default function TvLoginScreen() {
 						<TvListRow
 							icon={Server}
 							label={t().currentServerLabel()}
-							value={serverHost}
+							value={serverHost(activeServerUrl)}
 							selected={serverVisible}
 							onPress={() => setServerVisible((visible) => !visible)}
 						/>

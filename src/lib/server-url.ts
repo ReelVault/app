@@ -29,6 +29,16 @@ function isLocalHost(value: string): boolean {
 	);
 }
 
+export function serverHost(value: string | undefined): string {
+	if (value === undefined || value.length === 0) return "—";
+	try {
+		const host = new URL(value).host;
+		return host.length === 0 ? "—" : host;
+	} catch {
+		return "—";
+	}
+}
+
 export function normalizeServerUrl(input: string): string | undefined {
 	const trimmed = input.trim();
 	if (trimmed.length === 0) return undefined;

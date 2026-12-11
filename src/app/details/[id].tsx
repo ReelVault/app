@@ -22,11 +22,10 @@ import { QueryState } from "@/components/ui/query-state";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { showToast } from "@/components/ui/toast-store";
-import { castMembers, formatRuntime, resolvePlayTarget, watchableFileIds } from "@/features/details/details-logic";
+import { castMembers, detailsHeroModel, watchableFileIds } from "@/features/details/details-logic";
 import { useDetailsScreen } from "@/features/details/use-details-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { pickImageUrl, resolveImageUrl } from "@/lib/media-images";
 
 export default function DetailsScreen() {
 	const { router, metadataId, serverUrl, details, similar, toggleWatchlist, ratingMutation, selectedSeasonIndex, setSelectedSeasonIndex } =
@@ -64,15 +63,8 @@ export default function DetailsScreen() {
 	}
 
 	const { metadata, userState } = data;
-	const backdrop = metadata.images.find((image) => image.data !== null && image.imageType === "backdrop");
-	const backdropUrl =
-		backdrop?.data !== undefined && backdrop.data !== null ? resolveImageUrl(serverUrl, backdrop.data.id, { width: 1000 }) : undefined;
-	const posterUrl = pickImageUrl(serverUrl, metadata.images, ["poster", "primary"], { width: 300 });
-	const year = metadata.releaseDate.slice(0, 4);
-	const firstDuration = data.mediaFiles.at(0)?.duration ?? null;
-	const durationMinutes = firstDuration !== null && firstDuration >= 60 ? Math.round(firstDuration / 60) : null;
-	const durationLabel = formatRuntime(durationMinutes);
-	const playTarget = resolvePlayTarget(data);
+	const hero = detailsHeroModel(data, serverUrl, { backdropWidth: 1000, posterWidth: 300 });
+	const playTarget = hero.playTarget;
 	const cast = castMembers(metadata.cast);
 	const ratingOptions = [
 		{ value: 0, Icon: ThumbsDown, label: t().ratingDislike() },
@@ -92,11 +84,11 @@ export default function DetailsScreen() {
 		<Screen scroll bleed>
 			<DetailsBackdrop
 				metadata={metadata}
-				year={year}
-				durationMinutes={durationMinutes}
-				durationLabel={durationLabel}
-				backdropUrl={backdropUrl}
-				posterUrl={posterUrl}
+				year={hero.year}
+				durationMinutes={hero.durationMinutes}
+				durationLabel={hero.durationLabel}
+				backdropUrl={hero.backdropUrl}
+				posterUrl={hero.posterUrl}
 				windowHeight={windowHeight}
 				onBack={() => router.back()}
 			/>

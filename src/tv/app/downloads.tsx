@@ -1,11 +1,9 @@
 import { useRouter } from "expo-router";
 import Play from "lucide-react-native/icons/play";
-import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import type { reelvault } from "@/client/runtime";
-import { isJobInProgress, jobSummary } from "@/features/downloads/download-logic";
-import { useDownloadServerAction, useDownloadsQuery } from "@/features/downloads/use-downloads";
-import { useAcknowledgeDownloadNotifications } from "@/features/notifications/hooks";
+import { jobActions, jobSummary } from "@/features/downloads/download-logic";
+import { useDownloadsScreenCore } from "@/features/downloads/use-downloads";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { TvButton } from "@/tv/ui/tv-button";
@@ -37,19 +35,19 @@ interface JobCardProps {
 }
 
 function JobCard({ job, busy, onPlay, onRetry, onCancel, onRemove }: JobCardProps) {
-	const inProgress = isJobInProgress(job);
+	const actions = jobActions(job);
 	return (
 		<View style={{ gap: 10, padding: 20, borderRadius: tvMetrics.radiusLg, backgroundColor: tvColors.surface }}>
 			<TvText variant="label" numberOfLines={2}>
 				{job.fileName ?? job.mediaFileId}
 			</TvText>
 			<TvText variant="caption">{jobSummary(job)}</TvText>
-			{inProgress ? <ProgressBar percent={job.progressPercent} /> : null}
+			{actions.inProgress ? <ProgressBar percent={job.progressPercent} /> : null}
 			<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
-				{job.status === "completed" ? <TvButton primary label={t().detailsPlay()} icon={Play} disabled={busy} onPress={onPlay} /> : null}
-				{job.status === "failed" ? <TvButton label={t().downloadsRetry()} disabled={busy} onPress={onRetry} /> : null}
-				{inProgress ? <TvButton label={t().downloadsCancel()} disabled={busy} onPress={onCancel} /> : null}
-				<TvButton label={t().downloadsRemoveServer()} disabled={busy} onPress={onRemove} />
+				{actions.play ? <TvButton primary label={t().detailsPlay()} icon={Play} disabled={busy} onPress={onPlay} /> : null}
+				{actions.retry ? <TvButton label={t().downloadsRetry()} disabled={busy} onPress={onRetry} /> : null}
+				{actions.cancel ? <TvButton label={t().downloadsCancel()} disabled={busy} onPress={onCancel} /> : null}
+				{actions.removeFromServer ? <TvButton label={t().downloadsRemoveServer()} disabled={busy} onPress={onRemove} /> : null}
 			</View>
 		</View>
 	);
@@ -57,11 +55,7 @@ function JobCard({ job, busy, onPlay, onRetry, onCancel, onRemove }: JobCardProp
 
 export default function TvDownloadsScreen() {
 	const router = useRouter();
-	useAcknowledgeDownloadNotifications();
-	const [removeJobId, setRemoveJobId] = useState<string | null>(null);
-	const query = useDownloadsQuery();
-	const jobs = query.data?.data ?? [];
-	const { run: runServerAction, busyJobId } = useDownloadServerAction();
+	const { query, jobs, busyJobId, runServerAction, removeJobId, requestRemove, confirmRemove, cancelRemove } = useDownloadsScreenCore();
 
 	const renderList = () => {
 		if (query.isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
@@ -89,7 +83,7 @@ export default function TvDownloadsScreen() {
 				onPlay={() => router.push(`/player/${job.mediaFileId}`)}
 				onRetry={() => runServerAction(job.id, "retry")}
 				onCancel={() => runServerAction(job.id, "cancel")}
-				onRemove={() => setRemoveJobId(job.id)}
+				onRemove={() => requestRemove(job.id)}
 			/>
 		));
 	};
@@ -103,11 +97,8 @@ export default function TvDownloadsScreen() {
 						message={t().downloadsRemoveServerMessage()}
 						confirmLabel={t().downloadsRemoveServer()}
 						cancelLabel={t().confirmCancel()}
-						onConfirm={() => {
-							runServerAction(removeJobId, "remove");
-							setRemoveJobId(null);
-						}}
-						onCancel={() => setRemoveJobId(null)}
+						onConfirm={confirmRemove}
+						onCancel={cancelRemove}
 					/>
 				) : (
 					renderList()

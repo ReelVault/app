@@ -52,8 +52,11 @@ const TvCastCard = memo(function TvCastCard({
 							source={{ uri: imageUrl }}
 							style={{ width: CAST_SIZE, height: CAST_SIZE }}
 							contentFit="cover"
-							transition={150}
+							transition={{ duration: 150, skipOnCacheHit: "all" }}
 							recyclingKey={person.id}
+							cachePolicy="memory-disk"
+							allowDownscaling
+							priority="low"
 						/>
 					) : (
 						<TvText variant="hero">{initialsOf(person.name)}</TvText>
@@ -72,7 +75,7 @@ const TvCastCard = memo(function TvCastCard({
 	);
 });
 
-export function TvCastShelf({
+export const TvCastShelf = memo(function TvCastShelf({
 	cast,
 	serverUrl,
 	onOpenPerson,
@@ -94,7 +97,7 @@ export function TvCastShelf({
 				showsHorizontalScrollIndicator={false}
 				data={cast}
 				keyExtractor={(entry) => entry.person.id}
-				initialNumToRender={6}
+				initialNumToRender={4}
 				maxToRenderPerBatch={4}
 				windowSize={3}
 				updateCellsBatchingPeriod={50}
@@ -104,4 +107,4 @@ export function TvCastShelf({
 			/>
 		</View>
 	);
-}
+});

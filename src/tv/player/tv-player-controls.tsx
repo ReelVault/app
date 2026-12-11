@@ -31,6 +31,12 @@ const SCRIM_START = { x: 0, y: 0 };
 const SCRIM_END = { x: 0, y: 1 };
 
 const styles = StyleSheet.create({
+	controlsVisible: {
+		opacity: 1,
+	},
+	controlsHidden: {
+		opacity: 0,
+	},
 	topScrim: {
 		position: "absolute",
 		top: 0,
@@ -186,6 +192,7 @@ function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused
 }
 
 export interface TvPlayerControlsProps {
+	visible: boolean;
 	title: string | null;
 	episodeLabel: string | null;
 	paused: boolean;
@@ -275,6 +282,7 @@ function ButtonRow({
 }
 
 export function TvPlayerControls({
+	visible,
 	title,
 	episodeLabel,
 	paused,
@@ -289,7 +297,10 @@ export function TvPlayerControls({
 	focusedId,
 }: TvPlayerControlsProps): ReactNode {
 	return (
-		<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+		<View
+			pointerEvents={visible ? "box-none" : "none"}
+			style={[StyleSheet.absoluteFill, visible ? styles.controlsVisible : styles.controlsHidden]}
+		>
 			<LinearGradient colors={TOP_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.topScrim} pointerEvents="none" />
 			<LinearGradient colors={BOTTOM_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.bottomScrim} pointerEvents="none" />
 			<TitleBlock title={title} episodeLabel={episodeLabel} />

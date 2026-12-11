@@ -2,9 +2,11 @@ import type { PersonWithRelations } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/features/browse/person-hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
+import { formatBirthday } from "@/lib/format";
 import { resolveImageUrl } from "@/lib/media-images";
 import { TvAvatar } from "@/tv/ui/tv-avatar";
 import { metadataGridItem } from "@/tv/ui/tv-grid-item";
@@ -35,13 +37,6 @@ const styles = StyleSheet.create({
 		paddingBottom: 12,
 	},
 });
-
-function formatBirthday(birthday: string | null): string | undefined {
-	if (birthday === null) return undefined;
-	const date = new Date(birthday);
-	if (Number.isNaN(date.getTime())) return undefined;
-	return date.toLocaleDateString();
-}
 
 interface PersonProfileProps {
 	person: PersonWithRelations;
@@ -93,7 +88,7 @@ export default function TvPersonScreen() {
 	const personQuery = usePerson(personId);
 	const credits = usePersonCredits(personId);
 	const person = personQuery.data;
-	const items = (credits.data?.pages ?? []).flatMap((page) => page.data.map((metadata) => metadataGridItem(serverUrl, metadata)));
+	const items = flattenPages(credits.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 
 	return (
 		<TvPageShell onBack={() => router.back()}>
@@ -114,7 +109,7 @@ export default function TvPersonScreen() {
 						columns={FILMOGRAPHY_COLUMNS}
 						onSelect={(item) => router.push(`/details/${item.id}`)}
 						onEndReached={() => {
-							if (credits.hasNextPage && !credits.isFetchingNextPage) detach(credits.fetchNextPage());
+							loadNextPage(credits);
 						}}
 						header={
 							<TvText variant="heading" style={styles.heading}>

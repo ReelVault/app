@@ -1,8 +1,13 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { metadataCardFields } from "@/client/queries/fields";
 import { reelvault } from "@/client/runtime";
+import { t } from "@/i18n/messages";
 
 export type GenreSort = "createdAt" | "sortTitle";
+
+export function sortLabel(sort: GenreSort): string {
+	return sort === "createdAt" ? t().sortNewest() : t().sortTitle();
+}
 
 const PAGE_SIZE = 36;
 const GENRES_STALE_TIME = 600_000;

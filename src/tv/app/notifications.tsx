@@ -2,13 +2,9 @@ import type { Notification } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
-import {
-	useDeleteNotification,
-	useMarkAllNotificationsRead,
-	useMarkNotificationRead,
-	useNotificationsPage,
-} from "@/features/notifications/hooks";
+import { loadNextPage } from "@/features/browse/infinite-list";
 import { buildNotificationRows } from "@/features/notifications/notification-rows";
+import { useNotificationsScreen } from "@/features/notifications/use-notifications-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { translateNotificationText } from "@/lib/notification-text";
@@ -179,13 +175,8 @@ function NotificationDetail({ notification, onMarkRead, onDelete }: Notification
 export default function TvNotificationsScreen() {
 	const router = useRouter();
 	const messages = t();
-	const [unreadOnly, setUnreadOnly] = useState(false);
 	const [selectedId, setSelectedId] = useState<string>();
-	const query = useNotificationsPage({ page: 1, unreadOnly });
-	const { mutate: markRead } = useMarkNotificationRead();
-	const markAllRead = useMarkAllNotificationsRead();
-	const { mutate: remove } = useDeleteNotification();
-	const items = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data?.pages]);
+	const { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove } = useNotificationsScreen();
 	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
 	const selected = items.find((item) => item.id === selectedId);
 	const handleRowFocus = useCallback((id: string) => setSelectedId(id), []);
@@ -205,11 +196,15 @@ export default function TvNotificationsScreen() {
 					<FlatList
 						data={rows}
 						keyExtractor={(item) => item.id}
+						initialNumToRender={8}
+						maxToRenderPerBatch={4}
+						windowSize={3}
+						updateCellsBatchingPeriod={50}
 						style={styles.list}
 						contentContainerStyle={styles.listContent}
 						onEndReachedThreshold={0.5}
 						onEndReached={() => {
-							if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+							loadNextPage(query);
 						}}
 						ListEmptyComponent={
 							<TvQueryStatus

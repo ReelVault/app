@@ -8,10 +8,9 @@ import PackageCheck from "lucide-react-native/icons/package-check";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
-import { updateFailureMessage } from "@/features/app-update/failure-text";
 import type { AppRelease } from "@/features/app-update/release";
-import { availableReleaseFor, formatUpdateDate, formatUpdateSize, updateStatusTitle } from "@/features/app-update/update-display";
-import { updatePhaseSize, updateProgressPercent } from "@/features/app-update/update-phase";
+import type { UpdateActionModel, UpdateStatusKind } from "@/features/app-update/update-display";
+import { releaseNoteLines, updateActionModel, updateStatusCardModel } from "@/features/app-update/update-display";
 import type { UpdatePhase } from "@/features/app-update/update-store";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
 import { t } from "@/i18n/messages";
@@ -25,15 +24,10 @@ import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
 const STATUS_COLUMN_WIDTH = 420;
 const STATUS_ICON_SIZE = 44;
 
-function progressBytes(phase: UpdatePhase): string | undefined {
-	if (phase.status !== "downloading") return undefined;
-	return formatUpdateSize(phase.totalBytes);
-}
-
-function statusIcon(phase: UpdatePhase, available: boolean): ReactNode {
-	if (phase.status === "ready") return <PackageCheck size={STATUS_ICON_SIZE} color={tvColors.online} />;
-	if (phase.status === "error") return <CircleAlert size={STATUS_ICON_SIZE} color={tvColors.danger} />;
-	if (available) return <Download size={STATUS_ICON_SIZE} color={tvColors.accent} />;
+function statusIcon(kind: UpdateStatusKind): ReactNode {
+	if (kind === "install-ready") return <PackageCheck size={STATUS_ICON_SIZE} color={tvColors.online} />;
+	if (kind === "failed") return <CircleAlert size={STATUS_ICON_SIZE} color={tvColors.danger} />;
+	if (kind === "update-available") return <Download size={STATUS_ICON_SIZE} color={tvColors.accent} />;
 	return <CircleCheck size={STATUS_ICON_SIZE} color={tvColors.online} />;
 }
 
@@ -46,35 +40,33 @@ function StatusCard({
 	phase: UpdatePhase;
 	installedVersion: string;
 }): ReactNode {
-	const available = availableReleaseFor(release, installedVersion);
-	const percent = updateProgressPercent(phase);
-	const totalBytes = updatePhaseSize(phase);
+	const card = updateStatusCardModel(release, installedVersion, phase);
 
 	return (
 		<View style={{ gap: 12, padding: 24, borderRadius: tvMetrics.radiusLg, backgroundColor: tvColors.surface }}>
 			<View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-				{statusIcon(phase, available !== undefined)}
+				{statusIcon(card.statusKind)}
 				<View style={{ flex: 1, gap: 6 }}>
-					<TvText variant="heading">{updateStatusTitle(phase, available)}</TvText>
+					<TvText variant="heading">{card.title}</TvText>
 					<TvText variant="caption">{t().updatesInstalledVersion(installedVersion)}</TvText>
-					{available?.publishedAt !== undefined ? <TvText variant="caption">{formatUpdateDate(available.publishedAt)}</TvText> : null}
-					{formatUpdateSize(totalBytes) !== undefined ? <TvText variant="caption">{formatUpdateSize(totalBytes)}</TvText> : null}
+					{card.publishedAtLabel !== undefined ? <TvText variant="caption">{card.publishedAtLabel}</TvText> : null}
+					{card.sizeLabel !== undefined ? <TvText variant="caption">{card.sizeLabel}</TvText> : null}
 				</View>
 			</View>
-			{phase.status === "downloading" ? (
+			{card.isDownloading ? (
 				<View style={{ gap: 8 }}>
 					<View style={{ height: 6, borderRadius: 3, backgroundColor: tvColors.surfaceElevated, overflow: "hidden" }}>
-						<View style={{ height: 6, width: `${percent}%`, backgroundColor: tvColors.accent }} />
+						<View style={{ height: 6, width: `${card.percent}%`, backgroundColor: tvColors.accent }} />
 					</View>
-					<TvText variant="caption">{t().updatesDownloading(Math.round(percent))}</TvText>
-					{progressBytes(phase) !== undefined ? <TvText variant="caption">{progressBytes(phase)}</TvText> : null}
+					<TvText variant="caption">{t().updatesDownloading(Math.round(card.percent))}</TvText>
+					{card.downloadingSizeLabel !== undefined ? <TvText variant="caption">{card.downloadingSizeLabel}</TvText> : null}
 				</View>
 			) : null}
-			{phase.status === "verifying" ? <TvText variant="caption">{t().updatesVerifying()}</TvText> : null}
-			{phase.status === "installing" ? <TvText variant="caption">{t().updatesInstalling()}</TvText> : null}
-			{phase.status === "error" ? (
+			{card.isVerifying ? <TvText variant="caption">{t().updatesVerifying()}</TvText> : null}
+			{card.isInstalling ? <TvText variant="caption">{t().updatesInstalling()}</TvText> : null}
+			{card.failureMessage !== undefined ? (
 				<TvText variant="caption" color={tvColors.danger}>
-					{updateFailureMessage(phase.failure)}
+					{card.failureMessage}
 				</TvText>
 			) : null}
 		</View>
@@ -101,10 +93,7 @@ function UpdateStatus({
 
 function ReleaseNotes({ release }: { release: AppRelease | undefined }): ReactNode {
 	if (release === undefined) return null;
-	const noteLines = release.notes
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => line.length > 0);
+	const noteLines = releaseNoteLines(release.notes);
 	return (
 		<View style={{ gap: 10 }}>
 			<TvText variant="heading">{t().updatesChangelog()}</TvText>
@@ -122,29 +111,29 @@ function ReleaseNotes({ release }: { release: AppRelease | undefined }): ReactNo
 }
 
 function PrimaryAction({
-	phase,
-	downloadable,
+	model,
 	onCancel,
 	onInstall,
 	onDownload,
 }: {
-	phase: UpdatePhase;
-	downloadable: boolean;
+	model: UpdateActionModel;
 	onCancel: () => void;
 	onInstall: () => void;
 	onDownload: () => void;
 }): ReactNode {
-	if (phase.status === "downloading") return <TvButton label={t().updatesCancelDownload()} onPress={onCancel} />;
-	if (phase.status === "ready") return <TvButton primary label={t().updateInstall()} icon={PackageCheck} onPress={onInstall} />;
-	if (!downloadable || phase.status === "verifying" || phase.status === "installing") return null;
-	return (
-		<TvButton
-			primary
-			label={phase.status === "error" ? t().updatesDownloadAgain() : t().updateDownload()}
-			icon={Download}
-			onPress={onDownload}
-		/>
-	);
+	if (model.primaryAction === "cancel-download") return <TvButton label={t().updatesCancelDownload()} onPress={onCancel} />;
+	if (model.primaryAction === "install") return <TvButton primary label={t().updateInstall()} icon={PackageCheck} onPress={onInstall} />;
+	if (model.primaryAction === "download") {
+		return (
+			<TvButton
+				primary
+				label={model.downloadAgain ? t().updatesDownloadAgain() : t().updateDownload()}
+				icon={Download}
+				onPress={onDownload}
+			/>
+		);
+	}
+	return null;
 }
 
 function ManualFallback({ release }: { release: AppRelease }): ReactNode {
@@ -159,7 +148,7 @@ function ManualFallback({ release }: { release: AppRelease }): ReactNode {
 
 function UpdateActions({
 	release,
-	availableRelease,
+	installedVersion,
 	phase,
 	onRefetch,
 	onCancel,
@@ -167,29 +156,26 @@ function UpdateActions({
 	onDownload,
 }: {
 	release: AppRelease | undefined;
-	availableRelease: AppRelease | undefined;
+	installedVersion: string;
 	phase: UpdatePhase;
 	onRefetch: () => void;
 	onCancel: () => void;
 	onInstall: () => void;
 	onDownload: () => void;
 }): ReactNode {
-	const failedInstall = phase.status === "error" && (phase.failure === "install" || phase.failure === "unsupported");
+	const model = updateActionModel(release, installedVersion, phase);
+	const { availableManualRelease } = model;
 	return (
 		<View style={{ alignItems: "flex-start", gap: 12 }}>
-			<PrimaryAction
-				phase={phase}
-				downloadable={availableRelease?.apkUrl !== undefined}
-				onCancel={onCancel}
-				onInstall={onInstall}
-				onDownload={onDownload}
-			/>
-			{failedInstall ? <TvButton label={t().updatesInstallOpenSettings()} onPress={() => detach(openInstallSettingsAsync())} /> : null}
-			<TvButton primary={availableRelease === undefined} label={t().updatesCheckAgain()} icon={RefreshCw} onPress={onRefetch} />
+			<PrimaryAction model={model} onCancel={onCancel} onInstall={onInstall} onDownload={onDownload} />
+			{model.failedInstall ? (
+				<TvButton label={t().updatesInstallOpenSettings()} onPress={() => detach(openInstallSettingsAsync())} />
+			) : null}
+			<TvButton primary={model.availableRelease === undefined} label={t().updatesCheckAgain()} icon={RefreshCw} onPress={onRefetch} />
 			{release !== undefined ? (
 				<TvButton label={t().updatesOpenRelease()} icon={ExternalLink} onPress={() => detach(openURL(release.releaseUrl))} />
 			) : null}
-			{phase.status === "error" && availableRelease?.apkUrl !== undefined ? <ManualFallback release={availableRelease} /> : null}
+			{availableManualRelease !== undefined ? <ManualFallback release={availableManualRelease} /> : null}
 		</View>
 	);
 }
@@ -197,7 +183,6 @@ function UpdateActions({
 export default function TvUpdatesScreen() {
 	const router = useRouter();
 	const { installedVersion, release, phase, isLoading, isError, refetch, download, install, cancelDownload } = useAppUpdate();
-	const availableRelease = availableReleaseFor(release, installedVersion);
 
 	return (
 		<TvPage title={t().updatesTitle()} onBack={() => router.back()}>
@@ -206,7 +191,7 @@ export default function TvUpdatesScreen() {
 					<UpdateStatus isLoading={isLoading} isError={isError} release={release} phase={phase} installedVersion={installedVersion} />
 					<UpdateActions
 						release={release}
-						availableRelease={availableRelease}
+						installedVersion={installedVersion}
 						phase={phase}
 						onRefetch={refetch}
 						onCancel={cancelDownload}

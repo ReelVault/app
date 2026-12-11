@@ -1,29 +1,20 @@
 import type { ContinueWatchingItem } from "@reelvault/sdk/common";
 import type { MediaCardModel } from "@/components/browse/media-card";
 import type { useDiscover } from "@/features/browse/hooks";
-import { t } from "@/i18n/messages";
-import { type MediaCardLike, pickImageUrl, resolveImageUrl, toCardItem } from "@/lib/media-images";
+import {
+	continueWatchingHeroMeta,
+	type HomeHeroMeta,
+	type HomeMetadataSource,
+	type HomeShelfKey,
+	homeShelfDescriptors,
+	metadataHeroMeta,
+} from "@/features/home/home-model";
+import { type MediaCardLike, resolveImageUrl, toCardItem } from "@/lib/media-images";
 import type { TvCardShape } from "@/tv/ui/tv-card";
 
 type DiscoverData = NonNullable<ReturnType<typeof useDiscover>["data"]>;
 
-type HomeShelfKey = "continue" | "recentMovies" | "recentShows" | "recommended" | "popular";
-
-export interface HomeHeroItem {
-	metadataId: string;
-	title: string;
-	eyebrow: string;
-	typeLabel: string;
-	year: string | undefined;
-	rating: number | undefined;
-	overview: string | undefined;
-	backdropUrl: string | undefined;
-	playMediaFileId: string | undefined;
-}
-
-interface MediaCardWithOverview extends MediaCardLike {
-	overview?: string | null;
-}
+export type HomeHeroItem = HomeHeroMeta;
 
 interface HomeEntry {
 	card: MediaCardModel;
@@ -41,36 +32,17 @@ export interface HomeShelf {
 const HERO_IMAGE_WIDTH = 1920;
 const CONTINUE_CARD_IMAGE_WIDTH = 600;
 
-function yearOf(releaseDate: string | null | undefined): string | undefined {
-	if (releaseDate === undefined || releaseDate === null || releaseDate.length === 0) return undefined;
-	return releaseDate.slice(0, 4);
-}
-
-function typeLabelOf(type: MediaCardModel["type"]): string {
-	return type === "tv_show" ? t().metaSeries() : t().metaMovie();
-}
-
-function episodeLabelOf(item: ContinueWatchingItem): string | undefined {
-	const episode = item.episode;
-	if (episode === null) return undefined;
-	return `S${episode.seasonNumber}:E${episode.episodeNumber}`;
-}
-
-function buildMetadataEntry(serverUrl: string | undefined, item: MediaCardWithOverview, eyebrow: string): HomeEntry {
+function buildMetadataEntry(serverUrl: string | undefined, item: HomeMetadataSource, eyebrow: string): HomeEntry {
 	const card = toCardItem(serverUrl, item);
 	return {
 		card,
-		hero: {
-			metadataId: item.id,
-			title: item.title,
+		hero: metadataHeroMeta(serverUrl, item, {
 			eyebrow,
-			typeLabel: typeLabelOf(item.type),
-			year: yearOf(item.releaseDate),
-			rating: card.rating,
-			overview: item.overview ?? undefined,
-			backdropUrl: pickImageUrl(serverUrl, item.images, ["backdrop"], { width: HERO_IMAGE_WIDTH }) ?? card.backdropUrl,
-			playMediaFileId: undefined,
-		},
+			backdropWidth: HERO_IMAGE_WIDTH,
+			backdropFallback: "cardBackdrop",
+			cardBackdropUrl: card.backdropUrl,
+			yearMode: "yearOf",
+		}),
 	};
 }
 
@@ -86,17 +58,13 @@ function buildContinueEntry(serverUrl: string | undefined, item: ContinueWatchin
 			backdropUrl: backdropOf(CONTINUE_CARD_IMAGE_WIDTH),
 			progressPercent: item.progressPercent,
 		},
-		hero: {
-			metadataId: item.metadata.id,
-			title: item.metadata.title,
+		hero: continueWatchingHeroMeta(serverUrl, item, {
 			eyebrow,
-			typeLabel: episodeLabelOf(item) ?? typeLabelOf(item.metadata.type),
-			year: undefined,
-			rating: undefined,
-			overview: undefined,
-			backdropUrl: backdropOf(HERO_IMAGE_WIDTH),
-			playMediaFileId: item.mediaFileId,
-		},
+			backdropWidth: HERO_IMAGE_WIDTH,
+			includeEpisodeTitle: false,
+			fallbackToTypeLabel: true,
+			backdropCacheKey: true,
+		}),
 	};
 }
 
@@ -111,39 +79,34 @@ export function buildHomeShelves(
 	continueItems: readonly ContinueWatchingItem[],
 	popularItems: readonly MediaCardLike[],
 ): HomeShelf[] {
-	const candidates = [
-		buildShelf(
-			"continue",
-			t().homeContinueWatching(),
-			"landscape",
-			continueItems.map((item) => buildContinueEntry(serverUrl, item, t().homeContinueWatching())),
-		),
-		buildShelf(
-			"recentMovies",
-			t().homeRecentlyAddedMovies(),
+	const descriptors = homeShelfDescriptors(
+		{
+			continueItems,
+			recentlyAddedMovies: discover?.recentlyAddedMovies ?? [],
+			recentlyAddedShows: discover?.recentlyAddedShows ?? [],
+			recommendations: discover?.recommendations ?? [],
+			popularItems,
+		},
+		{ order: ["continue", "recentMovies", "recentShows", "recommended", "popular"] },
+	);
+	return descriptors.flatMap((descriptor) => {
+		if (descriptor.key === "continue") {
+			const shelf = buildShelf(
+				descriptor.key,
+				descriptor.title,
+				"landscape",
+				descriptor.items.map((item) => buildContinueEntry(serverUrl, item, descriptor.eyebrow)),
+			);
+			return shelf === undefined ? [] : [shelf];
+		}
+		const shelf = buildShelf(
+			descriptor.key,
+			descriptor.title,
 			"poster",
-			(discover?.recentlyAddedMovies ?? []).map((item) => buildMetadataEntry(serverUrl, item, t().homeRecentlyAdded())),
-		),
-		buildShelf(
-			"recentShows",
-			t().homeRecentlyAddedShows(),
-			"poster",
-			(discover?.recentlyAddedShows ?? []).map((item) => buildMetadataEntry(serverUrl, item, t().homeRecentlyAdded())),
-		),
-		buildShelf(
-			"recommended",
-			t().homeRecommendations(),
-			"poster",
-			(discover?.recommendations ?? []).map((item) => buildMetadataEntry(serverUrl, item, t().homeRecommendedFor())),
-		),
-		buildShelf(
-			"popular",
-			t().homePopular(),
-			"poster",
-			popularItems.map((item) => buildMetadataEntry(serverUrl, item, t().homePopular())),
-		),
-	];
-	return candidates.filter((shelf): shelf is HomeShelf => shelf !== undefined);
+			descriptor.items.map((item) => buildMetadataEntry(serverUrl, item, descriptor.eyebrow)),
+		);
+		return shelf === undefined ? [] : [shelf];
+	});
 }
 
 export function pickInitialHero(shelves: readonly HomeShelf[]): HomeHeroItem | undefined {

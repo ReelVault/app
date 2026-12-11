@@ -9,6 +9,7 @@ import { withAlpha } from "@/lib/color";
 import { TvButton } from "@/tv/ui/tv-button";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/tv/ui/tv-theme";
+import { useHomeHero } from "./tv-home-hero-store";
 import type { HomeHeroItem } from "./tv-home-model";
 
 const COPY_MAX_WIDTH = 580;
@@ -17,10 +18,12 @@ const STAR_SIZE = 18;
 const BOTTOM_SCRIM_START = 0.45;
 
 interface TvHomeBackdropProps {
-	item: HomeHeroItem | undefined;
+	seed: HomeHeroItem | undefined;
 }
 
-export function TvHomeBackdrop({ item }: TvHomeBackdropProps) {
+export function TvHomeBackdrop({ seed }: TvHomeBackdropProps) {
+	const item = useHomeHero(seed);
+
 	return (
 		<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tvColors.background }]}>
 			{item?.backdropUrl !== undefined && (
@@ -59,7 +62,7 @@ interface TvHomeHeroProps {
 	onActionsFocus: () => void;
 }
 
-export function TvHomeHero({ item, height, onPlay, onDetails, onActionsFocus }: TvHomeHeroProps) {
+function TvHomeHero({ item, height, onPlay, onDetails, onActionsFocus }: TvHomeHeroProps) {
 	const overview = item?.overview;
 	const metaLine = [item?.year, item?.typeLabel].filter((part): part is string => part !== undefined && part.length > 0).join(" • ");
 
@@ -100,5 +103,31 @@ export function TvHomeHero({ item, height, onPlay, onDetails, onActionsFocus }: 
 				</View>
 			)}
 		</View>
+	);
+}
+
+interface TvHomeHeroHeaderProps {
+	height: number;
+	seed: HomeHeroItem | undefined;
+	onPlay: (hero: HomeHeroItem) => void;
+	onDetails: (hero: HomeHeroItem) => void;
+	onActionsFocus: () => void;
+}
+
+export function TvHomeHeroHeader({ height, seed, onPlay, onDetails, onActionsFocus }: TvHomeHeroHeaderProps) {
+	const item = useHomeHero(seed);
+
+	return (
+		<TvHomeHero
+			item={item}
+			height={height}
+			onPlay={() => {
+				if (item !== undefined) onPlay(item);
+			}}
+			onDetails={() => {
+				if (item !== undefined) onDetails(item);
+			}}
+			onActionsFocus={onActionsFocus}
+		/>
 	);
 }

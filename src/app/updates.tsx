@@ -18,11 +18,9 @@ import { Row } from "@/components/ui/row";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
 import { StateView } from "@/components/ui/state-view";
-import { updateFailureMessage } from "@/features/app-update/failure-text";
 import type { AppRelease } from "@/features/app-update/release";
-import { isUpdateAvailable } from "@/features/app-update/release";
-import { availableReleaseFor, formatUpdateDate, formatUpdateSize, updateStatusTitle } from "@/features/app-update/update-display";
-import { updatePhaseSize, updateProgressPercent } from "@/features/app-update/update-phase";
+import type { UpdateActionModel, UpdateStatusKind } from "@/features/app-update/update-display";
+import { updateActionModel, updateStatusCardModel } from "@/features/app-update/update-display";
 import type { UpdatePhase } from "@/features/app-update/update-store";
 import { useAppUpdate } from "@/features/app-update/use-app-update";
 import { t } from "@/i18n/messages";
@@ -55,11 +53,11 @@ const styles = StyleSheet.create({
 	},
 });
 
-function UpdateStatusIcon({ phase, available }: { phase: UpdatePhase; available: boolean }): ReactNode {
+function UpdateStatusIcon({ kind }: { kind: UpdateStatusKind }): ReactNode {
 	const { colors } = useTheme();
-	if (phase.status === "ready") return <PackageCheck size={iconSize.xl} color={colors.online} />;
-	if (phase.status === "error") return <CircleAlert size={iconSize.xl} color={colors.danger} />;
-	if (available) return <Download size={iconSize.xl} color={colors.accent} />;
+	if (kind === "install-ready") return <PackageCheck size={iconSize.xl} color={colors.online} />;
+	if (kind === "failed") return <CircleAlert size={iconSize.xl} color={colors.danger} />;
+	if (kind === "update-available") return <Download size={iconSize.xl} color={colors.accent} />;
 	return <CircleCheck size={iconSize.xl} color={colors.online} />;
 }
 
@@ -73,35 +71,29 @@ function UpdateStatusCard({
 	installedVersion: string;
 }): ReactNode {
 	const { colors } = useTheme();
-	const availableRelease = availableReleaseFor(release, installedVersion);
-	const percent = updateProgressPercent(phase);
-	const totalBytes = updatePhaseSize(phase);
+	const card = updateStatusCardModel(release, installedVersion, phase);
 
 	return (
 		<View style={[styles.card, { backgroundColor: colors.surface }]}>
 			<Row gap="md" align="center">
-				<UpdateStatusIcon phase={phase} available={availableRelease !== undefined} />
+				<UpdateStatusIcon kind={card.statusKind} />
 				<Stack gap="xs" style={styles.statusText}>
-					<AppText variant="heading">{updateStatusTitle(phase, availableRelease)}</AppText>
+					<AppText variant="heading">{card.title}</AppText>
 					<AppText variant="caption">{t().updatesInstalledVersion(installedVersion)}</AppText>
-					{availableRelease?.publishedAt !== undefined ? (
-						<AppText variant="caption">{formatUpdateDate(availableRelease.publishedAt)}</AppText>
-					) : null}
-					{formatUpdateSize(totalBytes) !== undefined ? <AppText variant="caption">{formatUpdateSize(totalBytes)}</AppText> : null}
+					{card.publishedAtLabel !== undefined ? <AppText variant="caption">{card.publishedAtLabel}</AppText> : null}
+					{card.sizeLabel !== undefined ? <AppText variant="caption">{card.sizeLabel}</AppText> : null}
 				</Stack>
 			</Row>
-			{phase.status === "downloading" ? (
+			{card.isDownloading ? (
 				<Stack gap="xs" style={styles.progress}>
-					<ProgressBar percent={percent} height={layout.progressHeight} />
-					<AppText variant="caption">{t().updatesDownloading(Math.round(percent))}</AppText>
+					<ProgressBar percent={card.percent} height={layout.progressHeight} />
+					<AppText variant="caption">{t().updatesDownloading(Math.round(card.percent))}</AppText>
 				</Stack>
 			) : null}
-			{phase.status === "verifying" ? <AppText variant="caption">{t().updatesVerifying()}</AppText> : null}
-			{phase.status === "installing" ? <AppText variant="caption">{t().updatesInstalling()}</AppText> : null}
-			{phase.status === "error" ? <AppText variant="error">{updateFailureMessage(phase.failure)}</AppText> : null}
-			{availableRelease !== undefined && availableRelease.apkUrl === undefined ? (
-				<AppText variant="caption">{t().updatesNoApk()}</AppText>
-			) : null}
+			{card.isVerifying ? <AppText variant="caption">{t().updatesVerifying()}</AppText> : null}
+			{card.isInstalling ? <AppText variant="caption">{t().updatesInstalling()}</AppText> : null}
+			{card.failureMessage !== undefined ? <AppText variant="error">{card.failureMessage}</AppText> : null}
+			{card.showNoApkNote ? <AppText variant="caption">{t().updatesNoApk()}</AppText> : null}
 		</View>
 	);
 }
@@ -119,58 +111,42 @@ function UpdateChangelog({ release }: { release: AppRelease | undefined }): Reac
 	);
 }
 
-interface UpdateActionFlags {
-	available: boolean;
-	busy: boolean;
-	ready: boolean;
-	failedInstall: boolean;
-	manualApkUrl: string | undefined;
-}
-
-function updateActionFlags(release: AppRelease | undefined, installedVersion: string, phase: UpdatePhase): UpdateActionFlags {
-	return {
-		available: release !== undefined && isUpdateAvailable(release, installedVersion) && release.apkUrl !== undefined,
-		busy: phase.status === "downloading" || phase.status === "verifying" || phase.status === "installing",
-		ready: phase.status === "ready",
-		failedInstall: phase.status === "error" && (phase.failure === "install" || phase.failure === "unsupported"),
-		manualApkUrl: phase.status === "error" ? release?.apkUrl : undefined,
-	};
-}
-
 function PrimaryUpdateAction({
-	phase,
-	flags,
+	model,
 	onDownload,
 	onInstall,
 	onCancel,
 }: {
-	phase: UpdatePhase;
-	flags: UpdateActionFlags;
+	model: UpdateActionModel;
 	onDownload: () => void;
 	onInstall: () => void;
 	onCancel: () => void;
 }): ReactNode {
 	const { colors } = useTheme();
-	if (phase.status === "downloading") return <AppButton label={t().updatesCancelDownload()} variant="tonal" onPress={onCancel} />;
-	if (flags.ready) {
+	if (model.primaryAction === "cancel-download") {
+		return <AppButton label={t().updatesCancelDownload()} variant="tonal" onPress={onCancel} />;
+	}
+	if (model.primaryAction === "install") {
 		return <AppButton label={t().updateInstall()} icon={<PackageCheck size={iconSize.md} color={colors.onAccent} />} onPress={onInstall} />;
 	}
-	if (flags.busy || !flags.available) return null;
-	return (
-		<AppButton
-			label={phase.status === "error" ? t().updatesDownloadAgain() : t().updateDownload()}
-			icon={<Download size={iconSize.md} color={colors.onAccent} />}
-			onPress={onDownload}
-		/>
-	);
+	if (model.primaryAction === "download") {
+		return (
+			<AppButton
+				label={model.downloadAgain ? t().updatesDownloadAgain() : t().updateDownload()}
+				icon={<Download size={iconSize.md} color={colors.onAccent} />}
+				onPress={onDownload}
+			/>
+		);
+	}
+	return null;
 }
 
-function FailureUpdateActions({ flags }: { flags: UpdateActionFlags }): ReactNode {
+function FailureUpdateActions({ model }: { model: UpdateActionModel }): ReactNode {
 	const { colors } = useTheme();
-	const { manualApkUrl } = flags;
+	const { manualApkUrl } = model;
 	return (
 		<>
-			{flags.failedInstall ? (
+			{model.failedInstall ? (
 				<AppButton label={t().updatesInstallOpenSettings()} variant="tonal" onPress={() => detach(openInstallSettingsAsync())} />
 			) : null}
 			{manualApkUrl !== undefined ? (
@@ -232,12 +208,12 @@ function UpdateActions({
 	onCancel: () => void;
 	onCheckAgain: () => void;
 }): ReactNode {
-	const flags = updateActionFlags(release, installedVersion, phase);
+	const model = updateActionModel(release, installedVersion, phase);
 	return (
 		<View style={styles.actions}>
-			<PrimaryUpdateAction phase={phase} flags={flags} onDownload={onDownload} onInstall={onInstall} onCancel={onCancel} />
-			<FailureUpdateActions flags={flags} />
-			<ReleaseUpdateActions release={release} prominent={flags.ready || flags.available} onCheckAgain={onCheckAgain} />
+			<PrimaryUpdateAction model={model} onDownload={onDownload} onInstall={onInstall} onCancel={onCancel} />
+			<FailureUpdateActions model={model} />
+			<ReleaseUpdateActions release={release} prominent={model.ready || model.downloadable} onCheckAgain={onCheckAgain} />
 		</View>
 	);
 }

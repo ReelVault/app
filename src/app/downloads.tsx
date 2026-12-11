@@ -16,7 +16,7 @@ import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
 import { showToast } from "@/components/ui/toast-store";
-import { isJobInProgress, jobSummary } from "@/features/downloads/download-logic";
+import { jobActions, jobSummary } from "@/features/downloads/download-logic";
 import { downloadsView } from "@/features/downloads/downloads-view";
 import {
 	isSavedOffline,
@@ -26,8 +26,7 @@ import {
 	saveJobOffline,
 } from "@/features/downloads/offline-files";
 import type { OfflineCopy } from "@/features/downloads/offline-index";
-import { useDownloadServerAction, useDownloadsQuery } from "@/features/downloads/use-downloads";
-import { useAcknowledgeDownloadNotifications } from "@/features/notifications/hooks";
+import { useDownloadsScreenCore } from "@/features/downloads/use-downloads";
 import { useOnline } from "@/features/session/use-online";
 import { t } from "@/i18n/messages";
 import { withCleanup } from "@/lib/async";
@@ -61,23 +60,19 @@ export default function DownloadsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const online = useOnline();
-	useAcknowledgeDownloadNotifications();
-	const [busyJobId, setBusyJobId] = useState<string | null>(null);
+	const [localBusyJobId, setLocalBusyJobId] = useState<string | null>(null);
 	const [localVersion, setLocalVersion] = useState(0);
-	const [removeJobId, setRemoveJobId] = useState<string | null>(null);
 	const [removeLocalJobId, setRemoveLocalJobId] = useState<string | null>(null);
-	const query = useDownloadsQuery();
-	const { run: runServerAction, isPending } = useDownloadServerAction();
+	const { query, jobs, runServerAction, isPending, removeJobId, requestRemove, confirmRemove, cancelRemove } = useDownloadsScreenCore();
 	const offlineCopies = useQuery({
 		queryKey: OFFLINE_COPIES_QUERY_KEY,
 		queryFn: listOfflineCopies,
 	});
-	const jobs = query.data?.data ?? [];
 	const copies = offlineCopies.data ?? [];
 	const view = downloadsView({ online, queryFailed: query.isError, failure: query.error, copyCount: copies.length });
 
 	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
-		setBusyJobId(copy.jobId);
+		setLocalBusyJobId(copy.jobId);
 		return withCleanup(
 			async () => {
 				try {
@@ -89,7 +84,7 @@ export default function DownloadsScreen() {
 					showToast(t().errorGeneric(), "error");
 				}
 			},
-			() => setBusyJobId(null),
+			() => setLocalBusyJobId(null),
 		);
 	};
 
@@ -149,8 +144,8 @@ export default function DownloadsScreen() {
 					<Stack gap="md" style={styles.content} key={localVersion}>
 						{jobs.map((job) => {
 							const saved = isSavedOffline(job.id);
-							const inProgress = isJobInProgress(job);
-							const busy = busyJobId === job.id || isPending;
+							const actions = jobActions(job, { saved });
+							const busy = localBusyJobId === job.id || isPending;
 							return (
 								<View key={job.id} style={[styles.card, { backgroundColor: colors.surface }]}>
 									<AppText variant="heading" numberOfLines={2}>
@@ -158,18 +153,18 @@ export default function DownloadsScreen() {
 									</AppText>
 									<AppText variant="caption">{jobSummary(job, { saved })}</AppText>
 									<Row gap="sm" wrap>
-										{job.status === "completed" && !saved ? (
+										{actions.saveToPhone ? (
 											<AppButton
 												label={t().downloadsSave()}
 												variant="primary"
 												icon={<Download size={iconSize.md} color={colors.onAccent} />}
-												loading={busyJobId === job.id}
+												loading={localBusyJobId === job.id}
 												disabled={busy}
 												style={styles.action}
 												onPress={() => detach(saveToPhone(offlineCopyOf(job)))}
 											/>
 										) : null}
-										{saved ? (
+										{actions.playOffline ? (
 											<AppButton
 												label={t().offlinePlay()}
 												variant="primary"
@@ -179,7 +174,7 @@ export default function DownloadsScreen() {
 												onPress={() => router.push({ pathname: "/offline-player", params: { jobId: job.id } })}
 											/>
 										) : null}
-										{saved ? (
+										{actions.removeLocal ? (
 											<AppButton
 												label={t().downloadsRemoveLocal()}
 												variant="ghost"
@@ -188,7 +183,7 @@ export default function DownloadsScreen() {
 												onPress={() => setRemoveLocalJobId(job.id)}
 											/>
 										) : null}
-										{job.status === "failed" ? (
+										{actions.retry ? (
 											<AppButton
 												label={t().downloadsRetry()}
 												variant="tonal"
@@ -197,7 +192,7 @@ export default function DownloadsScreen() {
 												onPress={() => runServerAction(job.id, "retry")}
 											/>
 										) : null}
-										{inProgress ? (
+										{actions.cancel ? (
 											<AppButton
 												label={t().downloadsCancel()}
 												variant="ghost"
@@ -206,13 +201,15 @@ export default function DownloadsScreen() {
 												onPress={() => runServerAction(job.id, "cancel")}
 											/>
 										) : null}
-										<AppButton
-											label={t().downloadsRemoveServer()}
-											variant="danger"
-											disabled={busy}
-											style={styles.action}
-											onPress={() => setRemoveJobId(job.id)}
-										/>
+										{actions.removeFromServer ? (
+											<AppButton
+												label={t().downloadsRemoveServer()}
+												variant="danger"
+												disabled={busy}
+												style={styles.action}
+												onPress={() => requestRemove(job.id)}
+											/>
+										) : null}
 									</Row>
 								</View>
 							);
@@ -227,11 +224,8 @@ export default function DownloadsScreen() {
 				confirmLabel={t().downloadsRemoveServer()}
 				cancelLabel={t().confirmCancel()}
 				destructive
-				onConfirm={() => {
-					if (removeJobId !== null) runServerAction(removeJobId, "remove");
-					setRemoveJobId(null);
-				}}
-				onCancel={() => setRemoveJobId(null)}
+				onConfirm={confirmRemove}
+				onCancel={cancelRemove}
 			/>
 			<ConfirmDialog
 				visible={removeLocalJobId !== null}

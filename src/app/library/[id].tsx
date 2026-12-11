@@ -1,5 +1,4 @@
 import type { Genre } from "@reelvault/sdk/common";
-import { useInfiniteQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,10 +6,9 @@ import ChevronDown from "lucide-react-native/icons/chevron-down";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Popcorn from "lucide-react-native/icons/popcorn";
 import Star from "lucide-react-native/icons/star";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
-import { metadataCardFields } from "@/client/queries/fields";
-import { reelvault } from "@/client/runtime";
+import { useHeroRotation } from "@/components/browse/use-hero-rotation";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppPressable } from "@/components/ui/app-pressable";
 import { AppText } from "@/components/ui/app-text";
@@ -23,8 +21,10 @@ import { rowStyle } from "@/components/ui/row-style";
 import { Screen } from "@/components/ui/screen";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
-import { useGenres } from "@/features/browse/genre-hooks";
+import { sortLabel, useGenres } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
+import { LIBRARY_SORTS, type LibrarySort, useLibraryQuery } from "@/features/browse/library-hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { fontFamily } from "@/lib/fonts";
@@ -32,12 +32,8 @@ import { type MediaCardItem, toCardItem } from "@/lib/media-images";
 import { iconSize, layout, spacing, typography } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
-const PAGE_SIZE = 36;
-const HERO_ROTATION_MS = 6000;
 const HERO_SLIDES_MAX = 5;
 
-const SORTS = ["createdAt", "sortTitle"] as const;
-type SortKey = (typeof SORTS)[number];
 type FilterKind = "genre" | "sort";
 
 const styles = StyleSheet.create({
@@ -84,36 +80,14 @@ const styles = StyleSheet.create({
 	},
 });
 
-function sortLabel(sort: SortKey): string {
-	return sort === "createdAt" ? t().sortNewest() : t().sortTitle();
-}
-
-function fetchLibraryPage(libraryId: string, sort: SortKey, page: number, genreId?: string) {
-	return reelvault.metadata.getAll({
-		libraryIds: libraryId,
-		...(genreId !== undefined ? { genreIds: genreId } : {}),
-		fields: metadataCardFields,
-		sortBy: sort,
-		sortOrder: sort === "createdAt" ? "desc" : "asc",
-		limit: PAGE_SIZE,
-		page,
-	});
-}
-
-type LibraryPage = Awaited<ReturnType<typeof fetchLibraryPage>>;
-
 interface LibraryHeaderProps {
 	slides: readonly MediaCardItem[];
-	heroIndex: number;
-	sort: SortKey;
+	sort: LibrarySort;
 	genres: readonly Genre[];
 	genreId: string | undefined;
 	onGenrePress: () => void;
 	onSortPress: () => void;
 	onSlidePress: (metadataId: string) => void;
-	onSlideChange: (index: number) => void;
-	onHeroDragStart: () => void;
-	onDotPress: (index: number) => void;
 }
 
 function LibraryHeroSlide({ slide, width, onPress }: { slide: MediaCardItem; width: number; onPress: () => void }): ReactNode {
@@ -148,29 +122,17 @@ function LibraryHeroSlide({ slide, width, onPress }: { slide: MediaCardItem; wid
 	);
 }
 
-function LibraryHeader({
-	slides,
-	heroIndex,
-	sort,
-	genres,
-	genreId,
-	onGenrePress,
-	onSortPress,
-	onSlidePress,
-	onSlideChange,
-	onHeroDragStart,
-	onDotPress,
-}: LibraryHeaderProps): ReactNode {
+function LibraryHeader({ slides, sort, genres, genreId, onGenrePress, onSortPress, onSlidePress }: LibraryHeaderProps): ReactNode {
 	const { colors } = useTheme();
 	const { width: windowWidth } = useWindowDimensions();
 	const heroWidth = windowWidth - layout.screenX * 2;
 	const heroRef = useRef<FlatList<MediaCardItem>>(null);
-	const activeIndex = slides.length === 0 ? 0 : heroIndex % slides.length;
+	const { activeIndex, onDotPress, onMomentumScrollEnd, onScrollBeginDrag } = useHeroRotation<MediaCardItem>({
+		count: slides.length,
+		pageWidth: heroWidth,
+		listRef: heroRef,
+	});
 	const selectedGenre = genres.find((genre) => genre.id === genreId);
-
-	useEffect(() => {
-		heroRef.current?.scrollToOffset({ offset: activeIndex * heroWidth, animated: true });
-	}, [activeIndex, heroWidth]);
 
 	return (
 		<View>
@@ -184,10 +146,8 @@ function LibraryHeader({
 						data={slides}
 						keyExtractor={(slide) => slide.id}
 						getItemLayout={(_data, index) => ({ length: heroWidth, offset: heroWidth * index, index })}
-						onScrollBeginDrag={onHeroDragStart}
-						onMomentumScrollEnd={(event) => {
-							onSlideChange(Math.round(event.nativeEvent.contentOffset.x / heroWidth));
-						}}
+						onScrollBeginDrag={onScrollBeginDrag}
+						onMomentumScrollEnd={onMomentumScrollEnd}
 						renderItem={({ item: slide }) => <LibraryHeroSlide slide={slide} width={heroWidth} onPress={() => onSlidePress(slide.id)} />}
 					/>
 					<PagerDots
@@ -223,9 +183,9 @@ interface FilterSheetProps {
 	kind: FilterKind;
 	genres: readonly Genre[];
 	genreId: string | undefined;
-	sort: SortKey;
+	sort: LibrarySort;
 	onGenre: (genreId?: string) => void;
-	onSort: (sort: SortKey) => void;
+	onSort: (sort: LibrarySort) => void;
 	onClose: () => void;
 }
 
@@ -252,7 +212,7 @@ function FilterSheet({ kind, genres, genreId, sort, onGenre, onSort, onClose }: 
 						},
 					})),
 				]
-			: SORTS.map((value) => ({
+			: LIBRARY_SORTS.map((value) => ({
 					key: value,
 					label: sortLabel(value),
 					selected: value === sort,
@@ -270,60 +230,15 @@ export default function LibraryScreen() {
 	const libraryId = typeof id === "string" ? id : "";
 	const libraryName = typeof name === "string" ? name : t().librariesTitle();
 	const serverUrl = useServerUrl();
-	const [sort, setSort] = useState<SortKey>("createdAt");
+	const [sort, setSort] = useState<LibrarySort>("createdAt");
 	const [genreId, setGenreId] = useState<string | undefined>();
 	const [sheet, setSheet] = useState<FilterKind | null>(null);
-	const [heroIndex, setHeroIndex] = useState(0);
-	const rotationRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const genresQuery = useGenres();
-	const queryKey = ["metadata", "library", libraryId, sort, genreId] as const;
+	const query = useLibraryQuery(libraryId, sort, { genreId });
 
-	const query = useInfiniteQuery({
-		queryKey,
-		initialPageParam: 1,
-		getNextPageParam: (last: LibraryPage, allPages: LibraryPage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
-		queryFn: ({ pageParam }: { pageParam: number }) => fetchLibraryPage(libraryId, sort, pageParam, genreId),
-		enabled: libraryId.length > 0,
-	});
-
-	const items = (query.data?.pages ?? []).flatMap((page) => page.data.map((item) => toCardItem(serverUrl, item)));
+	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
 	const slides = items.slice(0, HERO_SLIDES_MAX);
 	const gridItems = items.slice(slides.length);
-	const stopRotation = useCallback(() => {
-		if (rotationRef.current !== null) clearInterval(rotationRef.current);
-		rotationRef.current = null;
-	}, []);
-
-	const startRotation = useCallback(() => {
-		if (rotationRef.current !== null) clearInterval(rotationRef.current);
-		if (slides.length < 2) return;
-		rotationRef.current = setInterval(() => {
-			setHeroIndex((index) => index + 1);
-		}, HERO_ROTATION_MS);
-	}, [slides.length]);
-
-	useEffect(() => {
-		startRotation();
-		return () => {
-			if (rotationRef.current !== null) clearInterval(rotationRef.current);
-		};
-	}, [startRotation]);
-
-	const onDotPress = useCallback(
-		(index: number) => {
-			setHeroIndex(index);
-			startRotation();
-		},
-		[startRotation],
-	);
-
-	const onSlideChange = useCallback(
-		(index: number) => {
-			setHeroIndex(index);
-			startRotation();
-		},
-		[startRotation],
-	);
 
 	return (
 		<Screen>
@@ -332,22 +247,18 @@ export default function LibraryScreen() {
 				items={gridItems}
 				onPressItem={(itemId) => router.push(`/details/${itemId}`)}
 				onEndReached={() => {
-					if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+					loadNextPage(query);
 				}}
 				ListHeaderComponent={
 					<View style={styles.headerInset}>
 						<LibraryHeader
 							slides={slides}
-							heroIndex={heroIndex}
 							sort={sort}
 							genres={genresQuery.data?.data ?? []}
 							genreId={genreId}
 							onGenrePress={() => setSheet("genre")}
 							onSortPress={() => setSheet("sort")}
 							onSlidePress={(metadataId) => router.push(`/details/${metadataId}`)}
-							onSlideChange={onSlideChange}
-							onHeroDragStart={stopRotation}
-							onDotPress={onDotPress}
 						/>
 					</View>
 				}

@@ -13,6 +13,16 @@
 - **The player re-renders only the parts that change** — the video engine is memoized, subtitles and the progress bar subscribe to the positions they actually display, the seek toast lives in an external store instead of React state, and the controls hide timer resets without a state update per remote key.
 - **Held seeks collapse to the newest target** — holding the seek button no longer queues every repeat into an unbounded chain of server seeks; only the latest target is applied once the previous seek settles.
 - **Playback resumes after a short rebuffer** — the player now requires 5 seconds of buffer to resume instead of the 1-second default, and it no longer restarts the stream when only the session cookie rotates.
+- **TV focus keeps the artwork still** — focusing a poster or landscape card no longer scales the whole card, which re-rasterised the bitmap every frame; the focus ring alone marks the selection. The side rail expands with transforms instead of animating its width, so nothing relayouts while the D-pad moves.
+- **TV details opens lighter** — the details screen memoizes its hero model and shelves, mounts fewer cast cards in the first batch, and decodes non-hero images at a lower priority.
+- **TV lists keep their rows** — browse, library, search, upcoming and history build their item arrays once per data change, so a D-pad move no longer rebuilds and re-renders every row.
+- **TV home hero swaps without re-rendering the screen** — the focused hero lives in a small store that only the backdrop and the hero copy read, so moving the D-pad no longer re-renders the shelves and the whole home screen.
+- **TV rail without flicker** — the side rail waits 80 ms before collapsing, so moving between rail items no longer collapses and re-expands it, and its items stop re-rendering on every focus change.
+- **TV focus without React work** — moving the D-pad across a shelf or grid re-rendered every focused card and stacked a new 140 ms animation on each move. The ring and scale now run on the native driver, the previous animation is stopped first, and focusables that only show the ring skip the React render entirely.
+- **TV cells that stay put** — poster and tile cells no longer rebuild their card model and press handler on every list render, so unchanged cells are skipped.
+- **Player controls mounted once** — the two full-screen scrims and the control gradients are created when the player opens, not on every show and hide of the controls, which removes a JS-thread hitch during playback. Buttons and panel rows are memoized, so a D-pad move re-renders only the two that change.
+- **TV images reuse their cache** — episode, cast, tile, hero and avatar images no longer cross-fade again when they come from the cache, and they use the memory and disk cache with downscaling.
+- **TV lists render less** — notifications, chip rails and the player panel use a small window and batch size, and a focused chip is scrolled into view only when it leaves the visible range.
 
 ### Fixes
 

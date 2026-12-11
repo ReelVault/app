@@ -5,12 +5,13 @@ import { queryKeys } from "@/client/queries/query-keys";
 import { reelvault } from "@/client/runtime";
 import { showToast } from "@/components/ui/toast-store";
 import { DOWNLOAD_POLL_INTERVAL_MS, isJobInProgress } from "@/features/downloads/download-logic";
+import { useAcknowledgeDownloadNotifications } from "@/features/notifications/hooks";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 
-export type DownloadJobAction = "cancel" | "retry" | "remove";
+type DownloadJobAction = "cancel" | "retry" | "remove";
 
-export function useDownloadsQuery() {
+function useDownloadsQuery() {
 	return useQuery({
 		queryKey: queryKeys.downloads,
 		queryFn: () => reelvault.downloads.list({}),
@@ -18,7 +19,7 @@ export function useDownloadsQuery() {
 	});
 }
 
-export function useDownloadServerAction() {
+function useDownloadServerAction() {
 	const [busyJobId, setBusyJobId] = useState<string | null>(null);
 	const mutation = useMutation({
 		mutationFn: async ({ jobId, action }: { jobId: string; action: DownloadJobAction }) => {
@@ -35,4 +36,28 @@ export function useDownloadServerAction() {
 		mutation.mutate({ jobId, action });
 	};
 	return { run, busyJobId, isPending: mutation.isPending };
+}
+
+export function useDownloadsScreenCore() {
+	useAcknowledgeDownloadNotifications();
+	const query = useDownloadsQuery();
+	const { run, busyJobId, isPending } = useDownloadServerAction();
+	const [removeJobId, setRemoveJobId] = useState<string | null>(null);
+	const requestRemove = (jobId: string): void => setRemoveJobId(jobId);
+	const confirmRemove = (): void => {
+		if (removeJobId !== null) run(removeJobId, "remove");
+		setRemoveJobId(null);
+	};
+	const cancelRemove = (): void => setRemoveJobId(null);
+	return {
+		query,
+		jobs: query.data?.data ?? [],
+		runServerAction: run,
+		busyJobId,
+		isPending,
+		removeJobId,
+		requestRemove,
+		confirmRemove,
+		cancelRemove,
+	};
 }

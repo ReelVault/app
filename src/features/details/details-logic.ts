@@ -1,4 +1,5 @@
 import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
+import { pickImageUrl, resolveImageUrl } from "@/lib/media-images";
 
 const CAST_LIMIT = 20;
 
@@ -19,11 +20,34 @@ export function episodeProgress(
 	return { percent: Math.min(100, (fileProgress.position / fileProgress.duration) * 100), watched: false };
 }
 
+export type DetailsUserProgress = MetadataDetailsViewResponse["userState"]["progress"];
+
+type DetailsFileStatus = NonNullable<DetailsUserProgress>["fileProgress"][string];
+
+export function resumePercent(progress: DetailsUserProgress, mediaFileId: string | undefined): number {
+	if (progress === null || mediaFileId === undefined) return 0;
+	const fileStatuses: Partial<Record<string, DetailsFileStatus>> = progress.fileProgress;
+	const entry = fileStatuses[mediaFileId]?.progress ?? progress.progress;
+	if (entry === null || entry.mediaFileId !== mediaFileId || entry.duration <= 0) return 0;
+	return Math.min(100, (entry.position / entry.duration) * 100);
+}
+
 export function formatRuntime(minutes: number | null): string {
 	if (minutes === null) return "";
 	const hours = Math.floor(minutes / 60);
 	const rest = minutes % 60;
 	return hours > 0 ? `${hours}h ${rest}m` : `${rest}m`;
+}
+
+export function runtimeMinutesFromSeconds(durationSeconds: number | null): number | null {
+	return durationSeconds !== null && durationSeconds >= 60 ? Math.round(durationSeconds / 60) : null;
+}
+
+function genreSummary(genres: ReadonlyArray<{ name: string }>): string {
+	return genres
+		.slice(0, 3)
+		.map((genre) => genre.name)
+		.join(", ");
 }
 
 export function castMembers(entries: MetadataDetailsViewResponse["metadata"]["cast"]) {
@@ -56,5 +80,52 @@ export function resolvePlayTarget(view: MetadataDetailsViewResponse | undefined)
 	return {
 		mediaFileId: smartPlay?.mediaFileId ?? mediaFile?.id,
 		resumeFileId: smartPlay !== null && smartPlay.type !== "new" ? smartPlay.mediaFileId : undefined,
+	};
+}
+
+export interface DetailsHeroModelOptions {
+	backdropWidth: number;
+	posterWidth: number;
+	seriesLabel?: string;
+}
+
+export interface DetailsHeroModel {
+	backdropUrl: string | undefined;
+	posterUrl: string | undefined;
+	backdropOrPosterUrl: string | undefined;
+	year: string;
+	durationMinutes: number | null;
+	durationLabel: string;
+	metaParts: string[];
+	ratingLabel: string | undefined;
+	playTarget: PlayTarget;
+}
+
+export function detailsHeroModel(
+	data: MetadataDetailsViewResponse,
+	serverUrl: string | undefined,
+	options: DetailsHeroModelOptions,
+): DetailsHeroModel {
+	const { metadata } = data;
+	const backdrop = metadata.images.find((image) => image.data !== null && image.imageType === "backdrop");
+	const backdropUrl =
+		backdrop?.data !== undefined && backdrop.data !== null
+			? resolveImageUrl(serverUrl, backdrop.data.id, { width: options.backdropWidth })
+			: undefined;
+	const posterUrl = pickImageUrl(serverUrl, metadata.images, ["poster", "primary"], { width: options.posterWidth });
+	const year = metadata.releaseDate.slice(0, 4);
+	const durationMinutes = runtimeMinutesFromSeconds(data.mediaFiles.at(0)?.duration ?? null);
+	const durationLabel = formatRuntime(durationMinutes);
+	const typeOrRuntime = metadata.type === "tv_show" ? (options.seriesLabel ?? "") : durationLabel;
+	return {
+		backdropUrl,
+		posterUrl,
+		backdropOrPosterUrl: backdropUrl ?? posterUrl,
+		year,
+		durationMinutes,
+		durationLabel,
+		metaParts: [year, typeOrRuntime, genreSummary(metadata.genres)].filter((part) => part.length > 0),
+		ratingLabel: metadata.rating.avgScore > 0 ? metadata.rating.avgScore.toFixed(1) : undefined,
+		playTarget: resolvePlayTarget(data),
 	};
 }

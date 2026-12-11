@@ -13,7 +13,7 @@ import QrCode from "lucide-react-native/icons/qr-code";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
 import Shield from "lucide-react-native/icons/shield";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
@@ -26,9 +26,9 @@ import { Stack } from "@/components/ui/stack";
 import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/features/notifications/hooks";
 import { formatUnreadBadge } from "@/features/notifications/unread-badge";
 import { useSessionStore } from "@/features/session/session-store";
+import { useLogoutConfirm } from "@/features/session/use-logout-confirm";
+import { useProfileIdentity } from "@/features/session/use-profile-identity";
 import { t } from "@/i18n/messages";
-import { resolveAssetUrl } from "@/lib/asset-url";
-import { detach } from "@/lib/detach";
 import { iconSize, layout, overlay, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -91,13 +91,9 @@ function MenuRow({ label, icon, badge, onPress }: { label: string; icon: ReactNo
 export default function ProfileScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
-	const user = useSessionStore((state) => state.user);
-	const activeProfile = useSessionStore((state) => state.activeProfile);
-	const serverUrl = useSessionStore((state) => state.serverUrl);
-	const logout = useSessionStore((state) => state.logout);
+	const identity = useProfileIdentity();
+	const logoutConfirm = useLogoutConfirm();
 	const status = useSessionStore((state) => state.status);
-	const [loggingOut, setLoggingOut] = useState(false);
-	const [logoutVisible, setLogoutVisible] = useState(false);
 	const unreadNotifications = useUnreadNotificationCount(status === "ready");
 	const notificationsBadge = formatUnreadBadge(unreadNotifications.data?.count);
 	const unreadDownloads = useUnreadDownloadCount(status === "ready");
@@ -153,16 +149,16 @@ export default function ProfileScreen() {
 			<AppBar title={t().tabProfile()} />
 			<View style={styles.container}>
 				<View style={styles.header}>
-					<Avatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={activeProfile?.name ?? "?"} size={72} />
+					<Avatar uri={identity.avatarUri} name={identity.avatarName} size={72} />
 					<Stack gap="xs" style={styles.info}>
-						<AppText variant="title">{activeProfile?.name ?? "—"}</AppText>
-						{activeProfile?.policy.name ? (
+						<AppText variant="title">{identity.displayName}</AppText>
+						{identity.policyName ? (
 							<AppText variant="caption" color={colors.accent}>
-								{activeProfile.policy.name}
+								{identity.policyName}
 							</AppText>
 						) : null}
-						<AppText variant="caption">{user?.email ?? ""}</AppText>
-						<AppText variant="caption">{serverUrl ? t().serverLabel(serverUrl) : null}</AppText>
+						<AppText variant="caption">{identity.email}</AppText>
+						<AppText variant="caption">{identity.serverLabel}</AppText>
 					</Stack>
 				</View>
 				{sections.map((section) => (
@@ -181,30 +177,21 @@ export default function ProfileScreen() {
 						label={t().logoutButton()}
 						variant="ghost"
 						icon={<LogOut size={iconSize.md} color={colors.textPrimary} />}
-						loading={loggingOut}
-						onPress={() => setLogoutVisible(true)}
+						loading={logoutConfirm.loggingOut}
+						onPress={logoutConfirm.request}
 					/>
 				</View>
 			</View>
 			<ConfirmDialog
-				visible={logoutVisible}
+				visible={logoutConfirm.visible}
 				title={t().logoutConfirmTitle()}
 				message={t().logoutConfirmMessage()}
 				confirmLabel={t().logoutButton()}
 				cancelLabel={t().confirmCancel()}
 				destructive
-				loading={loggingOut}
-				onConfirm={() => {
-					setLoggingOut(true);
-					detach(
-						(async () => {
-							await logout();
-							setLoggingOut(false);
-							setLogoutVisible(false);
-						})(),
-					);
-				}}
-				onCancel={() => setLogoutVisible(false)}
+				loading={logoutConfirm.loggingOut}
+				onConfirm={logoutConfirm.confirm}
+				onCancel={logoutConfirm.cancel}
 			/>
 		</Screen>
 	);

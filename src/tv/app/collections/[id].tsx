@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCollection, useCollectionItems, useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { metadataGridItem } from "@/tv/ui/tv-grid-item";
@@ -13,7 +14,7 @@ export default function TvCollectionScreen() {
 	const collectionQuery = useCollection(collectionId);
 	const collection = collectionQuery.data;
 	const itemsQuery = useCollectionItems(collection?.id ?? "", collection?.sortMode);
-	const items = (itemsQuery.data?.pages ?? []).flatMap((page) => page.data.map((metadata) => metadataGridItem(serverUrl, metadata)));
+	const items = flattenPages(itemsQuery.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 	const title = name ?? collection?.name ?? t().collectionsTitle();
 
 	const retry = (): void => {
@@ -33,7 +34,7 @@ export default function TvCollectionScreen() {
 			emptyMessage={t().emptyGeneric()}
 			loadingMore={itemsQuery.isFetchingNextPage}
 			onEndReached={() => {
-				if (itemsQuery.hasNextPage && !itemsQuery.isFetchingNextPage) detach(itemsQuery.fetchNextPage());
+				loadNextPage(itemsQuery);
 			}}
 			onBack={() => router.back()}
 		/>

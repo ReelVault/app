@@ -3,7 +3,6 @@ import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { sessionController } from "@/client/runtime";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
 import { AppPressable } from "@/components/ui/app-pressable";
@@ -12,11 +11,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { rowStyle } from "@/components/ui/row-style";
 import { Screen } from "@/components/ui/screen";
 import { Stack } from "@/components/ui/stack";
-import { showToast } from "@/components/ui/toast-store";
 import { useSessionStore } from "@/features/session/session-store";
-import { hostOf, type Reachability, useServersScreen } from "@/features/session/use-servers-screen";
+import { type Reachability, useServersScreen } from "@/features/session/use-servers-screen";
 import { t } from "@/i18n/messages";
-import { detach } from "@/lib/detach";
+import { serverHost } from "@/lib/server-url";
 import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -68,16 +66,20 @@ export default function ServersScreen() {
 	const { colors } = useTheme();
 	const {
 		servers,
-		setServers,
 		reachability,
 		removalTarget,
-		setRemovalTarget,
 		switchingId,
 		errorMessage,
 		activeServerUrl,
 		pick,
-		removeServer,
-	} = useServersScreen();
+		requestRemoval,
+		confirmRemoval,
+		cancelRemoval,
+	} = useServersScreen({
+		onAfterRemoval: () => {
+			if (useSessionStore.getState().status === "onboarding") router.replace("/");
+		},
+	});
 
 	return (
 		<Screen scroll>
@@ -95,7 +97,7 @@ export default function ServersScreen() {
 							<View style={[styles.dot, { backgroundColor: dotColor(state, colors) }]} />
 							<View style={styles.info}>
 								<AppText variant="label" numberOfLines={1}>
-									{hostOf(server.serverUrl)}
+									{serverHost(server.serverUrl)}
 								</AppText>
 								<AppText variant="caption" numberOfLines={1}>
 									{server.userLabel ?? server.serverUrl}
@@ -106,13 +108,7 @@ export default function ServersScreen() {
 									{t().serversActive()}
 								</AppText>
 							) : null}
-							<AppPressable
-								style={styles.remove}
-								hitSlop={8}
-								onPress={() => {
-									setRemovalTarget(server);
-								}}
-							>
+							<AppPressable style={styles.remove} hitSlop={8} onPress={() => requestRemoval(server)}>
 								<Trash2 size={iconSize.md} color={colors.textMuted} />
 							</AppPressable>
 						</AppPressable>
@@ -130,23 +126,12 @@ export default function ServersScreen() {
 			<ConfirmDialog
 				visible={removalTarget !== undefined}
 				title={t().serversRemoveConfirmTitle()}
-				message={removalTarget ? hostOf(removalTarget.serverUrl) : undefined}
+				message={removalTarget ? serverHost(removalTarget.serverUrl) : undefined}
 				confirmLabel={t().serversRemove()}
 				cancelLabel={t().confirmCancel()}
 				destructive
-				onConfirm={() => {
-					if (removalTarget === undefined) return;
-					detach(
-						(async () => {
-							await removeServer(removalTarget.id);
-							setServers(sessionController.listServers());
-							showToast(t().serversRemoveConfirmTitle(), "info");
-							if (useSessionStore.getState().status === "onboarding") router.replace("/");
-						})(),
-					);
-					setRemovalTarget(undefined);
-				}}
-				onCancel={() => setRemovalTarget(undefined)}
+				onConfirm={confirmRemoval}
+				onCancel={cancelRemoval}
 			/>
 		</Screen>
 	);

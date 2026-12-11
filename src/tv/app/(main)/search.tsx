@@ -1,10 +1,18 @@
 import type { SearchResult } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useGenres } from "@/features/browse/genre-hooks";
 import { useServerUrl } from "@/features/browse/hooks";
-import { useUniversalSearch } from "@/features/browse/search-hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
+import {
+	groupResults,
+	MIN_QUERY_LENGTH,
+	openSearchResult,
+	SEARCH_DEBOUNCE_MS,
+	type SearchResultGroups,
+	useUniversalSearch,
+} from "@/features/browse/search-hooks";
 import { t } from "@/i18n/messages";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { detach } from "@/lib/detach";
@@ -16,8 +24,6 @@ import { TvPosterGrid } from "@/tv/ui/tv-grid-screen";
 import { TvText } from "@/tv/ui/tv-text";
 import { tvColors, tvFont, tvMetrics } from "@/tv/ui/tv-theme";
 
-const DEBOUNCE_MS = 300;
-const MIN_QUERY_LENGTH = 2;
 const SIDEBAR_WIDTH = 280;
 const RESULT_COLUMNS = 4;
 
@@ -84,7 +90,7 @@ const styles = StyleSheet.create({
 function SearchField({ onQueryChange }: { onQueryChange: (value: string) => void }) {
 	const [input, setInput] = useState("");
 	const [focused, setFocused] = useState(false);
-	const onDebouncedQuery = useDebouncedCallback(onQueryChange, DEBOUNCE_MS);
+	const onDebouncedQuery = useDebouncedCallback(onQueryChange, SEARCH_DEBOUNCE_MS);
 	const handleChange = (value: string): void => {
 		setInput(value);
 		onDebouncedQuery(value);
@@ -104,15 +110,6 @@ function SearchField({ onQueryChange }: { onQueryChange: (value: string) => void
 			style={[styles.input, focused && styles.inputFocused]}
 		/>
 	);
-}
-
-function groupResults(results: readonly SearchResult[]) {
-	return {
-		titles: results.filter((result) => result.type === "movie" || result.type === "tv_show"),
-		people: results.filter((result) => result.type === "person"),
-		collections: results.filter((result) => result.type === "collection"),
-		genres: results.filter((result) => result.type === "genre"),
-	};
 }
 
 function emptyMessage(state: { hasQuery: boolean; loading: boolean; failed: boolean }): string {
@@ -159,7 +156,7 @@ function QuerySidebar({
 	onOpen,
 }: {
 	total: number | undefined;
-	groups: ReturnType<typeof groupResults>;
+	groups: SearchResultGroups;
 	onOpen: (result: SearchResult) => void;
 }) {
 	return (
@@ -197,24 +194,20 @@ function BrowseSidebar({ genres }: { genres: ReadonlyArray<{ id: string; name: s
 	);
 }
 
-function openSearchResult(router: ReturnType<typeof useRouter>, result: SearchResult): void {
-	if (result.type === "person") router.push(`/person/${result.id}`);
-	else if (result.type === "collection") router.push(`/collections/${result.id}`);
-	else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
-}
-
 export default function TvSearchScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const [query, setQuery] = useState("");
 	const search = useUniversalSearch(query);
 	const genresQuery = useGenres();
-	const genreList = genresQuery.data?.data ?? [];
+	const genreList = useMemo(() => genresQuery.data?.data ?? [], [genresQuery.data?.data]);
 	const hasQuery = query.trim().length >= MIN_QUERY_LENGTH;
-	const results = search.data?.pages.flatMap((page) => page.data) ?? [];
-	const groups = groupResults(results);
-	const titleItems = groups.titles.map((result) => toTitleItem(serverUrl, result));
-	const openResult = (result: SearchResult): void => openSearchResult(router, result);
+	const results = useMemo(() => flattenPages(search.data?.pages), [search.data?.pages]);
+	const groups = useMemo(() => groupResults(results), [results]);
+	const titleItems = useMemo(() => groups.titles.map((result) => toTitleItem(serverUrl, result)), [groups.titles, serverUrl]);
+	const gridItems = useMemo(() => (hasQuery ? titleItems : []), [hasQuery, titleItems]);
+	const openResult = useCallback((result: SearchResult): void => openSearchResult(router, result), [router]);
+	const handleSelect = useCallback((item: TvGridItem) => router.push(`/details/${item.id}`), [router]);
 
 	const resultsEmpty = (
 		<View style={styles.state}>
@@ -243,11 +236,11 @@ export default function TvSearchScreen() {
 			</ScrollView>
 			<View style={styles.results}>
 				<TvPosterGrid
-					items={hasQuery ? titleItems : []}
+					items={gridItems}
 					columns={RESULT_COLUMNS}
-					onSelect={(item) => router.push(`/details/${item.id}`)}
+					onSelect={handleSelect}
 					onEndReached={() => {
-						if (search.hasNextPage && !search.isFetchingNextPage) detach(search.fetchNextPage());
+						loadNextPage(search);
 					}}
 					footer={resultsFooter}
 					empty={resultsEmpty}

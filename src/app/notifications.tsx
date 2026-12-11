@@ -1,4 +1,3 @@
-import type { Notification } from "@reelvault/sdk/common";
 import { FlashList } from "@shopify/flash-list";
 import { useRouter } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
@@ -7,7 +6,7 @@ import Film from "lucide-react-native/icons/film";
 import Info from "lucide-react-native/icons/info";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import type { ReactElement } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { AppBar } from "@/components/ui/app-bar";
 import { AppButton } from "@/components/ui/app-button";
@@ -20,15 +19,11 @@ import { Screen } from "@/components/ui/screen";
 import { SwitchRow } from "@/components/ui/settings-controls";
 import { SkeletonGrid } from "@/components/ui/skeleton";
 import { Stack } from "@/components/ui/stack";
-import {
-	useDeleteNotification,
-	useMarkAllNotificationsRead,
-	useMarkNotificationRead,
-	useNotificationsPage,
-} from "@/features/notifications/hooks";
+import { loadNextPage } from "@/features/browse/infinite-list";
+import { buildNotificationRows, type NotificationRowModel } from "@/features/notifications/notification-rows";
+import { useNotificationsScreen } from "@/features/notifications/use-notifications-screen";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
-import { translateNotificationText } from "@/lib/notification-text";
 import { iconSize, layout, radius, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -106,25 +101,21 @@ export default function NotificationsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const messages = t();
-	const [unreadOnly, setUnreadOnly] = useState(false);
-	const query = useNotificationsPage({ page: 1, unreadOnly });
-	const { mutate: markRead } = useMarkNotificationRead();
-	const markAllRead = useMarkAllNotificationsRead();
-	const { mutate: remove } = useDeleteNotification();
-	const items = (query.data?.pages ?? []).flatMap((page) => page.data);
+	const { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove } = useNotificationsScreen();
+	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
+	const notificationsById = useMemo(() => new Map(items.map((notification) => [notification.id, notification])), [items]);
 
 	const renderItem = useCallback(
-		({ item }: { item: Notification }): ReactElement => {
-			const Icon = iconForType(item.type);
-			const title = translateNotificationText(item.title, messages);
+		({ item }: { item: NotificationRowModel }): ReactElement => {
+			const Icon = iconForType(notificationsById.get(item.id)?.type ?? "");
 			return (
-				<Row gap="md" align="center" style={[styles.row, { backgroundColor: item.readAt === null ? colors.surface : colors.background }]}>
+				<Row gap="md" align="center" style={[styles.row, { backgroundColor: item.unread ? colors.surface : colors.background }]}>
 					<AppPressable
 						style={({ pressed }) => [styles.content, pressed && styles.pressed]}
 						accessibilityRole="button"
-						accessibilityLabel={title}
+						accessibilityLabel={item.title}
 						onPress={() => {
-							if (item.readAt === null) markRead(item.id);
+							if (item.unread) markRead(item.id);
 						}}
 					>
 						<View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
@@ -133,20 +124,20 @@ export default function NotificationsScreen() {
 						<Stack gap="xs" style={styles.body}>
 							<Row gap="sm" align="center">
 								<AppText variant="body" numberOfLines={1} style={styles.title}>
-									{title}
+									{item.title}
 								</AppText>
-								{item.readAt === null ? <View style={[styles.unreadDot, { backgroundColor: colors.accent }]} /> : null}
+								{item.unread ? <View style={[styles.unreadDot, { backgroundColor: colors.accent }]} /> : null}
 							</Row>
 							{item.message ? (
 								<AppText variant="label" color={colors.textMuted} numberOfLines={2}>
-									{translateNotificationText(item.message, messages)}
+									{item.message}
 								</AppText>
 							) : null}
 						</Stack>
 					</AppPressable>
 					<Stack gap="sm" align="flex-end">
 						<AppText variant="caption" color={colors.textMuted} style={styles.date}>
-							{DATE_FORMAT.format(new Date(item.createdAt))}
+							{item.date}
 						</AppText>
 						<AppPressable
 							style={styles.deleteButton}
@@ -161,7 +152,7 @@ export default function NotificationsScreen() {
 				</Row>
 			);
 		},
-		[colors, messages, markRead, remove],
+		[colors, markRead, notificationsById, remove],
 	);
 
 	return (
@@ -187,13 +178,13 @@ export default function NotificationsScreen() {
 				skeleton={<SkeletonGrid rows={2} />}
 			>
 				<FlashList
-					data={items}
+					data={rows}
 					renderItem={renderItem}
 					keyExtractor={(item) => item.id}
 					contentContainerStyle={styles.list}
 					onEndReachedThreshold={0.5}
 					onEndReached={() => {
-						if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+						loadNextPage(query);
 					}}
 					ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={colors.accent} style={styles.footer} /> : null}
 				/>

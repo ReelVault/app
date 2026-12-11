@@ -11,8 +11,41 @@ interface JobSummaryOptions {
 	includeSize?: boolean;
 }
 
+export interface JobActionsOptions {
+	saved?: boolean;
+}
+
+export interface JobActions {
+	inProgress: boolean;
+	saveToPhone: boolean;
+	playOffline: boolean;
+	removeLocal: boolean;
+	play: boolean;
+	retry: boolean;
+	cancel: boolean;
+	removeFromServer: boolean;
+}
+
 export function isJobInProgress(job: { status: string }): boolean {
 	return job.status === "pending" || job.status === "processing";
+}
+
+// Omitting `saved` is the TV surface: no offline copies, and completed jobs stream instead.
+// Phone passes whether an offline copy exists, so unsaved completed jobs offer saving, not streaming.
+export function jobActions(job: { status: string }, options: JobActionsOptions = {}): JobActions {
+	const saved = options.saved;
+	const completed = job.status === "completed";
+	const inProgress = isJobInProgress(job);
+	return {
+		inProgress,
+		saveToPhone: saved === false && completed,
+		playOffline: saved === true,
+		removeLocal: saved === true,
+		play: saved === undefined && completed,
+		retry: job.status === "failed",
+		cancel: inProgress,
+		removeFromServer: true,
+	};
 }
 
 export function statusLabel(status: string): string {

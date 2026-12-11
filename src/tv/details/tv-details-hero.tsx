@@ -20,7 +20,14 @@ export function TvDetailsHero({ height, backdropUrl, title, rating, metaParts, o
 	return (
 		<View style={{ height, width: "100%", overflow: "hidden", backgroundColor: tvColors.background }}>
 			{backdropUrl !== undefined ? (
-				<Image source={{ uri: backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+				<Image
+					source={{ uri: backdropUrl }}
+					style={StyleSheet.absoluteFill}
+					contentFit="cover"
+					transition={200}
+					cachePolicy="memory-disk"
+					allowDownscaling
+				/>
 			) : null}
 			<LinearGradient
 				colors={["rgba(6,6,6,0.95)", "rgba(6,6,6,0.6)", "rgba(6,6,6,0)"]}

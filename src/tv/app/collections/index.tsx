@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCollections, useServerUrl } from "@/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
 import { t } from "@/i18n/messages";
 import { detach } from "@/lib/detach";
 import { resolveImageUrl } from "@/lib/media-images";
@@ -11,7 +12,7 @@ export default function TvCollectionsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const query = useCollections();
-	const collections = (query.data?.pages ?? []).flatMap((page) => page.data);
+	const collections = flattenPages(query.data?.pages);
 	const items = collections.map((collection) => {
 		const cover = collection.posterImages.at(0);
 		return {
@@ -35,7 +36,7 @@ export default function TvCollectionsScreen() {
 			emptyMessage={t().collectionsEmpty()}
 			loadingMore={query.isFetchingNextPage}
 			onEndReached={() => {
-				if (query.hasNextPage && !query.isFetchingNextPage) detach(query.fetchNextPage());
+				loadNextPage(query);
 			}}
 			onBack={() => router.back()}
 		/>
