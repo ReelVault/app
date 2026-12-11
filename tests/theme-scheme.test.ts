@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveScheme } from "../src/lib/theme-scheme";
+import { resolveScheme } from "../src/common/lib/theme-scheme";
 
 describe("resolveScheme", () => {
 	test("forced scheme wins over everything", () => {

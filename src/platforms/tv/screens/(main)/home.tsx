@@ -1,0 +1,223 @@
+import { useRouter } from "expo-router";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { type FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
+import type { MediaCardModel } from "@/common/features/browse/media-card-model";
+import { playMetadata } from "@/common/features/home/home-model";
+import { useSessionStore } from "@/common/features/session/session-store";
+import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
+import { TvHomeBrowseRow } from "@/platforms/tv/screens/home/tv-home-browse-row";
+import { TvHomeBackdrop, TvHomeHeroHeader } from "@/platforms/tv/screens/home/tv-home-hero";
+import { useTvHomeHeroStore } from "@/platforms/tv/screens/home/tv-home-hero-store";
+import { buildHomeShelves, type HomeHeroItem, type HomeShelf, pickInitialHero } from "@/platforms/tv/screens/home/tv-home-model";
+import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
+import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
+import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+
+const HERO_HEIGHT_RATIO = 0.62;
+const SHELF_PEEK = 150;
+const DIM_DISTANCE = 320;
+const DIM_MAX_OPACITY = 0.93;
+const HERO_FOCUS_DEBOUNCE_MS = 250;
+const SHELF_ROW_GAP = tvMetrics.rowGap;
+
+const styles = StyleSheet.create({
+	root: {
+		flex: 1,
+		backgroundColor: tvColors.background,
+	},
+	dim: {
+		backgroundColor: tvColors.background,
+	},
+	list: {
+		flex: 1,
+	},
+	listContent: {
+		paddingBottom: tvMetrics.safeBottom * 2,
+	},
+	shelf: {
+		marginBottom: SHELF_ROW_GAP,
+	},
+});
+
+function shelfKeyExtractor(shelf: HomeShelf) {
+	return shelf.key;
+}
+
+interface HomeShelfRowProps {
+	shelf: HomeShelf;
+	index: number;
+	onFocusCard: (shelf: HomeShelf, index: number, card: MediaCardModel) => void;
+	onSelectCard: (shelf: HomeShelf, card: MediaCardModel) => void;
+}
+
+const HomeShelfRow = memo(function HomeShelfRow({ shelf, index, onFocusCard, onSelectCard }: HomeShelfRowProps) {
+	const handleFocusItem = useCallback((card: MediaCardModel) => onFocusCard(shelf, index, card), [index, onFocusCard, shelf]);
+	const handleSelect = useCallback((card: MediaCardModel) => onSelectCard(shelf, card), [onSelectCard, shelf]);
+
+	return (
+		<View style={styles.shelf}>
+			<TvShelf
+				title={shelf.title}
+				items={shelf.cards}
+				shape={shelf.shape}
+				paddingLeft={tvMetrics.contentX}
+				onSelect={handleSelect}
+				onFocusItem={handleFocusItem}
+			/>
+		</View>
+	);
+});
+
+export default function TvHomeScreen() {
+	const router = useRouter();
+	const status = useSessionStore((state) => state.status);
+	const serverUrl = useServerUrl();
+	const discover = useDiscover();
+	const continueWatching = useContinueWatching();
+	const popular = usePopular();
+	const { height: windowHeight } = useWindowDimensions();
+
+	const heroHeight = Math.round(windowHeight * HERO_HEIGHT_RATIO);
+	const heroSectionHeight = Math.max(0, windowHeight - SHELF_PEEK);
+
+	const continueItems = continueWatching.data?.data;
+	const popularItems = popular.data?.data;
+	const shelves = useMemo(
+		() => buildHomeShelves(serverUrl, discover.data, continueItems ?? [], popularItems ?? []),
+		[serverUrl, discover.data, continueItems, popularItems],
+	);
+	const seedHero = useMemo(() => pickInitialHero(shelves), [shelves]);
+	const setFocusedHero = useTvHomeHeroStore((state) => state.setFocusedHero);
+	const resetFocusedHero = useTvHomeHeroStore((state) => state.resetFocusedHero);
+
+	const listRef = useRef<FlatList<HomeShelf>>(null);
+	const scrollY = useSharedValue(0);
+	const scrollHandler = useAnimatedScrollHandler((event) => {
+		scrollY.value = event.contentOffset.y;
+	});
+	const dimStyle = useAnimatedStyle(() => ({
+		opacity: interpolate(scrollY.value, [0, DIM_DISTANCE], [0, DIM_MAX_OPACITY], "clamp"),
+	}));
+	const scrolledToRef = useRef<number | null>(null);
+	const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (heroTimerRef.current !== null) clearTimeout(heroTimerRef.current);
+			resetFocusedHero();
+		};
+	}, [resetFocusedHero]);
+
+	const scheduleHero = useCallback(
+		(next: HomeHeroItem) => {
+			if (heroTimerRef.current !== null) clearTimeout(heroTimerRef.current);
+			heroTimerRef.current = setTimeout(() => {
+				heroTimerRef.current = null;
+				setFocusedHero(next);
+				detach(prefetchDetails(next.metadataId));
+			}, HERO_FOCUS_DEBOUNCE_MS);
+		},
+		[setFocusedHero],
+	);
+
+	const scrollToShelf = useCallback((index: number) => {
+		if (scrolledToRef.current === index) return;
+		scrolledToRef.current = index;
+		listRef.current?.scrollToIndex({ index, viewPosition: 1, viewOffset: -tvMetrics.safeBottom, animated: true });
+	}, []);
+
+	const scrollToTop = useCallback(() => {
+		if (scrolledToRef.current === -1) return;
+		scrolledToRef.current = -1;
+		listRef.current?.scrollToOffset({ offset: 0, animated: true });
+	}, []);
+
+	const focusCard = useCallback(
+		(shelf: HomeShelf, index: number, card: MediaCardModel) => {
+			const entry = shelf.entries.find((candidate) => candidate.card.id === card.id);
+			if (entry === undefined) return;
+			scheduleHero(entry.hero);
+			scrollToShelf(index);
+		},
+		[scheduleHero, scrollToShelf],
+	);
+
+	const openCard = useCallback(
+		(shelf: HomeShelf, card: MediaCardModel) => {
+			const entry = shelf.entries.find((candidate) => candidate.card.id === card.id);
+			if (entry === undefined) return;
+			if (entry.hero.playMediaFileId !== undefined) router.push(`/player/${entry.hero.playMediaFileId}`);
+			else router.push(`/details/${entry.hero.metadataId}`);
+		},
+		[router],
+	);
+
+	const playFocusedHero = useCallback(
+		(target: HomeHeroItem) => {
+			detach(playMetadata(router, target.metadataId, target.playMediaFileId));
+		},
+		[router],
+	);
+
+	const openFocusedHeroDetails = useCallback(
+		(target: HomeHeroItem) => {
+			router.push(`/details/${target.metadataId}`);
+		},
+		[router],
+	);
+
+	const renderShelf = useCallback<ListRenderItem<HomeShelf>>(
+		({ item, index }) => <HomeShelfRow shelf={item} index={index} onFocusCard={focusCard} onSelectCard={openCard} />,
+		[focusCard, openCard],
+	);
+
+	const loading = discover.isLoading || continueWatching.isLoading;
+	const failed = discover.isError;
+
+	if (status !== "ready") return null;
+	if (loading) return <TvHomeSkeleton heroHeight={heroHeight} />;
+	if (failed) {
+		return <TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={() => detach(discover.refetch())} />;
+	}
+	if (shelves.length === 0) return <TvHomeMessage text={t().homeEmpty()} />;
+
+	return (
+		<View style={styles.root}>
+			<TvHomeBackdrop seed={seedHero} />
+			<TvUpdateNotice />
+			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />
+			<Animated.FlatList
+				ref={listRef}
+				data={shelves}
+				keyExtractor={shelfKeyExtractor}
+				initialNumToRender={2}
+				maxToRenderPerBatch={2}
+				windowSize={3}
+				updateCellsBatchingPeriod={50}
+				scrollEventThrottle={16}
+				onScroll={scrollHandler}
+				onScrollToIndexFailed={({ averageItemLength, index }) => {
+					listRef.current?.scrollToOffset({ offset: averageItemLength * index + heroSectionHeight, animated: true });
+				}}
+				showsVerticalScrollIndicator={false}
+				style={styles.list}
+				contentContainerStyle={styles.listContent}
+				ListHeaderComponent={
+					<TvHomeHeroHeader
+						height={heroSectionHeight}
+						seed={seedHero}
+						onPlay={playFocusedHero}
+						onDetails={openFocusedHeroDetails}
+						onActionsFocus={scrollToTop}
+					/>
+				}
+				ListFooterComponent={<TvHomeBrowseRow />}
+				renderItem={renderShelf}
+			/>
+		</View>
+	);
+}

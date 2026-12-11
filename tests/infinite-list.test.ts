@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flattenPages, loadNextPage } from "@/features/browse/infinite-list";
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 
 function makeLoader(hasNextPage: boolean | undefined, isFetchingNextPage: boolean) {
 	let calls = 0;

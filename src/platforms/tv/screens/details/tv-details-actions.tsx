@@ -1,0 +1,103 @@
+import type { LucideIcon } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
+import Heart from "lucide-react-native/icons/heart";
+import Play from "lucide-react-native/icons/play";
+import Plus from "lucide-react-native/icons/plus";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { View } from "react-native";
+import { t } from "@/common/i18n/messages";
+import { TvActionPill } from "@/platforms/tv/screens/details/tv-action-pill";
+import { TvWatchedButton } from "@/platforms/tv/screens/details/tv-details-watched";
+import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
+
+function rateIconFor(rating: number | null): LucideIcon {
+	if (rating === 0) return ThumbsDown;
+	if (rating === 2) return Heart;
+	return ThumbsUp;
+}
+
+export interface TvDetailsActionsProps {
+	metadataId: string;
+	watchableFileIds: string[];
+	resumeAvailable: boolean;
+	playDisabled: boolean;
+	progressPercent: number;
+	onPlay: () => void;
+	inWatchlist: boolean;
+	watchlistPending: boolean;
+	onToggleWatchlist: () => void;
+	rating: number | null;
+	ratingPending: boolean;
+	onPickRating: (value: number) => void;
+}
+
+export function TvDetailsActions({
+	metadataId,
+	watchableFileIds,
+	resumeAvailable,
+	playDisabled,
+	progressPercent,
+	onPlay,
+	inWatchlist,
+	watchlistPending,
+	onToggleWatchlist,
+	rating,
+	ratingPending,
+	onPickRating,
+}: TvDetailsActionsProps): ReactNode {
+	const [ratingOpen, setRatingOpen] = useState(false);
+	const ratingChoices = [
+		{ value: 0, icon: ThumbsDown, label: t().ratingDislike() },
+		{ value: 1, icon: ThumbsUp, label: t().ratingLike() },
+		{ value: 2, icon: Heart, label: t().ratingLove() },
+	];
+	const rateIcon = rateIconFor(rating);
+	return (
+		<View style={{ gap: tvMetrics.gap }}>
+			<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: tvMetrics.gap }}>
+				<TvActionPill
+					primary
+					label={resumeAvailable ? t().heroResume() : t().detailsPlay()}
+					icon={Play}
+					disabled={playDisabled}
+					progressPercent={progressPercent}
+					onPress={onPlay}
+				/>
+				<TvActionPill
+					label={inWatchlist ? t().detailsInWatchlist() : t().detailsAddToWatchlist()}
+					icon={inWatchlist ? Check : Plus}
+					active={inWatchlist}
+					disabled={watchlistPending}
+					onPress={onToggleWatchlist}
+				/>
+				<TvWatchedButton metadataId={metadataId} fileIds={watchableFileIds} />
+				<TvActionPill
+					label={t().detailsRateAction()}
+					icon={rateIcon}
+					active={rating !== null}
+					onPress={() => setRatingOpen((open) => !open)}
+				/>
+			</View>
+			{ratingOpen ? (
+				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
+					{ratingChoices.map((choice) => (
+						<TvActionPill
+							key={choice.value}
+							label={choice.label}
+							icon={choice.icon}
+							active={rating === choice.value}
+							disabled={ratingPending}
+							onPress={() => {
+								onPickRating(choice.value);
+								setRatingOpen(false);
+							}}
+						/>
+					))}
+				</View>
+			) : null}
+		</View>
+	);
+}

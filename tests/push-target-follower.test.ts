@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { PushTarget } from "@/features/notifications/push/push-registrar";
-import { followPushTargets } from "@/features/notifications/push/push-target-follower";
+import type { PushTarget } from "@/platforms/phone/features/notifications/push/push-registrar";
+import { followPushTargets } from "@/platforms/phone/features/notifications/push/push-target-follower";
 
 const SERVER = "http://192.168.1.10:3030";
 const OTHER_SERVER = "http://192.168.1.11:3030";

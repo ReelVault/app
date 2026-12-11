@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { collectionSort } from "@/lib/collection-sort";
+import { collectionSort } from "@/common/lib/collection-sort";
 
 describe("collectionSort", () => {
 	test("manual sorts by collection order ascending", () => {

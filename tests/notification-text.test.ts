@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { humanizeNotificationText, type NotificationTextMessages, translateNotificationText } from "@/lib/notification-text";
+import { humanizeNotificationText, type NotificationTextMessages, translateNotificationText } from "@/common/lib/notification-text";
 import { checkProperty, custom } from "./helpers/property.helper";
 
 const messages: NotificationTextMessages = {

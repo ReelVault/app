@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { InMemoryPersistentStore } from "@/client/persistent-store";
-import { SessionController } from "@/client/session-controller";
+import { InMemoryPersistentStore } from "@/common/api/persistent-store";
+import { SessionController } from "@/common/api/session-controller";
 
 describe("SessionController", () => {
 	test("starts empty", async () => {

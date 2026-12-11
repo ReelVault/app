@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { PushDeviceRegistration, RegisterPushDeviceRequest } from "@reelvault/sdk/common";
+import { noop } from "@/common/lib/noop";
 import {
 	attachPushRegistrar,
 	createPushRegistrar,
@@ -13,8 +14,7 @@ import {
 	releasePushRegistration,
 	serializePendingRemovals,
 	serializePushRegistration,
-} from "@/features/notifications/push/push-registrar";
-import { noop } from "@/lib/noop";
+} from "@/platforms/phone/features/notifications/push/push-registrar";
 
 const SERVER = "http://192.168.1.10:3030";
 const OTHER_SERVER = "http://192.168.1.11:3030";

@@ -217,7 +217,7 @@
 	},
 	"overrides": [
 		{
-			"files": ["src/lib/array-polyfills.ts", "src/lib/srt.ts", "src/client/session-controller.ts"],
+			"files": ["src/common/lib/array-polyfills.ts", "src/common/lib/srt.ts", "src/common/api/session-controller.ts"],
 			"rules": {
 				"eslint/no-extend-native": "off",
 				"unicorn/no-array-sort": "off",

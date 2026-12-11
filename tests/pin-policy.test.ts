@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isValidPin, sanitizePin } from "@/features/session/pin-policy";
+import { isValidPin, sanitizePin } from "@/common/features/session/pin-policy";
 
 describe("sanitizePin", () => {
 	test("removes letters and other non-digits", () => {

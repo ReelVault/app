@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { buildNotificationRows, type NotificationLike } from "../src/features/notifications/notification-rows";
-import { en } from "../src/i18n/locales/en";
+import { buildNotificationRows, type NotificationLike } from "../src/common/features/notifications/notification-rows";
+import { en } from "../src/common/i18n/locales/en";
 
 const formatDate = (date: Date): string => date.toISOString();
 

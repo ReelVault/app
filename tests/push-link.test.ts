@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { inAppRouteFromPushLink } from "@/features/notifications/push/push-link";
+import { inAppRouteFromPushLink } from "@/platforms/phone/features/notifications/push/push-link";
 
 describe("inAppRouteFromPushLink", () => {
 	test("keeps the app's own routes", () => {

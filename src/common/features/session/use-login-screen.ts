@@ -1,0 +1,83 @@
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { sessionController } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
+import { withBusy } from "@/common/lib/async";
+import { detach } from "@/common/lib/detach";
+
+interface LoginScreenOptions {
+	onServerConnected?: (host: string) => void;
+}
+
+/**
+ * Shared state of the login screens: the post-login redirect, the credential
+ * and TOTP fields, the server switcher and the submit guard. Each platform
+ * renders it with its own controls.
+ */
+export function useLoginScreen(options: LoginScreenOptions = {}) {
+	const router = useRouter();
+	const status = useSessionStore((state) => state.status);
+	const errorMessage = useSessionStore((state) => state.errorMessage);
+	const totpRequired = useSessionStore((state) => state.totpRequired);
+	const login = useSessionStore((state) => state.login);
+	const verifyTotp = useSessionStore((state) => state.verifyTotp);
+	const clearError = useSessionStore((state) => state.clearError);
+	const connect = useSessionStore((state) => state.connect);
+	const activeServerUrl = useSessionStore((state) => state.serverUrl);
+	const [email, setEmail] = useState("");
+	const [password, setPassword] = useState("");
+	const [totp, setTotp] = useState("");
+	const [loading, setLoading] = useState(false);
+	const [serverUrl, setServerUrl] = useState(() => activeServerUrl ?? sessionController.serverUrl ?? "");
+	const [serverVisible, setServerVisible] = useState(false);
+	const [serverConnecting, setServerConnecting] = useState(false);
+
+	useEffect(() => {
+		if (status === "ready") router.replace("/(main)/home");
+		else if (status === "profileRequired") router.replace("/auth/profiles");
+	}, [status, router]);
+
+	useEffect(() => {
+		return () => clearError();
+	}, [clearError]);
+
+	const canSubmit = totpRequired ? totp.trim().length > 0 : email.trim().length > 0 && password.trim().length > 0;
+	const submit = (): Promise<void> =>
+		withBusy(setLoading, async () => {
+			if (totpRequired) await verifyTotp(totp);
+			else await login(email, password);
+		});
+	const submitIfReady = (): void => {
+		if (canSubmit && !loading) detach(submit());
+	};
+	const connectServer = (): Promise<void> =>
+		withBusy(setServerConnecting, async () => {
+			const connected = await connect(serverUrl);
+			if (!connected) return;
+			setServerVisible(false);
+			if (options.onServerConnected) options.onServerConnected(new URL(useSessionStore.getState().serverUrl ?? serverUrl).host);
+		});
+
+	return {
+		router,
+		errorMessage,
+		totpRequired,
+		email,
+		setEmail,
+		password,
+		setPassword,
+		totp,
+		setTotp,
+		loading,
+		serverUrl,
+		setServerUrl,
+		serverVisible,
+		setServerVisible,
+		serverConnecting,
+		activeServerUrl,
+		canSubmit,
+		submit,
+		submitIfReady,
+		connectServer,
+	};
+}

@@ -1,0 +1,173 @@
+import type { ContinueWatchingItem } from "@reelvault/sdk/common";
+import type { useRouter } from "expo-router";
+import { reelvault } from "@/common/api/runtime";
+import { resolvePlayTarget } from "@/common/features/details/details-logic";
+import { t } from "@/common/i18n/messages";
+import { yearOf } from "@/common/lib/format";
+import { type MediaCardLike, pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
+
+export interface HomeHeroMeta {
+	metadataId: string;
+	title: string;
+	eyebrow: string;
+	typeLabel: string | undefined;
+	year: string | undefined;
+	rating: number | undefined;
+	overview: string | undefined;
+	backdropUrl: string | undefined;
+	playMediaFileId: string | undefined;
+}
+
+export interface HomeMetadataSource extends MediaCardLike {
+	overview?: string | null;
+}
+
+export interface MetadataHeroMetaOptions {
+	eyebrow: string;
+	backdropWidth: number;
+	backdropFallback: "anyImage" | "cardBackdrop";
+	cardBackdropUrl?: string;
+	yearMode: "slice" | "yearOf";
+}
+
+export interface ContinueWatchingHeroMetaOptions {
+	eyebrow: string;
+	backdropWidth: number;
+	includeEpisodeTitle: boolean;
+	fallbackToTypeLabel: boolean;
+	backdropCacheKey: boolean;
+}
+
+export type HomeShelfKey = "continue" | "recentMovies" | "recentShows" | "recommended" | "popular";
+
+export interface HomeShelfSources {
+	continueItems: readonly ContinueWatchingItem[];
+	recentlyAddedMovies: readonly HomeMetadataSource[];
+	recentlyAddedShows: readonly HomeMetadataSource[];
+	recommendations: readonly HomeMetadataSource[];
+	popularItems: readonly HomeMetadataSource[];
+}
+
+export type HomeShelfDescriptor =
+	| { key: "continue"; title: string; eyebrow: string; items: readonly ContinueWatchingItem[] }
+	| { key: Exclude<HomeShelfKey, "continue">; title: string; eyebrow: string; items: readonly HomeMetadataSource[] };
+
+export interface HomeShelfDescriptorOptions {
+	order: readonly HomeShelfKey[];
+	recommendationsOffset?: number;
+}
+
+function metadataTypeLabel(type: MediaCardLike["type"]): string {
+	return type === "tv_show" ? t().metaSeries() : t().metaMovie();
+}
+
+function anyImageBackdropUrl(serverUrl: string | undefined, item: HomeMetadataSource, width: number): string | undefined {
+	const backdrop =
+		item.images?.find((image) => image.data !== null && image.imageType === "backdrop") ??
+		item.images?.find((image) => image.data !== null);
+	if (backdrop?.data === undefined || backdrop.data === null) return undefined;
+	return resolveImageUrl(serverUrl, backdrop.data.id, { width, cacheKey: backdrop.data.updatedAt ?? undefined });
+}
+
+export function metadataHeroMeta(serverUrl: string | undefined, item: HomeMetadataSource, options: MetadataHeroMetaOptions): HomeHeroMeta {
+	const score = item.rating?.avgScore;
+	return {
+		metadataId: item.id,
+		title: item.title,
+		eyebrow: options.eyebrow,
+		typeLabel: metadataTypeLabel(item.type),
+		year: options.yearMode === "slice" ? item.releaseDate?.slice(0, 4) : yearOf(item.releaseDate),
+		rating: score !== undefined && score !== null && score > 0 ? score : undefined,
+		overview: item.overview ?? undefined,
+		backdropUrl:
+			options.backdropFallback === "anyImage"
+				? anyImageBackdropUrl(serverUrl, item, options.backdropWidth)
+				: (pickImageUrl(serverUrl, item.images, ["backdrop"], { width: options.backdropWidth }) ?? options.cardBackdropUrl),
+		playMediaFileId: undefined,
+	};
+}
+
+export function continueWatchingEpisodeLabel(item: ContinueWatchingItem, options: { includeEpisodeTitle: boolean }): string | undefined {
+	const episode = item.episode;
+	if (episode === null) return undefined;
+	const prefix = `S${episode.seasonNumber}:E${episode.episodeNumber}`;
+	return options.includeEpisodeTitle && episode.title !== null ? `${prefix} • ${episode.title}` : prefix;
+}
+
+export function continueWatchingHeroMeta(
+	serverUrl: string | undefined,
+	item: ContinueWatchingItem,
+	options: ContinueWatchingHeroMetaOptions,
+): HomeHeroMeta {
+	const episodeLabel = continueWatchingEpisodeLabel(item, { includeEpisodeTitle: options.includeEpisodeTitle });
+	return {
+		metadataId: item.metadata.id,
+		title: item.metadata.title,
+		eyebrow: options.eyebrow,
+		typeLabel: episodeLabel ?? (options.fallbackToTypeLabel ? metadataTypeLabel(item.metadata.type) : undefined),
+		year: undefined,
+		rating: undefined,
+		overview: undefined,
+		backdropUrl:
+			item.backdropId === null
+				? undefined
+				: resolveImageUrl(serverUrl, item.backdropId, {
+						width: options.backdropWidth,
+						cacheKey: options.backdropCacheKey ? (item.backdropUpdatedAt ?? undefined) : undefined,
+					}),
+		playMediaFileId: item.mediaFileId,
+	};
+}
+
+export function homeShelfDescriptors(sources: HomeShelfSources, options: HomeShelfDescriptorOptions): HomeShelfDescriptor[] {
+	const recommendations =
+		options.recommendationsOffset === undefined ? sources.recommendations : sources.recommendations.slice(options.recommendationsOffset);
+	const byKey: Record<HomeShelfKey, HomeShelfDescriptor> = {
+		continue: {
+			key: "continue",
+			title: t().homeContinueWatching(),
+			eyebrow: t().homeContinueWatching(),
+			items: sources.continueItems,
+		},
+		recentMovies: {
+			key: "recentMovies",
+			title: t().homeRecentlyAddedMovies(),
+			eyebrow: t().homeRecentlyAdded(),
+			items: sources.recentlyAddedMovies,
+		},
+		recentShows: {
+			key: "recentShows",
+			title: t().homeRecentlyAddedShows(),
+			eyebrow: t().homeRecentlyAdded(),
+			items: sources.recentlyAddedShows,
+		},
+		recommended: {
+			key: "recommended",
+			title: t().homeRecommendations(),
+			eyebrow: t().homeRecommendedFor(),
+			items: recommendations,
+		},
+		popular: {
+			key: "popular",
+			title: t().homePopular(),
+			eyebrow: t().homePopular(),
+			items: sources.popularItems,
+		},
+	};
+	return options.order.map((key) => byKey[key]).filter((descriptor) => descriptor.items.length > 0);
+}
+
+export async function playMetadata(router: ReturnType<typeof useRouter>, metadataId: string, knownFileId?: string): Promise<void> {
+	if (knownFileId !== undefined) {
+		router.push(`/player/${knownFileId}`);
+		return;
+	}
+	try {
+		const view = await reelvault.metadata.getDetailsView(metadataId);
+		const mediaFileId = resolvePlayTarget(view).mediaFileId;
+		if (mediaFileId === undefined) router.push(`/details/${metadataId}`);
+		else router.push(`/player/${mediaFileId}`);
+	} catch {
+		router.push(`/details/${metadataId}`);
+	}
+}

@@ -71,11 +71,12 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { reelvault, sessionController } = await import("@/client/runtime");
-const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/features/session/session-store");
-const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/features/session/quick-connect-payload");
-const { attachPushRegistrar } = await import("@/features/notifications/push/push-registrar");
-const { t } = await import("@/i18n/messages");
+const { reelvault, sessionController } = await import("@/common/api/runtime");
+const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/common/features/session/session-store");
+const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/common/features/session/quick-connect-payload");
+const { attachPushRegistrar, releasePushRegistration } = await import("@/platforms/phone/features/notifications/push/push-registrar");
+const { registerDeviceNotificationBridge } = await import("@/common/features/notifications/device-bridge");
+const { t } = await import("@/common/i18n/messages");
 
 const SERVER_A = "http://192.168.1.10:3030";
 const SERVER_B = "http://192.168.1.11:3030";
@@ -421,6 +422,7 @@ describe("push registration release", () => {
 
 	beforeEach(() => {
 		released = [];
+		registerDeviceNotificationBridge({ releasePushRegistration });
 		detachRegistrar = attachPushRegistrar({
 			sync: () => Promise.resolve(),
 			refresh: () => Promise.resolve(),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hasEnoughSpace, isDownloadedFileValid, normalizeSha256Digest } from "@/features/app-update/policy";
+import { hasEnoughSpace, isDownloadedFileValid, normalizeSha256Digest } from "@/common/features/app-update/policy";
 
 const MEGABYTE = 1024 * 1024;
 

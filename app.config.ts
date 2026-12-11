@@ -109,7 +109,7 @@ const config: ExpoConfig = {
 	},
 	extra: {
 		isTv,
-		router: { root: isTv ? "src/tv/app" : "src/app" },
+		router: { root: isTv ? "src/platforms/tv/app" : "src/platforms/phone/app" },
 	},
 };
 

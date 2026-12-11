@@ -1,0 +1,200 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { queryKeys } from "@/common/api/queries/query-keys";
+import { createPlaybackClock, usePlaybackDuration } from "@/common/features/player/playback-clock";
+import { clampSeekTarget, type SkipMarker, shownDurationFor, takeAutoSkipMarker } from "@/common/features/player/player-logic";
+import { usePlaybackSession } from "@/common/features/player/use-playback-session";
+import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
+import { useProfilePreferences } from "@/common/features/settings/hooks";
+import { detach } from "@/common/lib/detach";
+import { noop } from "@/common/lib/noop";
+import { drainSeekQueue, type SeekQueueState } from "./seek-queue";
+
+const NO_MARKERS: readonly SkipMarker[] = [];
+
+interface AutoSkipPreferences {
+	intro: boolean;
+	credits: boolean;
+	recap: boolean;
+}
+
+async function activateKeepAwakeSafely(): Promise<void> {
+	try {
+		await activateKeepAwakeAsync();
+	} catch {
+		noop();
+	}
+}
+
+async function deactivateKeepAwakeSafely(): Promise<void> {
+	try {
+		await deactivateKeepAwake();
+	} catch {
+		noop();
+	}
+}
+
+/**
+ * The player plumbing the phone and TV screens share verbatim: the playback
+ * session, clock, paused/ended flags, keep-awake, marker auto-skip refs, the
+ * media load/progress handlers and the resume-on-load seek. Each screen keeps
+ * its own controls, focus and rendering.
+ */
+export function usePlayerScreen(fileId: string) {
+	const router = useRouter();
+	const queryClient = useQueryClient();
+	const playback = usePlaybackSession(fileId);
+	const preferences = useProfilePreferences();
+	const videoRef = useRef<EngineVideoRef | null>(null);
+	const [clock] = useState(createPlaybackClock);
+	const engineDuration = usePlaybackDuration(clock);
+	const [paused, setPaused] = useState(false);
+	const [ended, setEnded] = useState(false);
+	const [engineError, setEngineError] = useState<string | undefined>();
+	const pausedRef = useRef(false);
+	const resumeAppliedRef = useRef(false);
+	const skippedMarkersRef = useRef<Set<string>>(new Set());
+	const autoSkipRef = useRef<AutoSkipPreferences>({ intro: false, credits: false, recap: false });
+	const seekStateRef = useRef<SeekQueueState>({ inFlight: false, pending: null });
+
+	const { reportPlayback, flushProgress, completePlayback, consumePendingSeekOnLoad, seekAbsolute, streamStartTime, subtitleDelayMs } =
+		playback;
+	const markers = playback.view?.markers ?? NO_MARKERS;
+	const nextEpisode = playback.view?.nextEpisode ?? null;
+	const autoplayNext = Boolean(preferences.data?.autoplay);
+	const shownDuration = shownDurationFor(playback.view?.mediaFile.duration, engineDuration);
+
+	useEffect(() => {
+		detach(activateKeepAwakeSafely());
+		return () => {
+			detach(deactivateKeepAwakeSafely());
+		};
+	}, []);
+
+	useEffect(() => {
+		pausedRef.current = paused;
+	}, [paused]);
+
+	useEffect(() => {
+		autoSkipRef.current = {
+			intro: preferences.data?.autoSkipIntro ?? false,
+			credits: preferences.data?.autoSkipCredits ?? false,
+			recap: preferences.data?.autoSkipRecap ?? false,
+		};
+	}, [preferences.data]);
+
+	const handleLoad = useCallback(
+		(durationSeconds: number) => {
+			clock.setDuration(durationSeconds);
+			const pending = consumePendingSeekOnLoad();
+			if (pending !== null) {
+				videoRef.current?.seek(pending);
+				clock.setPosition(pending);
+			}
+		},
+		[clock, consumePendingSeekOnLoad],
+	);
+
+	const handleProgress = useCallback(
+		(positionSeconds: number, durationSeconds: number) => {
+			clock.setPosition(positionSeconds);
+			if (durationSeconds > 0) clock.setDuration(durationSeconds);
+			const absolute = streamStartTime + positionSeconds;
+			reportPlayback(absolute, durationSeconds, pausedRef.current);
+			const marker = takeAutoSkipMarker(markers, absolute, skippedMarkersRef.current, autoSkipRef.current);
+			if (marker !== null) {
+				detach(
+					(async () => {
+						try {
+							const result = await seekAbsolute(marker.endSeconds);
+							videoRef.current?.seek(result.localOffset);
+							clock.setPosition(result.localOffset);
+						} catch {
+							noop();
+						}
+					})(),
+				);
+			}
+		},
+		[clock, markers, reportPlayback, seekAbsolute, streamStartTime],
+	);
+
+	const { recoverFromDecodeFailure } = playback;
+	const handleEngineError = useCallback(
+		(message: string) => {
+			if (recoverFromDecodeFailure(message)) return;
+			setEngineError(message);
+		},
+		[recoverFromDecodeFailure],
+	);
+
+	const readCurrentSeconds = useCallback((): number => streamStartTime + clock.getPosition(), [clock, streamStartTime]);
+
+	const applySeek = useCallback(
+		(targetSeconds: number) => {
+			const state = seekStateRef.current;
+			state.pending = clampSeekTarget(targetSeconds, shownDuration);
+			if (state.inFlight) return;
+			detach(
+				drainSeekQueue(state, async (target) => {
+					try {
+						const result = await seekAbsolute(target);
+						if (result.reusedBuffer) {
+							videoRef.current?.seek(result.localOffset);
+						}
+						clock.setPosition(result.localOffset);
+					} catch {
+						noop();
+					}
+				}),
+			);
+		},
+		[clock, seekAbsolute, shownDuration, videoRef],
+	);
+
+	useEffect(() => {
+		if (resumeAppliedRef.current || engineDuration <= 0 || playback.seekTarget <= 0) return;
+		resumeAppliedRef.current = true;
+		videoRef.current?.seek(playback.seekTarget);
+		clock.setPosition(playback.seekTarget);
+	}, [clock, engineDuration, playback.seekTarget]);
+
+	const finishAndClose = useCallback(() => {
+		completePlayback();
+		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
+		router.back();
+	}, [completePlayback, queryClient, router]);
+
+	return {
+		router,
+		playback,
+		preferences,
+		videoRef,
+		clock,
+		engineDuration,
+		paused,
+		setPaused,
+		ended,
+		setEnded,
+		engineError,
+		markers,
+		nextEpisode,
+		autoplayNext,
+		shownDuration,
+		flushProgress,
+		completePlayback,
+		seekAbsolute,
+		streamStartTime,
+		subtitleDelayMs,
+		pausedRef,
+		skippedMarkersRef,
+		handleLoad,
+		handleProgress,
+		handleEngineError,
+		readCurrentSeconds,
+		applySeek,
+		finishAndClose,
+	};
+}

@@ -5,7 +5,7 @@ import {
 	serializeOfflineIndex,
 	withOfflineCopy,
 	withoutOfflineCopy,
-} from "@/features/downloads/offline-index";
+} from "@/common/features/downloads/offline-index";
 import { arrayOf, checkProperty, custom } from "./helpers/property.helper";
 
 const movie: OfflineCopy = { jobId: "job-1", title: "Heat.mkv", quality: "1080p" };

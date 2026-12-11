@@ -1,0 +1,17 @@
+import CloudOff from "lucide-react-native/icons/cloud-off";
+import { useServerUnreachableScreen } from "@/common/features/session/use-server-unreachable-screen";
+import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvStatePanel } from "@/platforms/tv/ui/tv-panels";
+
+export default function TvServerUnreachableScreen() {
+	const { router, validating, retry } = useServerUnreachableScreen();
+
+	return (
+		<TvStatePanel icon={CloudOff} title={t().errorGeneric()} message={t().errorNetwork()}>
+			<TvButton primary label={t().retryButton()} disabled={validating} onPress={() => detach(retry())} />
+			<TvButton label={t().sessionExpiredServers()} onPress={() => router.replace("/servers")} />
+		</TvStatePanel>
+	);
+}

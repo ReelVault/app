@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addSearchQuery, MAX_SEARCH_HISTORY, removeSearchQuery } from "../src/features/search/search-history";
+import { addSearchQuery, MAX_SEARCH_HISTORY, removeSearchQuery } from "../src/common/features/search/search-history";
 
 describe("search history", () => {
 	test("puts the newest query first", () => {

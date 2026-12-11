@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { advanceHeartbeat, isPongFrame, receivePong, startHeartbeat } from "@/features/realtime/heartbeat";
+import { advanceHeartbeat, isPongFrame, receivePong, startHeartbeat } from "@/common/features/realtime/heartbeat";
 
 describe("realtime heartbeat", () => {
 	test("schedules the first ping 25 seconds after the socket opens", () => {

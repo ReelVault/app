@@ -6,7 +6,7 @@ await mock.module("expo-localization", () => ({
 }));
 
 const { DEFAULT_INSIGHTS_RANGE, INSIGHTS_RANGES, genreBarWidth, genreShare, insightsStats, rangeLabel, visibleGenres, visibleWrapped } =
-	await import("../src/features/insights/insights-logic");
+	await import("../src/common/features/insights/insights-logic");
 
 function genre(name: string): GenreDistribution {
 	return { name, minutes: 60, percentage: 10 };

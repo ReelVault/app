@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeServerUrl } from "@/lib/server-url";
+import { normalizeServerUrl } from "@/common/lib/server-url";
 
 describe("normalizeServerUrl", () => {
 	test("adds https scheme when missing", () => {

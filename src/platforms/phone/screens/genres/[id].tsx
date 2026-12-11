@@ -1,0 +1,86 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import Popcorn from "lucide-react-native/icons/popcorn";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { type GenreSort, sortLabel, useGenre, useGenreItems } from "@/common/features/browse/genre-hooks";
+import { useServerUrl } from "@/common/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
+import { toCardItem } from "@/common/lib/media-images";
+import { iconSize, layout, spacing } from "@/common/lib/theme";
+import { useTheme } from "@/common/lib/theme-context";
+import { AppText } from "@/common/ui/app-text";
+import { rowStyle } from "@/common/ui/row-style";
+import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
+import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Screen } from "@/platforms/phone/ui/screen";
+import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+
+const styles = StyleSheet.create({
+	sortRow: {
+		...rowStyle({ gap: "xs", align: "center", justify: "center" }),
+		minHeight: layout.touchTarget,
+		paddingTop: spacing.xl,
+		paddingBottom: spacing.md,
+	},
+	footer: {
+		height: spacing.xl,
+	},
+});
+
+export default function GenreScreen() {
+	const router = useRouter();
+	const { colors } = useTheme();
+	const serverUrl = useServerUrl();
+	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+	const genreId = typeof id === "string" ? id : "";
+	const genreQuery = useGenre(genreId);
+	const paramName = typeof name === "string" ? name : undefined;
+	const title = paramName ?? genreQuery.data?.name ?? t().genresTitle();
+	const [sort, setSort] = useState<GenreSort>("createdAt");
+	const query = useGenreItems(genreId, sort);
+	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
+	const sortPrefix = `${t().filterSort()}: `;
+	const loadMore = (): void => {
+		loadNextPage(query);
+	};
+
+	return (
+		<Screen>
+			<AppBar title={title} onBack={() => router.back()} />
+			<QueryState
+				loading={query.isLoading}
+				failed={query.isError}
+				onRetry={() => detach(query.refetch())}
+				empty={items.length === 0}
+				icon={Popcorn}
+				emptyTitle={t().genresEmpty()}
+				skeleton={<SkeletonGrid rows={3} />}
+			>
+				<PosterGrid
+					items={items}
+					onPressItem={(itemId) => router.push(`/details/${itemId}`)}
+					onEndReached={loadMore}
+					ListHeaderComponent={
+						<AppPressable
+							style={styles.sortRow}
+							onPress={() => setSort(sort === "createdAt" ? "sortTitle" : "createdAt")}
+							pressedOpacity={0.6}
+						>
+							<AppText variant="body">{sortPrefix}</AppText>
+							<AppText variant="body" color={colors.accent}>
+								{sortLabel(sort)}
+							</AppText>
+							<ChevronDown size={iconSize.md} color={colors.textPrimary} />
+						</AppPressable>
+					}
+					ListFooterComponent={query.hasNextPage ? <View style={styles.footer} /> : null}
+				/>
+			</QueryState>
+		</Screen>
+	);
+}

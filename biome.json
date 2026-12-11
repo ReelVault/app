@@ -232,7 +232,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/lib/noop.ts"],
+			"includes": ["src/common/lib/noop.ts"],
 			"linter": {
 				"rules": {
 					"suspicious": {
@@ -242,7 +242,7 @@
 			}
 		},
 		{
-			"includes": ["src/lib/array-polyfills.ts"],
+			"includes": ["src/common/lib/array-polyfills.ts"],
 			"linter": {
 				"rules": {
 					"nursery": {
@@ -252,7 +252,7 @@
 			}
 		},
 		{
-			"includes": ["src/app/**"],
+			"includes": ["src/platforms/*/app/**", "src/platforms/*/screens/**"],
 			"linter": {
 				"rules": {
 					"style": {

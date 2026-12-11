@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { InMemoryPersistentStore } from "@/client/persistent-store";
-import { SessionController } from "@/client/session-controller";
-import type { Fetcher } from "@/client/session-fetch";
-import { createSessionFetcher } from "@/client/session-fetch";
+import { InMemoryPersistentStore } from "@/common/api/persistent-store";
+import { SessionController } from "@/common/api/session-controller";
+import type { Fetcher } from "@/common/api/session-fetch";
+import { createSessionFetcher } from "@/common/api/session-fetch";
 
 function makeResponse(setCookies: string[]): Response {
 	const headers = new Headers();

@@ -1,0 +1,55 @@
+import { t } from "@/common/i18n/messages";
+import type { usePlaybackSession } from "./use-playback-session";
+
+type PlaybackController = ReturnType<typeof usePlaybackSession>;
+
+export interface PickerOption {
+	key: string;
+	label: string;
+	selected: boolean;
+	/** Applies the choice; the screen decides what happens after. */
+	onSelect: () => void;
+}
+
+export function audioPickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
+	return (playback.view?.mediaFile.audioStreams ?? []).map((stream, listIndex) => {
+		const baseLabel = stream.title ?? stream.language ?? t().playerAudioTrackNo(listIndex + 1);
+		return {
+			key: String(stream.index),
+			label: stream.isVisualImpaired === true ? `${baseLabel} • AD` : baseLabel,
+			selected: playback.session?.audioStreamIndex === stream.index,
+			onSelect: () => {
+				if (typeof stream.index === "number") playback.changeAudioStream(stream.index);
+				onDone();
+			},
+		};
+	});
+}
+
+export function subtitlePickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
+	const trackOptions = (playback.view?.subtitles ?? []).map((track) => {
+		const tags = [track.isForced ? "Forced" : null, track.isHearingImpaired ? "SDH" : null, track.machineTranslated === true ? "MT" : null];
+		const parts = [track.language, track.label, ...tags].filter((part) => part !== null);
+		return {
+			key: track.id,
+			label: [...new Set(parts)].join(" • "),
+			selected: playback.subtitlesVisible && playback.session?.subtitleId === track.id,
+			onSelect: () => {
+				playback.changeSubtitle(track.id);
+				onDone();
+			},
+		};
+	});
+	return [
+		{
+			key: "off",
+			label: t().playerSubtitlesOff(),
+			selected: !playback.subtitlesVisible,
+			onSelect: () => {
+				playback.changeSubtitle(null);
+				onDone();
+			},
+		},
+		...trackOptions,
+	];
+}

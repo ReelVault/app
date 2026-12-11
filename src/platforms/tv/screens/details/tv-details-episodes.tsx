@@ -1,0 +1,205 @@
+import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
+import { Image } from "expo-image";
+import { memo, type ReactNode } from "react";
+import { FlatList, View } from "react-native";
+import {
+	type DetailsUserProgress,
+	episodeProgress,
+	firstPlayableFile,
+	formatRuntime,
+	runtimeMinutesFromSeconds,
+} from "@/common/features/details/details-logic";
+import { t } from "@/common/i18n/messages";
+import { resolveImageUrl } from "@/common/lib/media-images";
+import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
+import { TvText } from "@/platforms/tv/ui/tv-text";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+
+type DetailsView = MetadataDetailsViewResponse;
+type SeasonEntry = DetailsView["seasons"][number];
+type EpisodeEntry = SeasonEntry["episodes"][number];
+
+const EPISODE_WIDTH = 280;
+const EPISODE_HEIGHT = 158;
+const SEASON_CHIP_HEIGHT = 36;
+
+function chipBackground(focused: boolean, active: boolean): string {
+	if (focused) return tvColors.focusFill;
+	return active ? tvColors.accent : "rgba(255,255,255,0.12)";
+}
+
+function chipForeground(focused: boolean, active: boolean): string {
+	if (focused) return tvColors.focusText;
+	return active ? tvColors.onAccent : tvColors.textPrimary;
+}
+
+function TvSeasonChip({
+	label,
+	active,
+	onPress,
+	onFocus,
+}: {
+	label: string;
+	active: boolean;
+	onPress: () => void;
+	onFocus: () => void;
+}): ReactNode {
+	return (
+		<TvFocusable ring={false} scale={1.05} borderRadius={999} onPress={onPress} onFocus={onFocus} accessibilityLabel={label}>
+			{({ focused }) => (
+				<View
+					style={{
+						height: SEASON_CHIP_HEIGHT,
+						justifyContent: "center",
+						paddingHorizontal: 18,
+						borderRadius: 999,
+						backgroundColor: chipBackground(focused, active),
+					}}
+				>
+					<TvText variant="label" color={chipForeground(focused, active)}>
+						{label}
+					</TvText>
+				</View>
+			)}
+		</TvFocusable>
+	);
+}
+
+const TvEpisodeCard = memo(function TvEpisodeCard({
+	episode,
+	serverUrl,
+	progressPercent,
+	onOpen,
+	onFocus,
+}: {
+	episode: EpisodeEntry;
+	serverUrl: string | undefined;
+	progressPercent: number;
+	onOpen: (mediaFileId: string) => void;
+	onFocus: () => void;
+}): ReactNode {
+	const defaultFile = firstPlayableFile(episode.mediaFiles);
+	const runtimeLabel = formatRuntime(runtimeMinutesFromSeconds(defaultFile?.duration ?? null));
+	const label = t().detailsEpisodeLabel(episode.episodeNumber, episode.title);
+	const imageUrl = episode.imageId !== null ? resolveImageUrl(serverUrl, episode.imageId, { width: 560 }) : undefined;
+	return (
+		<View style={{ width: EPISODE_WIDTH, gap: 8 }}>
+			<TvFocusable
+				borderRadius={tvMetrics.radius}
+				scale={1.05}
+				disabled={defaultFile === undefined}
+				accessibilityLabel={label}
+				onFocus={onFocus}
+				onPress={() => {
+					if (defaultFile !== undefined) onOpen(defaultFile.id);
+				}}
+			>
+				<View
+					style={{
+						width: EPISODE_WIDTH,
+						height: EPISODE_HEIGHT,
+						borderRadius: tvMetrics.radius,
+						overflow: "hidden",
+						backgroundColor: tvColors.surfaceElevated,
+					}}
+				>
+					{imageUrl !== undefined ? (
+						<Image
+							source={{ uri: imageUrl }}
+							style={{ width: EPISODE_WIDTH, height: EPISODE_HEIGHT }}
+							contentFit="cover"
+							transition={{ duration: 150, skipOnCacheHit: "all" }}
+							recyclingKey={episode.id}
+							cachePolicy="memory-disk"
+							allowDownscaling
+							priority="low"
+						/>
+					) : null}
+					{progressPercent > 0 ? (
+						<View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 4, backgroundColor: "rgba(255,255,255,0.25)" }}>
+							<View style={{ width: `${Math.min(100, progressPercent)}%`, height: 4, backgroundColor: tvColors.accent }} />
+						</View>
+					) : null}
+				</View>
+			</TvFocusable>
+			<TvText variant="label" numberOfLines={1}>
+				{label}
+			</TvText>
+			{runtimeLabel !== "" ? (
+				<TvText variant="caption" numberOfLines={1}>
+					{runtimeLabel}
+				</TvText>
+			) : null}
+		</View>
+	);
+});
+
+export const TvEpisodesShelf = memo(function TvEpisodesShelf({
+	seasons,
+	selectedSeasonIndex,
+	onSelectSeason,
+	progress,
+	serverUrl,
+	onOpenEpisode,
+	onFocusSection,
+}: {
+	seasons: DetailsView["seasons"];
+	selectedSeasonIndex: number;
+	onSelectSeason: (index: number) => void;
+	progress: DetailsUserProgress;
+	serverUrl: string | undefined;
+	onOpenEpisode: (mediaFileId: string) => void;
+	onFocusSection: () => void;
+}): ReactNode {
+	if (seasons.length === 0) return null;
+	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
+	return (
+		<View style={{ gap: tvMetrics.gap }}>
+			<TvText variant="heading" style={{ paddingHorizontal: tvMetrics.safeX }}>
+				{t().detailsEpisodes()}
+			</TvText>
+			{seasons.length > 1 ? (
+				<FlatList
+					horizontal
+					showsHorizontalScrollIndicator={false}
+					data={seasons}
+					keyExtractor={(season) => season.id}
+					initialNumToRender={8}
+					maxToRenderPerBatch={4}
+					windowSize={3}
+					updateCellsBatchingPeriod={50}
+					contentContainerStyle={{ paddingHorizontal: tvMetrics.safeX, gap: 10 }}
+					renderItem={({ item, index }) => (
+						<TvSeasonChip
+							label={t().detailsSeasonNumber(item.seasonNumber)}
+							active={index === selectedSeasonIndex}
+							onPress={() => onSelectSeason(index)}
+							onFocus={onFocusSection}
+						/>
+					)}
+				/>
+			) : null}
+			<FlatList
+				horizontal
+				showsHorizontalScrollIndicator={false}
+				data={selectedSeason.episodes}
+				keyExtractor={(episode) => episode.id}
+				initialNumToRender={5}
+				maxToRenderPerBatch={3}
+				windowSize={3}
+				updateCellsBatchingPeriod={50}
+				getItemLayout={(_data, index) => ({ length: EPISODE_WIDTH, offset: tvMetrics.safeX + index * (EPISODE_WIDTH + 16), index })}
+				contentContainerStyle={{ paddingHorizontal: tvMetrics.safeX, paddingVertical: 8, gap: 16 }}
+				renderItem={({ item: episode }) => (
+					<TvEpisodeCard
+						episode={episode}
+						serverUrl={serverUrl}
+						progressPercent={episodeProgress(episode.id, progress)?.percent ?? 0}
+						onOpen={onOpenEpisode}
+						onFocus={onFocusSection}
+					/>
+				)}
+			/>
+		</View>
+	);
+});

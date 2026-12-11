@@ -11,7 +11,7 @@ import {
 	shouldShowNextEpisode,
 	shownDurationFor,
 	takeAutoSkipMarker,
-} from "../src/features/player/player-logic";
+} from "../src/common/features/player/player-logic";
 import { checkProperty, custom } from "./helpers/property.helper";
 
 const intro = { id: "intro-1", type: "intro", startSeconds: 10, endSeconds: 40 };

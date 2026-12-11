@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { buildCookieHeader, deserializeJar, extractSetCookies, mergeSetCookie, parseSetCookie, serializeJar } from "@/client/cookie-jar";
+import {
+	buildCookieHeader,
+	deserializeJar,
+	extractSetCookies,
+	mergeSetCookie,
+	parseSetCookie,
+	serializeJar,
+} from "@/common/api/cookie-jar";
 import { arrayOf, checkProperty, custom } from "./helpers/property.helper";
 
 describe("parseSetCookie", () => {

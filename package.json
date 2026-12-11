@@ -10,6 +10,7 @@
 		"android": "bun scripts/android-build.ts run",
 		"ios": "expo run:ios",
 		"typecheck": "tsc --noEmit",
+		"check:architecture": "bun scripts/check-architecture.ts",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"lint:ox": "oxlint --type-aware",

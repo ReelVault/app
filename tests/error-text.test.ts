@@ -5,7 +5,7 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { translateError, translateKnownServerError } = await import("@/i18n/error-text");
+const { translateError, translateKnownServerError } = await import("@/common/i18n/error-text");
 
 const CALL_URL = "http://192.168.1.10:3030/v1/profiles";
 const CONNECTION_PROBLEM = "Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.";

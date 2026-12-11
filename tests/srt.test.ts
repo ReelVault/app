@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findCueAt, parseSubtitleTrack } from "@/lib/srt";
+import { findCueAt, parseSubtitleTrack } from "@/common/lib/srt";
 import { arrayOf, checkProperty, custom, stringOf } from "./helpers/property.helper";
 
 const SAMPLE = [

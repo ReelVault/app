@@ -6,7 +6,7 @@ import {
 	discoverLanServers,
 	type NativeDiscoveryModule,
 	transportFromNativeModule,
-} from "@/features/discovery/lan-discovery";
+} from "@/common/features/discovery/lan-discovery";
 
 const COMPLETE_REPLY: Record<string, string> = {
 	id: "srv-1",

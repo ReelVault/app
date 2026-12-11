@@ -5,7 +5,9 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { DOWNLOAD_POLL_INTERVAL_MS, isJobInProgress, jobSummary, statusLabel } = await import("../src/features/downloads/download-logic");
+const { DOWNLOAD_POLL_INTERVAL_MS, isJobInProgress, jobSummary, statusLabel } = await import(
+	"../src/common/features/downloads/download-logic"
+);
 
 function job(overrides: Partial<DownloadJob> = {}): DownloadJob {
 	return {

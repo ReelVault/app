@@ -1,0 +1,147 @@
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import { useSecurityScreen } from "@/common/features/settings/use-security-screen";
+import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features/settings/use-security-sessions";
+import { t } from "@/common/i18n/messages";
+import { layout, spacing, typography } from "@/common/lib/theme";
+import { useTheme } from "@/common/lib/theme-context";
+import { AppText } from "@/common/ui/app-text";
+import { Row } from "@/common/ui/row";
+import { Stack } from "@/common/ui/stack";
+import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
+import { PageBody } from "@/platforms/phone/ui/page-body";
+import { Screen } from "@/platforms/phone/ui/screen";
+import { SettingsBlock, SettingsSection } from "@/platforms/phone/ui/settings-controls";
+
+const styles = StyleSheet.create({
+	sessionRow: {
+		padding: spacing.lg,
+		minHeight: layout.listRowMinHeight,
+	},
+	sessionInfo: {
+		flex: 1,
+		gap: spacing.xs,
+	},
+	codesList: {
+		fontFamily: "monospace",
+		fontSize: typography.label,
+	},
+	uri: {
+		fontSize: typography.caption,
+	},
+});
+
+export default function SecurityScreen() {
+	const { router, sessions, revoke, revokeOthers } = useSecuritySessions();
+	const {
+		phase,
+		busy,
+		error,
+		password,
+		setPassword,
+		currentPassword,
+		setCurrentPassword,
+		newPassword,
+		setNewPassword,
+		confirmPassword,
+		setConfirmPassword,
+		totpCode,
+		setTotpCode,
+		totpUri,
+		backupCodes,
+		disablePassword,
+		setDisablePassword,
+		changePassword,
+		submitPasswordChange,
+		enable,
+		verify,
+		disable,
+		generateCodes,
+	} = useSecurityScreen();
+
+	const { colors } = useTheme();
+
+	const renderTwoFactor = (): ReactNode => {
+		if (phase === "enabled") {
+			return (
+				<SettingsBlock>
+					<AppText variant="body">{t().securityTwoFactorOn()}</AppText>
+					<AppTextInput label={t().securityPasswordLabel()} value={disablePassword} onChangeText={setDisablePassword} secureTextEntry />
+					<AppButton label={t().securityTwoFactorDisable()} variant="danger" loading={busy} onPress={() => disable()} />
+					<AppButton label={t().securityGenerateBackupCodes()} variant="tonal" loading={busy} onPress={() => generateCodes()} />
+					{backupCodes ? (
+						<Stack gap="xs">
+							<AppText variant="caption">{t().securityBackupCodes()}</AppText>
+							<AppText style={[styles.codesList, { color: colors.textPrimary }]}>{backupCodes.join("\n")}</AppText>
+						</Stack>
+					) : null}
+				</SettingsBlock>
+			);
+		}
+		if (phase === "enrolling") {
+			return (
+				<SettingsBlock>
+					<AppText variant="body">{t().securityTwoFactorScan()}</AppText>
+					<AppText variant="caption" style={styles.uri} selectable>
+						{totpUri}
+					</AppText>
+					{backupCodes ? (
+						<Stack gap="xs">
+							<AppText variant="caption">{t().securityBackupCodes()}</AppText>
+							<AppText style={[styles.codesList, { color: colors.textPrimary }]}>{backupCodes.join("\n")}</AppText>
+						</Stack>
+					) : null}
+					<AppTextInput label={t().totpLabel()} value={totpCode} onChangeText={setTotpCode} keyboardType="number-pad" maxLength={8} />
+					<AppButton label={t().verifyButton()} loading={busy} onPress={() => verify()} />
+				</SettingsBlock>
+			);
+		}
+		return (
+			<SettingsBlock>
+				<AppText variant="body">{t().securityTwoFactorOff()}</AppText>
+				<AppTextInput label={t().securityPasswordLabel()} value={password} onChangeText={setPassword} secureTextEntry />
+				<AppButton label={t().securityTwoFactorEnable()} loading={busy} onPress={() => enable()} />
+			</SettingsBlock>
+		);
+	};
+
+	return (
+		<Screen scroll>
+			<AppBar title={t().settingsSecurity()} onBack={() => router.back()} />
+			<PageBody>
+				<SettingsSection title={t().securityPasswordSection()}>
+					<SettingsBlock>
+						<AppTextInput label={t().securityCurrentPassword()} value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry />
+						<AppTextInput label={t().securityNewPassword()} value={newPassword} onChangeText={setNewPassword} secureTextEntry />
+						<AppTextInput label={t().securityConfirmPassword()} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
+						<AppButton label={t().securityChangePassword()} loading={changePassword.isPending} onPress={() => submitPasswordChange()} />
+					</SettingsBlock>
+				</SettingsSection>
+				{error ? <AppText variant="error">{error}</AppText> : null}
+				<SettingsSection title={t().securityTwoFactorSection()}>{renderTwoFactor()}</SettingsSection>
+				<SettingsSection title={t().securitySessionsSection()}>
+					{(sessions?.data ?? []).map((session) => {
+						return (
+							<Row gap="md" align="center" justify="space-between" key={session.id} style={styles.sessionRow}>
+								<View style={styles.sessionInfo}>
+									<AppText variant="body" numberOfLines={1}>
+										{deviceLabel(session.userAgent)}
+									</AppText>
+									<AppText variant="caption">{sessionMeta(session)}</AppText>
+								</View>
+								{session.isCurrent ? null : (
+									<AppButton label={t().securityRevoke()} variant="ghost" onPress={() => revoke.mutate(session.id)} />
+								)}
+							</Row>
+						);
+					})}
+					<SettingsBlock>
+						<AppButton label={t().securityRevokeOthers()} variant="ghost" onPress={() => revokeOthers.mutate()} />
+					</SettingsBlock>
+				</SettingsSection>
+			</PageBody>
+		</Screen>
+	);
+}

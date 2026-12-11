@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { drainSeekQueue, type SeekQueueState } from "../src/features/player/seek-queue";
-import { noop } from "../src/lib/noop";
+import { drainSeekQueue, type SeekQueueState } from "../src/common/features/player/seek-queue";
+import { noop } from "../src/common/lib/noop";
 
 interface Deferred {
 	promise: Promise<void>;

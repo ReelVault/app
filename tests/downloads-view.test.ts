@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
-import { downloadsView } from "../src/features/downloads/downloads-view";
+import { downloadsView } from "../src/common/features/downloads/downloads-view";
 
 const DOWNLOADS_URL = "http://192.168.1.10:3030/v1/downloads";
 

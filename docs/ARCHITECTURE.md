@@ -1,0 +1,90 @@
+# Architecture
+
+One Expo app, two surfaces: touch (phone and tablet) and TV. Both are built from the same
+codebase; `EXPO_TV=1` selects the TV bundle and its router root.
+
+```
+src/
+├── common/                  # used by two or more surfaces
+│   ├── api/                 # @reelvault/sdk integration, session, query client
+│   ├── features/            # shared hooks, stores and domain logic
+│   ├── ui/                  # surface-agnostic primitives (Stack, Row, AppText, BrandLogo)
+│   ├── design/              # colors and per-form-factor tokens
+│   ├── i18n/
+│   └── lib/                 # pure helpers (server-url, srt, format, theme selector)
+└── platforms/
+    ├── phone/               # touch surface
+    │   ├── app/             # expo-router root
+    │   ├── screens/         # screen implementations
+    │   ├── ui/              # phone design system and phone-only components
+    │   └── features/        # touch-only logic (push, camera, remote, background tasks)
+    └── tv/
+        ├── app/             # expo-router root
+        ├── screens/         # TV screen implementations
+        └── ui/              # TV design system
+```
+
+`app.config.ts` switches the router root:
+
+```ts
+router: {
+	root: isTv ? "src/platforms/tv/app" : "src/platforms/phone/app";
+}
+```
+
+## Dependency rules
+
+1. `platforms/*` may import `common/*`. Never the other way around.
+2. `platforms/phone` and `platforms/tv` never import each other.
+3. `common` never imports a router tree or a platform module.
+4. Code used by one surface lives in that platform, even when it is logic rather than UI.
+5. Route files are entry points: a guard or options plus an import of the screen. The screen
+   itself lives in `screens/`.
+
+Rules 1-3 and route parity are enforced by `bun run check:architecture`.
+
+## Where new code goes
+
+| You are adding                        | Put it in                                                             |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| a pure helper                         | `common/lib`                                                          |
+| a hook or model used by both surfaces | `common/features/<area>`                                              |
+| a hook used by one surface            | `platforms/<surface>/features/<area>`                                 |
+| a screen                              | `platforms/<surface>/screens` plus a thin route                       |
+| a visual primitive for one surface    | `platforms/<surface>/ui`                                              |
+| a genuinely shared primitive          | `common/ui`                                                           |
+| a shared domain model                 | `common/features/<area>`, never a UI component                        |
+| a native module                       | implementation in `platforms/<surface>/features`, adapter in `common` |
+
+## Lifecycle
+
+**Rule of two.** New code starts on one surface. It moves to `common` only when a second
+surface actually uses it. `common` is not a staging area.
+
+**Changes.** A behavior fix (playback, session, sorting, errors) belongs in `common` and is
+verified on both builds in the same PR. A visual fix stays in `platforms/<surface>/ui`.
+An intentional difference between surfaces gets a short comment explaining why.
+
+**Demotion.** When shared code is used by one surface only, move it back to that platform.
+When nothing uses it, delete it; `knip` reports unused files and exports.
+
+**Parity.** Both router trees expose the same routes unless a difference is deliberate and
+listed in `scripts/check-architecture.ts`. A feature added to one surface either lands on the
+other in the same PR or is explicitly marked as surface-only.
+
+**Releases.** One version, two APKs (phone and TV) with the same versionCode. Changelog
+entries are grouped as `[phone]`, `[tv]` and `[common]` so it is clear what a change touched.
+
+## Adding another surface
+
+The layered layout leaves room for `platforms/web` (Expo web) or `platforms/desktop` later,
+but no empty platform directories are created in advance. A new surface is added when it is
+actually built:
+
+1. add `platforms/<surface>/app` as a router root selected in `app.config.ts`,
+2. reuse screens through `common`, never by importing another platform,
+3. keep native-only modules behind capability adapters in `common` (the `PlayerEngine`
+   abstraction is the reference pattern).
+
+Tablet is not a separate surface: iPad and Android tablets run the touch build, so tablet
+work is responsive layout inside `platforms/phone`.

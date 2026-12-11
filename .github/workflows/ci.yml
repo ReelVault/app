@@ -64,8 +64,9 @@ jobs:
           bun run typecheck > types.log 2>&1 & p3=$!
           bun test --randomize > tests.log 2>&1 & p4=$!
           bunx knip > knip.log 2>&1 & p5=$!
-          for p in "$p1" "$p2" "$p3" "$p4" "$p5"; do wait "$p" || status=1; done
-          for f in lint lint-ox types tests knip; do
+          bun run check:architecture > architecture.log 2>&1 & p6=$!
+          for p in "$p1" "$p2" "$p3" "$p4" "$p5" "$p6"; do wait "$p" || status=1; done
+          for f in lint lint-ox types tests knip architecture; do
             echo "━━ $f ━━"
             cat "$f.log"
           done

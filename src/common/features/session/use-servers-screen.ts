@@ -1,0 +1,112 @@
+import { useEffect, useState } from "react";
+import { createProbeClient, sessionController } from "@/common/api/runtime";
+import type { ServerSummary } from "@/common/api/session-controller";
+import { useSessionStore } from "@/common/features/session/session-store";
+import { t } from "@/common/i18n/messages";
+import { withCleanup } from "@/common/lib/async";
+import { detach } from "@/common/lib/detach";
+import { serverHost } from "@/common/lib/server-url";
+import { showToast } from "@/common/lib/toast-store";
+
+export type Reachability = "checking" | "online" | "offline";
+
+function announceSwitch(server: ServerSummary): void {
+	const state = useSessionStore.getState();
+	const host = serverHost(server.serverUrl);
+	if (state.errorMessage !== undefined || state.status === "serverUnreachable") showToast(t().serversSwitchFail(), "error");
+	else if (state.status === "ready") showToast(t().serverConnected(host), "success");
+	else showToast(t().serversSwitchedLogin(host), "info");
+}
+
+interface ServersScreenOptions {
+	onAfterRemoval?: () => void;
+}
+
+/**
+ * The server-list state shared by the phone and TV screens: the saved
+ * servers, a reachability probe for each, the switch guard, and the
+ * removal-confirmation flow. The screens keep only their own layout,
+ * dialog presentation, and copy; the phone screen passes `onAfterRemoval`
+ * for its onboarding redirect, which TV does not perform.
+ */
+export function useServersScreen(options: ServersScreenOptions = {}) {
+	const switchServer = useSessionStore((state) => state.switchServer);
+	const removeServer = useSessionStore((state) => state.removeServer);
+	const errorMessage = useSessionStore((state) => state.errorMessage);
+	const activeServerUrl = useSessionStore((state) => state.serverUrl);
+	const [servers, setServers] = useState<ServerSummary[]>(() => sessionController.listServers());
+	const [reachability, setReachability] = useState<Record<string, Reachability>>({});
+	const [removalTarget, setRemovalTarget] = useState<ServerSummary | undefined>();
+	const [switchingId, setSwitchingId] = useState<string | undefined>();
+
+	useEffect(() => {
+		const check = async (): Promise<void> => {
+			const entries = sessionController.listServers();
+			setReachability((previous) => {
+				const next = { ...previous };
+				for (const server of entries) next[server.id] = "checking";
+				return next;
+			});
+			await Promise.all(
+				entries.map(async (server) => {
+					const probe = createProbeClient(server.serverUrl);
+					const reachable = await probe.health.check().then(
+						() => true,
+						() => false,
+					);
+					setReachability((previous) => ({ ...previous, [server.id]: reachable ? "online" : "offline" }));
+				}),
+			);
+		};
+		detach(check());
+	}, []);
+
+	const pick = (server: ServerSummary): void => {
+		if (switchingId !== undefined) return;
+		setSwitchingId(server.id);
+		detach(
+			withCleanup(
+				async () => {
+					await switchServer(server.id);
+					announceSwitch(server);
+				},
+				() => setSwitchingId(undefined),
+			),
+		);
+	};
+
+	const requestRemoval = (server: ServerSummary): void => {
+		setRemovalTarget(server);
+	};
+
+	const cancelRemoval = (): void => {
+		setRemovalTarget(undefined);
+	};
+
+	const confirmRemoval = (): void => {
+		if (removalTarget === undefined) return;
+		const target = removalTarget;
+		setRemovalTarget(undefined);
+		detach(
+			(async () => {
+				await removeServer(target.id);
+				setServers(sessionController.listServers());
+				showToast(t().serversRemoveConfirmTitle(), "info");
+				options.onAfterRemoval?.();
+			})(),
+		);
+	};
+
+	return {
+		servers,
+		reachability,
+		removalTarget,
+		switchingId,
+		errorMessage,
+		activeServerUrl,
+		pick,
+		requestRemoval,
+		confirmRemoval,
+		cancelRemoval,
+	};
+}

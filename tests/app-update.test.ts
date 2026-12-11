@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { fetchLatestRelease, formatChangelog, type GithubRelease, isUpdateAvailable, toAppRelease } from "@/features/app-update/release";
-import { isNewerVersion } from "@/features/app-update/version";
+import {
+	fetchLatestRelease,
+	formatChangelog,
+	type GithubRelease,
+	isUpdateAvailable,
+	toAppRelease,
+} from "@/common/features/app-update/release";
+import { isNewerVersion } from "@/common/features/app-update/version";
 
 function release(overrides: Partial<GithubRelease> = {}): GithubRelease {
 	return {

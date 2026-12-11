@@ -1,4 +1,4 @@
-import { isNewerVersion } from "../src/features/app-update/version";
+import { isNewerVersion } from "../src/common/features/app-update/version";
 
 const TAG_PATTERN = /^v(\d+\.\d+\.\d+)$/;
 

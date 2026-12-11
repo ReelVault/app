@@ -44,7 +44,7 @@ await mock.module("expo-file-system", () => {
 });
 
 const { File } = await import("expo-file-system");
-const { verifyUpdateAsync } = await import("@/features/app-update/download");
+const { verifyUpdateAsync } = await import("@/common/features/app-update/download");
 
 const APK_URI = "file:///cache/app-updates/ReelVault-0.4.0.apk";
 const HEX = "0123456789abcdef".repeat(4);

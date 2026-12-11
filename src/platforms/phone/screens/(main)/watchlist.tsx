@@ -1,0 +1,47 @@
+import { useRouter } from "expo-router";
+import Bookmark from "lucide-react-native/icons/bookmark";
+import { StyleSheet } from "react-native";
+import { useServerUrl, useWatchlist } from "@/common/features/browse/hooks";
+import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
+import { toCardItem } from "@/common/lib/media-images";
+import { spacing } from "@/common/lib/theme";
+import { AppText } from "@/common/ui/app-text";
+import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
+import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Screen } from "@/platforms/phone/ui/screen";
+
+const styles = StyleSheet.create({
+	count: {
+		marginBottom: spacing.md,
+	},
+});
+
+export default function WatchlistScreen() {
+	const router = useRouter();
+	const serverUrl = useServerUrl();
+	const query = useWatchlist();
+	const items = (query.data ?? []).map((item) => toCardItem(serverUrl, item));
+
+	return (
+		<Screen>
+			<AppBar title={t().tabMyList()} />
+			<QueryState
+				loading={query.isLoading}
+				failed={query.isError}
+				onRetry={() => detach(query.refetch())}
+				empty={items.length === 0}
+				icon={Bookmark}
+				emptyTitle={t().watchlistEmpty()}
+				emptyActionLabel={t().searchTitle()}
+				onEmptyAction={() => router.navigate("/search")}
+			>
+				<AppText variant="caption" style={styles.count}>
+					{t().watchlistCount(items.length)}
+				</AppText>
+				<PosterGrid items={items} onPressItem={(metadataId) => router.push(`/details/${metadataId}`)} />
+			</QueryState>
+		</Screen>
+	);
+}

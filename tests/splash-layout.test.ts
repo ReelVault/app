@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { computeLogoLayout, LOGO_GLYPHS } from "../src/features/splash/splash-layout";
+import { computeLogoLayout, LOGO_GLYPHS } from "../src/common/features/splash/splash-layout";
 
 describe("computeLogoLayout", () => {
 	const layout = computeLogoLayout(300);

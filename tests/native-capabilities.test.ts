@@ -8,7 +8,7 @@ import {
 	nextCompatibility,
 	readHdrTransfers,
 	readNativeCapabilities,
-} from "../src/features/player/native-capabilities";
+} from "../src/common/features/player/native-capabilities";
 
 const probe = (video: string[], audio: string[], hdr?: string[]) => ({
 	videoCodecs: () => video,

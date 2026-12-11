@@ -1,0 +1,407 @@
+import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+import type { AuthProfile, AuthUser, Profile } from "@reelvault/sdk/common";
+import { create } from "zustand";
+import { resetQueryCache } from "@/common/api/queries/query-client";
+import { createProbeClient, reelvault, sessionController, setUnauthorizedHandler } from "@/common/api/runtime";
+import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
+import {
+	decideQuickConnectScan,
+	kindRequiredByServerCode,
+	type QuickConnectScanDecision,
+} from "@/common/features/session/quick-connect-payload";
+import { translateKnownServerError } from "@/common/i18n/error-text";
+import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
+import { noop } from "@/common/lib/noop";
+import { normalizeServerUrl } from "@/common/lib/server-url";
+
+type QuickConnectApproval = { status: "approved" } | { status: "signed-in" } | { status: "failed" } | { status: "notice"; text: string };
+
+type SessionStatus =
+	| "boot"
+	| "onboarding"
+	| "setupRequired"
+	| "anonymous"
+	| "profileRequired"
+	| "ready"
+	| "serverUnreachable"
+	| "sessionExpired";
+
+type SessionOutcome = Pick<SessionState, "user" | "activeProfile" | "status">;
+
+interface SessionState {
+	status: SessionStatus;
+	hydrated: boolean;
+	serverUrl: string | undefined;
+	user: AuthUser | undefined;
+	profiles: Profile[];
+	activeProfile: AuthProfile | undefined;
+	totpRequired: boolean;
+	errorMessage: string | undefined;
+
+	hydrate: () => Promise<void>;
+	validateActive: () => Promise<void>;
+	connect: (rawUrl: string) => Promise<boolean>;
+	login: (email: string, password: string) => Promise<void>;
+	register: (username: string, email: string, password: string) => Promise<void>;
+	verifyTotp: (code: string) => Promise<void>;
+	adoptToken: (token: string) => Promise<void>;
+	redeemQuickConnect: (code: string) => Promise<boolean>;
+	approveQuickConnect: (code: string) => Promise<QuickConnectApproval>;
+	selectProfile: (profileId: string, pin?: string) => Promise<boolean>;
+	switchServer: (serverId: string) => Promise<void>;
+	removeServer: (serverId: string) => Promise<void>;
+	logout: () => Promise<void>;
+	refresh: () => Promise<void>;
+	clearError: () => void;
+}
+
+function isProfileRequiredError(error: unknown): boolean {
+	return error instanceof ReelVaultError && error.status === 401 && error.code === "auth.profile_required";
+}
+
+function isUnauthorizedError(error: unknown): boolean {
+	return error instanceof ReelVaultError && error.status === 401 && !isProfileRequiredError(error);
+}
+
+function serverCodeOf(error: unknown): string | undefined {
+	return error instanceof ReelVaultError ? error.code : undefined;
+}
+
+function describeError(error: unknown): string {
+	if (error instanceof ReelVaultError) {
+		const known = translateKnownServerError(error);
+		if (known !== undefined) return known;
+		const details = error.data;
+		if (typeof details === "object" && details !== null && "message" in details && typeof details.message === "string") {
+			return details.message;
+		}
+		return error.message;
+	}
+	if (error instanceof NetworkError || error instanceof TimeoutError) return t().errorNetwork();
+	if (error instanceof Error) return error.message;
+	return t().errorUnknown();
+}
+
+function approvalFailure(error: unknown): QuickConnectApproval {
+	if (error instanceof NetworkError || error instanceof TimeoutError) return { status: "notice", text: t().errorNetwork() };
+	const text = translateKnownServerError(error);
+	return text === undefined ? { status: "failed" } : { status: "notice", text };
+}
+
+async function deriveSessionState(): Promise<SessionOutcome> {
+	const session = await reelvault.me.get();
+	const activeProfile = session.profile ?? undefined;
+	return {
+		user: session.user ?? undefined,
+		activeProfile,
+		status: activeProfile ? "ready" : "profileRequired",
+	};
+}
+
+function toAnonymousState() {
+	return {
+		status: "anonymous" as const,
+		user: undefined,
+		activeProfile: undefined,
+		profiles: [],
+		totpRequired: false,
+	};
+}
+
+const PROFILE_REQUIRED: SessionOutcome = {
+	user: undefined,
+	activeProfile: undefined,
+	status: "profileRequired",
+};
+
+function deriveOutcomeOrProfileRequired(): Promise<SessionOutcome | null> {
+	return deriveSessionState().catch((error: unknown) => (isProfileRequiredError(error) ? PROFILE_REQUIRED : null));
+}
+
+export const useSessionStore = create<SessionState>()((set, get) => ({
+	status: "boot",
+	hydrated: false,
+	serverUrl: undefined,
+	user: undefined,
+	profiles: [],
+	activeProfile: undefined,
+	totpRequired: false,
+	errorMessage: undefined,
+
+	hydrate: async () => {
+		if (get().hydrated) return;
+		setUnauthorizedHandler((requestUrl) => {
+			// A 401 still in flight from a server we already switched away from must not end the new session.
+			if (requestUrl.startsWith("http") && !sessionController.isSameOrigin(requestUrl)) return;
+			const status = useSessionStore.getState().status;
+			if (status !== "ready" && status !== "profileRequired") return;
+			const serverId = sessionController.activeServer()?.id;
+			if (serverId === undefined || sessionController.getCookieHeader() === undefined) return;
+			useSessionStore.setState({ status: "sessionExpired", totpRequired: false });
+			detach(sessionController.clearSession());
+			resetQueryCache();
+			detach(deviceNotificationBridge().releasePushRegistration(serverId));
+		});
+		try {
+			await sessionController.hydrate();
+			set({ serverUrl: sessionController.serverUrl });
+			if (sessionController.activeServer() === undefined) {
+				set({ status: "onboarding" });
+				return;
+			}
+			await get().validateActive();
+		} catch {
+			set({ status: sessionController.activeServer() === undefined ? "onboarding" : "anonymous" });
+		} finally {
+			set({ hydrated: true });
+		}
+	},
+
+	validateActive: async () => {
+		set({ errorMessage: undefined });
+		try {
+			const derived = await deriveSessionState();
+			set(derived);
+		} catch (error) {
+			if (isProfileRequiredError(error)) {
+				set(PROFILE_REQUIRED);
+				return;
+			}
+			if (isUnauthorizedError(error)) {
+				set(toAnonymousState());
+				return;
+			}
+			set({ status: "serverUnreachable", user: undefined, activeProfile: undefined });
+		}
+	},
+
+	connect: async (rawUrl) => {
+		const url = normalizeServerUrl(rawUrl);
+		if (url === undefined) {
+			set({ errorMessage: t().connectInvalidAddress() });
+			return false;
+		}
+		set({ errorMessage: undefined });
+		try {
+			const probe = createProbeClient(url);
+			const setup = await probe.setup.getStatus();
+			await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+			await sessionController.addServer(url);
+			set({
+				serverUrl: url,
+				status: setup.required ? "setupRequired" : "anonymous",
+				user: undefined,
+				activeProfile: undefined,
+				profiles: [],
+			});
+			return true;
+		} catch {
+			set({ errorMessage: t().connectUnreachable() });
+			return false;
+		}
+	},
+
+	login: async (email, password) => {
+		set({ errorMessage: undefined });
+		try {
+			const response = await reelvault.auth.login({ email, password });
+			if (response.twoFactorRedirect) {
+				set({ totpRequired: true });
+				return;
+			}
+			await sessionController.ensureSessionToken(response.token);
+			await sessionController.setUserLabel(email);
+			const derived = await deriveOutcomeOrProfileRequired();
+			if (derived !== null) set({ ...derived, totpRequired: false });
+			else set({ errorMessage: t().sessionConfirmFailed() });
+		} catch (error) {
+			set({ errorMessage: describeError(error) });
+		}
+	},
+
+	register: async (username, email, password) => {
+		set({ errorMessage: undefined });
+		try {
+			const response = await reelvault.auth.register({ username, email, password });
+			if (response.token !== null) await sessionController.ensureSessionToken(response.token);
+			await sessionController.setUserLabel(username);
+			const derived = await deriveOutcomeOrProfileRequired();
+			if (derived !== null) set(derived);
+			else set({ errorMessage: t().sessionConfirmFailed() });
+		} catch (error) {
+			set({ errorMessage: describeError(error) });
+		}
+	},
+
+	verifyTotp: async (code) => {
+		set({ errorMessage: undefined });
+		try {
+			const result = await reelvault.auth.verifyTotp(code);
+			if (result.token === null) {
+				set({ errorMessage: t().totpInvalidCode() });
+				return;
+			}
+			await sessionController.ensureSessionToken(result.token);
+			const derived = await deriveOutcomeOrProfileRequired();
+			if (derived !== null) set({ ...derived, totpRequired: false });
+			else set({ errorMessage: t().sessionConfirmFailed() });
+		} catch (error) {
+			set({ errorMessage: describeError(error) });
+		}
+	},
+
+	adoptToken: async (token) => {
+		await sessionController.ensureSessionToken(token);
+		const derived = await deriveOutcomeOrProfileRequired();
+		if (derived !== null) set({ ...derived, errorMessage: undefined });
+		else set({ errorMessage: t().sessionConfirmFailed() });
+	},
+
+	redeemQuickConnect: async (code) => {
+		set({ errorMessage: undefined });
+		try {
+			const response = await reelvault.auth.quickConnectRedeem(code);
+			await get().adoptToken(response.token);
+			return selectSignedIn(get());
+		} catch (error) {
+			const needsSignIn = kindRequiredByServerCode(serverCodeOf(error)) === "pair" && !selectSignedIn(get());
+			set({ errorMessage: needsSignIn ? t().quickConnectNeedsSignIn() : describeError(error) });
+			return false;
+		}
+	},
+
+	approveQuickConnect: async (code) => {
+		try {
+			const result = await reelvault.auth.quickConnectAuthorize(code);
+			return result.success ? { status: "approved" } : { status: "failed" };
+		} catch (error) {
+			if (kindRequiredByServerCode(serverCodeOf(error)) !== "redeem") return approvalFailure(error);
+			const decision = decideQuickConnectScan({
+				payload: { kind: "redeem", code },
+				signedIn: selectSignedIn(get()),
+				currentServer: get().serverUrl,
+			});
+			if (decision !== "redeem") return { status: "notice", text: quickConnectNotice(decision) ?? describeError(error) };
+			return (await get().redeemQuickConnect(code)) ? { status: "signed-in" } : { status: "failed" };
+		}
+	},
+
+	selectProfile: async (profileId, pin) => {
+		set({ errorMessage: undefined });
+		try {
+			const response = await reelvault.profiles.switch(pin !== undefined && pin.length > 0 ? { profileId, pin } : { profileId });
+			await sessionController.setProfile(profileId, response.unlockToken);
+			resetQueryCache();
+			const derived = await deriveSessionState();
+			set(derived);
+			return true;
+		} catch (error) {
+			set({ errorMessage: describeError(error) });
+			return false;
+		}
+	},
+
+	switchServer: async (serverId) => {
+		set({ errorMessage: undefined });
+		if (!sessionController.listServers().some((server) => server.id === serverId)) {
+			set({ errorMessage: t().serverSwitchFailed() });
+			return;
+		}
+		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+		const switched = await sessionController.switchServer(serverId);
+		if (!switched) {
+			set({ errorMessage: t().serverSwitchFailed() });
+			return;
+		}
+		resetQueryCache();
+		set({ serverUrl: sessionController.serverUrl, user: undefined, activeProfile: undefined, profiles: [], errorMessage: undefined });
+		await get().validateActive();
+	},
+
+	removeServer: async (serverId) => {
+		set({ errorMessage: undefined });
+		const removesActive = sessionController.activeServer()?.id === serverId;
+		if (removesActive) await deviceNotificationBridge().releasePushRegistration(serverId);
+		await sessionController.removeServer(serverId);
+		if (!removesActive) return;
+		resetQueryCache();
+		const remaining = sessionController.activeServer();
+		if (remaining === undefined) {
+			set({ status: "onboarding", serverUrl: undefined, user: undefined, activeProfile: undefined, profiles: [], totpRequired: false });
+			return;
+		}
+		set({
+			status: "anonymous",
+			serverUrl: remaining.serverUrl,
+			user: undefined,
+			activeProfile: undefined,
+			profiles: [],
+			totpRequired: false,
+		});
+		await get().validateActive();
+	},
+
+	logout: async () => {
+		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+		try {
+			await reelvault.auth.logout();
+		} catch {
+			noop();
+		}
+		await sessionController.clearSession();
+		resetQueryCache();
+		set({ status: "anonymous", user: undefined, activeProfile: undefined, profiles: [], totpRequired: false, errorMessage: undefined });
+	},
+
+	refresh: async () => {
+		if (get().status === "serverUnreachable") {
+			await get().validateActive();
+			return;
+		}
+		if (get().status !== "ready") return;
+		try {
+			const derived = await deriveSessionState();
+			if (get().status === "ready") set(derived);
+		} catch (error) {
+			if (get().status !== "ready") return;
+			if (isProfileRequiredError(error)) {
+				set(PROFILE_REQUIRED);
+				return;
+			}
+			if (isUnauthorizedError(error)) {
+				set(toAnonymousState());
+			}
+		}
+	},
+
+	clearError: () => {
+		set({ errorMessage: undefined });
+	},
+}));
+
+export function selectSignedIn(state: Pick<SessionState, "status">): boolean {
+	return state.status === "ready" || state.status === "profileRequired";
+}
+
+export function quickConnectNotice(decision: QuickConnectScanDecision): string | undefined {
+	const messages = t();
+	const notices: Record<QuickConnectScanDecision, string | undefined> = {
+		redeem: undefined,
+		approve: messages.quickConnectApproveInSettings(),
+		"needs-login": messages.quickConnectNeedsSignIn(),
+		"already-signed-in": messages.quickConnectAlreadySignedIn(),
+		"other-server": messages.quickConnectOtherServer(),
+		invalid: messages.quickConnectInvalidCode(),
+	};
+	return notices[decision];
+}
+
+export function quickConnectStartErrorMessage(error: unknown): string {
+	if (error instanceof NetworkError || error instanceof TimeoutError) return t().errorNetwork();
+	if (error instanceof ReelVaultError) {
+		if (error.status === 429) return t().quickConnectRateLimited();
+		if (error.code === "quick_connect.code_generation_failed") return t().quickConnectStartFailed();
+	}
+	return t().errorGeneric();
+}
