@@ -23,6 +23,9 @@
 - **Player controls mounted once** — the two full-screen scrims and the control gradients are created when the player opens, not on every show and hide of the controls, which removes a JS-thread hitch during playback. Buttons and panel rows are memoized, so a D-pad move re-renders only the two that change.
 - **TV images reuse their cache** — episode, cast, tile, hero and avatar images no longer cross-fade again when they come from the cache, and they use the memory and disk cache with downscaling.
 - **TV lists render less** — notifications, chip rails and the player panel use a small window and batch size, and a focused chip is scrolled into view only when it leaves the visible range.
+- **TV starts about 0.9 s sooner** — the animated logo intro still plays on every launch, but on TV it runs in 750 ms instead of 1250 ms, hands over from the native splash without the 140 ms pause and fades out in 200 ms. Session hydration now starts when the root module loads instead of after the first render.
+- **TV details open with their data** — focusing a card for 250 ms prefetches its details and similar titles, so opening it renders the full screen on the first frame instead of a loading state followed by the content. The details backdrop is requested at 1280 px instead of 1920 px (about 10 MB less memory after repeated opens).
+- **TV build drops the phone-only native modules** — camera (with the ML Kit barcode scanner), image picker, notifications, background task, task manager and screen orientation are no longer linked into the TV APK (32.6 MB to 26.5 MB) and their JS imports resolve to an inert stub in the TV bundle. Native start-up is about 125 ms faster (about 1275 ms vs 1400 ms from process start to JS). Shared code must keep calls to these modules behind `isTvBuild`.
 
 ### Fixes
 

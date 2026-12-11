@@ -114,6 +114,35 @@ Tried and rejected (kept out of the tree):
 - Limiting the home dim overlay to the hero height: 72-75% janky, the same as full-screen 73-77%. Removing the layer entirely gives 63-69%, so the cost is the animated blended layer itself, not its area; dropping it is a product decision.
 - Per-frame staggered mount of details sections: p95 200-250 ms but median 69-101 ms. The hero-first single-frame split is kept.
 
+## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
+
+Device: "CANAL PLUS BOX", Android 10, 32-bit ARMv7, 4 cores, 1920x1080 at density 320. Release build with a throwaway key as `app.reelvault.tv.perf`, local dev server through `adb reverse tcp:3030 tcp:3030` (the host firewall blocks the TV). Startup was timed with temporary `performance.now()` marks (removed).
+
+Cold start, ms after the JS bundle starts (native start-up before it is ~1.1 s and unchanged):
+
+| milestone                   | before | after |
+| --------------------------- | ------ | ----- |
+| modules evaluated           | ~220   | ~220  |
+| home first rendered (cache) | ~690   | ~600  |
+| splash gone                 | ~2980  | ~1700 |
+
+Steady state was already fine: D-pad focus p90 9-10 ms, grid scrolling p99 11 ms with 0 janky frames. After repeated details opens the app sits at about 235-245 MB total PSS.
+
+Tried and rejected on this device (no measurable gain, so not kept):
+
+- `inlineRequires: true` in a custom Metro config: home first render ~690 ms vs ~680 ms.
+- Embedding the fonts natively with the `expo-font` plugin and dropping `useFonts`: no change, because startup waits on session hydration (secure store + `me`), not on fonts.
+- Warming the details and player route modules after home mounts: the first details open still showed a ~950 ms frame, so it is not module evaluation. That first frame remains unexplained; it needs a Hermes profile of the first navigation.
+- `gfxinfo` on the details-open scenario is too noisy to separate (13-26 frames per sample, p90 65-150 ms across identical builds); judge details by the JS timeline instead: data in the first render, full content ~125 ms after mount instead of ~300 ms.
+
+Follow-up pass (same device): what the TV build carried over from the phone, and what was measured.
+
+- Phone-only modules (listed in `plugins/tv-excluded-modules.js`) are excluded from Gradle autolinking by `plugins/with-tv-autolinking-exclude.ts` and replaced by `plugins/inert-module-stub.js` in Metro when `EXPO_TV=1`. APK 32.6 MB to 26.5 MB, process start to JS 1400 ms to 1275 ms (7 runs each, alternated, after warm-up). The app JS graph itself was already lean: no phone route (`src/app`) is in the TV bundle; `expo-router` (1.3 MB source), `react-native` (2.2 MB) and Reanimated (0.8 MB) dominate. All seven locale files (183 KB) are still evaluated at start.
+- ART compile filter: the app is installed as `speed-profile` (React Native ships its own baseline profile). Process start to JS: `verify` 1050 ms, current `speed-profile` 1017 ms, full `speed` 886 ms. An app-specific Baseline Profile can therefore win at most ~130 ms; the device profile dump is R8-obfuscated and would have to be mapped back and regenerated for every release, so it was not pursued.
+- `react-native-tvos@0.88.1-0` as the `react-native` dependency: builds and runs, but process start to JS went from ~1265 ms to ~1700 ms (the phase between "JSI interop installed" and "Running main" took 887 ms vs 423 ms). Reverted. It would only be worth revisiting for `TVFocusGuideView` / native preferred-focus APIs, not for speed.
+- Removing the details backdrop image changed nothing (worst cold-open frame still 150-200 ms), so the remaining hitch is the JS mount of the hero, actions and first two sections, not image decoding. It needs a Hermes profile to go lower.
+- The ~950 ms first-open frame of the details screen did not reproduce once details are prefetched on focus; the worst cold-open frame is now ~150 ms (the single-frame mount of the hero and actions).
+
 ## References
 
 - Expo performance and startup: <https://docs.expo.dev/guides/performance/>, <https://expo.dev/articles/app-performance-and-reliability/app-startup-time>, <https://docs.expo.dev/eas/observe/reference/metrics>

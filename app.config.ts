@@ -85,6 +85,7 @@ const config: ExpoConfig = {
 		"./plugins/with-android-tv.ts",
 		"./plugins/with-dev-build-identity.ts",
 		"./plugins/with-gradle-performance.ts",
+		...(isTv ? ["./plugins/with-tv-autolinking-exclude.ts" as const] : []),
 		[
 			"expo-build-properties",
 			{

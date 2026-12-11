@@ -6,6 +6,7 @@ import { reelvault } from "@/client/runtime";
 import { useSessionStore } from "@/features/session/session-store";
 import { type CollectionSort, collectionSort } from "@/lib/collection-sort";
 import { detach } from "@/lib/detach";
+import { noop } from "@/lib/noop";
 
 export function useServerUrl(): string | undefined {
 	return useSessionStore((state) => state.serverUrl);
@@ -135,6 +136,20 @@ export function useDetailsView(metadataId: string | undefined) {
 		queryFn: () => reelvault.metadata.getDetailsView(metadataId ?? ""),
 		enabled: ready && Boolean(metadataId),
 	});
+}
+
+export async function prefetchDetails(metadataId: string): Promise<void> {
+	await Promise.all([
+		queryClient
+			.query({ queryKey: queryKeys.details(metadataId), queryFn: () => reelvault.metadata.getDetailsView(metadataId) })
+			.catch(noop),
+		queryClient
+			.query({
+				queryKey: queryKeys.similar(metadataId),
+				queryFn: () => reelvault.metadata.getSimilar(metadataId, { fields: metadataCardFields }),
+			})
+			.catch(noop),
+	]);
 }
 
 export function useSimilar(metadataId: string | undefined) {

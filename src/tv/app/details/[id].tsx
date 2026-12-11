@@ -73,7 +73,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 	const { scrollRef, recordSectionTop, focusSection } = useSectionScroll();
 	const { metadata, userState } = data;
 	const hero = useMemo(
-		() => detailsHeroModel(data, serverUrl, { backdropWidth: 1920, posterWidth: 600, seriesLabel: t().metaSeries() }),
+		() => detailsHeroModel(data, serverUrl, { backdropWidth: 1280, posterWidth: 400, seriesLabel: t().metaSeries() }),
 		[data, serverUrl],
 	);
 	const similarItems = useMemo(() => (similar.data?.data ?? []).map((item) => toCardItem(serverUrl, item)), [similar.data, serverUrl]);

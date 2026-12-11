@@ -33,16 +33,13 @@ const styles = StyleSheet.create({
 installArrayPolyfills();
 
 detach(preventAutoHideAsync());
+detach(useSessionStore.getState().hydrate());
 
 export default function RootLayout() {
 	const hydrated = useSessionStore((state) => state.hydrated);
 	const [fontsLoaded] = useFonts(fontAssets);
 	const ready = hydrated && fontsLoaded;
 	useRealtime();
-
-	useEffect(() => {
-		detach(useSessionStore.getState().hydrate());
-	}, []);
 
 	return (
 		<View style={styles.flex}>

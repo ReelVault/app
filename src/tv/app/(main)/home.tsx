@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { type FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import type { MediaCardModel } from "@/components/browse/media-card";
-import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/features/browse/hooks";
+import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/features/browse/hooks";
 import { playMetadata } from "@/features/home/home-model";
 import { useSessionStore } from "@/features/session/session-store";
 import { t } from "@/i18n/messages";
@@ -118,6 +118,7 @@ export default function TvHomeScreen() {
 			heroTimerRef.current = setTimeout(() => {
 				heroTimerRef.current = null;
 				setFocusedHero(next);
+				detach(prefetchDetails(next.metadataId));
 			}, HERO_FOCUS_DEBOUNCE_MS);
 		},
 		[setFocusedHero],

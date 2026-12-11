@@ -23,14 +23,17 @@ import {
 	revealedDistance,
 	revealFrame,
 } from "@/features/splash/splash-variants";
+import { isTvBuild } from "@/lib/build-variant";
 import { detach } from "@/lib/detach";
 import { darkColors } from "@/lib/theme";
 
 const SPLASH_LOGO_WIDTH = 220;
 const SPLASH_LOGO_SCREEN_FRACTION = 0.6;
 
-const NATIVE_HANDOFF_DELAY_MS = 140;
-const EXIT_DURATION_MS = 340;
+// A TV box is slow to boot and restarted often, so the same intro plays faster there and hands over sooner.
+const NATIVE_HANDOFF_DELAY_MS = isTvBuild ? 0 : 140;
+const EXIT_DURATION_MS = isTvBuild ? 200 : 340;
+const INTRO_PLAY_MS = isTvBuild ? 750 : INTRO_DURATION_MS;
 const EXIT_LIFT = 10;
 const GLOW_ICON_RATIO = 3.2;
 const FEATHER_WIDTH = 18;
@@ -186,7 +189,7 @@ function SplashOverlay({ ready, onFinished }: SplashOverlayProps): ReactNode {
 		progress.set(
 			withDelay(
 				NATIVE_HANDOFF_DELAY_MS,
-				withTiming(1, { duration: reducedMotion ? 0 : INTRO_DURATION_MS, easing: Easing.linear }, (finished) => {
+				withTiming(1, { duration: reducedMotion ? 0 : INTRO_PLAY_MS, easing: Easing.linear }, (finished) => {
 					if (finished) scheduleOnRN(markIntroDone);
 				}),
 			),
