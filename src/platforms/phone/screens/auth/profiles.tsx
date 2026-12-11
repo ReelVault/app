@@ -273,7 +273,7 @@ function EditProfileDialog({
 		let cancelled = false;
 		const loadPinStatus = async (): Promise<void> => {
 			try {
-				const { hasPin: pinSet } = await reelvault.profiles.getPinStatus(profile.id);
+				const { hasPin: pinSet } = await reelvault.profiles.getById(profile.id, { fields: "hasPin" });
 				if (!cancelled) setHasPin(pinSet);
 			} catch {
 				if (!cancelled) showToast(t().errorGeneric(), "error");

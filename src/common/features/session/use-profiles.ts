@@ -75,7 +75,7 @@ export function useProfileSelection(options: {
 		await withCleanup(
 			async () => {
 				try {
-					const { hasPin } = await reelvault.profiles.getPinStatus(profile.id);
+					const { hasPin } = await reelvault.profiles.getById(profile.id, { fields: "hasPin" });
 					if (hasPin) {
 						onPinRequired(profile);
 						return;
