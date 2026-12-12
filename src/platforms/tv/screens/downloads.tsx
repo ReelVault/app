@@ -1,7 +1,7 @@
+import type { DownloadsListResponse } from "@reelvault/sdk";
 import { useRouter } from "expo-router";
 import Play from "lucide-react-native/icons/play";
 import { ScrollView, View } from "react-native";
-import type { reelvault } from "@/common/api/runtime";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
 import { t } from "@/common/i18n/messages";
@@ -12,7 +12,7 @@ import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
-type DownloadJob = Awaited<ReturnType<typeof reelvault.downloads.list>>["data"][number];
+type DownloadJob = DownloadsListResponse["data"][number];
 
 const LIST_WIDTH = 760;
 
