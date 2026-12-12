@@ -163,9 +163,11 @@ export async function playMetadata(router: ReturnType<typeof useRouter>, metadat
 		return;
 	}
 	try {
-		const view = await reelvault.metadata.getDetailsView(metadataId, { include: ["mediaFiles", "smartPlay"], fields: "id" });
-		// resolvePlayTarget's mediaFileId derivation (details-logic.ts:85-88): smartPlay wins over the default file.
-		const mediaFileId = view.smartPlay?.mediaFileId ?? firstPlayableFile(view.mediaFiles)?.id;
+		const suggestions = await reelvault.me.getPlaybackSuggestions(metadataId);
+		// SmartPlay wins over the default file, mirroring the details hero's play target.
+		const mediaFileId =
+			suggestions.suggestion?.mediaFileId ??
+			firstPlayableFile((await reelvault.media.getAll({ metadataId, fields: "id,isDefault", limit: 500 })).data)?.id;
 		if (mediaFileId === undefined) router.push(`/details/${metadataId}`);
 		else router.push(`/player/${mediaFileId}`);
 	} catch {

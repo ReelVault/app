@@ -1,5 +1,6 @@
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
@@ -85,18 +86,31 @@ export default function TvHomeScreen() {
 	const discover = useDiscover();
 	const continueWatching = useContinueWatching();
 	const popular = usePopular();
+	const [deferredReady, setDeferredReady] = useState(false);
 	const { height: windowHeight } = useWindowDimensions();
 
 	const heroHeight = Math.round(windowHeight * HERO_HEIGHT_RATIO);
 	const heroSectionHeight = Math.max(0, windowHeight - SHELF_PEEK);
 
 	const continueItems = continueWatching.data?.data;
-	const popularItems = popular.data?.data;
+	// Popular and recently-added shows sit below the fold; hold their shelves until after first paint so
+	// they never delay the hero. The shared hooks take no `enabled`, so the gate lives at this screen.
+	const popularItems = deferredReady ? popular.data?.data : undefined;
+	const visibleDiscover = useMemo(
+		() => (deferredReady ? discover.data : { ...discover.data, recentlyAddedShows: [] }),
+		[deferredReady, discover.data],
+	);
 	const shelves = useMemo(
-		() => buildHomeShelves(serverUrl, discover.data, continueItems ?? [], popularItems ?? []),
-		[serverUrl, discover.data, continueItems, popularItems],
+		() => buildHomeShelves(serverUrl, visibleDiscover, continueItems ?? [], popularItems ?? []),
+		[serverUrl, visibleDiscover, continueItems, popularItems],
 	);
 	const seedHero = useMemo(() => pickInitialHero(shelves), [shelves]);
+	const seedBackdropUrl = seedHero?.backdropUrl;
+
+	// Warm the seed backdrop as soon as recommendations resolve, so it is cached when the loading gate clears.
+	useEffect(() => {
+		if (seedBackdropUrl !== undefined) detach(Image.prefetch(seedBackdropUrl, { cachePolicy: "memory-disk" }));
+	}, [seedBackdropUrl]);
 	const setFocusedHero = useTvHomeHeroStore((state) => state.setFocusedHero);
 	const resetFocusedHero = useTvHomeHeroStore((state) => state.resetFocusedHero);
 
@@ -117,6 +131,14 @@ export default function TvHomeScreen() {
 			resetFocusedHero();
 		};
 	}, [resetFocusedHero]);
+
+	// The frame after mount is the first paint; the below-fold shelves join in on the render after it.
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => {
+			setDeferredReady(true);
+		});
+		return () => cancelAnimationFrame(frame);
+	}, []);
 
 	const scheduleHero = useCallback(
 		(next: HomeHeroItem) => {

@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useCollectionItems, type useSimilar } from "@/common/features/browse/hooks";
-import type { DetailsViewData } from "@/common/features/details/details-logic";
+import type { DetailsMetadata } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { toCardItem } from "@/common/lib/media-images";
 import { MediaRow } from "@/platforms/phone/ui/browse/media-row";
@@ -28,13 +28,13 @@ function DetailsCollectionRow({
 }
 
 export function DetailsRails({
-	data,
+	metadata,
 	similar,
 	serverUrl,
 	metadataId,
 	onOpenDetails,
 }: {
-	data: DetailsViewData;
+	metadata: DetailsMetadata;
 	similar: ReturnType<typeof useSimilar>["data"];
 	serverUrl: string | undefined;
 	metadataId: string;
@@ -42,7 +42,7 @@ export function DetailsRails({
 }): ReactNode {
 	return (
 		<View style={detailsStyles.railStack}>
-			{data.metadata.collections.map((collection) => (
+			{metadata.collections.map((collection) => (
 				<DetailsCollectionRow
 					key={collection.id}
 					collectionId={collection.id}

@@ -47,6 +47,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		setEnded,
 		engineError,
 		markers,
+		chapters,
 		nextEpisode,
 		autoplayNext,
 		shownDuration,
@@ -190,7 +191,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 			<AppPressable style={playerStyles.tapLayer} onPress={(event) => handleTapLayer(event.nativeEvent.locationX)} />
 			{controlsVisible ? (
 				<PlayerControls
-					fileId={fileId}
+					chapters={chapters}
 					readCurrentSeconds={readCurrentSeconds}
 					onSeek={applySeek}
 					onBack={() => router.back()}

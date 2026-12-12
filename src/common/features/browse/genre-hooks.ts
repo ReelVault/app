@@ -12,11 +12,12 @@ export function sortLabel(sort: GenreSort): string {
 const PAGE_SIZE = 36;
 const GENRES_STALE_TIME = 600_000;
 
-export function useGenres() {
+export function useGenres({ enabled = true }: { enabled?: boolean } = {}) {
 	return useQuery({
 		queryKey: ["genres", "list"],
 		queryFn: () => reelvault.genres.getAll({ limit: 100, sortBy: "name", sortOrder: "asc" }),
 		staleTime: GENRES_STALE_TIME,
+		enabled,
 	});
 }
 

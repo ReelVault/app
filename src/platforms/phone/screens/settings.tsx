@@ -50,26 +50,15 @@ const styles = StyleSheet.create({
 	},
 });
 
-function NextUpMaxAgeRow(): ReactNode {
-	const queryClient = useQueryClient();
-	const rulesQuery = useQuery({
-		queryKey: ["next-up-rules"],
-		queryFn: () => reelvault.me.getNextUpRules(),
-	});
-	const mutation = useMutation({
-		mutationFn: (option: MaxAgeOption) => reelvault.me.setNextUpMaxAgeDays(MAX_AGE_DAYS[option]),
-		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: ["next-up-rules"] })),
-		onError: () => showToast(t().errorGeneric(), "error"),
-	});
-	if (rulesQuery.data === undefined) return null;
-	return (
-		<OptionsRow
-			label={t().nextUpMaxAgeLabel()}
-			value={maxAgeOptionFor(rulesQuery.data.maxAgeDays)}
-			options={nextUpOptions}
-			onChange={(next) => mutation.mutate(next)}
-		/>
-	);
+function NextUpMaxAgeRow({
+	maxAgeDays,
+	onChange,
+}: {
+	maxAgeDays: number | null | undefined;
+	onChange: (option: MaxAgeOption) => void;
+}): ReactNode {
+	if (maxAgeDays === undefined) return null;
+	return <OptionsRow label={t().nextUpMaxAgeLabel()} value={maxAgeOptionFor(maxAgeDays)} options={nextUpOptions} onChange={onChange} />;
 }
 
 function ExportHistoryButton(): ReactNode {
@@ -109,6 +98,16 @@ export default function SettingsScreen() {
 	const logout = useSessionStore((state) => state.logout);
 	const { data: preferences } = useProfilePreferences();
 	const update = useUpdatePreferences();
+	const queryClient = useQueryClient();
+	const nextUpQuery = useQuery({
+		queryKey: ["next-up-rules"],
+		queryFn: () => reelvault.me.getNextUpRules(),
+	});
+	const nextUpMutation = useMutation({
+		mutationFn: (option: MaxAgeOption) => reelvault.me.setNextUpMaxAgeDays(MAX_AGE_DAYS[option]),
+		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: ["next-up-rules"] })),
+		onError: () => showToast(t().errorGeneric(), "error"),
+	});
 	const [uploadingAvatar, setUploadingAvatar] = useState(false);
 	const preferencesTheme = preferences?.theme;
 	useEffect(() => {
@@ -188,7 +187,7 @@ export default function SettingsScreen() {
 								format={(value) => `${value} s`}
 								onChange={(next) => update.mutate({ resumeRewindSeconds: next })}
 							/>
-							<NextUpMaxAgeRow />
+							<NextUpMaxAgeRow maxAgeDays={nextUpQuery.data?.maxAgeDays} onChange={(option) => nextUpMutation.mutate(option)} />
 						</SettingsSection>
 						<SettingsSection title={t().settingsDataSection()}>
 							<ExportHistoryButton />

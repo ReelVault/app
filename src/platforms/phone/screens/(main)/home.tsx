@@ -566,9 +566,11 @@ export default function HomeScreen() {
 	const [headerHeight, setHeaderHeight] = useState(0);
 
 	const cwItems = useMemo(() => continueWatching.data?.data ?? [], [continueWatching.data]);
-	const loading = discover.isLoading || continueWatching.isLoading;
-	const failed = discover.isError;
 	const slides = useMemo(() => buildHeroSlides(serverUrl, discover.data, cwItems), [serverUrl, discover.data, cwItems]);
+	const recommendations = discover.data.recommendations;
+	const loading = discover.isLoading || (recommendations.length === 0 && continueWatching.isLoading);
+	const failed = discover.isError;
+	const empty = !discover.isLoading && slides.length === 0 && (recommendations.length > 0 || !continueWatching.isLoading);
 
 	const cwMutation = useMutation({
 		mutationFn: ({ item, kind }: { item: ContinueWatchingItem; kind: CwActionKind }) => cwActions[kind](item),
@@ -648,7 +650,7 @@ export default function HomeScreen() {
 				loading={loading}
 				failed={failed}
 				onRetry={refreshAll}
-				empty={slides.length === 0}
+				empty={empty}
 				icon={Popcorn}
 				errorIcon={CloudOff}
 				emptyTitle={t().homeEmpty()}

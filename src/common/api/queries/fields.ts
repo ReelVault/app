@@ -1,4 +1,14 @@
-import type { CollectionWithRelations, FieldPath, LibraryWithRelations, MetadataWithRelation, Watchlist } from "@reelvault/sdk/common";
+import type {
+	CollectionWithRelations,
+	EpisodeWithRelations,
+	FieldPath,
+	LibraryWithRelations,
+	MediaFileWithRelation,
+	MetadataWithRelation,
+	Season,
+	WatchedHistoryWithRelations,
+	Watchlist,
+} from "@reelvault/sdk/common";
 
 // Local copy of the SDK `defineFields` helper — importing it from the common
 // barrel would pull elysia/typebox into the client bundle at runtime.
@@ -55,10 +65,31 @@ export const metadataDetailsFields = defineFields<MetadataWithRelation>()(
 
 export type MetadataDetailsFields = typeof metadataDetailsFields;
 
-/** The episode tree request only needs the seasons; the title itself comes from the core request. */
-export const seasonsViewFields = defineFields<MetadataWithRelation>()("id");
+/** The episode tree, grouped client-side: season identity plus the rows the episode lists draw. */
+export const detailsSeasonFields = defineFields<Season>()("id", "seasonNumber");
 
-export type SeasonsViewFields = typeof seasonsViewFields;
+export type DetailsSeasonFields = typeof detailsSeasonFields;
+
+export const detailsEpisodeFields = defineFields<EpisodeWithRelations>()(
+	"id",
+	"seasonId",
+	"episodeNumber",
+	"title",
+	"overview",
+	"imageId",
+	"episodeType",
+	"absoluteNumber",
+	"mediaFiles.id",
+	"mediaFiles.isDefault",
+	"mediaFiles.duration",
+);
+
+export type DetailsEpisodeFields = typeof detailsEpisodeFields;
+
+/** Top-level movie files: only identity, default flag and duration feed the hero and the watched toggle. */
+export const detailsMediaFileFields = defineFields<MediaFileWithRelation>()("id", "isDefault", "duration");
+
+export type DetailsMediaFileFields = typeof detailsMediaFileFields;
 
 /** The cast list of a title, requested on its own so the details screen does not wait for it. */
 export const castFields = defineFields<MetadataWithRelation>()("cast.character", "cast.data.id", "cast.data.name", "cast.data.imageId");
@@ -68,6 +99,18 @@ export type CastFields = typeof castFields;
 export const watchlistFields: string = defineFields<Watchlist>()("id", "metadataId", "createdAt");
 
 export const libraryFields: string = defineFields<LibraryWithRelations>()("id", "name", "type", "imageId");
+
+export const watchedHistoryFields = defineFields<WatchedHistoryWithRelations>()(
+	"id",
+	"watchedAt",
+	"metadata.id",
+	"metadata.title",
+	"episode.imageId",
+	"episode.episodeNumber",
+	"episode.title",
+	"backdrop.id",
+	"backdrop.updatedAt",
+);
 
 export const collectionListFields: string = defineFields<CollectionWithRelations>()(
 	"id",

@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import Play from "lucide-react-native/icons/play";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { type DetailsSeasons, type DetailsViewData, episodeProgress, firstPlayableFile } from "@/common/features/details/details-logic";
+import { type DetailsSeasons, type DetailsUserProgress, episodeProgress, firstPlayableFile } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { iconSize, layout, overlay } from "@/common/lib/theme";
@@ -17,7 +17,8 @@ import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
 const INITIAL_EPISODE_COUNT = 15;
 
 export function SeasonEpisodes({
-	data,
+	metadataType,
+	progress,
 	seasons,
 	loading,
 	selectedSeasonIndex,
@@ -25,7 +26,8 @@ export function SeasonEpisodes({
 	serverUrl,
 	onOpenEpisode,
 }: {
-	data: DetailsViewData;
+	metadataType: string;
+	progress: DetailsUserProgress | undefined;
 	seasons: DetailsSeasons;
 	loading: boolean;
 	selectedSeasonIndex: number;
@@ -40,7 +42,7 @@ export function SeasonEpisodes({
 		setPreviousSelectedSeasonIndex(selectedSeasonIndex);
 		setEpisodesExpanded(false);
 	}
-	if (data.metadata.type !== "tv_show") return null;
+	if (metadataType !== "tv_show") return null;
 	if (loading && seasons.length === 0) return <SkeletonGrid rows={2} />;
 	if (seasons.length === 0) return null;
 	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
@@ -74,7 +76,7 @@ export function SeasonEpisodes({
 			) : null}
 			{visibleEpisodes.map((episode) => {
 				const defaultFile = firstPlayableFile(episode.mediaFiles);
-				const progressInfo = episodeProgress(episode.id, data.userState.progress);
+				const progressInfo = progress === undefined ? null : episodeProgress(episode.id, progress);
 				const episodeLabel = `${episode.episodeNumber}. ${episode.title ?? t().detailsEpisodeLabel(episode.episodeNumber, null)}`;
 				return (
 					<AppPressable

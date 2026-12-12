@@ -145,7 +145,7 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	seasons: DetailsSeasons;
 	selectedSeasonIndex: number;
 	onSelectSeason: (index: number) => void;
-	progress: DetailsUserProgress;
+	progress: DetailsUserProgress | undefined;
 	serverUrl: string | undefined;
 	onOpenEpisode: (mediaFileId: string) => void;
 	onFocusSection: () => void;
@@ -193,7 +193,7 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 					<TvEpisodeCard
 						episode={episode}
 						serverUrl={serverUrl}
-						progressPercent={episodeProgress(episode.id, progress)?.percent ?? 0}
+						progressPercent={progress === undefined ? 0 : (episodeProgress(episode.id, progress)?.percent ?? 0)}
 						onOpen={onOpenEpisode}
 						onFocus={onFocusSection}
 					/>

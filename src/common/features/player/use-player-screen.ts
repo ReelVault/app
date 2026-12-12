@@ -1,3 +1,4 @@
+import type { MediaChapter } from "@reelvault/sdk/common";
 import { useQueryClient } from "@tanstack/react-query";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
@@ -14,6 +15,7 @@ import { noop } from "@/common/lib/noop";
 import { drainSeekQueue, type SeekQueueState } from "./seek-queue";
 
 const NO_MARKERS: readonly SkipMarker[] = [];
+const NO_CHAPTERS: MediaChapter[] = [];
 
 interface AutoSkipPreferences {
 	intro: boolean;
@@ -63,6 +65,7 @@ export function usePlayerScreen(fileId: string) {
 	const { reportPlayback, flushProgress, completePlayback, consumePendingSeekOnLoad, seekAbsolute, streamStartTime, subtitleDelayMs } =
 		playback;
 	const markers = playback.view?.markers ?? NO_MARKERS;
+	const chapters = playback.view?.chapters ?? NO_CHAPTERS;
 	const nextEpisode = playback.view?.nextEpisode ?? null;
 	const autoplayNext = Boolean(preferences.data?.autoplay);
 	const shownDuration = shownDurationFor(playback.view?.mediaFile.duration, engineDuration);
@@ -191,6 +194,7 @@ export function usePlayerScreen(fileId: string) {
 		setEnded,
 		engineError,
 		markers,
+		chapters,
 		nextEpisode,
 		autoplayNext,
 		shownDuration,

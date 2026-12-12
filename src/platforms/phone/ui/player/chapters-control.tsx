@@ -1,9 +1,7 @@
 import type { MediaChapter } from "@reelvault/sdk/common";
-import { useQuery } from "@tanstack/react-query";
 import ListVideo from "lucide-react-native/icons/list-video";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { reelvault } from "@/common/api/runtime";
 import { findChapterIndex, formatTime } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { iconSize } from "@/common/lib/theme";
@@ -37,21 +35,14 @@ function ChaptersSheet({ chapters, currentSeconds, onSelect, onClose }: Chapters
 }
 
 interface ChaptersControlProps {
-	fileId: string;
+	chapters: MediaChapter[];
 	readCurrentSeconds: () => number;
 	onSeek: (seconds: number) => void;
 }
 
-export function ChaptersControl({ fileId, readCurrentSeconds, onSeek }: ChaptersControlProps): ReactNode {
+export function ChaptersControl({ chapters, readCurrentSeconds, onSeek }: ChaptersControlProps): ReactNode {
 	const { colors } = useTheme();
 	const [sheetSeconds, setSheetSeconds] = useState<number | null>(null);
-	const chaptersQuery = useQuery({
-		queryKey: ["chapters", fileId],
-		queryFn: () => reelvault.media.getChapters(fileId),
-		staleTime: Number.POSITIVE_INFINITY,
-		retry: false,
-	});
-	const chapters = chaptersQuery.data ?? [];
 	if (chapters.length === 0) return null;
 	return (
 		<>

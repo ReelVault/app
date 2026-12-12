@@ -44,6 +44,8 @@ function fetchBrowsePage(filters: BrowseFilters, page: number) {
 		genreIds: filters.genreId,
 		decade: filters.decade,
 		fields: metadataCardFields,
+		// These grids draw posters only; backdrops and logos stay on the server.
+		imageTypes: "poster",
 		sortBy: "popularity",
 		sortOrder: "desc",
 		limit: PAGE_SIZE,

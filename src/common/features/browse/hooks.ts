@@ -1,12 +1,15 @@
+import type { PaginatedResponse } from "@reelvault/sdk/common";
 import { useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import {
 	castFields,
 	collectionListFields,
+	detailsEpisodeFields,
+	detailsMediaFileFields,
+	detailsSeasonFields,
 	homeShelfFields,
 	libraryFields,
 	metadataCardFields,
 	metadataDetailsFields,
-	seasonsViewFields,
 	watchlistFields,
 } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
@@ -176,6 +179,8 @@ function fetchCollectionItems(
 	return reelvault.metadata.getAll({
 		collectionIds: collectionId,
 		fields: metadataCardFields,
+		// These grids draw posters only; backdrops and logos stay on the server.
+		imageTypes: "poster",
 		sortBy,
 		sortOrder,
 		limit: COLLECTION_ITEMS_PAGE_SIZE,
@@ -199,27 +204,117 @@ export function useCollectionItems(collectionId: string, sortMode?: string) {
 	});
 }
 
-export function useDetailsView(metadataId: string | undefined) {
+function fetchDetails(metadataId: string) {
+	return reelvault.metadata.getById(metadataId, { fields: metadataDetailsFields, include: ["state"] });
+}
+
+/** The title itself plus its watchlist/watch state; the only request the details hero waits for. */
+export function useDetails(metadataId: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.details(metadataId ?? ""),
-		queryFn: () =>
-			reelvault.metadata.getDetailsView(metadataId ?? "", {
-				include: ["mediaFiles", "smartPlay", "userState"],
-				fields: metadataDetailsFields,
-			}),
+		queryFn: () => fetchDetails(metadataId ?? ""),
 		enabled: ready && Boolean(metadataId),
 	});
 }
 
+/**
+ * Playback progress, the smart-play suggestion, the user's rating bucket and whether any file was
+ * ever watched, in parallel so the play button and the per-episode bars fill in together.
+ */
+async function fetchDetailsProgress(metadataId: string) {
+	const [progress, suggestions, ratings, watchedHistory] = await Promise.all([
+		reelvault.me.getPlaybackProgress(metadataId),
+		reelvault.me.getPlaybackSuggestions(metadataId),
+		reelvault.me.getRatings({ metadataId, fields: "id,rating", limit: 1 }),
+		reelvault.me.getWatchedHistory({ metadataId, fields: "id", limit: 1 }),
+	]);
+	return {
+		progress,
+		smartPlay: suggestions.suggestion,
+		rating: ratings.data[0]?.rating ?? null,
+		isWatched: watchedHistory.total > 0,
+	};
+}
+
+export function useDetailsProgress(metadataId: string | undefined) {
+	const ready = useSessionReady();
+	return useQuery({
+		queryKey: [...queryKeys.details(metadataId ?? ""), "progress"],
+		queryFn: () => fetchDetailsProgress(metadataId ?? ""),
+		enabled: ready && Boolean(metadataId),
+	});
+}
+
+async function fetchDetailsMediaFiles(metadataId: string) {
+	const files = await reelvault.media.getAll({ metadataId, fields: detailsMediaFileFields, limit: 500 });
+	return files.data;
+}
+
+/** Top-level movie files on their own request, so a movie's duration and play fallback fill in after the hero. */
+export function useDetailsMediaFiles(metadataId: string | undefined, metadataType: string | undefined) {
+	const ready = useSessionReady();
+	return useQuery({
+		queryKey: [...queryKeys.details(metadataId ?? ""), "media-files"],
+		queryFn: () => fetchDetailsMediaFiles(metadataId ?? ""),
+		enabled: ready && Boolean(metadataId) && metadataType === "movie",
+		staleTime: 300_000,
+	});
+}
+
+/** Every row of a cursor-paged list; `nextCursor` is absent on the last page. */
+async function fetchCursorPages<T>(fetchPage: (cursor: string | undefined) => Promise<PaginatedResponse<T>>): Promise<T[]> {
+	const rows: T[] = [];
+	let cursor: string | undefined;
+	do {
+		const page = await fetchPage(cursor);
+		rows.push(...page.data);
+		cursor = page.nextCursor;
+	} while (cursor !== undefined);
+	return rows;
+}
+
+async function fetchDetailsSeasons(metadataId: string) {
+	const [seasons, episodes] = await Promise.all([
+		fetchCursorPages((cursor) =>
+			reelvault.seasons.getAll({
+				metadataId,
+				fields: detailsSeasonFields,
+				sortBy: "seasonNumber",
+				sortOrder: "asc",
+				limit: 500,
+				...(cursor !== undefined ? { cursor } : {}),
+			}),
+		),
+		fetchCursorPages((cursor) =>
+			reelvault.episodes.getAll({
+				metadataId,
+				fields: detailsEpisodeFields,
+				sortBy: "episodeNumber",
+				sortOrder: "asc",
+				limit: 500,
+				...(cursor !== undefined ? { cursor } : {}),
+			}),
+		),
+	]);
+	// Raw episodes are aired order including specials; the removed details view applied the profile ordering policy.
+	const episodesBySeason = new Map<string, Array<(typeof episodes)[number]>>();
+	for (const episode of episodes) {
+		const grouped = episodesBySeason.get(episode.seasonId);
+		if (grouped === undefined) episodesBySeason.set(episode.seasonId, [episode]);
+		else grouped.push(episode);
+	}
+	return seasons.map((season) => ({ ...season, episodes: episodesBySeason.get(season.id) ?? [] }));
+}
+
 /** The episode tree on its own request, so the header and the play button never wait for every episode. */
-export function useDetailsSeasons(metadataId: string | undefined) {
+export function useDetailsSeasons(metadataId: string | undefined, metadataType: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: [...queryKeys.details(metadataId ?? ""), "seasons"],
-		queryFn: async () =>
-			(await reelvault.metadata.getDetailsView(metadataId ?? "", { include: ["seasons"], fields: seasonsViewFields })).seasons,
-		enabled: ready && Boolean(metadataId),
+		queryFn: () => fetchDetailsSeasons(metadataId ?? ""),
+		enabled: ready && Boolean(metadataId) && metadataType === "tv_show",
+		staleTime: 300_000,
 	});
 }
 
@@ -234,32 +329,35 @@ export function useCast(metadataId: string | undefined) {
 	});
 }
 
+function fetchSimilar(metadataId: string) {
+	return reelvault.metadata.getSimilar(metadataId, { fields: metadataCardFields });
+}
+
 export async function prefetchDetails(metadataId: string): Promise<void> {
-	await Promise.all([
+	const [details] = await Promise.all([
+		queryClient.query({ queryKey: queryKeys.details(metadataId), queryFn: () => fetchDetails(metadataId) }).catch(noop),
 		queryClient
-			.query({
-				queryKey: queryKeys.details(metadataId),
-				queryFn: () =>
-					reelvault.metadata.getDetailsView(metadataId, {
-						include: ["mediaFiles", "smartPlay", "userState"],
-						fields: metadataDetailsFields,
-					}),
-			})
+			.query({ queryKey: [...queryKeys.details(metadataId), "progress"], queryFn: () => fetchDetailsProgress(metadataId) })
 			.catch(noop),
-		queryClient
-			.query({
-				queryKey: queryKeys.similar(metadataId),
-				queryFn: () => reelvault.metadata.getSimilar(metadataId, { fields: metadataCardFields }),
-			})
-			.catch(noop),
+		queryClient.query({ queryKey: queryKeys.similar(metadataId), queryFn: () => fetchSimilar(metadataId) }).catch(noop),
 	]);
+	if (details === undefined) return;
+	if (details.type === "movie") {
+		await queryClient
+			.query({ queryKey: [...queryKeys.details(metadataId), "media-files"], queryFn: () => fetchDetailsMediaFiles(metadataId) })
+			.catch(noop);
+		return;
+	}
+	await queryClient
+		.query({ queryKey: [...queryKeys.details(metadataId), "seasons"], queryFn: () => fetchDetailsSeasons(metadataId) })
+		.catch(noop);
 }
 
 export function useSimilar(metadataId: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.similar(metadataId ?? ""),
-		queryFn: () => reelvault.metadata.getSimilar(metadataId ?? "", { fields: metadataCardFields }),
+		queryFn: () => fetchSimilar(metadataId ?? ""),
 		enabled: ready && Boolean(metadataId),
 	});
 }
@@ -285,6 +383,8 @@ async function fetchWatchlistPage(page: number) {
 	const cards = await reelvault.metadata.getAll({
 		metadataIds: metadataIds.join(","),
 		fields: metadataCardFields,
+		// These grids draw posters only; backdrops and logos stay on the server.
+		imageTypes: "poster",
 		limit: metadataIds.length,
 	});
 	const byId = new Map(cards.data.map((card) => [card.id, card]));

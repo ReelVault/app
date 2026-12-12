@@ -4,8 +4,17 @@ import { useState } from "react";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { useCast, useDetailsSeasons, useDetailsView, useServerUrl, useSimilar, useToggleWatchlist } from "@/common/features/browse/hooks";
-import type { DetailsCast, DetailsSeasons } from "@/common/features/details/details-logic";
+import {
+	useCast,
+	useDetails,
+	useDetailsMediaFiles,
+	useDetailsProgress,
+	useDetailsSeasons,
+	useServerUrl,
+	useSimilar,
+	useToggleWatchlist,
+} from "@/common/features/browse/hooks";
+import type { DetailsCast, DetailsMediaFile, DetailsSeasons } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
@@ -17,16 +26,20 @@ import { showToast } from "@/common/lib/toast-store";
  */
 const NO_CAST: DetailsCast = [];
 const NO_SEASONS: DetailsSeasons = [];
+const NO_MEDIA_FILES: DetailsMediaFile[] = [];
 
 export function useDetailsScreen() {
 	const router = useRouter();
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const metadataId = typeof id === "string" ? id : "";
 	const serverUrl = useServerUrl();
-	const details = useDetailsView(metadataId);
+	const details = useDetails(metadataId);
+	const metadataType = details.data?.type;
+	const progressQuery = useDetailsProgress(metadataId);
+	const mediaFilesQuery = useDetailsMediaFiles(metadataId, metadataType);
 	const similar = useSimilar(metadataId);
 	const castQuery = useCast(metadataId);
-	const seasonsQuery = useDetailsSeasons(metadataId);
+	const seasonsQuery = useDetailsSeasons(metadataId, metadataType);
 	const toggleWatchlist = useToggleWatchlist(metadataId);
 	const ratingMutation = useMutation({
 		mutationFn: async ({ rating, current }: { rating: number; current: number | null }) => {
@@ -48,6 +61,12 @@ export function useDetailsScreen() {
 		metadataId,
 		serverUrl,
 		details,
+		mediaFiles: mediaFilesQuery.data ?? NO_MEDIA_FILES,
+		progress: progressQuery.data?.progress,
+		smartPlay: progressQuery.data?.smartPlay,
+		rating: progressQuery.data?.rating ?? null,
+		isWatched: progressQuery.data?.isWatched,
+		inWatchlist: details.data?.state?.inWatchlist ?? false,
 		similar,
 		cast: castQuery.data ?? NO_CAST,
 		seasons: seasonsQuery.data ?? NO_SEASONS,

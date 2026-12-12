@@ -12,6 +12,8 @@ function fetchCompanyTitlesPage(companyId: string, cursor: string | undefined) {
 	return reelvault.metadata.getAll({
 		companyIds: companyId,
 		fields: metadataCardFields,
+		// These grids draw posters only; backdrops and logos stay on the server.
+		imageTypes: "poster",
 		sortBy: "sortTitle",
 		sortOrder: "asc",
 		limit: COMPANY_TITLES_PAGE_SIZE,

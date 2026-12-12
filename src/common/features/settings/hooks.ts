@@ -1,5 +1,6 @@
 import type { ChangePasswordRequest, UpdateProfilePreferences } from "@reelvault/sdk/common";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { watchedHistoryFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -46,7 +47,7 @@ export function useRevokeSession() {
 type HistoryPage = Awaited<ReturnType<typeof fetchHistoryPage>>;
 
 function fetchHistoryPage(page: number) {
-	return reelvault.me.getWatchedHistory({ page, limit: HISTORY_PAGE_SIZE });
+	return reelvault.me.getWatchedHistory({ page, limit: HISTORY_PAGE_SIZE, fields: watchedHistoryFields });
 }
 
 export function useWatchedHistory() {

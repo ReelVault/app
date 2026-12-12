@@ -1,3 +1,4 @@
+import type { MediaChapter } from "@reelvault/sdk/common";
 import AudioLines from "lucide-react-native/icons/audio-lines";
 import Captions from "lucide-react-native/icons/captions";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
@@ -17,7 +18,7 @@ import { ChaptersControl } from "./chapters-control";
 import { playerStyles } from "./player-styles";
 
 export function PlayerControls({
-	fileId,
+	chapters,
 	readCurrentSeconds,
 	onSeek,
 	onBack,
@@ -37,7 +38,7 @@ export function PlayerControls({
 	onSeekCancel,
 	insets,
 }: {
-	fileId: string;
+	chapters: MediaChapter[];
 	readCurrentSeconds: () => number;
 	onSeek: (seconds: number) => void;
 	onBack: () => void;
@@ -70,7 +71,7 @@ export function PlayerControls({
 					<ChevronLeft size={iconSize.lg} color={colors.textPrimary} />
 				</AppPressable>
 				<View style={playerStyles.topSpacer} />
-				<ChaptersControl fileId={fileId} readCurrentSeconds={readCurrentSeconds} onSeek={onSeek} />
+				<ChaptersControl chapters={chapters} readCurrentSeconds={readCurrentSeconds} onSeek={onSeek} />
 				{subtitleCount > 0 ? (
 					<AppButton
 						label={t().playerSubtitles()}

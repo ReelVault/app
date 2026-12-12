@@ -68,6 +68,12 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		router,
 		metadataId,
 		serverUrl,
+		mediaFiles,
+		progress,
+		smartPlay,
+		rating,
+		isWatched,
+		inWatchlist,
 		similar,
 		cast: castEntries,
 		seasons,
@@ -78,14 +84,19 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 	} = screen;
 	const { height: windowHeight } = useWindowDimensions();
 	const { scrollRef, recordSectionTop, focusSection } = useSectionScroll();
-	const { metadata, userState } = data;
+	const metadata = data;
 	const hero = useMemo(
-		() => detailsHeroModel(data, serverUrl, { backdropWidth: 1280, posterWidth: 400, seriesLabel: t().metaSeries() }),
-		[data, serverUrl],
+		() =>
+			detailsHeroModel(metadata, mediaFiles, seasons, smartPlay, serverUrl, {
+				backdropWidth: 1280,
+				posterWidth: 400,
+				seriesLabel: t().metaSeries(),
+			}),
+		[metadata, mediaFiles, seasons, smartPlay, serverUrl],
 	);
 	const similarItems = useMemo(() => (similar.data?.data ?? []).map((item) => toCardItem(serverUrl, item)), [similar.data, serverUrl]);
 	const cast = useMemo(() => castMembers(castEntries), [castEntries]);
-	const watchableIds = useMemo(() => watchableFileIds(data, seasons), [data, seasons]);
+	const watchableIds = useMemo(() => watchableFileIds(metadata, mediaFiles, seasons), [metadata, mediaFiles, seasons]);
 	const sectionKeys = useMemo<readonly TvDetailsSection[]>(
 		() => (metadata.type === "tv_show" ? ["episodes", "cast", "similar"] : ["cast", "similar"]),
 		[metadata.type],
@@ -110,7 +121,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 						seasons={seasons}
 						selectedSeasonIndex={selectedSeasonIndex}
 						onSelectSeason={setSelectedSeasonIndex}
-						progress={userState.progress}
+						progress={progress}
 						serverUrl={serverUrl}
 						onOpenEpisode={onOpenEpisode}
 						onFocusSection={onFocusEpisodes}
@@ -126,7 +137,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 			seasons,
 			selectedSeasonIndex,
 			setSelectedSeasonIndex,
-			userState.progress,
+			progress,
 			serverUrl,
 			onOpenEpisode,
 			onFocusEpisodes,
@@ -154,21 +165,23 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 					<TvDetailsActions
 						metadataId={metadataId}
 						watchableFileIds={watchableIds}
-						isWatched={userState.isWatched}
+						isWatched={isWatched}
 						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
 						playDisabled={hero.playTarget.mediaFileId === undefined}
 						progressPercent={
-							hero.playTarget.resumeFileId !== undefined ? resumePercent(userState.progress, hero.playTarget.resumeFileId) : 0
+							hero.playTarget.resumeFileId !== undefined && progress !== undefined
+								? resumePercent(progress, hero.playTarget.resumeFileId)
+								: 0
 						}
 						onPlay={() => {
 							if (hero.playTarget.mediaFileId !== undefined) router.push(`/player/${hero.playTarget.mediaFileId}`);
 						}}
-						inWatchlist={userState.inWatchlist}
+						inWatchlist={inWatchlist}
 						watchlistPending={toggleWatchlist.isPending}
-						onToggleWatchlist={() => toggleWatchlist.mutate(userState.inWatchlist)}
-						rating={userState.rating}
+						onToggleWatchlist={() => toggleWatchlist.mutate(inWatchlist)}
+						rating={rating}
 						ratingPending={ratingMutation.isPending}
-						onPickRating={(value) => ratingMutation.mutate({ rating: value, current: userState.rating })}
+						onPickRating={(value) => ratingMutation.mutate({ rating: value, current: rating })}
 					/>
 				</TvDetailsHero>
 				{sectionsReady

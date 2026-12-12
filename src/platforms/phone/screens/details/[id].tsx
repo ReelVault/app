@@ -33,6 +33,12 @@ export default function DetailsScreen() {
 		metadataId,
 		serverUrl,
 		details,
+		mediaFiles,
+		progress,
+		smartPlay,
+		rating,
+		isWatched,
+		inWatchlist,
 		similar,
 		cast: castEntries,
 		seasons,
@@ -74,8 +80,8 @@ export default function DetailsScreen() {
 		);
 	}
 
-	const { metadata, userState } = data;
-	const hero = detailsHeroModel(data, serverUrl, { backdropWidth: 1000, posterWidth: 300 });
+	const metadata = data;
+	const hero = detailsHeroModel(metadata, mediaFiles, seasons, smartPlay, serverUrl, { backdropWidth: 1000, posterWidth: 300 });
 	const playTarget = hero.playTarget;
 	const cast = castMembers(castEntries);
 	const ratingOptions = [
@@ -108,16 +114,18 @@ export default function DetailsScreen() {
 				resumeAvailable={playTarget.resumeFileId !== undefined}
 				playDisabled={playTarget.mediaFileId === undefined}
 				onPlay={play}
-				inWatchlist={userState.inWatchlist}
+				inWatchlist={inWatchlist}
 				watchlistPending={toggleWatchlist.isPending}
-				onToggleWatchlist={() => toggleWatchlist.mutate(userState.inWatchlist)}
-				rating={userState.rating}
+				onToggleWatchlist={() => toggleWatchlist.mutate(inWatchlist)}
+				rating={rating}
 				onOpenRate={() => setRatePickerOpen(true)}
 				onShare={shareTitle}
 				downloadTarget={playTarget.mediaFileId}
 				downloadPending={downloadMutation.isPending}
 				onDownload={(target) => downloadMutation.mutate(target)}
-				watchedAction={<WatchedToggle metadataId={metadataId} fileIds={watchableFileIds(data, seasons)} isWatched={userState.isWatched} />}
+				watchedAction={
+					<WatchedToggle metadataId={metadataId} fileIds={watchableFileIds(metadata, mediaFiles, seasons)} isWatched={isWatched} />
+				}
 			/>
 			<View style={detailsStyles.body}>
 				<DetailsOverview
@@ -127,7 +135,8 @@ export default function DetailsScreen() {
 					onOpenGenre={(genreId) => router.push(`/genres/${genreId}`)}
 				/>
 				<SeasonEpisodes
-					data={data}
+					metadataType={metadata.type}
+					progress={progress}
 					seasons={seasons}
 					loading={seasonsLoading}
 					selectedSeasonIndex={selectedSeasonIndex}
@@ -140,7 +149,7 @@ export default function DetailsScreen() {
 				<CastSection cast={cast} serverUrl={serverUrl} onOpenPerson={(personId) => router.push(`/person/${personId}`)} />
 			</View>
 			<DetailsRails
-				data={data}
+				metadata={metadata}
 				similar={similar.data}
 				serverUrl={serverUrl}
 				metadataId={metadataId}
@@ -149,10 +158,10 @@ export default function DetailsScreen() {
 			{ratePickerOpen ? (
 				<RatePopover
 					options={ratingOptions}
-					current={userState.rating}
+					current={rating}
 					busy={ratingMutation.isPending}
 					onPick={(value) => {
-						ratingMutation.mutate({ rating: value, current: userState.rating });
+						ratingMutation.mutate({ rating: value, current: rating });
 						setRatePickerOpen(false);
 					}}
 					onClose={() => setRatePickerOpen(false)}

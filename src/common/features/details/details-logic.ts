@@ -1,12 +1,31 @@
-import type { MetadataDetailsView, MetadataWithRelation, SelectFields } from "@reelvault/sdk/common";
-import type { CastFields, MetadataDetailsFields, SeasonsViewFields } from "@/common/api/queries/fields";
+import type {
+	EpisodeWithRelations,
+	MediaFileWithRelation,
+	MetadataPlaybackProgress,
+	MetadataState,
+	MetadataWithRelation,
+	Season,
+	SelectFields,
+	SmartPlaySuggestion,
+} from "@reelvault/sdk/common";
+import type {
+	CastFields,
+	DetailsEpisodeFields,
+	DetailsMediaFileFields,
+	DetailsSeasonFields,
+	MetadataDetailsFields,
+} from "@/common/api/queries/fields";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 
-export type DetailsMetadata = SelectFields<MetadataWithRelation, MetadataDetailsFields>;
+export type DetailsMetadata = SelectFields<MetadataWithRelation, MetadataDetailsFields> & { state?: MetadataState };
 
-export type DetailsViewData = MetadataDetailsView<MetadataDetailsFields, "mediaFiles" | "smartPlay" | "userState">;
+export type DetailsMediaFile = SelectFields<MediaFileWithRelation, DetailsMediaFileFields>;
 
-export type DetailsSeasons = MetadataDetailsView<SeasonsViewFields, "seasons">["seasons"];
+type DetailsEpisode = SelectFields<EpisodeWithRelations, DetailsEpisodeFields>;
+
+type DetailsSeason = SelectFields<Season, DetailsSeasonFields> & { episodes: DetailsEpisode[] };
+
+export type DetailsSeasons = DetailsSeason[];
 
 const CAST_LIMIT = 20;
 
@@ -15,21 +34,21 @@ export interface EpisodeProgressInfo {
 	watched: boolean;
 }
 
-export function episodeProgress(episodeId: string, progress: DetailsViewData["userState"]["progress"]): EpisodeProgressInfo | null {
-	const entry = progress?.episodes[episodeId];
-	if (entry === undefined) return null;
+export function episodeProgress(episodeId: string, progress: MetadataPlaybackProgress): EpisodeProgressInfo | null {
+	if (!Object.hasOwn(progress.episodes, episodeId)) return null;
+	const entry = progress.episodes[episodeId];
 	if (entry.status === "watched") return { percent: 100, watched: true };
 	const fileProgress = entry.progress;
 	if (fileProgress === null || fileProgress.duration <= 0) return null;
 	return { percent: Math.min(100, (fileProgress.position / fileProgress.duration) * 100), watched: false };
 }
 
-export type DetailsUserProgress = DetailsViewData["userState"]["progress"];
+export type DetailsUserProgress = MetadataPlaybackProgress;
 
-type DetailsFileStatus = NonNullable<DetailsUserProgress>["fileProgress"][string];
+type DetailsFileStatus = DetailsUserProgress["fileProgress"][string];
 
 export function resumePercent(progress: DetailsUserProgress, mediaFileId: string | undefined): number {
-	if (progress === null || mediaFileId === undefined) return 0;
+	if (mediaFileId === undefined) return 0;
 	const fileStatuses: Partial<Record<string, DetailsFileStatus>> = progress.fileProgress;
 	const entry = fileStatuses[mediaFileId]?.progress ?? progress.progress;
 	if (entry === null || entry.mediaFileId !== mediaFileId || entry.duration <= 0) return 0;
@@ -70,12 +89,11 @@ export function castMembers(entries: DetailsCast) {
 	return members;
 }
 
-export function watchableFileIds(view: DetailsViewData | undefined, seasons: DetailsSeasons): string[] {
-	if (view === undefined) return [];
-	if (view.metadata.type === "tv_show") {
+export function watchableFileIds(metadata: DetailsMetadata, files: readonly DetailsMediaFile[], seasons: DetailsSeasons): string[] {
+	if (metadata.type === "tv_show") {
 		return seasons.flatMap((season) => season.episodes.flatMap((episode) => episode.mediaFiles.map((file) => file.id)));
 	}
-	return view.mediaFiles.map((file) => file.id);
+	return files.map((file) => file.id);
 }
 
 export function firstPlayableFile<T extends { isDefault: boolean }>(files: readonly T[]): T | undefined {
@@ -87,9 +105,11 @@ interface PlayTarget {
 	resumeFileId: string | undefined;
 }
 
-function resolvePlayTarget(view: DetailsViewData | undefined): PlayTarget {
-	const mediaFile = firstPlayableFile(view?.mediaFiles ?? []);
-	const smartPlay = view?.smartPlay ?? null;
+function resolvePlayTarget(files: readonly DetailsMediaFile[], smartPlay: SmartPlaySuggestion | null | undefined): PlayTarget {
+	// Undefined smartPlay means the suggestion request has not landed yet; play stays disabled
+	// until it does, so the fallback file never pre-empts a resume/next-episode target.
+	if (smartPlay === undefined) return { mediaFileId: undefined, resumeFileId: undefined };
+	const mediaFile = firstPlayableFile(files);
 	return {
 		mediaFileId: smartPlay?.mediaFileId ?? mediaFile?.id,
 		resumeFileId: smartPlay !== null && smartPlay.type !== "new" ? smartPlay.mediaFileId : undefined,
@@ -114,8 +134,14 @@ export interface DetailsHeroModel {
 	playTarget: PlayTarget;
 }
 
-export function detailsHeroModel(data: DetailsViewData, serverUrl: string | undefined, options: DetailsHeroModelOptions): DetailsHeroModel {
-	const { metadata } = data;
+export function detailsHeroModel(
+	metadata: DetailsMetadata,
+	files: readonly DetailsMediaFile[],
+	seasons: DetailsSeasons,
+	smartPlay: SmartPlaySuggestion | null | undefined,
+	serverUrl: string | undefined,
+	options: DetailsHeroModelOptions,
+): DetailsHeroModel {
 	const backdrop = metadata.images.find((image) => image.data !== null && image.imageType === "backdrop");
 	const backdropUrl =
 		backdrop?.data !== undefined && backdrop.data !== null
@@ -123,7 +149,9 @@ export function detailsHeroModel(data: DetailsViewData, serverUrl: string | unde
 			: undefined;
 	const posterUrl = pickImageUrl(serverUrl, metadata.images, ["poster", "primary"], { width: options.posterWidth });
 	const year = metadata.releaseDate.slice(0, 4);
-	const durationMinutes = runtimeMinutesFromSeconds(data.mediaFiles.at(0)?.duration ?? null);
+	// A series has no top-level files: its duration and play fallback come from the first episode.
+	const heroFiles = metadata.type === "tv_show" ? (seasons.at(0)?.episodes.at(0)?.mediaFiles ?? []) : files;
+	const durationMinutes = runtimeMinutesFromSeconds(heroFiles.at(0)?.duration ?? null);
 	const durationLabel = formatRuntime(durationMinutes);
 	const typeOrRuntime = metadata.type === "tv_show" ? (options.seriesLabel ?? "") : durationLabel;
 	return {
@@ -135,6 +163,6 @@ export function detailsHeroModel(data: DetailsViewData, serverUrl: string | unde
 		durationLabel,
 		metaParts: [year, typeOrRuntime, genreSummary(metadata.genres)].filter((part) => part.length > 0),
 		ratingLabel: metadata.rating.avgScore > 0 ? metadata.rating.avgScore.toFixed(1) : undefined,
-		playTarget: resolvePlayTarget(data),
+		playTarget: resolvePlayTarget(heroFiles, smartPlay),
 	};
 }

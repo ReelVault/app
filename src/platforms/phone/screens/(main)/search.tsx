@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import SearchX from "lucide-react-native/icons/search-x";
 import X from "lucide-react-native/icons/x";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
@@ -199,7 +199,12 @@ export default function SearchScreen() {
 	const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useUniversalSearch(debounced);
 	const collectionSearch = useCollectionSearch(debounced);
 	const collectionItems = (collectionSearch.data?.data ?? []).map((collection) => ({ id: collection.id, title: collection.name }));
-	const genresQuery = useGenres();
+	const [genresEnabled, setGenresEnabled] = useState(false);
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => setGenresEnabled(true));
+		return () => cancelAnimationFrame(frame);
+	}, []);
+	const genresQuery = useGenres({ enabled: genresEnabled });
 	const genreList = genresQuery.data?.data ?? [];
 	const searchHistory = useSearchHistory();
 
