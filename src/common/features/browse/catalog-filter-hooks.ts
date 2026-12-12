@@ -33,7 +33,8 @@ const OPTIONS_STALE_TIME = 600_000;
 function useCatalogFilterOptions() {
 	return useQuery({
 		queryKey: ["catalog", "filter-options"],
-		queryFn: () => reelvault.catalog.getFilterOptions(),
+		// The browse chips render only genres and decades; the other blocks are not used here.
+		queryFn: () => reelvault.catalog.getFilterOptions({ groups: ["genres", "decades"] }),
 		staleTime: OPTIONS_STALE_TIME,
 	});
 }
