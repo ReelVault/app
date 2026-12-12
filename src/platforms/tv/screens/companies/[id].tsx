@@ -1,3 +1,4 @@
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { useCompanyMetadataScreen } from "@/common/features/browse/use-company-metadata-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -6,7 +7,7 @@ import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 
 export default function TvCompanyScreen() {
 	const { router, serverUrl, title, query } = useCompanyMetadataScreen();
-	const items = (query.data ?? []).map((metadata) => metadataGridItem(serverUrl, metadata));
+	const items = flattenPages(query.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 
 	return (
 		<TvGridScreen
@@ -14,6 +15,10 @@ export default function TvCompanyScreen() {
 			items={items}
 			onSelect={(item) => router.push(`/details/${item.id}`)}
 			loading={query.isLoading}
+			loadingMore={query.isFetchingNextPage}
+			onEndReached={() => {
+				loadNextPage(query);
+			}}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().emptyGeneric()}

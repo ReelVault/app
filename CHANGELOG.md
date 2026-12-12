@@ -30,6 +30,7 @@
 
 ### Fixes
 
+- **A company shows all of its titles** — the company screen listed at most 100 titles in one request; it now loads them page by page as you scroll, using the same card fields as the other grids.
 - **A library of any size reads to the end** — library grids continue from the server's cursor instead of a page number, so a library with more than 10,000 titles no longer stops at the server's offset ceiling.
 - **The watchlist and the company list show everything** — the watchlist asked the server for its default first page (20 titles) and never for the next one, and the company list stopped at 200 names, so the end of the alphabet was missing. Both now load page by page as you scroll (36 titles and 60 companies per page, the watchlist count reads the server total), and only the first two watchlist pages are saved for the next first paint.
 - **The phone navigation bar is always visible** — it moved out of the main tab group into the root layout, so it no longer disappears on details, collections, libraries and other screens opened from a tab. It stays hidden only on the player, connection and sign-in screens.

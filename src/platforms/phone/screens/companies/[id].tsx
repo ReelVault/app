@@ -1,4 +1,5 @@
 import Clapperboard from "lucide-react-native/icons/clapperboard";
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { useCompanyMetadataScreen } from "@/common/features/browse/use-company-metadata-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -11,7 +12,7 @@ import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
 
 export default function CompanyScreen() {
 	const { router, serverUrl, title, query } = useCompanyMetadataScreen();
-	const items = (query.data ?? []).map((item) => toCardItem(serverUrl, item));
+	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
 
 	return (
 		<Screen>
@@ -25,7 +26,13 @@ export default function CompanyScreen() {
 				emptyTitle={t().emptyGeneric()}
 				skeleton={<SkeletonGrid rows={3} />}
 			>
-				<PosterGrid items={items} onPressItem={(metadataId) => router.push(`/details/${metadataId}`)} />
+				<PosterGrid
+					items={items}
+					onPressItem={(metadataId) => router.push(`/details/${metadataId}`)}
+					onEndReached={() => {
+						loadNextPage(query);
+					}}
+				/>
 			</QueryState>
 		</Screen>
 	);
