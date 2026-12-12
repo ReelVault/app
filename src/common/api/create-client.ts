@@ -20,7 +20,6 @@ export function createReelVaultClient(options: CreateClientOptions): ReelVaultCl
 		timeout: options.timeout,
 		maxRetries: options.maxRetries,
 		enableRetry: options.enableRetry,
-		enableCache: false,
 		responseInterceptors: [
 			async (response) => {
 				const isAuthPath = response.url.includes("/v1/auth/");
