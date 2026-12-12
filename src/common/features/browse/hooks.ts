@@ -16,11 +16,34 @@ function useSessionReady(): boolean {
 	return useSessionStore((state) => state.status === "ready");
 }
 
+/** The lists of the home screen, fetched in parallel from their own resources. */
+async function fetchDiscover() {
+	const list = { limit: 12 } as const;
+	const [recommendations, recommendedMovies, recommendedShows, trending, recentlyAddedMovies, recentlyAddedShows] = await Promise.all([
+		reelvault.discover.listRecommendations({ ...list, include: "reasons" }),
+		reelvault.discover.listRecommendations({ ...list, type: "movie" }),
+		reelvault.discover.listRecommendations({ ...list, type: "tv_show" }),
+		reelvault.discover.listTrending(list),
+		reelvault.discover.listRecentlyAdded({ ...list, type: "movie" }),
+		reelvault.discover.listRecentlyAdded({ ...list, type: "tv_show" }),
+	]);
+
+	return {
+		recommendations: recommendations.data,
+		recommendationReasons: recommendations.reasons,
+		recommendedMovies: recommendedMovies.data,
+		recommendedShows: recommendedShows.data,
+		trending: trending.data,
+		recentlyAddedMovies: recentlyAddedMovies.data,
+		recentlyAddedShows: recentlyAddedShows.data,
+	};
+}
+
 export function useDiscover() {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.discover,
-		queryFn: () => reelvault.discover.getDiscoverView({ limit: 12 }),
+		queryFn: fetchDiscover,
 		staleTime: 60_000,
 		enabled: ready,
 	});
