@@ -66,29 +66,19 @@ describe("serializePersistedQuery", () => {
 		expect(pages).toHaveLength(4);
 	});
 
-	test("caps a watchlist payload at the first 200 entries without mutating the input", () => {
-		const data = entries(250);
-		const query = persistedQuery(["watchlist"], data);
+	test("persists only the first two pages of the watchlist without mutating the input", () => {
+		const pages = [entries(36), entries(36), entries(36)];
+		const query = persistedQuery(["watchlist"], { pages, pageParams: [1, 2, 3] });
 
 		const restored = roundTrip(query);
-		const restoredData = restored.state.data as typeof data;
+		const data = restored.state.data as { pages: unknown[]; pageParams: number[] };
 
-		expect(Array.isArray(restoredData)).toBe(true);
-		expect(restoredData).toHaveLength(200);
-		expect(restoredData[0]).toEqual(data[0]);
-		expect(restoredData[199]).toEqual(data[199]);
-		expect(restored.queryKey).toEqual(["watchlist"]);
-		expect(data).toHaveLength(250);
+		expect(data.pages).toEqual(pages.slice(0, 2));
+		expect(data.pageParams).toEqual([1, 2]);
+		expect(pages).toHaveLength(3);
 	});
 
-	test("keeps a watchlist payload at the cap unchanged", () => {
-		const query = persistedQuery(["watchlist"], entries(200));
-
-		expect(serializePersistedQuery(query)).toBe(JSON.stringify(query));
-		expect(roundTrip(query)).toEqual(query);
-	});
-
-	test("leaves non-watchlist roots unchanged, even for arrays over the watchlist cap", () => {
+	test("leaves plain array roots unchanged however long they are", () => {
 		const libraries = persistedQuery(["libraries"], entries(250));
 		const details = persistedQuery(["details", "m-1"], { id: "m-1", title: "Kept" });
 

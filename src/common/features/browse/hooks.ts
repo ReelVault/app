@@ -107,6 +107,27 @@ export function useLibraries() {
 	});
 }
 
+const COMPANIES_PAGE_SIZE = 60;
+
+function fetchCompaniesPage(page: number) {
+	return reelvault.companies.getAll({ fields: "id,name,imageId", sortBy: "name", sortOrder: "asc", limit: COMPANIES_PAGE_SIZE, page });
+}
+
+type CompaniesPage = Awaited<ReturnType<typeof fetchCompaniesPage>>;
+
+/** Every company by name, one page at a time, so a large catalog is never cut off after the first letters. */
+export function useCompanies() {
+	const ready = useSessionReady();
+	return useInfiniteQuery({
+		queryKey: queryKeys.companies,
+		initialPageParam: 1,
+		getNextPageParam: (last: CompaniesPage, allPages: CompaniesPage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchCompaniesPage(pageParam),
+		enabled: ready,
+		staleTime: 300_000,
+	});
+}
+
 const COLLECTIONS_PAGE_SIZE = 40;
 const COLLECTION_ITEMS_PAGE_SIZE = 36;
 
@@ -243,35 +264,47 @@ export function useSimilar(metadataId: string | undefined) {
 	});
 }
 
+const WATCHLIST_PAGE_SIZE = 36;
+
+/**
+ * One watchlist page as cards: the page of entries projected to ids, then one batch of card fields for
+ * those ids. The page keeps the server's paging numbers so the list can ask for the next one.
+ */
+async function fetchWatchlistPage(page: number) {
+	const entries = await reelvault.me.getWatchlist({
+		fields: watchlistFields,
+		sortBy: "createdAt",
+		sortOrder: "desc",
+		page,
+		limit: WATCHLIST_PAGE_SIZE,
+	});
+	const paging = { page: entries.page, totalPages: entries.totalPages, total: entries.total };
+	const metadataIds = entries.data.map((entry) => entry.metadataId);
+	if (metadataIds.length === 0) return { ...paging, data: [] };
+	// limit covers every id on the page, whatever the server default is.
+	const cards = await reelvault.metadata.getAll({
+		metadataIds: metadataIds.join(","),
+		fields: metadataCardFields,
+		limit: metadataIds.length,
+	});
+	const byId = new Map(cards.data.map((card) => [card.id, card]));
+	// Watchlist entry order wins; titles missing from the catalog drop out.
+	const data = metadataIds.flatMap((metadataId) => {
+		const card = byId.get(metadataId);
+		return card === undefined ? [] : [card];
+	});
+	return { ...paging, data };
+}
+
+type WatchlistPage = Awaited<ReturnType<typeof fetchWatchlistPage>>;
+
 export function useWatchlist() {
 	const ready = useSessionReady();
-	return useQuery({
+	return useInfiniteQuery({
 		queryKey: queryKeys.watchlist,
-		// One query, two requests: the watchlist page projected to ids, then the
-		// card fields for those ids. Data resolves only after both, so a refetch
-		// keeps showing the previous list while the second request is in flight.
-		// (hydrate=true ships full metadata rows and ignores `fields` server-side.)
-		queryFn: async () => {
-			const entries = await reelvault.me.getWatchlist({
-				fields: watchlistFields,
-				sortBy: "createdAt",
-				sortOrder: "desc",
-			});
-			const metadataIds = entries.data.map((entry) => entry.metadataId);
-			if (metadataIds.length === 0) return [];
-			// limit covers every id on the page, whatever the server default is.
-			const cards = await reelvault.metadata.getAll({
-				metadataIds: metadataIds.join(","),
-				fields: metadataCardFields,
-				limit: metadataIds.length,
-			});
-			const byId = new Map(cards.data.map((card) => [card.id, card]));
-			// Watchlist entry order wins; titles missing from the catalog drop out.
-			return metadataIds.flatMap((metadataId) => {
-				const card = byId.get(metadataId);
-				return card === undefined ? [] : [card];
-			});
-		},
+		initialPageParam: 1,
+		getNextPageParam: (last: WatchlistPage) => (last.page < last.totalPages ? last.page + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchWatchlistPage(pageParam),
 		enabled: ready,
 	});
 }

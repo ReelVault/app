@@ -3,7 +3,6 @@ import { queryCacheMmkv } from "../local-kv";
 
 const PERSISTED_QUERY_ROOTS: ReadonlySet<unknown> = new Set(["discover", "continue-watching", "libraries", "watchlist", "collections"]);
 const MAX_PERSISTED_PAGES = 2;
-const MAX_PERSISTED_WATCHLIST_ENTRIES = 200;
 
 function isInfiniteData(data: unknown): data is { pages: unknown[]; pageParams: unknown[] } {
 	return (
@@ -28,16 +27,6 @@ export function serializePersistedQuery(persistedQuery: PersistedQuery): string 
 					pages: data.pages.slice(0, MAX_PERSISTED_PAGES),
 					pageParams: data.pageParams.slice(0, MAX_PERSISTED_PAGES),
 				},
-			},
-		});
-	}
-	// Watchlist data is a plain newest-first metadata array refetched on restore, so only its head needs persisting.
-	if (persistedQuery.queryKey[0] === "watchlist" && Array.isArray(data) && data.length > MAX_PERSISTED_WATCHLIST_ENTRIES) {
-		return JSON.stringify({
-			...persistedQuery,
-			state: {
-				...persistedQuery.state,
-				data: data.slice(0, MAX_PERSISTED_WATCHLIST_ENTRIES),
 			},
 		});
 	}

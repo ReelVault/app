@@ -1,11 +1,10 @@
 import { FlashList } from "@shopify/flash-list";
-import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import Clapperboard from "lucide-react-native/icons/clapperboard";
 import { StyleSheet, View } from "react-native";
-import { reelvault } from "@/common/api/runtime";
-import { useServerUrl } from "@/common/features/browse/hooks";
+import { useCompanies, useServerUrl } from "@/common/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { resolveImageUrl } from "@/common/lib/media-images";
@@ -52,12 +51,8 @@ export default function CompaniesScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
-	const query = useQuery({
-		queryKey: ["companies", "list"],
-		queryFn: () => reelvault.companies.getAll({ limit: 200, fields: "id,name,imageId", sortBy: "name", sortOrder: "asc" }),
-		staleTime: 300_000,
-	});
-	const companies = query.data?.data ?? [];
+	const query = useCompanies();
+	const companies = flattenPages(query.data?.pages);
 
 	return (
 		<Screen>
@@ -73,6 +68,10 @@ export default function CompaniesScreen() {
 				<FlashList
 					data={companies}
 					numColumns={2}
+					onEndReached={() => {
+						loadNextPage(query);
+					}}
+					onEndReachedThreshold={0.5}
 					keyExtractor={(item) => item.id}
 					style={styles.list}
 					contentContainerStyle={styles.listContent}

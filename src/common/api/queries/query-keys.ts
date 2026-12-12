@@ -6,6 +6,7 @@ export const queryKeys = {
 	discoverList: (list: string) => ["discover", list] as const,
 	continueWatching: ["continue-watching"] as const,
 	libraries: ["libraries"] as const,
+	companies: ["companies", "list"] as const,
 	collections: ["collections"] as const,
 	collectionsByName: (name: string) => ["collections", "by-name", name] as const,
 	collectionSearch: (name: string) => ["collections", "search", name] as const,

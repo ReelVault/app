@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import Bookmark from "lucide-react-native/icons/bookmark";
 import { StyleSheet } from "react-native";
 import { useServerUrl, useWatchlist } from "@/common/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
@@ -22,7 +23,8 @@ export default function WatchlistScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const query = useWatchlist();
-	const items = (query.data ?? []).map((item) => toCardItem(serverUrl, item));
+	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
+	const total = query.data?.pages[0]?.total ?? items.length;
 
 	return (
 		<Screen>
@@ -38,9 +40,15 @@ export default function WatchlistScreen() {
 				onEmptyAction={() => router.navigate("/search")}
 			>
 				<AppText variant="caption" style={styles.count}>
-					{t().watchlistCount(items.length)}
+					{t().watchlistCount(total)}
 				</AppText>
-				<PosterGrid items={items} onPressItem={(metadataId) => router.push(`/details/${metadataId}`)} />
+				<PosterGrid
+					items={items}
+					onPressItem={(metadataId) => router.push(`/details/${metadataId}`)}
+					onEndReached={() => {
+						loadNextPage(query);
+					}}
+				/>
 			</QueryState>
 		</Screen>
 	);

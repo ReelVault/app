@@ -18,7 +18,6 @@
 - **The remote-control screen stops polling the server** — while a session was playing it asked the server 24 times a minute even though live updates already push every change; it now keeps a 30-second fallback poll. Measured with a counting proxy against a playing TV: 23 → 2-3 requests per minute, with commands still refreshing immediately.
 - **Less startup work** — only the active language catalog is evaluated instead of all seven, the MMKV stores open on first use instead of at import, and the realtime heartbeat wakes only at its next deadline instead of every second.
 - **Installing an update reads the APK once instead of twice** — the SHA-256 of a downloaded update was recomputed on install even though the file had not changed; the verified digest is reused for the same file, so the installer opens sooner (the cold-start cached file still verifies as before).
-- **Large watchlists no longer bloat the saved cache** — only the first 200 entries are persisted for instant first paint (the rest refetches), so the synchronous MMKV write after each watchlist fetch stays small. A 2,000-entry watchlist serializes in 2.7 ms instead of 24.6 ms (51 KB instead of 514 KB), with the restored shape unchanged.
 - **The release APK is 852 KB smaller** — React Native's GIF and WebP decoders are no longer bundled; every image in the app already renders through expo-image, which has its own decoders. Same pictures, same sizes.
 - **Details stops asking for the watched state twice** — the watched toggle reads `userState.isWatched` from the details response it already has instead of firing a separate watched-history request per open (phone and TV). Same server definition (an exists-join on the title's media files, so series behave identically), one fewer request per details open, and the button is there at first paint instead of after the probe.
 - **Realtime frames carry one copy of each event** — the socket subscribes with `compact=1`, so the server stops building the duplicated legacy fields (`payload`/`occurredAt` alongside `data`/`timestamp`). The handlers read the same envelope as before.
@@ -30,6 +29,7 @@
 
 ### Fixes
 
+- **The watchlist and the company list show everything** — the watchlist asked the server for its default first page (20 titles) and never for the next one, and the company list stopped at 200 names, so the end of the alphabet was missing. Both now load page by page as you scroll (36 titles and 60 companies per page, the watchlist count reads the server total), and only the first two watchlist pages are saved for the next first paint.
 - **The phone navigation bar is always visible** — it moved out of the main tab group into the root layout, so it no longer disappears on details, collections, libraries and other screens opened from a tab. It stays hidden only on the player, connection and sign-in screens.
 - **The TV side rail is always visible** — the rail lives in the root layout, so it stays on details, collections and the other screens outside the main group; it is hidden only during playback.
 - **The TV home "Libraries" tile opens libraries** — it showed and opened genres.
