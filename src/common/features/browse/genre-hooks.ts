@@ -33,6 +33,8 @@ function fetchGenrePage(genreId: string, sort: GenreSort, page: number) {
 	return reelvault.metadata.getAll({
 		genreIds: genreId,
 		fields: metadataCardFields,
+		// These grids draw posters only; backdrops and logos stay on the server.
+		imageTypes: "poster",
 		sortBy: sort,
 		sortOrder: sort === "createdAt" ? "desc" : "asc",
 		limit: PAGE_SIZE,

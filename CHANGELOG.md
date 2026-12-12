@@ -2,6 +2,7 @@
 
 ### Features
 
+- **Genre and person screens ask for posters only** — their grids request the poster as the only image kind, so the backdrops and logos of each title are not downloaded.
 - **Collections in search** — phone and TV search now list matching collections next to titles and people, and open them directly.
 - **Filter collections** — the phone and TV collections screens have a filter field that searches collections by name on the server.
 - **Search history** — the search screen on phone and TV remembers recent queries and opened results, shows them as chips before you type, and has a clear action. Submitting a query or opening a result saves it.

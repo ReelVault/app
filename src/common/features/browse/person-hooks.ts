@@ -18,6 +18,8 @@ function fetchCredits(personId: string, page: number) {
 	return reelvault.metadata.getAll({
 		personIds: personId,
 		fields: metadataCardFields,
+		// These grids draw posters only; backdrops and logos stay on the server.
+		imageTypes: "poster",
 		sortBy: "popularity",
 		sortOrder: "desc",
 		limit: CREDITS_PAGE_SIZE,
