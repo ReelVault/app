@@ -26,7 +26,7 @@ export function SeriesProgress({ metadataId, metadataType }: { metadataId: strin
 	const isSeries = metadataType === "tv_show";
 	const progressQuery = useQuery({
 		queryKey: ["series-progress", metadataId],
-		queryFn: () => reelvault.metadata.getProgress(metadataId),
+		queryFn: () => reelvault.me.getSeriesProgress(metadataId),
 		enabled: isSeries,
 	});
 	const progress = progressQuery.data;
