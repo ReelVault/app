@@ -11,7 +11,7 @@ export default function TvCompaniesScreen() {
 	const router = useRouter();
 	const query = useQuery({
 		queryKey: ["companies", "list"],
-		queryFn: () => reelvault.companies.getAll({ limit: 200, sortBy: "name", sortOrder: "asc" }),
+		queryFn: () => reelvault.companies.getAll({ limit: 200, fields: "id,name,imageId", sortBy: "name", sortOrder: "asc" }),
 		staleTime: 300_000,
 	});
 	const items = (query.data?.data ?? []).map((company) => ({ id: company.id, title: company.name }));

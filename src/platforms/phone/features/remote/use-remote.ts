@@ -23,7 +23,7 @@ export function useRemoteSessions() {
 export function useSessionDuration(mediaFileId: string): number | null {
 	const query = useQuery({
 		queryKey: ["playback", "duration", mediaFileId] as const,
-		queryFn: async () => (await reelvault.playbackSessions.getView(mediaFileId)).mediaFile.duration,
+		queryFn: async () => (await reelvault.media.getById(mediaFileId, { fields: "duration" })).duration,
 		staleTime: Number.POSITIVE_INFINITY,
 	});
 	return query.data ?? null;

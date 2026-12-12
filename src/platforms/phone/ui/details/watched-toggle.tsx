@@ -6,9 +6,17 @@ import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { ActionItem } from "@/platforms/phone/ui/details/details-actions";
 
-export function WatchedToggle({ metadataId, fileIds }: { metadataId: string; fileIds: string[] }): ReactNode {
+export function WatchedToggle({
+	metadataId,
+	fileIds,
+	isWatched,
+}: {
+	metadataId: string;
+	fileIds: string[];
+	isWatched: boolean | undefined;
+}): ReactNode {
 	const { colors } = useTheme();
-	const { watched, pending, toggle } = useWatchedToggle(metadataId, fileIds);
+	const { watched, pending, toggle } = useWatchedToggle(metadataId, fileIds, isWatched);
 	if (watched === null || fileIds.length === 0) return null;
 
 	return (

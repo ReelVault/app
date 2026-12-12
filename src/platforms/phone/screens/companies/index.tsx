@@ -54,7 +54,7 @@ export default function CompaniesScreen() {
 	const serverUrl = useServerUrl();
 	const query = useQuery({
 		queryKey: ["companies", "list"],
-		queryFn: () => reelvault.companies.getAll({ limit: 200, sortBy: "name", sortOrder: "asc" }),
+		queryFn: () => reelvault.companies.getAll({ limit: 200, fields: "id,name,imageId", sortBy: "name", sortOrder: "asc" }),
 		staleTime: 300_000,
 	});
 	const companies = query.data?.data ?? [];

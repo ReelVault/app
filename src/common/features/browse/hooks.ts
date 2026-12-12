@@ -247,17 +247,30 @@ export function useWatchlist() {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.watchlist,
-		// Server-side hydration (hydrate=true) — one request replaces the old
-		// sequential list→metadata waterfall.
+		// One query, two requests: the watchlist page projected to ids, then the
+		// card fields for those ids. Data resolves only after both, so a refetch
+		// keeps showing the previous list while the second request is in flight.
+		// (hydrate=true ships full metadata rows and ignores `fields` server-side.)
 		queryFn: async () => {
 			const entries = await reelvault.me.getWatchlist({
 				fields: watchlistFields,
 				sortBy: "createdAt",
 				sortOrder: "desc",
-				hydrate: true,
 			});
-			// hydrate:true is a 1.2 server contract — X.Y release lines move together.
-			return entries.data.map((entry) => entry.metadata);
+			const metadataIds = entries.data.map((entry) => entry.metadataId);
+			if (metadataIds.length === 0) return [];
+			// limit covers every id on the page, whatever the server default is.
+			const cards = await reelvault.metadata.getAll({
+				metadataIds: metadataIds.join(","),
+				fields: metadataCardFields,
+				limit: metadataIds.length,
+			});
+			const byId = new Map(cards.data.map((card) => [card.id, card]));
+			// Watchlist entry order wins; titles missing from the catalog drop out.
+			return metadataIds.flatMap((metadataId) => {
+				const card = byId.get(metadataId);
+				return card === undefined ? [] : [card];
+			});
 		},
 		enabled: ready,
 	});

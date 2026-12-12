@@ -117,7 +117,7 @@ export default function DetailsScreen() {
 				downloadTarget={playTarget.mediaFileId}
 				downloadPending={downloadMutation.isPending}
 				onDownload={(target) => downloadMutation.mutate(target)}
-				watchedAction={<WatchedToggle metadataId={metadataId} fileIds={watchableFileIds(data, seasons)} />}
+				watchedAction={<WatchedToggle metadataId={metadataId} fileIds={watchableFileIds(data, seasons)} isWatched={userState.isWatched} />}
 			/>
 			<View style={detailsStyles.body}>
 				<DetailsOverview

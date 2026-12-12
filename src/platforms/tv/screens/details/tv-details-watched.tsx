@@ -4,8 +4,16 @@ import { useWatchedToggle } from "@/common/features/details/use-watched-toggle";
 import { t } from "@/common/i18n/messages";
 import { TvActionPill } from "@/platforms/tv/screens/details/tv-action-pill";
 
-export function TvWatchedButton({ metadataId, fileIds }: { metadataId: string; fileIds: string[] }): ReactNode {
-	const { watched, pending, toggle } = useWatchedToggle(metadataId, fileIds);
+export function TvWatchedButton({
+	metadataId,
+	fileIds,
+	isWatched,
+}: {
+	metadataId: string;
+	fileIds: string[];
+	isWatched: boolean | undefined;
+}): ReactNode {
+	const { watched, pending, toggle } = useWatchedToggle(metadataId, fileIds, isWatched);
 	if (watched === null || fileIds.length === 0) return null;
 
 	return (

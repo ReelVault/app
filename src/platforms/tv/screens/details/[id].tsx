@@ -154,6 +154,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 					<TvDetailsActions
 						metadataId={metadataId}
 						watchableFileIds={watchableIds}
+						isWatched={userState.isWatched}
 						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
 						playDisabled={hero.playTarget.mediaFileId === undefined}
 						progressPercent={

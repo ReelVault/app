@@ -55,10 +55,14 @@ function isRealtimeEnvelope(value: unknown): value is RealtimeEnvelope {
 	);
 }
 
-function queryKeysForEvent(type: string): ReadonlyArray<readonly string[]> {
+function isDownloadCompletedNotification(data: unknown): boolean {
+	return typeof data === "object" && data !== null && "type" in data && data.type === "download_completed";
+}
+
+function queryKeysForEvent(type: string, data: unknown): ReadonlyArray<readonly string[]> {
 	switch (type) {
 		case "notification:created":
-			return [queryKeys.notifications];
+			return isDownloadCompletedNotification(data) ? [queryKeys.notifications, queryKeys.downloads] : [queryKeys.notifications];
 		case "library:scan:completed":
 			return [queryKeys.discover, queryKeys.libraries, METADATA_PREFIX];
 		case "playback:session:ended":
@@ -171,7 +175,7 @@ export function useRealtime(): void {
 				handleSessionRevoked();
 				return;
 			}
-			for (const key of queryKeysForEvent(event.type)) {
+			for (const key of queryKeysForEvent(event.type, event.data)) {
 				detach(queryClient.invalidateQueries({ queryKey: [...key] }));
 			}
 			if (!isTvBuild && event.type === "notification:created" && AppState.currentState !== "active") {
@@ -222,7 +226,7 @@ export function useRealtime(): void {
 			if (disposed) return;
 			connectedAt = 0;
 			hasOpened = false;
-			const url = reelvault.events.getWebSocketUrl({ profileId, since: lastSeq });
+			const url = reelvault.events.getWebSocketUrl({ profileId, since: lastSeq, compact: true });
 			const cookie = sessionController.getCookieHeader();
 			const headers: Record<string, string> = cookie ? { Cookie: cookie } : {};
 			socket = createHeaderWebSocket(url, headers);
