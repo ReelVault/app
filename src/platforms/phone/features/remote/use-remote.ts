@@ -19,16 +19,6 @@ export function useRemoteSessions() {
 	});
 }
 
-/** Total runtime of the session's file in seconds; the session summary only carries the current position. */
-export function useSessionDuration(mediaFileId: string): number | null {
-	const query = useQuery({
-		queryKey: ["playback", "duration", mediaFileId] as const,
-		queryFn: async () => (await reelvault.media.getById(mediaFileId, { fields: "duration" })).duration,
-		staleTime: Number.POSITIVE_INFINITY,
-	});
-	return query.data ?? null;
-}
-
 interface RemoteCommandInput {
 	sessionId: string;
 	command: PlaybackCommand;

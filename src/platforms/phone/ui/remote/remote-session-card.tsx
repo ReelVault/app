@@ -19,7 +19,6 @@ import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { Row } from "@/common/ui/row";
 import { Stack } from "@/common/ui/stack";
-import { useSessionDuration } from "@/platforms/phone/features/remote/use-remote";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { Scrubber } from "@/platforms/phone/ui/scrubber";
 
@@ -268,7 +267,7 @@ interface RemoteSessionCardProps {
 
 export function RemoteSessionCard({ session, serverUrl, onCommand, onStop }: RemoteSessionCardProps) {
 	const { colors } = useTheme();
-	const duration = useSessionDuration(session.mediaFileId);
+	const duration = session.durationSeconds ?? null;
 	const [pendingPosition, setPendingPosition] = useState<number | null>(null);
 	const [pendingPaused, setPendingPaused] = useState<boolean | null>(null);
 	const paused = pendingPaused ?? session.paused === true;

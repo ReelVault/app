@@ -9,6 +9,7 @@
 
 ### Performance
 
+- **The remote reads the duration from the session** — the playback session summary now carries the media duration, so the remote screen no longer makes a separate request per file just to label the seek bar (the removed duration read was 210 B).
 - **The browse filter chips ask only for their blocks** — the browse screen requests just the genres and decades of the filter options instead of all thirteen blocks (3.4 KB → 1.6 KB raw, 1.6 KB → 0.6 KB gzip from the same response).
 - **The home screen asks for three discover lists, not six, and only the fields it draws** — it read six lists with their full records in one query and used three of them. Now recommendations, recently added movies and recently added shows are three requests with a card projection (plus the overview the TV hero shows): the hero and the first rail appear when recommendations answer, and the recently added rails fill in as theirs do.
 - **The details screen does not wait for the episodes** — the episode tree is its own request, so the poster, the Play button and the actions draw before every episode of a long series has been read.
