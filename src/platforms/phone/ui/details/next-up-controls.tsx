@@ -17,6 +17,7 @@ import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 
 function invalidateNextUpQueries(): void {
 	detach(queryClient.invalidateQueries({ queryKey: ["next-up-rules"] }));
+	detach(queryClient.invalidateQueries({ queryKey: ["series-preferences"] }));
 	detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
 }
 
@@ -52,36 +53,27 @@ export function NextUpControls({ metadataId, metadataType }: { metadataId: strin
 	const { colors } = useTheme();
 	const isSeries = metadataType === "tv_show";
 	const rulesQuery = useQuery({
-		queryKey: ["next-up-rules"],
-		queryFn: () => reelvault.me.getNextUpRules(),
+		queryKey: ["series-preferences", metadataId],
+		queryFn: () => reelvault.me.getSeriesPreferences(metadataId),
 		enabled: isSeries,
 	});
 	const rejectMutation = useMutation({
 		mutationFn: async (rejected: boolean) => {
-			if (rejected) {
-				await reelvault.me.rejectNextUpSeries(metadataId);
-			} else {
-				await reelvault.me.restoreNextUpSeries(metadataId);
-			}
+			await reelvault.me.updateSeriesPreferences(metadataId, { nextUp: { rejected } });
 		},
 		onSuccess: invalidateNextUpQueries,
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 	const rewatchMutation = useMutation({
 		mutationFn: async (rewatch: boolean) => {
-			if (rewatch) {
-				await reelvault.me.markSeriesForRewatch(metadataId);
-			} else {
-				await reelvault.me.clearSeriesRewatch(metadataId);
-			}
+			await reelvault.me.updateSeriesPreferences(metadataId, { nextUp: { rewatch } });
 		},
 		onSuccess: invalidateNextUpQueries,
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
-	const rules = rulesQuery.data;
-	if (!isSeries || rules === undefined) return null;
-	const rejected = rules.rejectedSeriesIds.includes(metadataId);
-	const rewatch = rules.rewatchSeriesIds.includes(metadataId);
+	const preferences = rulesQuery.data;
+	if (!isSeries || preferences === undefined) return null;
+	const { rejected, rewatch } = preferences.nextUp;
 	return (
 		<View style={detailsStyles.section}>
 			<AppButton
