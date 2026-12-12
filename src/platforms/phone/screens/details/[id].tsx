@@ -36,6 +36,7 @@ export default function DetailsScreen() {
 		similar,
 		cast: castEntries,
 		seasons,
+		seasonsLoading,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
@@ -128,6 +129,7 @@ export default function DetailsScreen() {
 				<SeasonEpisodes
 					data={data}
 					seasons={seasons}
+					loading={seasonsLoading}
 					selectedSeasonIndex={selectedSeasonIndex}
 					onSelectSeason={setSelectedSeasonIndex}
 					serverUrl={serverUrl}

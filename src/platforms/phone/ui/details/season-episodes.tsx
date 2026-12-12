@@ -12,12 +12,14 @@ import { AppText } from "@/common/ui/app-text";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
+import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
 
 const INITIAL_EPISODE_COUNT = 15;
 
 export function SeasonEpisodes({
 	data,
 	seasons,
+	loading,
 	selectedSeasonIndex,
 	onSelectSeason,
 	serverUrl,
@@ -25,6 +27,7 @@ export function SeasonEpisodes({
 }: {
 	data: DetailsViewData;
 	seasons: DetailsSeasons;
+	loading: boolean;
 	selectedSeasonIndex: number;
 	onSelectSeason: (index: number) => void;
 	serverUrl: string | undefined;
@@ -37,7 +40,9 @@ export function SeasonEpisodes({
 		setPreviousSelectedSeasonIndex(selectedSeasonIndex);
 		setEpisodesExpanded(false);
 	}
-	if (data.metadata.type !== "tv_show" || seasons.length === 0) return null;
+	if (data.metadata.type !== "tv_show") return null;
+	if (loading && seasons.length === 0) return <SkeletonGrid rows={2} />;
+	if (seasons.length === 0) return null;
 	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
 	const visibleEpisodes = episodesExpanded ? selectedSeason.episodes : selectedSeason.episodes.slice(0, INITIAL_EPISODE_COUNT);
 	const seasonChipActive = { backgroundColor: colors.accent, borderColor: colors.accent };

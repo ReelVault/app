@@ -51,6 +51,7 @@ export function useDetailsScreen() {
 		similar,
 		cast: castQuery.data ?? NO_CAST,
 		seasons: seasonsQuery.data ?? NO_SEASONS,
+		seasonsLoading: seasonsQuery.isLoading,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
