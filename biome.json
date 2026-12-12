@@ -42,6 +42,7 @@
 			"trailingCommas": "none"
 		}
 	},
+	"plugins": ["./scripts/lint/no-return-type-of-client.grit"],
 	"linter": {
 		"enabled": true,
 		"domains": {
