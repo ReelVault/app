@@ -7,7 +7,7 @@ export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
 const PAGE_SIZE = 36;
 
-function fetchLibraryPage(libraryId: string, sort: LibrarySort, page: number, genreId?: string) {
+function fetchLibraryPage(libraryId: string, sort: LibrarySort, cursor: string | undefined, genreId?: string) {
 	return reelvault.metadata.getAll({
 		libraryIds: libraryId,
 		...(genreId !== undefined ? { genreIds: genreId } : {}),
@@ -15,14 +15,16 @@ function fetchLibraryPage(libraryId: string, sort: LibrarySort, page: number, ge
 		sortBy: sort,
 		sortOrder: sort === "createdAt" ? "desc" : "asc",
 		limit: PAGE_SIZE,
-		page,
+		...(typeof cursor === "string" ? { cursor } : {}),
 	});
 }
 
 type LibraryPage = Awaited<ReturnType<typeof fetchLibraryPage>>;
 
-function getNextPageParam(last: LibraryPage, allPages: LibraryPage[]) {
-	return last.page < last.totalPages ? allPages.length + 1 : undefined;
+// A restored cache hands back null for the first page's param, so only a string counts as a cursor.
+// Keyset paging reads a library of any size; offset pages stop at the server's 10,000-row ceiling.
+function getNextPageParam(last: LibraryPage) {
+	return last.nextCursor;
 }
 
 interface LibraryQueryOptions {
@@ -38,9 +40,9 @@ export function useLibraryQuery(libraryId: string, sort: LibrarySort, options?: 
 			: (["metadata", "library", libraryId, sort, genreId] as const);
 	return useInfiniteQuery({
 		queryKey,
-		initialPageParam: 1,
+		initialPageParam: undefined as string | undefined,
 		getNextPageParam,
-		queryFn: ({ pageParam }: { pageParam: number }) => fetchLibraryPage(libraryId, sort, pageParam, genreId),
+		queryFn: ({ pageParam }: { pageParam: string | undefined }) => fetchLibraryPage(libraryId, sort, pageParam, genreId),
 		enabled: libraryId.length > 0,
 	});
 }
