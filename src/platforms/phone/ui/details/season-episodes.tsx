@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import Play from "lucide-react-native/icons/play";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { type DetailsViewData, episodeProgress, firstPlayableFile } from "@/common/features/details/details-logic";
+import { type DetailsSeasons, type DetailsViewData, episodeProgress, firstPlayableFile } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { iconSize, layout, overlay } from "@/common/lib/theme";
@@ -17,12 +17,14 @@ const INITIAL_EPISODE_COUNT = 15;
 
 export function SeasonEpisodes({
 	data,
+	seasons,
 	selectedSeasonIndex,
 	onSelectSeason,
 	serverUrl,
 	onOpenEpisode,
 }: {
 	data: DetailsViewData;
+	seasons: DetailsSeasons;
 	selectedSeasonIndex: number;
 	onSelectSeason: (index: number) => void;
 	serverUrl: string | undefined;
@@ -35,20 +37,20 @@ export function SeasonEpisodes({
 		setPreviousSelectedSeasonIndex(selectedSeasonIndex);
 		setEpisodesExpanded(false);
 	}
-	if (data.metadata.type !== "tv_show" || data.seasons.length === 0) return null;
-	const selectedSeason = data.seasons.at(selectedSeasonIndex) ?? data.seasons[0];
+	if (data.metadata.type !== "tv_show" || seasons.length === 0) return null;
+	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
 	const visibleEpisodes = episodesExpanded ? selectedSeason.episodes : selectedSeason.episodes.slice(0, INITIAL_EPISODE_COUNT);
 	const seasonChipActive = { backgroundColor: colors.accent, borderColor: colors.accent };
 	const seasonChipTextActive = { color: colors.onAccent };
 	return (
 		<View style={detailsStyles.season}>
 			<AppText variant="heading">{t().detailsEpisodes()}</AppText>
-			{data.seasons.length > 1 ? (
+			{seasons.length > 1 ? (
 				<FlashList
 					horizontal
 					showsHorizontalScrollIndicator={false}
 					style={detailsStyles.seasonChips}
-					data={data.seasons}
+					data={seasons}
 					keyExtractor={(season) => season.id}
 					renderItem={({ item: season, index }) => {
 						const active = index === selectedSeasonIndex;

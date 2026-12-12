@@ -70,6 +70,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		serverUrl,
 		similar,
 		cast: castEntries,
+		seasons,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
@@ -84,7 +85,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 	);
 	const similarItems = useMemo(() => (similar.data?.data ?? []).map((item) => toCardItem(serverUrl, item)), [similar.data, serverUrl]);
 	const cast = useMemo(() => castMembers(castEntries), [castEntries]);
-	const watchableIds = useMemo(() => watchableFileIds(data), [data]);
+	const watchableIds = useMemo(() => watchableFileIds(data, seasons), [data, seasons]);
 	const sectionKeys = useMemo<readonly TvDetailsSection[]>(
 		() => (metadata.type === "tv_show" ? ["episodes", "cast", "similar"] : ["cast", "similar"]),
 		[metadata.type],
@@ -106,7 +107,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 			if (section === "episodes") {
 				return (
 					<TvEpisodesShelf
-						seasons={data.seasons}
+						seasons={seasons}
 						selectedSeasonIndex={selectedSeasonIndex}
 						onSelectSeason={setSelectedSeasonIndex}
 						progress={userState.progress}
@@ -122,7 +123,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 			return <SimilarSection title={t().detailsSimilar()} items={similarItems} onSelect={onSelectSimilar} onFocusItem={onFocusSimilar} />;
 		},
 		[
-			data.seasons,
+			seasons,
 			selectedSeasonIndex,
 			setSelectedSeasonIndex,
 			userState.progress,

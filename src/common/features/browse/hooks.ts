@@ -6,6 +6,7 @@ import {
 	libraryFields,
 	metadataCardFields,
 	metadataDetailsFields,
+	seasonsViewFields,
 	watchlistFields,
 } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
@@ -183,9 +184,20 @@ export function useDetailsView(metadataId: string | undefined) {
 		queryKey: queryKeys.details(metadataId ?? ""),
 		queryFn: () =>
 			reelvault.metadata.getDetailsView(metadataId ?? "", {
-				include: ["mediaFiles", "seasons", "smartPlay", "userState"],
+				include: ["mediaFiles", "smartPlay", "userState"],
 				fields: metadataDetailsFields,
 			}),
+		enabled: ready && Boolean(metadataId),
+	});
+}
+
+/** The episode tree on its own request, so the header and the play button never wait for every episode. */
+export function useDetailsSeasons(metadataId: string | undefined) {
+	const ready = useSessionReady();
+	return useQuery({
+		queryKey: [...queryKeys.details(metadataId ?? ""), "seasons"],
+		queryFn: async () =>
+			(await reelvault.metadata.getDetailsView(metadataId ?? "", { include: ["seasons"], fields: seasonsViewFields })).seasons,
 		enabled: ready && Boolean(metadataId),
 	});
 }
@@ -208,7 +220,7 @@ export async function prefetchDetails(metadataId: string): Promise<void> {
 				queryKey: queryKeys.details(metadataId),
 				queryFn: () =>
 					reelvault.metadata.getDetailsView(metadataId, {
-						include: ["mediaFiles", "seasons", "smartPlay", "userState"],
+						include: ["mediaFiles", "smartPlay", "userState"],
 						fields: metadataDetailsFields,
 					}),
 			})

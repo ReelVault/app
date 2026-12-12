@@ -55,6 +55,11 @@ export const metadataDetailsFields = defineFields<MetadataWithRelation>()(
 
 export type MetadataDetailsFields = typeof metadataDetailsFields;
 
+/** The episode tree request only needs the seasons; the title itself comes from the core request. */
+export const seasonsViewFields = defineFields<MetadataWithRelation>()("id");
+
+export type SeasonsViewFields = typeof seasonsViewFields;
+
 /** The cast list of a title, requested on its own so the details screen does not wait for it. */
 export const castFields = defineFields<MetadataWithRelation>()("cast.character", "cast.data.id", "cast.data.name", "cast.data.imageId");
 

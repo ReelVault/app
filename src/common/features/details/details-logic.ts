@@ -1,10 +1,12 @@
 import type { MetadataDetailsView, MetadataWithRelation, SelectFields } from "@reelvault/sdk/common";
-import type { CastFields, MetadataDetailsFields } from "@/common/api/queries/fields";
+import type { CastFields, MetadataDetailsFields, SeasonsViewFields } from "@/common/api/queries/fields";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 
 export type DetailsMetadata = SelectFields<MetadataWithRelation, MetadataDetailsFields>;
 
-export type DetailsViewData = MetadataDetailsView<MetadataDetailsFields, "mediaFiles" | "seasons" | "smartPlay" | "userState">;
+export type DetailsViewData = MetadataDetailsView<MetadataDetailsFields, "mediaFiles" | "smartPlay" | "userState">;
+
+export type DetailsSeasons = MetadataDetailsView<SeasonsViewFields, "seasons">["seasons"];
 
 const CAST_LIMIT = 20;
 
@@ -68,10 +70,10 @@ export function castMembers(entries: DetailsCast) {
 	return members;
 }
 
-export function watchableFileIds(view: DetailsViewData | undefined): string[] {
+export function watchableFileIds(view: DetailsViewData | undefined, seasons: DetailsSeasons): string[] {
 	if (view === undefined) return [];
 	if (view.metadata.type === "tv_show") {
-		return view.seasons.flatMap((season) => season.episodes.flatMap((episode) => episode.mediaFiles.map((file) => file.id)));
+		return seasons.flatMap((season) => season.episodes.flatMap((episode) => episode.mediaFiles.map((file) => file.id)));
 	}
 	return view.mediaFiles.map((file) => file.id);
 }

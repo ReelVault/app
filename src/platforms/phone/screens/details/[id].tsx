@@ -35,6 +35,7 @@ export default function DetailsScreen() {
 		details,
 		similar,
 		cast: castEntries,
+		seasons,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
@@ -115,7 +116,7 @@ export default function DetailsScreen() {
 				downloadTarget={playTarget.mediaFileId}
 				downloadPending={downloadMutation.isPending}
 				onDownload={(target) => downloadMutation.mutate(target)}
-				watchedAction={<WatchedToggle metadataId={metadataId} fileIds={watchableFileIds(data)} />}
+				watchedAction={<WatchedToggle metadataId={metadataId} fileIds={watchableFileIds(data, seasons)} />}
 			/>
 			<View style={detailsStyles.body}>
 				<DetailsOverview
@@ -126,6 +127,7 @@ export default function DetailsScreen() {
 				/>
 				<SeasonEpisodes
 					data={data}
+					seasons={seasons}
 					selectedSeasonIndex={selectedSeasonIndex}
 					onSelectSeason={setSelectedSeasonIndex}
 					serverUrl={serverUrl}
