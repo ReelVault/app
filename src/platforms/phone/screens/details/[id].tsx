@@ -28,8 +28,18 @@ import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
 
 export default function DetailsScreen() {
-	const { router, metadataId, serverUrl, details, similar, toggleWatchlist, ratingMutation, selectedSeasonIndex, setSelectedSeasonIndex } =
-		useDetailsScreen();
+	const {
+		router,
+		metadataId,
+		serverUrl,
+		details,
+		similar,
+		cast: castEntries,
+		toggleWatchlist,
+		ratingMutation,
+		selectedSeasonIndex,
+		setSelectedSeasonIndex,
+	} = useDetailsScreen();
 	const { data, isLoading, isError, refetch } = details;
 	const downloadMutation = useMutation({
 		mutationFn: async (mediaFileId: string) => {
@@ -65,7 +75,7 @@ export default function DetailsScreen() {
 	const { metadata, userState } = data;
 	const hero = detailsHeroModel(data, serverUrl, { backdropWidth: 1000, posterWidth: 300 });
 	const playTarget = hero.playTarget;
-	const cast = castMembers(metadata.cast);
+	const cast = castMembers(castEntries);
 	const ratingOptions = [
 		{ value: 0, Icon: ThumbsDown, label: t().ratingDislike() },
 		{ value: 1, Icon: ThumbsUp, label: t().ratingLike() },

@@ -1,6 +1,8 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import {
+	castFields,
 	collectionListFields,
+	homeShelfFields,
 	libraryFields,
 	metadataCardFields,
 	metadataDetailsFields,
@@ -22,36 +24,46 @@ function useSessionReady(): boolean {
 	return useSessionStore((state) => state.status === "ready");
 }
 
-/** The lists of the home screen, fetched in parallel from their own resources. */
-async function fetchDiscover() {
-	const list = { limit: 12 } as const;
-	const [recommendations, recommendedMovies, recommendedShows, trending, recentlyAddedMovies, recentlyAddedShows] = await Promise.all([
-		reelvault.discover.listRecommendations({ ...list, include: "reasons" }),
-		reelvault.discover.listRecommendations({ ...list, type: "movie" }),
-		reelvault.discover.listRecommendations({ ...list, type: "tv_show" }),
-		reelvault.discover.listTrending(list),
-		reelvault.discover.listRecentlyAdded({ ...list, type: "movie" }),
-		reelvault.discover.listRecentlyAdded({ ...list, type: "tv_show" }),
-	]);
+const HOME_SHELF = { limit: 12, fields: homeShelfFields } as const;
 
-	return {
-		recommendations: recommendations.data,
-		recommendationReasons: recommendations.reasons,
-		recommendedMovies: recommendedMovies.data,
-		recommendedShows: recommendedShows.data,
-		trending: trending.data,
-		recentlyAddedMovies: recentlyAddedMovies.data,
-		recentlyAddedShows: recentlyAddedShows.data,
-	};
-}
-
+/**
+ * The three discover lists the home screen draws, each from its own resource so the hero and the first rail
+ * appear as soon as recommendations answer and the recently-added rails fill in as theirs do. The screen waits
+ * for recommendations only; a list that has not answered yet is empty.
+ */
 export function useDiscover() {
 	const ready = useSessionReady();
-	return useQuery({
-		queryKey: queryKeys.discover,
-		queryFn: fetchDiscover,
-		staleTime: 60_000,
-		enabled: ready,
+	const options = { staleTime: 60_000, enabled: ready } as const;
+
+	return useQueries({
+		queries: [
+			{
+				queryKey: queryKeys.discoverList("recommendations"),
+				queryFn: () => reelvault.discover.listRecommendations(HOME_SHELF),
+				...options,
+			},
+			{
+				queryKey: queryKeys.discoverList("recently-added-movies"),
+				queryFn: () => reelvault.discover.listRecentlyAdded({ ...HOME_SHELF, type: "movie" }),
+				...options,
+			},
+			{
+				queryKey: queryKeys.discoverList("recently-added-shows"),
+				queryFn: () => reelvault.discover.listRecentlyAdded({ ...HOME_SHELF, type: "tv_show" }),
+				...options,
+			},
+		],
+		combine: ([recommendations, recentlyAddedMovies, recentlyAddedShows]) => ({
+			data: {
+				recommendations: recommendations.data?.data ?? [],
+				recentlyAddedMovies: recentlyAddedMovies.data?.data ?? [],
+				recentlyAddedShows: recentlyAddedShows.data?.data ?? [],
+			},
+			isLoading: recommendations.isLoading,
+			isError: recommendations.isError,
+			isRefetching: recommendations.isRefetching || recentlyAddedMovies.isRefetching || recentlyAddedShows.isRefetching,
+			refetch: async () => await Promise.all([recommendations.refetch(), recentlyAddedMovies.refetch(), recentlyAddedShows.refetch()]),
+		}),
 	});
 }
 
@@ -175,6 +187,17 @@ export function useDetailsView(metadataId: string | undefined) {
 				fields: metadataDetailsFields,
 			}),
 		enabled: ready && Boolean(metadataId),
+	});
+}
+
+/** The cast of a title from its own request; the details screen draws without it and fills the cast section in. */
+export function useCast(metadataId: string | undefined) {
+	const ready = useSessionReady();
+	return useQuery({
+		queryKey: queryKeys.cast(metadataId ?? ""),
+		queryFn: async () => (await reelvault.metadata.getById(metadataId ?? "", { fields: castFields })).cast,
+		enabled: ready && Boolean(metadataId),
+		staleTime: 300_000,
 	});
 }
 

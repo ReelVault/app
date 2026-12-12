@@ -64,7 +64,17 @@ const SimilarSection = memo(function SimilarSection({ title, items, shape, onSel
 });
 
 function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsData }): ReactNode {
-	const { router, metadataId, serverUrl, similar, toggleWatchlist, ratingMutation, selectedSeasonIndex, setSelectedSeasonIndex } = screen;
+	const {
+		router,
+		metadataId,
+		serverUrl,
+		similar,
+		cast: castEntries,
+		toggleWatchlist,
+		ratingMutation,
+		selectedSeasonIndex,
+		setSelectedSeasonIndex,
+	} = screen;
 	const { height: windowHeight } = useWindowDimensions();
 	const { scrollRef, recordSectionTop, focusSection } = useSectionScroll();
 	const { metadata, userState } = data;
@@ -73,7 +83,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		[data, serverUrl],
 	);
 	const similarItems = useMemo(() => (similar.data?.data ?? []).map((item) => toCardItem(serverUrl, item)), [similar.data, serverUrl]);
-	const cast = useMemo(() => castMembers(metadata.cast), [metadata.cast]);
+	const cast = useMemo(() => castMembers(castEntries), [castEntries]);
 	const watchableIds = useMemo(() => watchableFileIds(data), [data]);
 	const sectionKeys = useMemo<readonly TvDetailsSection[]>(
 		() => (metadata.type === "tv_show" ? ["episodes", "cast", "similar"] : ["cast", "similar"]),

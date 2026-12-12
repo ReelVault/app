@@ -603,9 +603,9 @@ export default function HomeScreen() {
 		const descriptors = homeShelfDescriptors(
 			{
 				continueItems: cwItems,
-				recentlyAddedMovies: discover.data?.recentlyAddedMovies ?? [],
-				recentlyAddedShows: discover.data?.recentlyAddedShows ?? [],
-				recommendations: discover.data?.recommendations ?? [],
+				recentlyAddedMovies: discover.data.recentlyAddedMovies,
+				recentlyAddedShows: discover.data.recentlyAddedShows,
+				recommendations: discover.data.recommendations,
 				popularItems: popular.data?.data ?? [],
 			},
 			{

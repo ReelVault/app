@@ -1,5 +1,5 @@
 import type { MetadataDetailsView, MetadataWithRelation, SelectFields } from "@reelvault/sdk/common";
-import type { MetadataDetailsFields } from "@/common/api/queries/fields";
+import type { CastFields, MetadataDetailsFields } from "@/common/api/queries/fields";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 
 export type DetailsMetadata = SelectFields<MetadataWithRelation, MetadataDetailsFields>;
@@ -52,9 +52,11 @@ function genreSummary(genres: ReadonlyArray<{ name: string }>): string {
 		.join(", ");
 }
 
-type CastEntry = DetailsMetadata["cast"][number];
+export type DetailsCast = SelectFields<MetadataWithRelation, CastFields>["cast"];
 
-export function castMembers(entries: DetailsMetadata["cast"]) {
+type CastEntry = DetailsCast[number];
+
+export function castMembers(entries: DetailsCast) {
 	const seen = new Set<string>();
 	const members: Array<{ person: NonNullable<CastEntry["data"]>; character: CastEntry["character"] }> = [];
 	for (const entry of entries) {

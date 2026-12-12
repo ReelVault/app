@@ -4,7 +4,8 @@ import { useState } from "react";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { useDetailsView, useServerUrl, useSimilar, useToggleWatchlist } from "@/common/features/browse/hooks";
+import { useCast, useDetailsView, useServerUrl, useSimilar, useToggleWatchlist } from "@/common/features/browse/hooks";
+import type { DetailsCast } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
@@ -14,6 +15,8 @@ import { showToast } from "@/common/lib/toast-store";
  * queries, watchlist and rating mutations (one cache-invalidation source) and
  * the selected season. Phone and TV render it differently.
  */
+const NO_CAST: DetailsCast = [];
+
 export function useDetailsScreen() {
 	const router = useRouter();
 	const { id } = useLocalSearchParams<{ id: string }>();
@@ -21,6 +24,7 @@ export function useDetailsScreen() {
 	const serverUrl = useServerUrl();
 	const details = useDetailsView(metadataId);
 	const similar = useSimilar(metadataId);
+	const castQuery = useCast(metadataId);
 	const toggleWatchlist = useToggleWatchlist(metadataId);
 	const ratingMutation = useMutation({
 		mutationFn: async ({ rating, current }: { rating: number; current: number | null }) => {
@@ -37,5 +41,16 @@ export function useDetailsScreen() {
 	});
 	const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(0);
 
-	return { router, metadataId, serverUrl, details, similar, toggleWatchlist, ratingMutation, selectedSeasonIndex, setSelectedSeasonIndex };
+	return {
+		router,
+		metadataId,
+		serverUrl,
+		details,
+		similar,
+		cast: castQuery.data ?? NO_CAST,
+		toggleWatchlist,
+		ratingMutation,
+		selectedSeasonIndex,
+		setSelectedSeasonIndex,
+	};
 }

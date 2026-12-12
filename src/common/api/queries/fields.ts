@@ -34,6 +34,9 @@ export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 	"images.data.updatedAt",
 )},newContent`;
 
+/** A home shelf card plus the overview the TV hero shows for the focused title. */
+export const homeShelfFields = `${metadataCardFields},overview`;
+
 export const metadataDetailsFields = defineFields<MetadataWithRelation>()(
 	"id",
 	"title",
@@ -45,16 +48,17 @@ export const metadataDetailsFields = defineFields<MetadataWithRelation>()(
 	"genres.name",
 	"collections.id",
 	"collections.name",
-	"cast.character",
-	"cast.data.id",
-	"cast.data.name",
-	"cast.data.imageId",
 	"images.imageType",
 	"images.data.id",
 	"images.data.updatedAt",
 );
 
 export type MetadataDetailsFields = typeof metadataDetailsFields;
+
+/** The cast list of a title, requested on its own so the details screen does not wait for it. */
+export const castFields = defineFields<MetadataWithRelation>()("cast.character", "cast.data.id", "cast.data.name", "cast.data.imageId");
+
+export type CastFields = typeof castFields;
 
 export const watchlistFields: string = defineFields<Watchlist>()("id", "metadataId", "createdAt");
 
