@@ -14,7 +14,11 @@ import { showToast } from "@/common/lib/toast-store";
 export function useWatchedToggle(metadataId: string, fileIds: string[]) {
 	const watchedQuery = useQuery({
 		queryKey: ["watched", metadataId],
-		queryFn: () => reelvault.me.isWatched(metadataId),
+		queryFn: async () => {
+			const page = await reelvault.me.getWatchedHistory({ metadataId, limit: 1 });
+
+			return page.data.length > 0;
+		},
 	});
 	const watchMutation = useMutation({
 		mutationFn: async (watched: boolean) => {
@@ -27,7 +31,7 @@ export function useWatchedToggle(metadataId: string, fileIds: string[]) {
 		},
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
-	const watched = watchedQuery.data?.watched ?? null;
+	const watched = watchedQuery.data ?? null;
 
 	return {
 		watched,
