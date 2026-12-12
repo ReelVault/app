@@ -18,5 +18,3 @@ export function resetQueryCache(): void {
 	queryClient.clear();
 	detach(queryPersister.removeQueries());
 }
-
-detach(queryPersister.restoreQueries(queryClient));

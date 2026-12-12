@@ -66,6 +66,21 @@ describe("createSessionFetcher", () => {
 		expect(store.writes).toBe(0);
 	});
 
+	test("sends the rotated cookie on the next request", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.addServer("http://server:3030");
+		await controller.applySetCookie("better-auth.session_token=tok1; Path=/");
+		const sent: Array<string | null> = [];
+		const fetcher: Fetcher = (_url, options) => {
+			sent.push(new Headers(options.headers).get("Cookie"));
+			return Promise.resolve(makeResponse(["better-auth.session_token=tok2; Path=/"]));
+		};
+		const fetchWithSession = createSessionFetcher({ controller, fetcher });
+		await fetchWithSession("http://server:3030/v1/me", { method: "GET" });
+		await fetchWithSession("http://server:3030/v1/me", { method: "GET" });
+		expect(sent).toEqual(["better-auth.session_token=tok1", "better-auth.session_token=tok2"]);
+	});
+
 	test("keeps caller headers", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
 		await controller.addServer("http://server:3030");

@@ -1,5 +1,5 @@
-import { FlashList } from "@shopify/flash-list";
-import { type ReactNode, useMemo } from "react";
+import { FlashList, type ListRenderItem } from "@shopify/flash-list";
+import { type ReactNode, useCallback, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { layout } from "@/common/lib/theme";
@@ -26,8 +26,14 @@ function CardGap(): ReactNode {
 	return <View style={styles.separator} />;
 }
 
+const keyExtractor = (item: MediaCardModel) => item.id;
+
 export function MediaRow({ title, items, onPressItem }: MediaRowProps) {
 	const cards = useMemo(() => items ?? [], [items]);
+	const renderItem = useCallback<ListRenderItem<MediaCardModel>>(
+		({ item }) => <MediaCard item={item} onPress={() => onPressItem(item.id)} />,
+		[onPressItem],
+	);
 	if (cards.length === 0) return null;
 
 	return (
@@ -36,11 +42,11 @@ export function MediaRow({ title, items, onPressItem }: MediaRowProps) {
 			<FlashList
 				horizontal
 				data={cards}
-				renderItem={({ item }) => <MediaCard item={item} onPress={() => onPressItem(item.id)} />}
+				renderItem={renderItem}
 				ItemSeparatorComponent={CardGap}
 				contentContainerStyle={styles.content}
 				showsHorizontalScrollIndicator={false}
-				keyExtractor={(item) => item.id}
+				keyExtractor={keyExtractor}
 			/>
 		</Stack>
 	);

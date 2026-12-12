@@ -46,7 +46,16 @@ function libraryIcon(type: LibraryType, color: string) {
 
 function libraryLeading(library: { type: LibraryType; imageId: string | null }, serverUrl: string | undefined, color: string) {
 	const imageUri = library.imageId ? resolveImageUrl(serverUrl, library.imageId, { width: 96 }) : undefined;
-	if (imageUri) return <Image source={{ uri: imageUri }} style={styles.image} contentFit="cover" transition={150} />;
+	if (imageUri)
+		return (
+			<Image
+				source={{ uri: imageUri }}
+				style={styles.image}
+				contentFit="cover"
+				transition={{ duration: 150, skipOnCacheHit: "all" }}
+				cachePolicy="memory-disk"
+			/>
+		);
 	return libraryIcon(library.type, color);
 }
 

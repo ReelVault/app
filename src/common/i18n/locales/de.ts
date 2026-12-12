@@ -326,6 +326,7 @@ export const de: AppMessages = {
 	playerSeekForward: () => "+10 s",
 	settingsTitle: () => "Einstellungen",
 	collectionsTitle: () => "Sammlungen",
+	collectionsFilterPlaceholder: () => "Sammlungen filtern…",
 	collectionsEmpty: () => "Noch keine Sammlungen.",
 	collectionItemsCount: (count: number) => `${count} Titel`,
 	collectionOpen: () => "Sammlung ansehen",

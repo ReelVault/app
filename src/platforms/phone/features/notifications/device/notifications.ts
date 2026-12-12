@@ -23,6 +23,8 @@ const SYSTEM_CHANNEL_ID = "system";
 const SECURITY_CHANNEL_ID = "security";
 const LIGHT_COLOR = "#50F483";
 const DELIVERED_PREFIX = "device-notification.delivered.";
+const DELIVERED_KEYS_KEY = "device-notification.delivered-keys";
+const DELIVERED_LIMIT = 200;
 const deliveredStore = new LocalKvPersistentStore();
 
 interface ChannelDefinition {
@@ -110,12 +112,40 @@ export async function requestNotificationPermission(): Promise<boolean> {
 	return permissions.granted || permissions.ios?.status === IosAuthorizationStatus.PROVISIONAL;
 }
 
+function parseDeliveredKeys(raw: string | undefined): string[] {
+	if (raw === undefined) return [];
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return [];
+		return parsed.filter((entry): entry is string => typeof entry === "string").slice(-DELIVERED_LIMIT);
+	} catch {
+		return [];
+	}
+}
+
+async function readDeliveredKeys(): Promise<string[]> {
+	return parseDeliveredKeys(await deliveredStore.get(DELIVERED_KEYS_KEY));
+}
+
+async function writeDeliveredKeys(keys: readonly string[]): Promise<void> {
+	await deliveredStore.set(DELIVERED_KEYS_KEY, JSON.stringify(keys.slice(-DELIVERED_LIMIT)));
+}
+
 async function isDelivered(key: string): Promise<boolean> {
-	return (await deliveredStore.get(`${DELIVERED_PREFIX}${key}`)) !== undefined;
+	const keys = await readDeliveredKeys();
+	if (keys.includes(key)) return true;
+	// Legacy per-id keys predate the bounded ring; the store cannot enumerate
+	// keys, so migrate a legacy entry into the ring the first time it is checked.
+	if ((await deliveredStore.get(`${DELIVERED_PREFIX}${key}`)) === undefined) return false;
+	await writeDeliveredKeys([...keys, key]);
+	await deliveredStore.remove(`${DELIVERED_PREFIX}${key}`);
+	return true;
 }
 
 async function markDelivered(key: string): Promise<void> {
-	await deliveredStore.set(`${DELIVERED_PREFIX}${key}`, "1");
+	const keys = await readDeliveredKeys();
+	await writeDeliveredKeys([...keys.filter((entry) => entry !== key), key]);
+	await deliveredStore.remove(`${DELIVERED_PREFIX}${key}`);
 }
 
 interface DeviceNotificationInput {

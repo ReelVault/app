@@ -11,7 +11,7 @@ const TILE_HEIGHT = 92;
 export function TvHomeBrowseRow() {
 	const router = useRouter();
 	const tiles = [
-		{ key: "genres", label: t().homeSubCategories(), href: "/genres" },
+		{ key: "libraries", label: t().homeSubCategories(), href: "/libraries" },
 		{ key: "collections", label: t().homeSubCollections(), href: "/collections" },
 		{ key: "upcoming", label: t().homeSubUpcoming(), href: "/upcoming" },
 	] as const;

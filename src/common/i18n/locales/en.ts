@@ -322,6 +322,7 @@ export const en = {
 	playerSeekForward: () => "+10 s",
 	settingsTitle: () => "Settings",
 	collectionsTitle: () => "Collections",
+	collectionsFilterPlaceholder: () => "Filter collections…",
 	collectionsEmpty: () => "No collections yet.",
 	collectionItemsCount: (count: number) => `${count} titles`,
 	collectionOpen: () => "View collection",

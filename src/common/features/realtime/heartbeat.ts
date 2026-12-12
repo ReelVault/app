@@ -21,6 +21,11 @@ export function receivePong(now: number): HeartbeatState {
 	return startHeartbeat(now);
 }
 
+export function nextHeartbeatDelayMs(state: HeartbeatState, now: number): number {
+	const deadline = state.pendingPingSince !== undefined ? state.pendingPingSince + PONG_TIMEOUT_MS : state.nextPingAt;
+	return Math.max(0, deadline - now);
+}
+
 export function advanceHeartbeat(state: HeartbeatState, now: number): HeartbeatAdvance {
 	if (state.pendingPingSince !== undefined) {
 		const step: HeartbeatStep = now - state.pendingPingSince >= PONG_TIMEOUT_MS ? "stale" : "idle";

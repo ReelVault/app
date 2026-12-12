@@ -10,7 +10,8 @@ const styles = StyleSheet.create({
 	screen: {
 		flex: 1,
 		backgroundColor: tvColors.background,
-		paddingHorizontal: tvMetrics.safeX,
+		paddingLeft: tvMetrics.contentX,
+		paddingRight: tvMetrics.safeX,
 		paddingTop: tvMetrics.safeTop + 12,
 	},
 	backRow: {

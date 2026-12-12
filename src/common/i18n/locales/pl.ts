@@ -331,6 +331,7 @@ export const pl = {
 	playerSeekForward: () => "+10 s",
 	settingsTitle: () => "Ustawienia",
 	collectionsTitle: () => "Kolekcje",
+	collectionsFilterPlaceholder: () => "Filtruj kolekcje…",
 	collectionsEmpty: () => "Brak kolekcji.",
 	collectionItemsCount: (count: number) => `${count} tytułów`,
 	collectionOpen: () => "Zobacz kolekcję",

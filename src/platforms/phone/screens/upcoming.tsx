@@ -94,8 +94,9 @@ export default function UpcomingScreen() {
 												source={{ uri: imageUrl }}
 												style={StyleSheet.absoluteFill}
 												contentFit="cover"
-												transition={150}
+												transition={{ duration: 150, skipOnCacheHit: "all" }}
 												recyclingKey={`${item.type}-${item.id}`}
+												cachePolicy="memory-disk"
 											/>
 										) : (
 											<AppText variant="heading" color={colors.textMuted}>

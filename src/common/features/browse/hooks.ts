@@ -1,5 +1,11 @@
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { collectionListFields, libraryFields, metadataCardFields, watchlistFields } from "@/common/api/queries/fields";
+import {
+	collectionListFields,
+	libraryFields,
+	metadataCardFields,
+	metadataDetailsFields,
+	watchlistFields,
+} from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -91,20 +97,27 @@ export function useLibraries() {
 const COLLECTIONS_PAGE_SIZE = 40;
 const COLLECTION_ITEMS_PAGE_SIZE = 36;
 
-function fetchCollectionsPage(page: number) {
-	return reelvault.collections.getAll({ page, limit: COLLECTIONS_PAGE_SIZE, fields: collectionListFields });
+function fetchCollectionsPage(page: number, name: string | undefined) {
+	return reelvault.collections.getAll({
+		page,
+		limit: COLLECTIONS_PAGE_SIZE,
+		fields: collectionListFields,
+		...(name !== undefined ? { name } : {}),
+	});
 }
 
 type CollectionsPage = Awaited<ReturnType<typeof fetchCollectionsPage>>;
 
-export function useCollections() {
+/** Collections list; a non-empty `name` filters it server-side. */
+export function useCollections(name?: string) {
 	const ready = useSessionReady();
+	const nameFilter = name !== undefined && name.trim().length > 0 ? name.trim() : undefined;
 	return useInfiniteQuery({
-		queryKey: queryKeys.collections,
+		queryKey: nameFilter === undefined ? queryKeys.collections : queryKeys.collectionsByName(nameFilter),
 		initialPageParam: 1,
 		getNextPageParam: (last: CollectionsPage, allPages: CollectionsPage[]) =>
 			last.page < last.totalPages ? allPages.length + 1 : undefined,
-		queryFn: ({ pageParam }: { pageParam: number }) => fetchCollectionsPage(pageParam),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchCollectionsPage(pageParam, nameFilter),
 		staleTime: 60_000,
 		enabled: ready,
 	});
@@ -156,7 +169,11 @@ export function useDetailsView(metadataId: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.details(metadataId ?? ""),
-		queryFn: () => reelvault.metadata.getDetailsView(metadataId ?? ""),
+		queryFn: () =>
+			reelvault.metadata.getDetailsView(metadataId ?? "", {
+				include: ["mediaFiles", "seasons", "smartPlay", "userState"],
+				fields: metadataDetailsFields,
+			}),
 		enabled: ready && Boolean(metadataId),
 	});
 }
@@ -164,7 +181,14 @@ export function useDetailsView(metadataId: string | undefined) {
 export async function prefetchDetails(metadataId: string): Promise<void> {
 	await Promise.all([
 		queryClient
-			.query({ queryKey: queryKeys.details(metadataId), queryFn: () => reelvault.metadata.getDetailsView(metadataId) })
+			.query({
+				queryKey: queryKeys.details(metadataId),
+				queryFn: () =>
+					reelvault.metadata.getDetailsView(metadataId, {
+						include: ["mediaFiles", "seasons", "smartPlay", "userState"],
+						fields: metadataDetailsFields,
+					}),
+			})
 			.catch(noop),
 		queryClient
 			.query({

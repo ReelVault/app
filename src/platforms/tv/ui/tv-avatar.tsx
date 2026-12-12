@@ -35,7 +35,9 @@ export function TvAvatar({ uri, name, size, recyclingKey }: TvAvatarProps) {
 					source={{ uri }}
 					style={{ width: "100%", height: "100%" }}
 					contentFit="cover"
-					transition={120}
+					cachePolicy="memory-disk"
+					transition={{ duration: 120, skipOnCacheHit: "all" }}
+					allowDownscaling
 					recyclingKey={recyclingKey}
 					onError={() => setFailedUri(uri)}
 				/>

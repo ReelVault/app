@@ -11,7 +11,13 @@ import { detach } from "@/common/lib/detach";
 import { TvHomeBrowseRow } from "@/platforms/tv/screens/home/tv-home-browse-row";
 import { TvHomeBackdrop, TvHomeHeroHeader } from "@/platforms/tv/screens/home/tv-home-hero";
 import { useTvHomeHeroStore } from "@/platforms/tv/screens/home/tv-home-hero-store";
-import { buildHomeShelves, type HomeHeroItem, type HomeShelf, pickInitialHero } from "@/platforms/tv/screens/home/tv-home-model";
+import {
+	buildHomeShelves,
+	type HomeHeroItem,
+	type HomeShelf,
+	pickInitialHero,
+	resolveEntryHero,
+} from "@/platforms/tv/screens/home/tv-home-model";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
@@ -140,7 +146,7 @@ export default function TvHomeScreen() {
 		(shelf: HomeShelf, index: number, card: MediaCardModel) => {
 			const entry = shelf.entries.find((candidate) => candidate.card.id === card.id);
 			if (entry === undefined) return;
-			scheduleHero(entry.hero);
+			scheduleHero(resolveEntryHero(entry));
 			scrollToShelf(index);
 		},
 		[scheduleHero, scrollToShelf],
@@ -150,8 +156,9 @@ export default function TvHomeScreen() {
 		(shelf: HomeShelf, card: MediaCardModel) => {
 			const entry = shelf.entries.find((candidate) => candidate.card.id === card.id);
 			if (entry === undefined) return;
-			if (entry.hero.playMediaFileId !== undefined) router.push(`/player/${entry.hero.playMediaFileId}`);
-			else router.push(`/details/${entry.hero.metadataId}`);
+			const hero = resolveEntryHero(entry);
+			if (hero.playMediaFileId !== undefined) router.push(`/player/${hero.playMediaFileId}`);
+			else router.push(`/details/${hero.metadataId}`);
 		},
 		[router],
 	);

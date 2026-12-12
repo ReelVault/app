@@ -18,7 +18,18 @@ export type HomeHeroItem = HomeHeroMeta;
 
 interface HomeEntry {
 	card: MediaCardModel;
-	hero: HomeHeroItem;
+	buildHero: () => HomeHeroItem;
+}
+
+// Heroes are built only for the focused/opened entry, then memoized per entry.
+const heroByEntry = new WeakMap<HomeEntry, HomeHeroItem>();
+
+export function resolveEntryHero(entry: HomeEntry): HomeHeroItem {
+	const cached = heroByEntry.get(entry);
+	if (cached !== undefined) return cached;
+	const hero = entry.buildHero();
+	heroByEntry.set(entry, hero);
+	return hero;
 }
 
 export interface HomeShelf {
@@ -32,17 +43,25 @@ export interface HomeShelf {
 const HERO_IMAGE_WIDTH = 1920;
 const CONTINUE_CARD_IMAGE_WIDTH = 600;
 
+const WIDTH_PARAM = /([?&]width=)\d+/;
+
+// The card backdrop is the same picked image at card width; only the width differs.
+function withImageWidth(url: string | undefined, width: number): string | undefined {
+	return url?.replace(WIDTH_PARAM, `$1${width}`);
+}
+
 function buildMetadataEntry(serverUrl: string | undefined, item: HomeMetadataSource, eyebrow: string): HomeEntry {
 	const card = toCardItem(serverUrl, item);
 	return {
 		card,
-		hero: metadataHeroMeta(serverUrl, item, {
-			eyebrow,
-			backdropWidth: HERO_IMAGE_WIDTH,
-			backdropFallback: "cardBackdrop",
-			cardBackdropUrl: card.backdropUrl,
-			yearMode: "yearOf",
-		}),
+		buildHero: () =>
+			metadataHeroMeta(serverUrl, item, {
+				eyebrow,
+				backdropWidth: HERO_IMAGE_WIDTH,
+				backdropFallback: "cardBackdrop",
+				cardBackdropUrl: withImageWidth(card.backdropUrl, HERO_IMAGE_WIDTH),
+				yearMode: "yearOf",
+			}),
 	};
 }
 
@@ -58,13 +77,14 @@ function buildContinueEntry(serverUrl: string | undefined, item: ContinueWatchin
 			backdropUrl: backdropOf(CONTINUE_CARD_IMAGE_WIDTH),
 			progressPercent: item.progressPercent,
 		},
-		hero: continueWatchingHeroMeta(serverUrl, item, {
-			eyebrow,
-			backdropWidth: HERO_IMAGE_WIDTH,
-			includeEpisodeTitle: false,
-			fallbackToTypeLabel: true,
-			backdropCacheKey: true,
-		}),
+		buildHero: () =>
+			continueWatchingHeroMeta(serverUrl, item, {
+				eyebrow,
+				backdropWidth: HERO_IMAGE_WIDTH,
+				includeEpisodeTitle: false,
+				fallbackToTypeLabel: true,
+				backdropCacheKey: true,
+			}),
 	};
 }
 
@@ -111,5 +131,6 @@ export function buildHomeShelves(
 
 export function pickInitialHero(shelves: readonly HomeShelf[]): HomeHeroItem | undefined {
 	const preferred = shelves.find((shelf) => shelf.key === "recommended")?.entries.at(0);
-	return (preferred ?? shelves.at(0)?.entries.at(0))?.hero;
+	const entry = preferred ?? shelves.at(0)?.entries.at(0);
+	return entry === undefined ? undefined : resolveEntryHero(entry);
 }

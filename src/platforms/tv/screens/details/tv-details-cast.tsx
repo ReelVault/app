@@ -89,7 +89,7 @@ export const TvCastShelf = memo(function TvCastShelf({
 	if (cast.length === 0) return null;
 	return (
 		<View style={{ gap: tvMetrics.gap }}>
-			<TvText variant="heading" style={{ paddingHorizontal: tvMetrics.safeX }}>
+			<TvText variant="heading" style={{ paddingLeft: tvMetrics.contentX }}>
 				{t().castTitle()}
 			</TvText>
 			<FlatList
@@ -101,8 +101,8 @@ export const TvCastShelf = memo(function TvCastShelf({
 				maxToRenderPerBatch={4}
 				windowSize={3}
 				updateCellsBatchingPeriod={50}
-				getItemLayout={(_data, index) => ({ length: CAST_WIDTH, offset: tvMetrics.safeX + index * (CAST_WIDTH + 12), index })}
-				contentContainerStyle={{ paddingHorizontal: tvMetrics.safeX, paddingVertical: 8, gap: 12 }}
+				getItemLayout={(_data, index) => ({ length: CAST_WIDTH, offset: tvMetrics.contentX + index * (CAST_WIDTH + 12), index })}
+				contentContainerStyle={{ paddingLeft: tvMetrics.contentX, paddingRight: tvMetrics.safeX, paddingVertical: 8, gap: 12 }}
 				renderItem={({ item }) => <TvCastCard entry={item} serverUrl={serverUrl} onOpen={onOpenPerson} onFocus={onFocusSection} />}
 			/>
 		</View>

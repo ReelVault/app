@@ -2,16 +2,20 @@ import type { CollectionWithRelations } from "@reelvault/sdk/common";
 import { FlashList } from "@shopify/flash-list";
 import { useRouter } from "expo-router";
 import Layers from "lucide-react-native/icons/layers";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useCollections, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { SEARCH_DEBOUNCE_MS } from "@/common/features/browse/search-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { useDebouncedValue } from "@/common/lib/use-debounced-value";
 import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { CollectionCollage } from "@/platforms/phone/ui/browse/collection-collage";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
@@ -19,6 +23,9 @@ import { Screen } from "@/platforms/phone/ui/screen";
 const GRID_GUTTER = spacing.xs + 2;
 
 const styles = StyleSheet.create({
+	filter: {
+		paddingBottom: spacing.sm,
+	},
 	grid: {
 		marginHorizontal: -GRID_GUTTER,
 	},
@@ -69,7 +76,8 @@ function CollectionCard({
 export default function CollectionsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
-	const query = useCollections();
+	const [filter, setFilter] = useState("");
+	const query = useCollections(useDebouncedValue(filter, SEARCH_DEBOUNCE_MS));
 	const collections = flattenPages(query.data?.pages);
 
 	const loadMore = (): void => {
@@ -79,6 +87,17 @@ export default function CollectionsScreen() {
 	return (
 		<Screen>
 			<AppBar title={t().collectionsTitle()} onBack={() => router.back()} />
+			<View style={styles.filter}>
+				<AppTextInput
+					value={filter}
+					onChangeText={setFilter}
+					placeholder={t().collectionsFilterPlaceholder()}
+					autoCapitalize="none"
+					autoCorrect={false}
+					returnKeyType="search"
+					accessibilityLabel={t().collectionsFilterPlaceholder()}
+				/>
+			</View>
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError && collections.length === 0}

@@ -90,9 +90,9 @@ Static flags are set in `package.json` under `"reanimated": { "staticFeatureFlag
 
 ## Measured on the reference TV
 
-Xiaomi MiTV-MOOR0: Android 11, 4× ARMv7, 1.8 GB RAM, 1920×1080 at density 320. These are short `dumpsys gfxinfo` samples - treat differences under ~5 points as noise.
+TV reference device: Android 11, 4× ARMv7, 1.8 GB RAM, 1920×1080 at density 320. These are short `dumpsys gfxinfo` samples - treat differences under ~5 points as noise.
 
-Phone reference (Redmi Note 10, Android 13, release 0.5.0, D-pad focus): median 24 ms, p90 31 ms, 15.8% janky by the modern metric (83% legacy), PSS 270 MB. The phone is not the bottleneck; the TV is.
+Phone reference (Android 13, release 0.5.0, D-pad focus): median 24 ms, p90 31 ms, 15.8% janky by the modern metric (83% legacy), PSS 270 MB. The phone is not the bottleneck; the TV is.
 
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
 
@@ -116,7 +116,7 @@ Tried and rejected (kept out of the tree):
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
 
-Device: "CANAL PLUS BOX", Android 10, 32-bit ARMv7, 4 cores, 1920x1080 at density 320. Release build with a throwaway key as `app.reelvault.tv.perf`, local dev server through `adb reverse tcp:3030 tcp:3030` (the host firewall blocks the TV). Startup was timed with temporary `performance.now()` marks (removed).
+Device: TV test unit, Android 10, 32-bit ARMv7, 4 cores, 1920x1080 at density 320. Release build with a throwaway key as `app.reelvault.tv.perf`, local dev server through `adb reverse tcp:3030 tcp:3030` (the host firewall blocks the TV). Startup was timed with temporary `performance.now()` marks (removed).
 
 Cold start, ms after the JS bundle starts (native start-up before it is ~1.1 s and unchanged):
 
@@ -142,6 +142,31 @@ Follow-up pass (same device): what the TV build carried over from the phone, and
 - `react-native-tvos@0.88.1-0` as the `react-native` dependency: builds and runs, but process start to JS went from ~1265 ms to ~1700 ms (the phase between "JSI interop installed" and "Running main" took 887 ms vs 423 ms). Reverted. It would only be worth revisiting for `TVFocusGuideView` / native preferred-focus APIs, not for speed.
 - Removing the details backdrop image changed nothing (worst cold-open frame still 150-200 ms), so the remaining hitch is the JS mount of the hero, actions and first two sections, not image decoding. It needs a Hermes profile to go lower.
 - The ~950 ms first-open frame of the details screen did not reproduce once details are prefetched on focus; the worst cold-open frame is now ~150 ms (the single-frame mount of the hero and actions).
+
+## December 2026 optimization pass (phone + TV)
+
+Measured on the phone and TV test devices (release perf build, fresh process, 90-150 s after install so dexopt settles). A fresh install can show a 20+ MB PSS transient from dexopt/JIT - let it settle and discard the first sample, or A/B alternates will lie.
+
+Kept:
+- Phone list-cell images use the memory-and-disk cache and skip the cross-fade on a cache hit; hero pagers window to the visible page plus neighbour; hero rotation pauses when the screen is not focused or the app is in the background. Medians over 6 runs per side: PSS 256.7 -> 240.5 MB, Graphics 75.9 -> 68.3 MB, native heap 76.4 -> 68.2 MB. Fling jank median 3.59% -> 3.18%.
+- Card models are cached by metadata identity (WeakMap keyed by metadata, then serverUrl) and phone cards / list render callbacks are memoized; `flattenPages` is cached by the pages array identity.
+- The SRT parser is a single index scan: 0.82 -> 0.27 ms for a 1,000-cue track (3.00x), with a 2,000-document fuzz corpus proving cue parity.
+- The remote-control screen treats realtime as the source and keeps a 30 s fallback poll: 23 -> 2-3 requests/min while a TV plays.
+- SDK client timeout 15 s with one retry (the probe client keeps its own): the unreachable screen appears in 33.7 s instead of 125 s against a server that accepts but never answers.
+- React Native's GIF/WebP decoders are disabled (expo-image is the only renderer): release APK -852 KB.
+- `expo-blur` and `expo-system-ui` are excluded from the TV build: TV APK -29 KB.
+- Installing an update reuses the already-verified APK digest instead of hashing the same unchanged file twice.
+- Details and the play shortcut request only what they use: `include` limits the sections and `fields` projects the metadata to the paths the screen reads. Movie details 57 KB -> 11 KB raw (15.7 -> 6.4 KB gzip, JSON.parse 52.4 -> 9.5 us on Bun), series metadata object 45 KB -> 3.8 KB (whole response 146 -> 107 KB, 104 -> 84 us). The play shortcut drops to 1 KB (movie) / 31 KB (series) raw from 57 / 146 KB.
+
+Tried and rejected (keep them rejected):
+- Transform-only scrubber (`scaleX`/`translateX` instead of `width`/`left`): ~130 frames and 4.7-13.7% janky vs ~250 frames and 0.8-2.7% for the layout version on the same playback session. Reverted.
+- Splitting the AppRoot gate to mount the router under the splash before `me` resolves: cold-start TotalTime 899 vs 835 ms (+64 ms to first frame). On this hardware the network wait is shorter than the splash intro, so the overlap cannot pay off. Reverted.
+- Phone details hero-first mount split (the kept TV pattern): janky median 29.3% vs 26.7%, p99 105 vs 117 ms. No confirmed win. Reverted.
+- `decodeFormat="rgb"` on TV cards: unconfirmed and a banding risk. Reverted.
+- Clearing expo-image's memory cache on background: background PSS 177.2 vs 180.2 MB, inside the sample spread (Glide already trims on background). Reverted.
+- Phone search-result virtualization (FlashList over rows of three cards): settled PSS with 160 results scrolled to the end 269.5 MB (old) vs 271.5 MB (new), graphics identical at ~80.5 MB because the image cache dominates; load+scroll jank median 5.50% vs 6.82% (old max 6.06 < new min 6.30). No memory win and a jank regression. Reverted.
+
+TV note: after dexopt settles, the current TV build is within noise of the previous one at home (153.4 vs 154.8 MB median PSS, 5 samples per side). TV-specific gains are below what the TV's noise floor can resolve - do not trust single-run TV numbers.
 
 ## References
 

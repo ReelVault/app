@@ -17,6 +17,8 @@ export const reelvault = createReelVaultClient({
 	fetcher: sessionFetcher,
 	getServerUrl,
 	credentials: "omit",
+	timeout: 15_000,
+	maxRetries: 1,
 	onUnauthorized: (requestUrl) => unauthorizedHandler?.(requestUrl),
 });
 

@@ -132,6 +132,55 @@ describe("SessionController", () => {
 		expect(await store.get("reelvault.session.v1")).toBeUndefined();
 	});
 
+	test("cached cookie header follows cookie rotation", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tok1; Path=/");
+		// Prime the cached header and origin.
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok1");
+		expect(controller.isSameOrigin("http://a:1/v1/me")).toBe(true);
+
+		await controller.applySetCookie("better-auth.session_token=tok2; Path=/");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok2");
+
+		await controller.setSessionToken("tok3");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok3; __Secure-better-auth.session_token=tok3");
+
+		await controller.setProfile("p1", "unlock1");
+		expect(controller.getCookieHeader()).toBe(
+			"better-auth.session_token=tok3; __Secure-better-auth.session_token=tok3; current_profile_id=p1; profile_unlock=unlock1",
+		);
+	});
+
+	test("cached origin and header follow a server switch", async () => {
+		const store = new InMemoryPersistentStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		const idA = await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const idB = await controller.addServer("http://b:2");
+		if (idA === undefined || idB === undefined) throw new Error("addServer failed");
+		// Prime the cached origin and header for server B.
+		expect(controller.isSameOrigin("http://b:2/v1/me")).toBe(true);
+		expect(controller.getCookieHeader()).toBeUndefined();
+
+		await controller.switchServer(idA);
+		expect(controller.isSameOrigin("http://a:1/v1/me")).toBe(true);
+		expect(controller.isSameOrigin("http://b:2/v1/me")).toBe(false);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+
+		await controller.switchServer(idB);
+		expect(controller.isSameOrigin("http://b:2/v1/me")).toBe(true);
+		expect(controller.isSameOrigin("http://a:1/v1/me")).toBe(false);
+		expect(controller.getCookieHeader()).toBeUndefined();
+
+		await controller.switchServer(idA);
+		await controller.clearSession();
+		expect(controller.getCookieHeader()).toBeUndefined();
+		expect(controller.isSameOrigin("http://a:1/v1/me")).toBe(true);
+	});
+
 	test("setUserLabel persists on active server", async () => {
 		const store = new InMemoryPersistentStore();
 		const controller = new SessionController(store);

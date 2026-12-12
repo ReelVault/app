@@ -128,7 +128,13 @@ function SessionHeader({
 		<Row gap="lg" align="center">
 			<View style={[styles.poster, { backgroundColor: colors.surfaceElevated }]}>
 				{posterUri ? (
-					<Image source={{ uri: posterUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+					<Image
+						source={{ uri: posterUri }}
+						style={StyleSheet.absoluteFill}
+						contentFit="cover"
+						transition={{ duration: 150, skipOnCacheHit: "all" }}
+						cachePolicy="memory-disk"
+					/>
 				) : (
 					<Cast size={iconSize.lg} color={colors.textMuted} />
 				)}

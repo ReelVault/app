@@ -1,5 +1,10 @@
-import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
+import type { MetadataDetailsView, MetadataWithRelation, SelectFields } from "@reelvault/sdk/common";
+import type { MetadataDetailsFields } from "@/common/api/queries/fields";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
+
+export type DetailsMetadata = SelectFields<MetadataWithRelation, MetadataDetailsFields>;
+
+export type DetailsViewData = MetadataDetailsView<MetadataDetailsFields, "mediaFiles" | "seasons" | "smartPlay" | "userState">;
 
 const CAST_LIMIT = 20;
 
@@ -8,10 +13,7 @@ export interface EpisodeProgressInfo {
 	watched: boolean;
 }
 
-export function episodeProgress(
-	episodeId: string,
-	progress: MetadataDetailsViewResponse["userState"]["progress"],
-): EpisodeProgressInfo | null {
+export function episodeProgress(episodeId: string, progress: DetailsViewData["userState"]["progress"]): EpisodeProgressInfo | null {
 	const entry = progress?.episodes[episodeId];
 	if (entry === undefined) return null;
 	if (entry.status === "watched") return { percent: 100, watched: true };
@@ -20,7 +22,7 @@ export function episodeProgress(
 	return { percent: Math.min(100, (fileProgress.position / fileProgress.duration) * 100), watched: false };
 }
 
-export type DetailsUserProgress = MetadataDetailsViewResponse["userState"]["progress"];
+export type DetailsUserProgress = DetailsViewData["userState"]["progress"];
 
 type DetailsFileStatus = NonNullable<DetailsUserProgress>["fileProgress"][string];
 
@@ -50,14 +52,21 @@ function genreSummary(genres: ReadonlyArray<{ name: string }>): string {
 		.join(", ");
 }
 
-export function castMembers(entries: MetadataDetailsViewResponse["metadata"]["cast"]) {
-	return entries
-		.flatMap((entry) => (entry.data === null ? [] : [{ person: entry.data, character: entry.character }]))
-		.filter((entry, index, all) => all.findIndex((item) => item.person.id === entry.person.id) === index)
-		.slice(0, CAST_LIMIT);
+type CastEntry = DetailsMetadata["cast"][number];
+
+export function castMembers(entries: DetailsMetadata["cast"]) {
+	const seen = new Set<string>();
+	const members: Array<{ person: NonNullable<CastEntry["data"]>; character: CastEntry["character"] }> = [];
+	for (const entry of entries) {
+		if (members.length >= CAST_LIMIT) break;
+		if (entry.data === null || seen.has(entry.data.id)) continue;
+		seen.add(entry.data.id);
+		members.push({ person: entry.data, character: entry.character });
+	}
+	return members;
 }
 
-export function watchableFileIds(view: MetadataDetailsViewResponse | undefined): string[] {
+export function watchableFileIds(view: DetailsViewData | undefined): string[] {
 	if (view === undefined) return [];
 	if (view.metadata.type === "tv_show") {
 		return view.seasons.flatMap((season) => season.episodes.flatMap((episode) => episode.mediaFiles.map((file) => file.id)));
@@ -69,12 +78,12 @@ export function firstPlayableFile<T extends { isDefault: boolean }>(files: reado
 	return files.find((file) => file.isDefault) ?? files.at(0);
 }
 
-export interface PlayTarget {
+interface PlayTarget {
 	mediaFileId: string | undefined;
 	resumeFileId: string | undefined;
 }
 
-export function resolvePlayTarget(view: MetadataDetailsViewResponse | undefined): PlayTarget {
+function resolvePlayTarget(view: DetailsViewData | undefined): PlayTarget {
 	const mediaFile = firstPlayableFile(view?.mediaFiles ?? []);
 	const smartPlay = view?.smartPlay ?? null;
 	return {
@@ -101,11 +110,7 @@ export interface DetailsHeroModel {
 	playTarget: PlayTarget;
 }
 
-export function detailsHeroModel(
-	data: MetadataDetailsViewResponse,
-	serverUrl: string | undefined,
-	options: DetailsHeroModelOptions,
-): DetailsHeroModel {
+export function detailsHeroModel(data: DetailsViewData, serverUrl: string | undefined, options: DetailsHeroModelOptions): DetailsHeroModel {
 	const { metadata } = data;
 	const backdrop = metadata.images.find((image) => image.data !== null && image.imageType === "backdrop");
 	const backdropUrl =

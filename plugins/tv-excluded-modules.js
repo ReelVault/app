@@ -7,4 +7,6 @@ module.exports = [
 	"expo-background-task",
 	"expo-task-manager",
 	"expo-screen-orientation",
+	"expo-blur",
+	"expo-system-ui",
 ];

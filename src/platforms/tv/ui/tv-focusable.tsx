@@ -26,6 +26,7 @@ export function TvFocusable({
 	const [focused, setFocused] = useState(false);
 	const progress = useAnimatedValue(0);
 	const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+	const isFirstEffectRunRef = useRef(true);
 	// Only re-render on focus when a consumer actually reads the focused boolean; ring/scale run on the native driver either way.
 	const trackFocusedState = typeof children === "function" || focusedStyle !== undefined;
 
@@ -41,8 +42,10 @@ export function TvFocusable({
 	);
 
 	useEffect(() => {
-		const animation = startAnimation(focused ? 1 : 0);
-		return () => animation.stop();
+		const isFirstRun = isFirstEffectRunRef.current;
+		isFirstEffectRunRef.current = false;
+		const animation = isFirstRun ? null : startAnimation(focused ? 1 : 0);
+		return () => animation?.stop();
 	}, [focused, startAnimation]);
 
 	const handleFocus = useCallback<NonNullable<PressableProps["onFocus"]>>(

@@ -2,8 +2,25 @@ import type { CollectionWithRelations, FieldPath, LibraryWithRelations, Metadata
 
 // Local copy of the SDK `defineFields` helper — importing it from the common
 // barrel would pull elysia/typebox into the client bundle at runtime.
+type JoinPaths<Paths extends readonly string[], Result extends string = ""> = Paths extends readonly [
+	infer Head extends string,
+	...infer Tail extends string[],
+]
+	? JoinPaths<Tail, Result extends "" ? Head : `${Result},${Head}`>
+	: Result;
+
+// `join` produces a plain string at runtime; the comma-joined literal union is
+// re-claimed at this single boundary so `SelectFields` receives the exact paths type.
+function assertJoinedPaths<Paths extends readonly string[]>(_value: string, _witness?: Partial<Paths>): asserts _value is JoinPaths<Paths> {
+	// Runtime strings are not verifiable against the literal union.
+}
+
 function defineFields<T>() {
-	return (...paths: ReadonlyArray<FieldPath<T>>): string => paths.join(",");
+	return <const Paths extends ReadonlyArray<FieldPath<T>>>(...paths: Paths): JoinPaths<Paths> => {
+		const joined = paths.join(",");
+		assertJoinedPaths<Paths>(joined);
+		return joined;
+	};
 }
 
 export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
@@ -17,11 +34,33 @@ export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 	"images.data.updatedAt",
 )},newContent`;
 
-export const watchlistFields = defineFields<Watchlist>()("id", "metadataId", "createdAt");
+export const metadataDetailsFields = defineFields<MetadataWithRelation>()(
+	"id",
+	"title",
+	"type",
+	"overview",
+	"releaseDate",
+	"rating.avgScore",
+	"genres.id",
+	"genres.name",
+	"collections.id",
+	"collections.name",
+	"cast.character",
+	"cast.data.id",
+	"cast.data.name",
+	"cast.data.imageId",
+	"images.imageType",
+	"images.data.id",
+	"images.data.updatedAt",
+);
 
-export const libraryFields = defineFields<LibraryWithRelations>()("id", "name", "type", "imageId");
+export type MetadataDetailsFields = typeof metadataDetailsFields;
 
-export const collectionListFields = defineFields<CollectionWithRelations>()(
+export const watchlistFields: string = defineFields<Watchlist>()("id", "metadataId", "createdAt");
+
+export const libraryFields: string = defineFields<LibraryWithRelations>()("id", "name", "type", "imageId");
+
+export const collectionListFields: string = defineFields<CollectionWithRelations>()(
 	"id",
 	"name",
 	"sortMode",

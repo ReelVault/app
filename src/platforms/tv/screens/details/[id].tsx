@@ -1,5 +1,5 @@
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { castMembers, detailsHeroModel, resumePercent, watchableFileIds } from "@/common/features/details/details-logic";
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
@@ -21,7 +21,6 @@ type DetailsData = NonNullable<DetailsScreen["details"]["data"]>;
 
 const SECTION_PADDING_TOP = 32;
 const HERO_HEIGHT_RATIO = 0.68;
-const EMPTY_SECTIONS: readonly TvDetailsSection[] = [];
 
 const styles = StyleSheet.create({
 	root: {
@@ -44,20 +43,17 @@ const styles = StyleSheet.create({
 });
 
 function useSectionScroll() {
-	const scrollRef = useRef<FlatList<TvDetailsSection>>(null);
+	const scrollRef = useRef<ScrollViewInstance>(null);
 	const sectionTops = useRef<Partial<Record<TvDetailsSection, number>>>({});
-	const lastSectionRef = useRef<TvDetailsSection | null>(null);
 
 	const recordSectionTop = useCallback((section: TvDetailsSection, top: number) => {
 		sectionTops.current[section] = top;
 	}, []);
 
 	const focusSection = useCallback((section: TvDetailsSection) => {
-		if (lastSectionRef.current === section) return;
 		const top = sectionTops.current[section];
 		if (top === undefined) return;
-		lastSectionRef.current = section;
-		scrollRef.current?.scrollToOffset({ offset: Math.max(0, top - tvMetrics.safeTop), animated: false });
+		scrollRef.current?.scrollTo({ y: Math.max(0, top - tvMetrics.safeTop), animated: false });
 	}, []);
 
 	return { scrollRef, recordSectionTop, focusSection };
@@ -131,58 +127,46 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 			onFocusSimilar,
 		],
 	);
-	const renderItem = useCallback<ListRenderItem<TvDetailsSection>>(
-		({ item }) => (
-			<View style={styles.section} onLayout={(event) => recordSectionTop(item, event.nativeEvent.layout.y)}>
-				{renderSection(item)}
-			</View>
-		),
-		[renderSection, recordSectionTop],
-	);
 
 	return (
 		<View style={styles.root}>
-			<FlatList
-				ref={scrollRef}
-				data={sectionsReady ? sectionKeys : EMPTY_SECTIONS}
-				keyExtractor={(section) => section}
-				showsVerticalScrollIndicator={false}
-				contentContainerStyle={styles.content}
-				initialNumToRender={2}
-				maxToRenderPerBatch={2}
-				windowSize={3}
-				updateCellsBatchingPeriod={50}
-				ListHeaderComponent={
-					<TvDetailsHero
-						height={Math.round(windowHeight * HERO_HEIGHT_RATIO)}
-						backdropUrl={hero.backdropOrPosterUrl}
-						title={metadata.title}
-						rating={hero.ratingLabel}
-						metaParts={hero.metaParts}
-						overview={metadata.overview ?? t().detailsNoDescription()}
-					>
-						<TvDetailsActions
-							metadataId={metadataId}
-							watchableFileIds={watchableIds}
-							resumeAvailable={hero.playTarget.resumeFileId !== undefined}
-							playDisabled={hero.playTarget.mediaFileId === undefined}
-							progressPercent={
-								hero.playTarget.resumeFileId !== undefined ? resumePercent(userState.progress, hero.playTarget.resumeFileId) : 0
-							}
-							onPlay={() => {
-								if (hero.playTarget.mediaFileId !== undefined) router.push(`/player/${hero.playTarget.mediaFileId}`);
-							}}
-							inWatchlist={userState.inWatchlist}
-							watchlistPending={toggleWatchlist.isPending}
-							onToggleWatchlist={() => toggleWatchlist.mutate(userState.inWatchlist)}
-							rating={userState.rating}
-							ratingPending={ratingMutation.isPending}
-							onPickRating={(value) => ratingMutation.mutate({ rating: value, current: userState.rating })}
-						/>
-					</TvDetailsHero>
-				}
-				renderItem={renderItem}
-			/>
+			{/* A ScrollView keeps every section mounted: a virtualized list unmounts the focused row and sends D-pad focus back to the top. */}
+			<ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+				<TvDetailsHero
+					height={Math.round(windowHeight * HERO_HEIGHT_RATIO)}
+					backdropUrl={hero.backdropOrPosterUrl}
+					title={metadata.title}
+					rating={hero.ratingLabel}
+					metaParts={hero.metaParts}
+					overview={metadata.overview ?? t().detailsNoDescription()}
+				>
+					<TvDetailsActions
+						metadataId={metadataId}
+						watchableFileIds={watchableIds}
+						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
+						playDisabled={hero.playTarget.mediaFileId === undefined}
+						progressPercent={
+							hero.playTarget.resumeFileId !== undefined ? resumePercent(userState.progress, hero.playTarget.resumeFileId) : 0
+						}
+						onPlay={() => {
+							if (hero.playTarget.mediaFileId !== undefined) router.push(`/player/${hero.playTarget.mediaFileId}`);
+						}}
+						inWatchlist={userState.inWatchlist}
+						watchlistPending={toggleWatchlist.isPending}
+						onToggleWatchlist={() => toggleWatchlist.mutate(userState.inWatchlist)}
+						rating={userState.rating}
+						ratingPending={ratingMutation.isPending}
+						onPickRating={(value) => ratingMutation.mutate({ rating: value, current: userState.rating })}
+					/>
+				</TvDetailsHero>
+				{sectionsReady
+					? sectionKeys.map((section) => (
+							<View key={section} style={styles.section} onLayout={(event) => recordSectionTop(section, event.nativeEvent.layout.y)}>
+								{renderSection(section)}
+							</View>
+						))
+					: null}
+			</ScrollView>
 		</View>
 	);
 }

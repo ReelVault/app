@@ -34,7 +34,8 @@ const styles = StyleSheet.create({
 	screen: {
 		flex: 1,
 		backgroundColor: tvColors.background,
-		paddingHorizontal: tvMetrics.safeX,
+		paddingLeft: tvMetrics.contentX,
+		paddingRight: tvMetrics.safeX,
 	},
 	heading: {
 		gap: 4,
@@ -194,15 +195,6 @@ export function TvPosterGrid<T extends TvGridItem>({
 			),
 		[onSelect],
 	);
-	if (items.length === 0) {
-		return (
-			<View style={styles.list}>
-				{header}
-				{empty}
-				{footer}
-			</View>
-		);
-	}
 	return (
 		<FlatList
 			data={paddedItems}
@@ -301,21 +293,12 @@ function TvTileGrid<T extends TvGridItem>({
 	columns = TILE_COLUMNS,
 }: TvGridListProps<T>) {
 	const { width } = useWindowDimensions();
-	const available = width - tvMetrics.safeX * 2;
+	const available = width - tvMetrics.contentX - tvMetrics.safeX;
 	const tileWidth = Math.floor((available - TILE_GAP * (columns - 1)) / columns);
 	const renderItem = useCallback<ListRenderItem<T>>(
 		({ item }) => <TvTileCell item={item} width={tileWidth} onSelect={onSelect} />,
 		[tileWidth, onSelect],
 	);
-	if (items.length === 0) {
-		return (
-			<View style={styles.list}>
-				{header}
-				{empty}
-				{footer}
-			</View>
-		);
-	}
 	return (
 		<FlatList
 			data={items}
@@ -353,7 +336,6 @@ export interface TvGridScreenProps<T extends TvGridItem> {
 	loadingMore?: boolean;
 	onEndReached?: () => void;
 	onBack?: () => void;
-	withRail?: boolean;
 }
 
 export function TvGridScreen<T extends TvGridItem>({
@@ -371,7 +353,6 @@ export function TvGridScreen<T extends TvGridItem>({
 	loadingMore = false,
 	onEndReached,
 	onBack,
-	withRail = false,
 }: TvGridScreenProps<T>) {
 	let stateMessage = emptyMessage;
 	if (failed) stateMessage = t().errorGeneric();
@@ -395,7 +376,6 @@ export function TvGridScreen<T extends TvGridItem>({
 			style={[
 				styles.screen,
 				{
-					paddingHorizontal: withRail ? tvMetrics.contentX : tvMetrics.safeX,
 					paddingTop: onBack !== undefined ? tvMetrics.safeTop + 12 : tvMetrics.safeTop,
 				},
 			]}

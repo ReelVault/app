@@ -1,17 +1,19 @@
-import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
 import { FlashList } from "@shopify/flash-list";
 import { Image } from "expo-image";
 import Play from "lucide-react-native/icons/play";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { episodeProgress, firstPlayableFile } from "@/common/features/details/details-logic";
+import { type DetailsViewData, episodeProgress, firstPlayableFile } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { iconSize, layout, overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
+
+const INITIAL_EPISODE_COUNT = 15;
 
 export function SeasonEpisodes({
 	data,
@@ -20,15 +22,22 @@ export function SeasonEpisodes({
 	serverUrl,
 	onOpenEpisode,
 }: {
-	data: MetadataDetailsViewResponse;
+	data: DetailsViewData;
 	selectedSeasonIndex: number;
 	onSelectSeason: (index: number) => void;
 	serverUrl: string | undefined;
 	onOpenEpisode: (mediaFileId: string) => void;
 }): ReactNode {
 	const { colors } = useTheme();
+	const [episodesExpanded, setEpisodesExpanded] = useState(false);
+	const [previousSelectedSeasonIndex, setPreviousSelectedSeasonIndex] = useState(selectedSeasonIndex);
+	if (previousSelectedSeasonIndex !== selectedSeasonIndex) {
+		setPreviousSelectedSeasonIndex(selectedSeasonIndex);
+		setEpisodesExpanded(false);
+	}
 	if (data.metadata.type !== "tv_show" || data.seasons.length === 0) return null;
 	const selectedSeason = data.seasons.at(selectedSeasonIndex) ?? data.seasons[0];
+	const visibleEpisodes = episodesExpanded ? selectedSeason.episodes : selectedSeason.episodes.slice(0, INITIAL_EPISODE_COUNT);
 	const seasonChipActive = { backgroundColor: colors.accent, borderColor: colors.accent };
 	const seasonChipTextActive = { color: colors.onAccent };
 	return (
@@ -56,7 +65,7 @@ export function SeasonEpisodes({
 					}}
 				/>
 			) : null}
-			{selectedSeason.episodes.map((episode) => {
+			{visibleEpisodes.map((episode) => {
 				const defaultFile = firstPlayableFile(episode.mediaFiles);
 				const progressInfo = episodeProgress(episode.id, data.userState.progress);
 				const episodeLabel = `${episode.episodeNumber}. ${episode.title ?? t().detailsEpisodeLabel(episode.episodeNumber, null)}`;
@@ -75,6 +84,7 @@ export function SeasonEpisodes({
 									source={{ uri: resolveImageUrl(serverUrl, episode.imageId, { width: 300 }) }}
 									style={StyleSheet.absoluteFill}
 									contentFit="cover"
+									cachePolicy="memory-disk"
 								/>
 							) : null}
 							{defaultFile !== undefined ? (
@@ -107,6 +117,9 @@ export function SeasonEpisodes({
 					</AppPressable>
 				);
 			})}
+			{!episodesExpanded && selectedSeason.episodes.length > INITIAL_EPISODE_COUNT ? (
+				<AppButton label={t().searchLoadMore()} variant="ghost" onPress={() => setEpisodesExpanded(true)} />
+			) : null}
 		</View>
 	);
 }

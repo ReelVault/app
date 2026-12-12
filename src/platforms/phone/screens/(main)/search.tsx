@@ -14,6 +14,7 @@ import {
 	openSearchResult,
 	SEARCH_DEBOUNCE_MS,
 	type TitleSearchResult,
+	useCollectionSearch,
 	useUniversalSearch,
 } from "@/common/features/browse/search-hooks";
 import { useSearchHistory } from "@/common/features/search/search-history-store";
@@ -56,14 +57,20 @@ const styles = StyleSheet.create({
 	},
 });
 
-function ChipSection({
+interface ChipItem {
+	id: string;
+	title: string;
+	subtitle?: string | undefined;
+}
+
+function ChipSection<T extends ChipItem>({
 	title,
 	results,
 	onOpen,
 }: {
 	title: string;
-	results: SearchResult[];
-	onOpen: (result: SearchResult) => void;
+	results: readonly T[];
+	onOpen: (result: T) => void;
 }): ReactNode {
 	if (results.length === 0) return null;
 	return (
@@ -132,6 +139,7 @@ function BrowseGenres({ genreList }: { genreList: Array<{ id: string; name: stri
 
 function SearchResultSections({
 	results,
+	collections,
 	serverUrl,
 	hasNextPage,
 	isFetchingNextPage,
@@ -139,6 +147,7 @@ function SearchResultSections({
 	onOpened,
 }: {
 	results: SearchResult[];
+	collections: readonly ChipItem[];
 	serverUrl: string | undefined;
 	hasNextPage: boolean | undefined;
 	isFetchingNextPage: boolean;
@@ -146,7 +155,7 @@ function SearchResultSections({
 	onOpened: () => void;
 }): ReactNode {
 	const router = useRouter();
-	const { titles, people, collections, genres } = groupResults(results);
+	const { titles, people, genres } = groupResults(results);
 	const openResult = (result: SearchResult): void => openSearchResult(router, result, onOpened);
 	return (
 		<>
@@ -158,8 +167,15 @@ function SearchResultSections({
 					router.push(`/details/${id}`);
 				}}
 			/>
+			<ChipSection
+				title={t().searchCollections()}
+				results={collections}
+				onOpen={(collection) => {
+					onOpened();
+					router.push({ pathname: `/collections/${collection.id}`, params: { name: collection.title } });
+				}}
+			/>
 			<ChipSection title={t().searchPeople()} results={people} onOpen={openResult} />
-			<ChipSection title={t().searchCollections()} results={collections} onOpen={openResult} />
 			<ChipSection title={t().searchGenres()} results={genres} onOpen={openResult} />
 			{hasNextPage ? (
 				<AppButton
@@ -181,6 +197,8 @@ export default function SearchScreen() {
 	const [input, setInput] = useState("");
 	const debounced = useDebouncedValue(input, SEARCH_DEBOUNCE_MS);
 	const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useUniversalSearch(debounced);
+	const collectionSearch = useCollectionSearch(debounced);
+	const collectionItems = (collectionSearch.data?.data ?? []).map((collection) => ({ id: collection.id, title: collection.name }));
 	const genresQuery = useGenres();
 	const genreList = genresQuery.data?.data ?? [];
 	const searchHistory = useSearchHistory();
@@ -217,7 +235,7 @@ export default function SearchScreen() {
 						loading={isLoading}
 						failed={isError}
 						onRetry={() => detach(refetch())}
-						empty={total === 0}
+						empty={total === 0 && collectionItems.length === 0}
 						icon={SearchX}
 						errorIcon={CloudOff}
 						emptyTitle={t().searchNoResults()}
@@ -230,6 +248,7 @@ export default function SearchScreen() {
 						) : null}
 						<SearchResultSections
 							results={results}
+							collections={collectionItems}
 							serverUrl={serverUrl}
 							hasNextPage={hasNextPage}
 							isFetchingNextPage={isFetchingNextPage}

@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { t } from "@/common/i18n/messages";
@@ -88,7 +88,7 @@ function newContentLabel(kind: MediaCardItem["newContent"]): string | null {
 	return null;
 }
 
-export function MediaCard({ item, onPress, fluid = false }: MediaCardProps) {
+export const MediaCard = memo(function MediaCard({ item, onPress, fluid = false }: MediaCardProps) {
 	const { colors } = useTheme();
 	const isCurrent = item.isCurrent === true;
 	const badgeLabel = newContentLabel(item.newContent);
@@ -113,8 +113,9 @@ export function MediaCard({ item, onPress, fluid = false }: MediaCardProps) {
 						source={{ uri: item.posterUrl }}
 						style={StyleSheet.absoluteFill}
 						contentFit="cover"
-						transition={150}
+						transition={{ duration: 150, skipOnCacheHit: "all" }}
 						recyclingKey={item.id}
+						cachePolicy="memory-disk"
 						onError={() => setFailedPosterUrl(item.posterUrl)}
 					/>
 				) : (
@@ -147,4 +148,4 @@ export function MediaCard({ item, onPress, fluid = false }: MediaCardProps) {
 			</View>
 		</AppPressable>
 	);
-}
+});

@@ -1,7 +1,7 @@
 import type { ContinueWatchingItem } from "@reelvault/sdk/common";
 import type { useRouter } from "expo-router";
 import { reelvault } from "@/common/api/runtime";
-import { resolvePlayTarget } from "@/common/features/details/details-logic";
+import { firstPlayableFile } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { yearOf } from "@/common/lib/format";
 import { type MediaCardLike, pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
@@ -82,7 +82,7 @@ export function metadataHeroMeta(serverUrl: string | undefined, item: HomeMetada
 		backdropUrl:
 			options.backdropFallback === "anyImage"
 				? anyImageBackdropUrl(serverUrl, item, options.backdropWidth)
-				: (pickImageUrl(serverUrl, item.images, ["backdrop"], { width: options.backdropWidth }) ?? options.cardBackdropUrl),
+				: (options.cardBackdropUrl ?? pickImageUrl(serverUrl, item.images, ["backdrop"], { width: options.backdropWidth })),
 		playMediaFileId: undefined,
 	};
 }
@@ -163,8 +163,9 @@ export async function playMetadata(router: ReturnType<typeof useRouter>, metadat
 		return;
 	}
 	try {
-		const view = await reelvault.metadata.getDetailsView(metadataId);
-		const mediaFileId = resolvePlayTarget(view).mediaFileId;
+		const view = await reelvault.metadata.getDetailsView(metadataId, { include: ["mediaFiles", "smartPlay"], fields: "id" });
+		// resolvePlayTarget's mediaFileId derivation (details-logic.ts:85-88): smartPlay wins over the default file.
+		const mediaFileId = view.smartPlay?.mediaFileId ?? firstPlayableFile(view.mediaFiles)?.id;
 		if (mediaFileId === undefined) router.push(`/details/${metadataId}`);
 		else router.push(`/player/${mediaFileId}`);
 	} catch {

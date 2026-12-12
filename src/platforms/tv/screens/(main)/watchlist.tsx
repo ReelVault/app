@@ -21,7 +21,6 @@ export default function WatchlistScreen() {
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().watchlistEmpty()}
-			withRail
 		/>
 	);
 }

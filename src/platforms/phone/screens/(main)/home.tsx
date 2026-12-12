@@ -351,6 +351,7 @@ function ContinueCard({
 						style={StyleSheet.absoluteFill}
 						contentFit="cover"
 						recyclingKey={item.mediaFileId}
+						cachePolicy="memory-disk"
 					/>
 				) : null}
 				<View style={styles.playCircle}>
@@ -467,6 +468,10 @@ function HomeHero({
 				data={slides}
 				keyExtractor={(slide) => slide.key}
 				getItemLayout={(_data, index) => ({ length: windowWidth, offset: windowWidth * index, index })}
+				windowSize={3}
+				initialNumToRender={1}
+				maxToRenderPerBatch={1}
+				removeClippedSubviews
 				onScrollBeginDrag={onScrollBeginDrag}
 				onMomentumScrollEnd={onMomentumScrollEnd}
 				renderItem={({ item: slide }) => (
@@ -478,6 +483,8 @@ function HomeHero({
 								contentFit="cover"
 								transition={250}
 								recyclingKey={slide.key}
+								cachePolicy="memory-disk"
+								priority="high"
 							/>
 						) : null}
 						<LinearGradient

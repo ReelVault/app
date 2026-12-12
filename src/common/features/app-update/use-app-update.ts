@@ -7,7 +7,7 @@ import { deviceNotificationBridge } from "@/common/features/notifications/device
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { DISMISSED_UPDATE_KEY, UPDATE_CHECK_STALE_TIME_MS } from "./constants";
-import { clearDownloadedUpdates, downloadUpdateAsync, existingUpdateFile, verifyUpdateAsync } from "./download";
+import { clearDownloadedUpdates, downloadUpdateAsync, existingUpdateFile, type VerifiedApkDigest, verifyUpdateAsync } from "./download";
 import { updateFailureOf } from "./errors";
 import { installApkAsync } from "./install";
 import { installedAppVersion } from "./installed-version";
@@ -18,6 +18,7 @@ import { type UpdatePhase, useUpdateStore } from "./update-store";
 const store = new LocalKvPersistentStore();
 
 let activeDownload: AbortController | undefined;
+let verifiedDownload: VerifiedApkDigest | undefined;
 
 type SetPhase = (phase: UpdatePhase) => void;
 type ReadyPhase = Extract<UpdatePhase, { status: "ready" }>;
@@ -45,7 +46,8 @@ async function runDownload(release: AppRelease, controller: AbortController, set
 			},
 		});
 		setPhase({ status: "verifying", release, totalBytes: file.size });
-		await verifyUpdateAsync(file, release);
+		const digest = await verifyUpdateAsync(file, release);
+		verifiedDownload = { uri: file.uri, size: file.size, digest };
 		setPhase({ status: "ready", release, fileUri: file.uri, size: file.size });
 		if (AppState.currentState !== "active") detach(deviceNotificationBridge().notifyUpdateReady(release.version));
 	} catch (error) {
@@ -66,7 +68,7 @@ async function runInstall(ready: ReadyPhase, setPhase: SetPhase): Promise<void> 
 			setPhase({ status: "available", release: ready.release });
 			return;
 		}
-		await verifyUpdateAsync(file, ready.release);
+		await verifyUpdateAsync(file, ready.release, verifiedDownload);
 		await installApkAsync(file);
 		setPhase({ status: "ready", release: ready.release, fileUri: ready.fileUri, size: ready.size });
 	} catch (error) {
