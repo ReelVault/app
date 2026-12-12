@@ -68,20 +68,27 @@ export function useLibraries() {
 const COLLECTIONS_PAGE_SIZE = 40;
 const COLLECTION_ITEMS_PAGE_SIZE = 36;
 
-function fetchCollectionsPage(page: number) {
-	return reelvault.collections.getAll({ page, limit: COLLECTIONS_PAGE_SIZE, fields: collectionListFields });
+function fetchCollectionsPage(page: number, name: string | undefined) {
+	return reelvault.collections.getAll({
+		page,
+		limit: COLLECTIONS_PAGE_SIZE,
+		fields: collectionListFields,
+		...(name !== undefined ? { name } : {}),
+	});
 }
 
 type CollectionsPage = Awaited<ReturnType<typeof fetchCollectionsPage>>;
 
-export function useCollections() {
+/** Collections list; a non-empty `name` filters it server-side. */
+export function useCollections(name?: string) {
 	const ready = useSessionReady();
+	const nameFilter = name !== undefined && name.trim().length > 0 ? name.trim() : undefined;
 	return useInfiniteQuery({
-		queryKey: queryKeys.collections,
+		queryKey: nameFilter === undefined ? queryKeys.collections : queryKeys.collectionsByName(nameFilter),
 		initialPageParam: 1,
 		getNextPageParam: (last: CollectionsPage, allPages: CollectionsPage[]) =>
 			last.page < last.totalPages ? allPages.length + 1 : undefined,
-		queryFn: ({ pageParam }: { pageParam: number }) => fetchCollectionsPage(pageParam),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchCollectionsPage(pageParam, nameFilter),
 		staleTime: 60_000,
 		enabled: ready,
 	});

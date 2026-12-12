@@ -261,7 +261,8 @@ export default function TvSettingsScreen() {
 				gap: 40,
 				paddingTop: tvMetrics.safeTop,
 				paddingBottom: tvMetrics.safeBottom,
-				paddingHorizontal: tvMetrics.safeX,
+				paddingLeft: tvMetrics.contentX,
+				paddingRight: tvMetrics.safeX,
 				backgroundColor: tvColors.background,
 			}}
 		>

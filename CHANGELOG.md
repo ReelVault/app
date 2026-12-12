@@ -1,3 +1,20 @@
+# v0.6.0
+
+### Features
+
+- **Collections in search** — phone and TV search now list matching collections next to titles and people, and open them directly.
+- **Filter collections** — the phone and TV collections screens have a filter field that searches collections by name on the server.
+- **Search history** — the search screen on phone and TV remembers recent queries and opened results, shows them as chips before you type, and has a clear action. Submitting a query or opening a result saves it.
+
+### Fixes
+
+- **The phone navigation bar is always visible** — it moved out of the main tab group into the root layout, so it no longer disappears on details, collections, libraries and other screens opened from a tab. It stays hidden only on the player, connection and sign-in screens.
+- **The TV side rail is always visible** — the rail lives in the root layout, so it stays on details, collections and the other screens outside the main group; it is hidden only during playback.
+- **The TV home "Libraries" tile opens libraries** — it showed and opened genres.
+- **TV content no longer runs off the left edge** — pages, grids, shelves, settings, details hero, cast and episodes use the same left offset as the rail, so inputs and buttons stay inside the safe area.
+- **The TV filter and search fields keep focus while typing** — poster grids no longer remount their header when the result list becomes empty.
+- **TV details can be scrolled past the cast** — with an actor focused, the D-pad now moves down to similar titles instead of jumping back to the top. The details sections are a plain scroll view, so the focused row is never unmounted by virtualization.
+
 # v0.5.1
 
 ### Features

@@ -11,13 +11,15 @@ import {
 	openSearchResult,
 	SEARCH_DEBOUNCE_MS,
 	type SearchResultGroups,
+	useCollectionSearch,
 	useUniversalSearch,
 } from "@/common/features/browse/search-hooks";
+import { useSearchHistory } from "@/common/features/search/search-history-store";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
-import { useDebouncedCallback } from "@/common/lib/use-debounced-callback";
+import { useDebouncedValue } from "@/common/lib/use-debounced-value";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
@@ -87,18 +89,13 @@ const styles = StyleSheet.create({
 	},
 });
 
-function SearchField({ onQueryChange }: { onQueryChange: (value: string) => void }) {
-	const [input, setInput] = useState("");
+function SearchField({ value, onChangeText, onSubmit }: { value: string; onChangeText: (value: string) => void; onSubmit: () => void }) {
 	const [focused, setFocused] = useState(false);
-	const onDebouncedQuery = useDebouncedCallback(onQueryChange, SEARCH_DEBOUNCE_MS);
-	const handleChange = (value: string): void => {
-		setInput(value);
-		onDebouncedQuery(value);
-	};
 	return (
 		<TextInput
-			value={input}
-			onChangeText={handleChange}
+			value={value}
+			onChangeText={onChangeText}
+			onSubmitEditing={onSubmit}
 			placeholder={t().searchPlaceholder()}
 			placeholderTextColor={tvColors.textSecondary}
 			autoCapitalize="none"
@@ -128,14 +125,19 @@ function toTitleItem(serverUrl: string | undefined, result: SearchResult): TvGri
 	};
 }
 
-function ResultSection({
+interface ResultItem {
+	id: string;
+	title: string;
+}
+
+function ResultSection<T extends ResultItem>({
 	title,
 	results,
 	onOpen,
 }: {
 	title: string;
-	results: readonly SearchResult[];
-	onOpen: (result: SearchResult) => void;
+	results: readonly T[];
+	onOpen: (result: T) => void;
 }) {
 	if (results.length === 0) return null;
 	return (
@@ -153,26 +155,51 @@ function ResultSection({
 function QuerySidebar({
 	total,
 	groups,
+	collections,
 	onOpen,
+	onOpenCollection,
 }: {
 	total: number | undefined;
 	groups: SearchResultGroups;
+	collections: readonly ResultItem[];
 	onOpen: (result: SearchResult) => void;
+	onOpenCollection: (collection: ResultItem) => void;
 }) {
 	return (
 		<>
 			{total !== undefined ? <TvText variant="body">{t().searchResultsCount(total)}</TvText> : null}
+			<ResultSection title={t().searchCollections()} results={collections} onOpen={onOpenCollection} />
 			<ResultSection title={t().searchPeople()} results={groups.people} onOpen={onOpen} />
-			<ResultSection title={t().searchCollections()} results={groups.collections} onOpen={onOpen} />
 			<ResultSection title={t().searchGenres()} results={groups.genres} onOpen={onOpen} />
 		</>
 	);
 }
 
-function BrowseSidebar({ genres }: { genres: ReadonlyArray<{ id: string; name: string }> }) {
+function BrowseSidebar({
+	genres,
+	history,
+	onPickHistory,
+	onClearHistory,
+}: {
+	genres: ReadonlyArray<{ id: string; name: string }>;
+	history: readonly string[];
+	onPickHistory: (entry: string) => void;
+	onClearHistory: () => void;
+}) {
 	const router = useRouter();
 	return (
 		<>
+			{history.length > 0 ? (
+				<View style={styles.section}>
+					<TvText variant="heading">{t().searchRecent()}</TvText>
+					<View style={styles.chips}>
+						{history.map((entry) => (
+							<TvButton key={entry} label={entry} onPress={() => onPickHistory(entry)} />
+						))}
+						<TvButton label={t().searchClearHistory()} onPress={onClearHistory} />
+					</View>
+				</View>
+			) : null}
 			<View style={styles.chips}>
 				<TvButton label={t().browseEntry()} onPress={() => router.push("/browse")} />
 			</View>
@@ -197,8 +224,15 @@ function BrowseSidebar({ genres }: { genres: ReadonlyArray<{ id: string; name: s
 export default function TvSearchScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
-	const [query, setQuery] = useState("");
+	const [input, setInput] = useState("");
+	const query = useDebouncedValue(input, SEARCH_DEBOUNCE_MS);
+	const searchHistory = useSearchHistory();
 	const search = useUniversalSearch(query);
+	const collectionSearch = useCollectionSearch(query);
+	const collectionItems = useMemo(
+		() => (collectionSearch.data?.data ?? []).map((collection) => ({ id: collection.id, title: collection.name })),
+		[collectionSearch.data?.data],
+	);
 	const genresQuery = useGenres();
 	const genreList = useMemo(() => genresQuery.data?.data ?? [], [genresQuery.data?.data]);
 	const hasQuery = query.trim().length >= MIN_QUERY_LENGTH;
@@ -206,8 +240,25 @@ export default function TvSearchScreen() {
 	const groups = useMemo(() => groupResults(results), [results]);
 	const titleItems = useMemo(() => groups.titles.map((result) => toTitleItem(serverUrl, result)), [groups.titles, serverUrl]);
 	const gridItems = useMemo(() => (hasQuery ? titleItems : []), [hasQuery, titleItems]);
-	const openResult = useCallback((result: SearchResult): void => openSearchResult(router, result), [router]);
-	const handleSelect = useCallback((item: TvGridItem) => router.push(`/details/${item.id}`), [router]);
+	const { add: addToHistory } = searchHistory;
+	const openResult = useCallback(
+		(result: SearchResult): void => openSearchResult(router, result, () => addToHistory(query)),
+		[router, addToHistory, query],
+	);
+	const openCollection = useCallback(
+		(collection: ResultItem): void => {
+			addToHistory(query);
+			router.push({ pathname: `/collections/${collection.id}`, params: { name: collection.title } });
+		},
+		[router, addToHistory, query],
+	);
+	const handleSelect = useCallback(
+		(item: TvGridItem) => {
+			addToHistory(query);
+			router.push(`/details/${item.id}`);
+		},
+		[router, addToHistory, query],
+	);
 
 	const resultsEmpty = (
 		<View style={styles.state}>
@@ -227,11 +278,17 @@ export default function TvSearchScreen() {
 	return (
 		<View style={styles.screen}>
 			<ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
-				<SearchField onQueryChange={setQuery} />
+				<SearchField value={input} onChangeText={setInput} onSubmit={() => addToHistory(input)} />
 				{hasQuery ? (
-					<QuerySidebar total={search.data?.pages[0]?.total} groups={groups} onOpen={openResult} />
+					<QuerySidebar
+						total={search.data?.pages[0]?.total}
+						groups={groups}
+						collections={collectionItems}
+						onOpen={openResult}
+						onOpenCollection={openCollection}
+					/>
 				) : (
-					<BrowseSidebar genres={genreList} />
+					<BrowseSidebar genres={genreList} history={searchHistory.history} onPickHistory={setInput} onClearHistory={searchHistory.clear} />
 				)}
 			</ScrollView>
 			<View style={styles.results}>

@@ -32,7 +32,7 @@ const ShelfCard = memo(function ShelfCard({ item, shape, onSelect, onFocusItem }
 	);
 });
 
-export function TvShelf({ title, items, shape = "poster", onSelect, onFocusItem, paddingLeft = tvMetrics.safeX }: TvShelfProps) {
+export function TvShelf({ title, items, shape = "poster", onSelect, onFocusItem, paddingLeft = tvMetrics.contentX }: TvShelfProps) {
 	const itemWidth = shape === "landscape" ? tvMetrics.landscapeWidth : tvMetrics.posterWidth;
 	const handleSelect = useCallback((item: MediaCardModel) => onSelect(item), [onSelect]);
 	const renderItem = useCallback<ListRenderItem<MediaCardModel>>(

@@ -20,7 +20,8 @@ export function TvPage({ title, onBack, children }: TvPageProps) {
 				gap: 20,
 				paddingTop: tvMetrics.safeTop,
 				paddingBottom: tvMetrics.safeBottom,
-				paddingHorizontal: tvMetrics.safeX,
+				paddingLeft: tvMetrics.contentX,
+				paddingRight: tvMetrics.safeX,
 				backgroundColor: tvColors.background,
 			}}
 		>

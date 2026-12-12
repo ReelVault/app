@@ -9,9 +9,12 @@ import {
 	View,
 	type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { type Edge, SafeAreaView } from "react-native-safe-area-context";
 import { layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { useTabBarVisible } from "@/platforms/phone/ui/main-tab-bar";
+
+const TAB_BAR_EDGES: readonly Edge[] = ["top", "left", "right"];
 
 const styles = StyleSheet.create({
 	safe: {
@@ -39,8 +42,9 @@ interface ScreenProps {
 
 export function Screen({ children, scroll = false, style, contentContainerStyle, refreshControl, bleed = false }: ScreenProps) {
 	const { colors } = useTheme();
+	const tabBarVisible = useTabBarVisible();
 	return (
-		<SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+		<SafeAreaView edges={tabBarVisible ? TAB_BAR_EDGES : undefined} style={[styles.safe, { backgroundColor: colors.background }]}>
 			<KeyboardAvoidingView behavior={Platform.select({ ios: "padding", android: "height" })} style={styles.flex}>
 				{scroll ? (
 					<ScrollView

@@ -41,7 +41,7 @@ export function TvDetailsHero({ height, backdropUrl, title, rating, metaParts, o
 				locations={[0.4, 0.75, 1]}
 				style={StyleSheet.absoluteFill}
 			/>
-			<View style={{ position: "absolute", top: 60, left: tvMetrics.safeX, width: "62%", gap: 12 }}>
+			<View style={{ position: "absolute", top: 60, left: tvMetrics.contentX, width: "62%", gap: 12 }}>
 				<TvText variant="hero" numberOfLines={2}>
 					{title}
 				</TvText>

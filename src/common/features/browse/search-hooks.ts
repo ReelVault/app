@@ -1,6 +1,7 @@
 import type { SearchResult, UniversalSearchResponse } from "@reelvault/sdk/common";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { useRouter } from "expo-router";
+import { collectionListFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 
@@ -51,6 +52,19 @@ export function useUniversalSearch(query: string) {
 		initialPageParam: 1,
 		getNextPageParam: (last: UniversalSearchResponse) => (last.hasMore ? last.page + 1 : undefined),
 		queryFn: ({ pageParam }) => fetchSearchPage(trimmed, pageParam),
+		enabled: trimmed.length >= MIN_QUERY_LENGTH,
+		staleTime: SEARCH_STALE_TIME,
+	});
+}
+
+const COLLECTION_SEARCH_LIMIT = 20;
+
+/** Collections matching `query` by name. Asked separately because mixed search pages are crowded out by titles. */
+export function useCollectionSearch(query: string) {
+	const trimmed = query.trim();
+	return useQuery({
+		queryKey: queryKeys.collectionSearch(trimmed),
+		queryFn: () => reelvault.collections.getAll({ name: trimmed, limit: COLLECTION_SEARCH_LIMIT, fields: collectionListFields }),
 		enabled: trimmed.length >= MIN_QUERY_LENGTH,
 		staleTime: SEARCH_STALE_TIME,
 	});
