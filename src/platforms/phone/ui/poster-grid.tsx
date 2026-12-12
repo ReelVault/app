@@ -1,5 +1,5 @@
-import { FlashList } from "@shopify/flash-list";
-import type { ReactElement } from "react";
+import { FlashList, type ListRenderItem } from "@shopify/flash-list";
+import { type ReactElement, useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { layout } from "@/common/lib/theme";
@@ -26,6 +26,8 @@ interface PosterGridProps {
 	onEndReached?: () => void;
 }
 
+const keyExtractor = (item: MediaCardModel) => item.id;
+
 export function PosterGrid({
 	items,
 	onPressItem,
@@ -34,16 +36,20 @@ export function PosterGrid({
 	ListEmptyComponent,
 	onEndReached,
 }: PosterGridProps) {
+	const renderItem = useCallback<ListRenderItem<MediaCardModel>>(
+		({ item }) => (
+			<View style={styles.item}>
+				<MediaCard item={item} onPress={() => onPressItem(item.id)} fluid />
+			</View>
+		),
+		[onPressItem],
+	);
 	return (
 		<FlashList
 			data={items}
 			numColumns={3}
-			renderItem={({ item }) => (
-				<View style={styles.item}>
-					<MediaCard item={item} onPress={() => onPressItem(item.id)} fluid />
-				</View>
-			)}
-			keyExtractor={(item) => item.id}
+			renderItem={renderItem}
+			keyExtractor={keyExtractor}
 			style={styles.list}
 			ListHeaderComponent={ListHeaderComponent}
 			ListFooterComponent={ListFooterComponent}

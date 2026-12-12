@@ -1,7 +1,8 @@
-import { createContext, type ReactNode, use, useMemo } from "react";
+import { createContext, type ReactNode, use, useEffect, useMemo } from "react";
 import { useColorScheme } from "react-native";
 import { useStore } from "zustand";
 import { isTvBuild } from "@/common/lib/build-variant";
+import { detach } from "@/common/lib/detach";
 import { darkColors, lightColors, type ThemeColors, type ThemePreference, type ThemeScheme } from "@/common/lib/theme";
 import { resolveScheme } from "@/common/lib/theme-scheme";
 import { themeStore } from "@/common/lib/theme-store";
@@ -15,6 +16,9 @@ export interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children, forceScheme }: { children: ReactNode; forceScheme?: ThemeScheme }) {
+	useEffect(() => {
+		detach(themeStore.persist.rehydrate());
+	}, []);
 	const preference = useStore(themeStore, (state) => state.preference);
 	const systemColorScheme = useColorScheme();
 	const systemScheme: ThemeScheme = systemColorScheme === "light" ? "light" : "dark";

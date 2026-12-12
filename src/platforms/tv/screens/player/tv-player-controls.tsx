@@ -296,6 +296,7 @@ export function TvPlayerControls({
 	hasNext,
 	focusedId,
 }: TvPlayerControlsProps): ReactNode {
+	if (!(visible || ended)) return null;
 	return (
 		<View
 			pointerEvents={visible ? "box-none" : "none"}

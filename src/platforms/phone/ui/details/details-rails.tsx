@@ -1,8 +1,8 @@
-import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useCollectionItems, type useSimilar } from "@/common/features/browse/hooks";
+import type { DetailsViewData } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { toCardItem } from "@/common/lib/media-images";
 import { MediaRow } from "@/platforms/phone/ui/browse/media-row";
@@ -34,7 +34,7 @@ export function DetailsRails({
 	metadataId,
 	onOpenDetails,
 }: {
-	data: MetadataDetailsViewResponse;
+	data: DetailsViewData;
 	similar: ReturnType<typeof useSimilar>["data"];
 	serverUrl: string | undefined;
 	metadataId: string;

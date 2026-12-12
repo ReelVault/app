@@ -24,8 +24,9 @@ export function TvDetailsHero({ height, backdropUrl, title, rating, metaParts, o
 					source={{ uri: backdropUrl }}
 					style={StyleSheet.absoluteFill}
 					contentFit="cover"
-					transition={200}
+					transition={{ duration: 200, skipOnCacheHit: "all" }}
 					cachePolicy="memory-disk"
+					priority="high"
 					allowDownscaling
 				/>
 			) : null}

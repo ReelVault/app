@@ -87,7 +87,14 @@ export default function CompaniesScreen() {
 								>
 									{logo !== undefined ? (
 										<>
-											<Image source={{ uri: logo }} style={styles.logo} contentFit="contain" transition={150} recyclingKey={item.id} />
+											<Image
+												source={{ uri: logo }}
+												style={styles.logo}
+												contentFit="contain"
+												transition={{ duration: 150, skipOnCacheHit: "all" }}
+												recyclingKey={item.id}
+												cachePolicy="memory-disk"
+											/>
 											<AppText variant="caption" numberOfLines={1}>
 												{item.name}
 											</AppText>

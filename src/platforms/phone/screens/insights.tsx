@@ -197,6 +197,7 @@ export default function InsightsScreen() {
 													style={{ width: "100%", height: "100%" }}
 													contentFit="cover"
 													recyclingKey={item.id}
+													cachePolicy="memory-disk"
 												/>
 											) : null}
 										</View>

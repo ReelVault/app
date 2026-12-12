@@ -7,6 +7,7 @@ export interface CreateClientOptions {
 	credentials: RequestCredentials;
 	onUnauthorized?: ((requestUrl: string) => void) | undefined;
 	timeout?: number | undefined;
+	maxRetries?: number | undefined;
 	enableRetry?: boolean | undefined;
 }
 
@@ -17,6 +18,7 @@ export function createReelVaultClient(options: CreateClientOptions): ReelVaultCl
 		headers: { "x-client-shell": "native" },
 		credentials: options.credentials,
 		timeout: options.timeout,
+		maxRetries: options.maxRetries,
 		enableRetry: options.enableRetry,
 		enableCache: false,
 		responseInterceptors: [

@@ -84,7 +84,13 @@ export async function downloadUpdateAsync(release: AppRelease, options: Download
 	}
 }
 
-export async function verifyUpdateAsync(file: File, release: AppRelease): Promise<void> {
+export interface VerifiedApkDigest {
+	uri: string;
+	size: number;
+	digest: string;
+}
+
+export async function verifyUpdateAsync(file: File, release: AppRelease, verified?: VerifiedApkDigest): Promise<string> {
 	const expected = normalizeSha256Digest(release.apkDigest);
 	if (expected === undefined) {
 		file.delete();
@@ -92,7 +98,9 @@ export async function verifyUpdateAsync(file: File, release: AppRelease): Promis
 	}
 	let actual: string;
 	try {
-		actual = await file.digest("SHA-256");
+		// Reuse is safe only for the same file path+size: nothing writes to the downloaded APK between phases, so its digest cannot change.
+		actual =
+			verified !== undefined && verified.uri === file.uri && verified.size === file.size ? verified.digest : await file.digest("SHA-256");
 	} catch (error) {
 		throw new UpdateError("verify", error instanceof Error ? error.message : "Could not verify the downloaded APK");
 	}
@@ -100,4 +108,5 @@ export async function verifyUpdateAsync(file: File, release: AppRelease): Promis
 		file.delete();
 		throw new UpdateError("verify", "Downloaded APK failed checksum verification");
 	}
+	return actual;
 }

@@ -31,9 +31,11 @@ export function TvHomeBackdrop({ seed }: TvHomeBackdropProps) {
 					source={{ uri: item.backdropUrl }}
 					style={StyleSheet.absoluteFill}
 					contentFit="cover"
-					transition={300}
+					transition={{ duration: 300, skipOnCacheHit: "all" }}
 					recyclingKey={item.metadataId}
 					cachePolicy="memory-disk"
+					priority="high"
+					allowDownscaling
 				/>
 			)}
 			<LinearGradient

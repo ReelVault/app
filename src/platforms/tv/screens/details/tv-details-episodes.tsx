@@ -1,9 +1,9 @@
-import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
 import { Image } from "expo-image";
 import { memo, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
 import {
 	type DetailsUserProgress,
+	type DetailsViewData,
 	episodeProgress,
 	firstPlayableFile,
 	formatRuntime,
@@ -15,8 +15,7 @@ import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
-type DetailsView = MetadataDetailsViewResponse;
-type SeasonEntry = DetailsView["seasons"][number];
+type SeasonEntry = DetailsViewData["seasons"][number];
 type EpisodeEntry = SeasonEntry["episodes"][number];
 
 const EPISODE_WIDTH = 280;
@@ -143,7 +142,7 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	onOpenEpisode,
 	onFocusSection,
 }: {
-	seasons: DetailsView["seasons"];
+	seasons: DetailsViewData["seasons"];
 	selectedSeasonIndex: number;
 	onSelectSeason: (index: number) => void;
 	progress: DetailsUserProgress;

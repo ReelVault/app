@@ -17,6 +17,7 @@ let cached: NativeCapabilities | undefined;
 // Per file and per app run on purpose: one title the device cannot decode must not demote every other
 // title, and a transient failure must not permanently demote the device's decoders.
 const compatibilityStates = new Map<string, CompatibilityState>();
+const MAX_COMPATIBILITY_STATES = 128;
 
 function stateFor(mediaFileId: string): CompatibilityState {
 	return compatibilityStates.get(mediaFileId) ?? INITIAL_COMPATIBILITY;
@@ -34,6 +35,10 @@ export function getNativeCapabilities(mediaFileId: string): NativeCapabilities {
 export function escalateCompatibility(mediaFileId: string, scope: FailureScope): boolean {
 	const next = nextCompatibility(stateFor(mediaFileId), scope);
 	if (next === null) return false;
+	if (!compatibilityStates.has(mediaFileId) && compatibilityStates.size >= MAX_COMPATIBILITY_STATES) {
+		const oldest = compatibilityStates.keys().next().value;
+		if (oldest !== undefined) compatibilityStates.delete(oldest);
+	}
 	compatibilityStates.set(mediaFileId, next);
 
 	return true;

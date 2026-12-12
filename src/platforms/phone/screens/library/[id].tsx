@@ -146,6 +146,10 @@ function LibraryHeader({ slides, sort, genres, genreId, onGenrePress, onSortPres
 						data={slides}
 						keyExtractor={(slide) => slide.id}
 						getItemLayout={(_data, index) => ({ length: heroWidth, offset: heroWidth * index, index })}
+						windowSize={3}
+						initialNumToRender={1}
+						maxToRenderPerBatch={1}
+						removeClippedSubviews
 						onScrollBeginDrag={onScrollBeginDrag}
 						onMomentumScrollEnd={onMomentumScrollEnd}
 						renderItem={({ item: slide }) => <LibraryHeroSlide slide={slide} width={heroWidth} onPress={() => onSlidePress(slide.id)} />}

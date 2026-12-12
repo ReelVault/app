@@ -5,14 +5,20 @@ import { queryClient, resetQueryCache } from "@/common/api/queries/query-client"
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
-import { advanceHeartbeat, type HeartbeatState, isPongFrame, receivePong, startHeartbeat } from "@/common/features/realtime/heartbeat";
+import {
+	advanceHeartbeat,
+	type HeartbeatState,
+	isPongFrame,
+	nextHeartbeatDelayMs,
+	receivePong,
+	startHeartbeat,
+} from "@/common/features/realtime/heartbeat";
 import { createHeaderWebSocket, type RnWebSocket } from "@/common/features/realtime/socket";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 
-const HEARTBEAT_TICK_MS = 1_000;
 const RECONNECT_BASE_DELAY_MS = 1_000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 const STABLE_CONNECTION_MS = 5_000;
@@ -77,7 +83,7 @@ export function useRealtime(): void {
 		if (status !== "ready") return noop;
 
 		let socket: RnWebSocket | null = null;
-		let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+		let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
 		let heartbeat: HeartbeatState | undefined;
 		let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 		let connectedAt = 0;
@@ -87,7 +93,7 @@ export function useRealtime(): void {
 		let lastSeq: number | undefined;
 
 		function clearTimers(): void {
-			if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+			if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
 			if (reconnectTimer !== null) clearTimeout(reconnectTimer);
 			heartbeatTimer = null;
 			reconnectTimer = null;
@@ -106,7 +112,13 @@ export function useRealtime(): void {
 			hasOpened = true;
 			reconnectAttempts = 0;
 			heartbeat = startHeartbeat(Date.now());
-			heartbeatTimer = setInterval(runHeartbeat, HEARTBEAT_TICK_MS);
+			scheduleHeartbeat();
+		}
+
+		function scheduleHeartbeat(): void {
+			if (heartbeat === undefined) return;
+			if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
+			heartbeatTimer = setTimeout(runHeartbeat, nextHeartbeatDelayMs(heartbeat, Date.now()));
 		}
 
 		function runHeartbeat(): void {
@@ -114,7 +126,11 @@ export function useRealtime(): void {
 			const advance = advanceHeartbeat(heartbeat, Date.now());
 			heartbeat = advance.state;
 			if (advance.step === "ping") socket?.send(JSON.stringify({ type: "ping" }));
-			if (advance.step === "stale") dropStaleSocket();
+			if (advance.step === "stale") {
+				dropStaleSocket();
+			} else {
+				scheduleHeartbeat();
+			}
 		}
 
 		function handlePong(): void {

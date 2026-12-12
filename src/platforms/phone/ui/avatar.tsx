@@ -39,8 +39,9 @@ export function Avatar({ uri, name, size = 48, recyclingKey }: AvatarProps) {
 					source={{ uri }}
 					style={styles.image}
 					contentFit="cover"
-					transition={120}
+					transition={{ duration: 120, skipOnCacheHit: "all" }}
 					recyclingKey={recyclingKey}
+					cachePolicy="memory-disk"
 					onError={() => setFailedUri(uri)}
 				/>
 			) : (

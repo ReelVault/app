@@ -6,8 +6,8 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 
-const ACTIVE_POLL_MS = 2_500;
-const IDLE_POLL_MS = 10_000;
+// Realtime is the primary source; this is only a safety net when the socket is down (resync detects a dead socket within ~10 s).
+const FALLBACK_POLL_MS = 30_000;
 // The player publishes its new state with a heartbeat right after it executes the command.
 const FOLLOW_UP_REFRESH_MS = 1_000;
 
@@ -15,7 +15,7 @@ export function useRemoteSessions() {
 	return useQuery({
 		queryKey: queryKeys.playbackSessions,
 		queryFn: () => reelvault.playbackSessions.listMine(),
-		refetchInterval: (query) => ((query.state.data?.data.length ?? 0) > 0 ? ACTIVE_POLL_MS : IDLE_POLL_MS),
+		refetchInterval: FALLBACK_POLL_MS,
 	});
 }
 

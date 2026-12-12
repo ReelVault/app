@@ -11,14 +11,15 @@ export interface SessionFetcherOptions {
 export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 	const fetcher = options.fetcher ?? fetch.bind(globalThis);
 	return async (url, init) => {
+		const sameOrigin = options.controller.isSameOrigin(url);
 		const headers = new Headers(init.headers);
-		if (options.controller.isSameOrigin(url)) {
+		if (sameOrigin) {
 			const cookie = options.controller.getCookieHeader();
 			if (cookie) headers.set("Cookie", cookie);
 		}
 		headers.set("x-client-shell", "native");
 		const response = await fetcher(url, { ...init, headers });
-		if (options.controller.isSameOrigin(url)) {
+		if (sameOrigin) {
 			await options.controller.applySetCookies(extractSetCookies(response.headers));
 		}
 		return response;

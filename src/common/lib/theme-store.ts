@@ -17,6 +17,7 @@ export const themeStore = createStore<ThemeStoreState>()(
 		{
 			name: "theme-preference",
 			storage: createJSONStorage(() => localKvStateStorage),
+			skipHydration: true,
 		},
 	),
 );

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { createPlaybackClock, usePlaybackDuration } from "@/common/features/player/playback-clock";
 import { clampSeekTarget, type SkipMarker, shownDurationFor, takeAutoSkipMarker } from "@/common/features/player/player-logic";
@@ -76,6 +77,16 @@ export function usePlayerScreen(fileId: string) {
 	useEffect(() => {
 		pausedRef.current = paused;
 	}, [paused]);
+
+	useEffect(() => {
+		const subscription = AppState.addEventListener("change", (next) => {
+			if (next !== "active") {
+				setPaused(true);
+				flushProgress();
+			}
+		});
+		return () => subscription.remove();
+	}, [flushProgress]);
 
 	useEffect(() => {
 		autoSkipRef.current = {

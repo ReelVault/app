@@ -7,6 +7,7 @@ import { type ReactNode, useEffect } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { enableFreeze } from "react-native-screens";
 import { queryClient } from "@/common/api/queries/query-client";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { useRealtime } from "@/common/features/realtime/use-realtime";
@@ -27,6 +28,7 @@ const styles = StyleSheet.create({
 });
 
 installArrayPolyfills();
+enableFreeze(true);
 detach(preventAutoHideAsync());
 detach(useSessionStore.getState().hydrate());
 
@@ -91,6 +93,7 @@ export function AppStack({ extras }: AppStackProps) {
 				screenOptions={{
 					headerShown: false,
 					animation: isTvBuild ? "none" : "fade",
+					freezeOnBlur: true,
 					contentStyle: { backgroundColor: colors.background },
 				}}
 			/>

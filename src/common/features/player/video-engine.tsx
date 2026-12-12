@@ -1,11 +1,12 @@
 import { useEventListener } from "expo";
 import { useVideoPlayer, type VideoPlayer, type VideoSource, VideoView } from "expo-video";
 import { memo, useEffect, useRef } from "react";
+import { isTvBuild } from "@/common/lib/build-variant";
 import type { VideoEngineProps } from "./video-engine-types";
 
 const PROGRESS_INTERVAL_SECONDS = 0.5;
-const MAX_BUFFER_BYTES = 60 * 1024 * 1024;
-const PRELOAD_BUFFER_SECONDS = 20;
+const MAX_BUFFER_BYTES = isTvBuild ? 24 * 1024 * 1024 : 60 * 1024 * 1024;
+const PRELOAD_BUFFER_SECONDS = isTvBuild ? 10 : 20;
 
 /** Native getters throw once the player is released; listeners can still fire in that window. */
 function safely<T>(read: () => T, fallback: T): T {
@@ -49,6 +50,7 @@ export const VideoEngine = memo(function VideoEngine({
 			preferredForwardBufferDuration: PRELOAD_BUFFER_SECONDS,
 			maxBufferBytes: MAX_BUFFER_BYTES,
 		};
+		instance.maxResolution = isTvBuild ? { width: 1920, height: 1080 } : null;
 	});
 	const pausedRef = useRef(paused);
 	const sourceUriRef = useRef<string | null>(null);

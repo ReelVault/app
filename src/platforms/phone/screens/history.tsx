@@ -82,6 +82,7 @@ export default function HistoryScreen() {
 											style={StyleSheet.absoluteFill}
 											contentFit="cover"
 											recyclingKey={item.metadata.id}
+											cachePolicy="memory-disk"
 										/>
 									) : null}
 								</View>

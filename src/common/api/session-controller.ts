@@ -70,6 +70,10 @@ export class SessionController {
 	private jar: CookieJar;
 	private servers: StoredServer[];
 	private activeId: string | undefined;
+	private cachedOrigin: string | undefined;
+	private cachedCookieHeader: string | undefined;
+	private originCacheValid = false;
+	private cookieHeaderCacheValid = false;
 	private readonly store: PersistentStore;
 	private readonly listeners = new Set<() => void>();
 
@@ -86,6 +90,13 @@ export class SessionController {
 			this.listeners.delete(listener);
 		};
 	};
+
+	private invalidateOriginAndCookieHeader(): void {
+		this.cachedOrigin = undefined;
+		this.cachedCookieHeader = undefined;
+		this.originCacheValid = false;
+		this.cookieHeaderCacheValid = false;
+	}
 
 	async hydrate(): Promise<void> {
 		const raw = await this.store.get(SERVERS_KEY);
@@ -107,11 +118,13 @@ export class SessionController {
 			this.current = undefined;
 			this.jar = new Map();
 			this.activeId = undefined;
+			this.invalidateOriginAndCookieHeader();
 			return;
 		}
 		this.current = active;
 		this.activeId = active.id;
 		this.jar = deserializeJar(active.cookieJar);
+		this.invalidateOriginAndCookieHeader();
 	}
 
 	private async migrateLegacySession(): Promise<void> {
@@ -166,16 +179,25 @@ export class SessionController {
 	}
 
 	getCookieHeader(): string | undefined {
-		return buildCookieHeader(this.jar);
+		if (!this.cookieHeaderCacheValid) {
+			this.cachedCookieHeader = buildCookieHeader(this.jar);
+			this.cookieHeaderCacheValid = true;
+		}
+		return this.cachedCookieHeader;
+	}
+
+	private activeOrigin(): string | undefined {
+		if (!this.originCacheValid) {
+			this.cachedOrigin = this.current ? originOf(this.current.serverUrl) : undefined;
+			this.originCacheValid = true;
+		}
+		return this.cachedOrigin;
 	}
 
 	isSameOrigin(url: string): boolean {
-		const base = this.current?.serverUrl;
-		if (!base) return false;
-		const baseOrigin = originOf(base);
-		const urlOrigin = originOf(url);
-		if (baseOrigin === undefined || urlOrigin === undefined) return false;
-		return baseOrigin === urlOrigin;
+		const baseOrigin = this.activeOrigin();
+		if (baseOrigin === undefined) return false;
+		return originOf(url) === baseOrigin;
 	}
 
 	async addServer(rawUrl: string): Promise<string | undefined> {
@@ -188,6 +210,7 @@ export class SessionController {
 			this.current = existing;
 			this.jar = deserializeJar(existing.cookieJar);
 			this.activeId = id;
+			this.invalidateOriginAndCookieHeader();
 			await this.persist();
 			return id;
 		}
@@ -196,6 +219,7 @@ export class SessionController {
 		this.current = entry;
 		this.jar = new Map();
 		this.activeId = id;
+		this.invalidateOriginAndCookieHeader();
 		await this.persist();
 		return id;
 	}
@@ -207,6 +231,7 @@ export class SessionController {
 		this.current = target;
 		this.activeId = id;
 		this.jar = deserializeJar(target.cookieJar);
+		this.invalidateOriginAndCookieHeader();
 		await this.persist();
 		return true;
 	}
@@ -218,6 +243,7 @@ export class SessionController {
 			const active = this.servers.find((server) => server.id === this.activeId);
 			this.current = active;
 			this.jar = active !== undefined ? deserializeJar(active.cookieJar) : new Map();
+			this.invalidateOriginAndCookieHeader();
 		}
 		await this.persist();
 	}
@@ -226,6 +252,7 @@ export class SessionController {
 		if (!this.current) return;
 		this.jar.set(SESSION_COOKIE_PLAIN, token);
 		this.jar.set(SESSION_COOKIE_SECURE, token);
+		this.invalidateOriginAndCookieHeader();
 		await this.persistCurrent();
 	}
 
@@ -236,6 +263,7 @@ export class SessionController {
 		}
 		this.jar.set(SESSION_COOKIE_PLAIN, fallbackToken);
 		this.jar.set(SESSION_COOKIE_SECURE, fallbackToken);
+		this.invalidateOriginAndCookieHeader();
 		await this.persistCurrent();
 	}
 
@@ -244,6 +272,7 @@ export class SessionController {
 		this.jar.set(PROFILE_COOKIE, profileId);
 		if (unlockToken !== undefined) this.jar.set(UNLOCK_COOKIE, unlockToken);
 		else this.jar.delete(UNLOCK_COOKIE);
+		this.invalidateOriginAndCookieHeader();
 		await this.persistCurrent();
 	}
 
@@ -276,7 +305,10 @@ export class SessionController {
 			if (applied > 0) {
 				const changed = !cookieJarsEqual(this.jar, next);
 				this.jar = next;
-				if (changed) await this.persistCurrent();
+				if (changed) {
+					this.invalidateOriginAndCookieHeader();
+					await this.persistCurrent();
+				}
 			}
 		}
 		return applied;
@@ -286,6 +318,7 @@ export class SessionController {
 		if (!this.current) return;
 		this.current.cookieJar = {};
 		this.jar = new Map();
+		this.invalidateOriginAndCookieHeader();
 		await this.persist();
 	}
 
@@ -299,6 +332,7 @@ export class SessionController {
 		const payload: StoredServers = { servers: this.servers, activeId: this.activeId };
 		this.current = this.servers.find((server) => server.id === this.activeId);
 		if (this.current) this.jar = deserializeJar(this.current.cookieJar);
+		this.invalidateOriginAndCookieHeader();
 		await this.store.set(SERVERS_KEY, JSON.stringify(payload));
 		for (const listener of this.listeners) listener();
 	}

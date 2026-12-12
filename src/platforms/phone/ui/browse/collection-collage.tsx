@@ -43,8 +43,9 @@ function Tile({
 					source={{ uri: resolveImageUrl(serverUrl, poster.imageId, { width: 300, height: 450, cacheKey: poster.updatedAt }) }}
 					style={StyleSheet.absoluteFill}
 					contentFit="cover"
-					transition={150}
+					transition={{ duration: 150, skipOnCacheHit: "all" }}
 					recyclingKey={poster.imageId}
+					cachePolicy="memory-disk"
 				/>
 			) : null}
 		</View>

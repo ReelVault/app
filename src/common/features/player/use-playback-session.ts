@@ -263,7 +263,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		const timer = setInterval(() => {
 			if (endedRef.current) return;
 			detach(beat());
-		}, HEARTBEAT_INTERVAL_MS);
+		}, current.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
 		return () => {
 			clearInterval(timer);
 		};

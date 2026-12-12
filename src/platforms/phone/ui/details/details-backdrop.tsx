@@ -1,9 +1,9 @@
-import type { MetadataDetailsViewResponse } from "@reelvault/sdk/common";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Star from "lucide-react-native/icons/star";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import type { DetailsMetadata } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -21,7 +21,7 @@ export function DetailsBackdrop({
 	windowHeight,
 	onBack,
 }: {
-	metadata: MetadataDetailsViewResponse["metadata"];
+	metadata: DetailsMetadata;
 	year: string;
 	durationMinutes: number | null;
 	durationLabel: string;
@@ -34,7 +34,14 @@ export function DetailsBackdrop({
 	return (
 		<>
 			<View style={[detailsStyles.backdrop, { height: windowHeight * 0.45 }]}>
-				<Image source={{ uri: backdropUrl ?? posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+				<Image
+					source={{ uri: backdropUrl ?? posterUrl }}
+					style={StyleSheet.absoluteFill}
+					contentFit="cover"
+					transition={200}
+					cachePolicy="memory-disk"
+					priority="high"
+				/>
 				<LinearGradient
 					colors={["rgba(6,6,6,0.3)", "rgba(6,6,6,0.15)", "rgba(6,6,6,0.7)", colors.background]}
 					locations={[0, 0.35, 0.7, 1]}

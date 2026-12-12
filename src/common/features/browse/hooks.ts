@@ -1,5 +1,11 @@
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { collectionListFields, libraryFields, metadataCardFields, watchlistFields } from "@/common/api/queries/fields";
+import {
+	collectionListFields,
+	libraryFields,
+	metadataCardFields,
+	metadataDetailsFields,
+	watchlistFields,
+} from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -140,7 +146,11 @@ export function useDetailsView(metadataId: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.details(metadataId ?? ""),
-		queryFn: () => reelvault.metadata.getDetailsView(metadataId ?? ""),
+		queryFn: () =>
+			reelvault.metadata.getDetailsView(metadataId ?? "", {
+				include: ["mediaFiles", "seasons", "smartPlay", "userState"],
+				fields: metadataDetailsFields,
+			}),
 		enabled: ready && Boolean(metadataId),
 	});
 }
@@ -148,7 +158,14 @@ export function useDetailsView(metadataId: string | undefined) {
 export async function prefetchDetails(metadataId: string): Promise<void> {
 	await Promise.all([
 		queryClient
-			.query({ queryKey: queryKeys.details(metadataId), queryFn: () => reelvault.metadata.getDetailsView(metadataId) })
+			.query({
+				queryKey: queryKeys.details(metadataId),
+				queryFn: () =>
+					reelvault.metadata.getDetailsView(metadataId, {
+						include: ["mediaFiles", "seasons", "smartPlay", "userState"],
+						fields: metadataDetailsFields,
+					}),
+			})
 			.catch(noop),
 		queryClient
 			.query({
