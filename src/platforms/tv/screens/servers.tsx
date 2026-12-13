@@ -8,7 +8,7 @@ import { serverHost } from "@/common/lib/server-url";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
-import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
+import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -103,40 +103,37 @@ export default function TvServersScreen() {
 	return (
 		<TvPage title={t().serversTitle()}>
 			<ScrollView contentContainerStyle={{ width: LIST_WIDTH, alignSelf: "center", gap: tvMetrics.rowGap, paddingBottom: 24 }}>
-				{removalTarget !== undefined ? (
-					<TvConfirmPanel
-						title={t().serversRemoveConfirmTitle()}
-						message={`${serverHost(removalTarget.serverUrl)}. ${t().serversRemoveConfirmMessage()}`}
-						confirmLabel={t().serversRemove()}
-						cancelLabel={t().confirmCancel()}
-						onConfirm={confirmRemoval}
-						onCancel={cancelRemoval}
+				{servers.length === 0 ? <TvText variant="body">{t().serversEmpty()}</TvText> : null}
+				{servers.map((server) => (
+					<ServerRow
+						key={server.id}
+						server={server}
+						state={reachability[server.id] ?? "checking"}
+						active={server.serverUrl === activeServerUrl}
+						onPick={() => pick(server)}
+						onRemove={() => requestRemoval(server)}
 					/>
-				) : (
-					<>
-						{servers.length === 0 ? <TvText variant="body">{t().serversEmpty()}</TvText> : null}
-						{servers.map((server) => (
-							<ServerRow
-								key={server.id}
-								server={server}
-								state={reachability[server.id] ?? "checking"}
-								active={server.serverUrl === activeServerUrl}
-								onPick={() => pick(server)}
-								onRemove={() => requestRemoval(server)}
-							/>
-						))}
-						<View style={{ alignItems: "flex-start" }}>
-							<TvButton primary label={t().serversAdd()} icon={Plus} onPress={() => router.push("/connect")} />
-						</View>
-						{errorMessage ? (
-							<TvText variant="caption" color={tvColors.danger}>
-								{errorMessage}
-							</TvText>
-						) : null}
-						{switchingId !== undefined ? <TvText variant="caption">{t().loadingGeneric()}</TvText> : null}
-					</>
-				)}
+				))}
+				<View style={{ alignItems: "flex-start" }}>
+					<TvButton primary label={t().serversAdd()} icon={Plus} onPress={() => router.push("/connect")} />
+				</View>
+				{errorMessage ? (
+					<TvText variant="caption" color={tvColors.danger}>
+						{errorMessage}
+					</TvText>
+				) : null}
+				{switchingId !== undefined ? <TvText variant="caption">{t().loadingGeneric()}</TvText> : null}
 			</ScrollView>
+			{removalTarget !== undefined ? (
+				<TvConfirmDialog
+					title={t().serversRemoveConfirmTitle()}
+					message={`${serverHost(removalTarget.serverUrl)}. ${t().serversRemoveConfirmMessage()}`}
+					confirmLabel={t().serversRemove()}
+					cancelLabel={t().confirmCancel()}
+					onConfirm={confirmRemoval}
+					onCancel={cancelRemoval}
+				/>
+			) : null}
 		</TvPage>
 	);
 }

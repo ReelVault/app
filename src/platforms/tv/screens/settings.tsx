@@ -30,7 +30,7 @@ import { detach } from "@/common/lib/detach";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
-import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
+import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -229,18 +229,6 @@ export default function TvSettingsScreen() {
 
 	const renderCategoryBody = (): ReactNode => {
 		if (category === "account") {
-			if (confirmLogout) {
-				return (
-					<TvConfirmPanel
-						title={t().logoutConfirmTitle()}
-						message={t().logoutConfirmMessage()}
-						confirmLabel={t().logoutButton()}
-						cancelLabel={t().confirmCancel()}
-						onConfirm={() => detach(performLogout())}
-						onCancel={() => setConfirmLogout(false)}
-					/>
-				);
-			}
 			return (
 				<>
 					<TvText variant="caption">{user?.email ?? activeProfile?.name ?? ""}</TvText>
@@ -307,6 +295,16 @@ export default function TvSettingsScreen() {
 					</>
 				)}
 			</ScrollView>
+			{confirmLogout ? (
+				<TvConfirmDialog
+					title={t().logoutConfirmTitle()}
+					message={t().logoutConfirmMessage()}
+					confirmLabel={t().logoutButton()}
+					cancelLabel={t().confirmCancel()}
+					onConfirm={() => detach(performLogout())}
+					onCancel={() => setConfirmLogout(false)}
+				/>
+			) : null}
 		</View>
 	);
 }

@@ -19,6 +19,9 @@ import kotlin.math.abs
 
 private const val HISTORY_LIMIT = 24
 
+// The `testID` the rail gives its home entry.
+private const val HOME_ENTRY_ID = "tv-rail-home"
+
 /**
  * D-pad rules Android's geometric focus search does not have, for the two regions of the TV layout.
  *
@@ -32,6 +35,10 @@ private const val HISTORY_LIMIT = 24
  */
 class TvFocusRegionView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
 	private var isRail = false
+
+	/** A region inside a modal window: the rail cannot be reached from it and is not restored to it. */
+	private var isDialog = false
+	private var lastEntry: WeakReference<View>? = null
 	private val history = ArrayDeque<Visit>()
 
 	/** A view that had focus, with enough about it to find its successor once React replaces it. */
@@ -98,6 +105,10 @@ class TvFocusRegionView(context: Context, appContext: AppContext) : ExpoView(con
 		if (rail) activeRail = WeakReference(this)
 	}
 
+	fun setDialog(dialog: Boolean) {
+		isDialog = dialog
+	}
+
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 		if (!isRail && event.action == KeyEvent.ACTION_DOWN) touchedScreen = WeakReference(findFocus()?.screen())
 		// Rows and text fields get the key first; only what they leave unhandled is a focus move.
@@ -143,8 +154,12 @@ class TvFocusRegionView(context: Context, appContext: AppContext) : ExpoView(con
 
 	override fun requestChildFocus(child: View?, focused: View?) {
 		super.requestChildFocus(child, focused)
-		if (isRail || focused == null) return
-		activeContent = WeakReference(this)
+		if (focused == null) return
+		if (isRail) {
+			lastEntry = WeakReference(focused)
+			return
+		}
+		if (!isDialog) activeContent = WeakReference(this)
 		val known = history.firstOrNull { it.view.get() === focused }
 		history.remove(known)
 		// Android may hand focus back to a view of the page being left before it is gone.
@@ -175,6 +190,7 @@ class TvFocusRegionView(context: Context, appContext: AppContext) : ExpoView(con
 
 	/** The first text inside a control, which is what tells it apart to the person holding the remote. */
 	private fun View.label(): String? {
+		contentDescription?.let { return it.toString() }
 		if (this is TextView) return text?.toString()
 		if (this !is ViewGroup) return null
 		return (0 until childCount).firstNotNullOfOrNull { getChildAt(it).label() }
@@ -191,18 +207,20 @@ class TvFocusRegionView(context: Context, appContext: AppContext) : ExpoView(con
 	private fun lineTarget(focused: View, direction: Int): View {
 		val next = FocusFinder.getInstance().findNextFocus(this, focused, direction)
 		if (next != null && sharesLine(focused, next)) return next
-		if (direction == FOCUS_LEFT) return activeRail?.get()?.entryFor(focused) ?: focused
+		if (direction == FOCUS_LEFT && !isDialog) return activeRail?.get()?.entryFor() ?: focused
 		return focused
 	}
 
-	/** The rail entry focus lands on: the current section, else the one closest to where focus came from. */
-	private fun entryFor(from: View): View? {
+	/** The rail entry focus lands on: the current section, else the one last used, else home. */
+	private fun entryFor(): View? {
 		if (!isAttachedToWindow || !isShown) return null
 		val entries = ArrayList<View>()
 		super.addFocusables(entries, FOCUS_LEFT, FOCUSABLES_ALL)
 		entries.remove(this)
-		val origin = from.screenRect().centerY()
-		return entries.firstOrNull { it.isSelected } ?: entries.minByOrNull { abs(it.screenRect().centerY() - origin) }
+		return entries.firstOrNull { it.isSelected }
+			?: lastEntry?.get()?.takeIf { it in entries }
+			?: entries.firstOrNull { it.tag == HOME_ENTRY_ID }
+			?: entries.firstOrNull()
 	}
 
 	/**

@@ -1,31 +1,37 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import Check from "lucide-react-native/icons/check";
 import Info from "lucide-react-native/icons/info";
 import Play from "lucide-react-native/icons/play";
-import Shuffle from "lucide-react-native/icons/shuffle";
+import Plus from "lucide-react-native/icons/plus";
 import Star from "lucide-react-native/icons/star";
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
+import { useDetails, useToggleWatchlist } from "@/common/features/browse/hooks";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
 import { formatDecimalForLocale } from "@/common/lib/format";
-import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { noop } from "@/common/lib/noop";
+import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
-import { useHomeHero } from "./tv-home-hero-store";
+import { useTvHomeHeroStore } from "./tv-home-hero-store";
 import type { HomeHeroItem } from "./tv-home-model";
 
 const COPY_MAX_WIDTH = 580;
-const COPY_BOTTOM = tvMetrics.safeBottom + 40;
+const SLIDE_MS = 10_000;
+const DOT_SIZE = 8;
 const STAR_SIZE = 18;
 const BOTTOM_SCRIM_START = 0.45;
 
-interface TvHomeBackdropProps {
-	seed: HomeHeroItem | undefined;
+function useSlide(slides: readonly HomeHeroItem[]): number {
+	const slide = useTvHomeHeroStore((state) => state.slide);
+	return slides.length === 0 ? 0 : slide % slides.length;
 }
 
-export function TvHomeBackdrop({ seed }: TvHomeBackdropProps) {
-	const item = useHomeHero(seed);
+export function TvHomeBackdrop({ slides }: { slides: readonly HomeHeroItem[] }) {
+	const item = slides.at(useSlide(slides));
 
 	return (
 		<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tvColors.background }]}>
@@ -42,8 +48,8 @@ export function TvHomeBackdrop({ seed }: TvHomeBackdropProps) {
 				/>
 			)}
 			<LinearGradient
-				colors={[withAlpha(tvColors.background, 0.95), withAlpha(tvColors.background, 0.55), "transparent"]}
-				locations={[0, 0.5, 1]}
+				colors={[withAlpha(tvColors.background, 0.97), withAlpha(tvColors.background, 0.8), withAlpha(tvColors.background, 0.1)]}
+				locations={[0, 0.55, 1]}
 				start={{ x: 0, y: 0.5 }}
 				end={{ x: 1, y: 0.5 }}
 				style={StyleSheet.absoluteFill}
@@ -61,22 +67,36 @@ export function TvHomeBackdrop({ seed }: TvHomeBackdropProps) {
 
 interface TvHomeHeroProps {
 	item: HomeHeroItem | undefined;
+	slide: number;
+	slideCount: number;
 	height: number;
 	onPlay: () => void;
 	onDetails: () => void;
-	onRandomPick: () => void;
-	randomBusy: boolean;
+	inWatchlist: boolean;
+	watchlistDisabled: boolean;
+	onToggleWatchlist: () => void;
 	onActionsFocus: () => void;
 }
 
-function TvHomeHero({ item, height, onPlay, onDetails, onRandomPick, randomBusy, onActionsFocus }: TvHomeHeroProps) {
+function TvHomeHero({
+	item,
+	slide,
+	slideCount,
+	height,
+	onPlay,
+	onDetails,
+	inWatchlist,
+	watchlistDisabled,
+	onToggleWatchlist,
+	onActionsFocus,
+}: TvHomeHeroProps) {
 	const overview = item?.overview;
 	const metaLine = [item?.year, item?.typeLabel].filter((part): part is string => part !== undefined && part.length > 0).join(" • ");
 
 	return (
-		<View style={{ height, justifyContent: "flex-end", paddingLeft: tvMetrics.contentX, paddingBottom: COPY_BOTTOM }}>
+		<View style={{ height, justifyContent: "center", paddingLeft: tvMetrics.contentX }}>
 			{item !== undefined && (
-				<View style={{ width: COPY_MAX_WIDTH, gap: 10 }}>
+				<View style={{ width: COPY_MAX_WIDTH, gap: 14 }}>
 					<TvText variant="label" color={tvColors.accent}>
 						{item.eyebrow}
 					</TvText>
@@ -99,15 +119,38 @@ function TvHomeHero({ item, height, onPlay, onDetails, onRandomPick, randomBusy,
 						)}
 					</View>
 					{overview !== undefined && overview.length > 0 && (
-						<TvText variant="body" numberOfLines={2}>
+						<TvText variant="body" numberOfLines={3} style={{ lineHeight: 22 }}>
 							{overview}
 						</TvText>
 					)}
-					<View style={{ flexDirection: "row", gap: tvMetrics.gap, marginTop: 6 }}>
-						<TvButton label={t().heroPlay()} icon={Play} primary onPress={onPlay} onFocus={onActionsFocus} />
-						<TvButton label={t().detailsButton()} icon={Info} onPress={onDetails} onFocus={onActionsFocus} />
-						<TvButton label={t().homeRandomPick()} icon={Shuffle} disabled={randomBusy} onPress={onRandomPick} onFocus={onActionsFocus} />
+					<View style={{ flexDirection: "row", gap: tvMetrics.gap, marginTop: 14 }}>
+						<TvActionPill label={t().heroPlay()} icon={Play} primary onPress={onPlay} onFocus={onActionsFocus} />
+						<TvActionPill compact label={t().detailsButton()} icon={Info} onPress={onDetails} onFocus={onActionsFocus} />
+						<TvActionPill
+							compact
+							label={inWatchlist ? t().detailsInWatchlist() : t().detailsAddToWatchlist()}
+							icon={inWatchlist ? Check : Plus}
+							active={inWatchlist}
+							disabled={watchlistDisabled}
+							onPress={onToggleWatchlist}
+							onFocus={onActionsFocus}
+						/>
 					</View>
+					{slideCount > 1 ? (
+						<View style={{ flexDirection: "row", gap: DOT_SIZE, marginTop: 8 }}>
+							{Array.from({ length: slideCount }, (_, index) => index).map((index) => (
+								<View
+									key={index}
+									style={{
+										width: index === slide ? DOT_SIZE * 3 : DOT_SIZE,
+										height: DOT_SIZE,
+										borderRadius: DOT_SIZE,
+										backgroundColor: index === slide ? tvColors.accent : "rgba(255,255,255,0.3)",
+									}}
+								/>
+							))}
+						</View>
+					) : null}
 				</View>
 			)}
 			<TvScrollHint />
@@ -117,20 +160,32 @@ function TvHomeHero({ item, height, onPlay, onDetails, onRandomPick, randomBusy,
 
 interface TvHomeHeroHeaderProps {
 	height: number;
-	seed: HomeHeroItem | undefined;
+	slides: readonly HomeHeroItem[];
 	onPlay: (hero: HomeHeroItem) => void;
 	onDetails: (hero: HomeHeroItem) => void;
-	onRandomPick: () => void;
-	randomBusy: boolean;
 	onActionsFocus: () => void;
 }
 
-export function TvHomeHeroHeader({ height, seed, onPlay, onDetails, onRandomPick, randomBusy, onActionsFocus }: TvHomeHeroHeaderProps) {
-	const item = useHomeHero(seed);
+export function TvHomeHeroHeader({ height, slides, onPlay, onDetails, onActionsFocus }: TvHomeHeroHeaderProps) {
+	const slide = useSlide(slides);
+	const item = slides.at(slide);
+	const rotating = useTvHomeHeroStore((state) => state.rotating) && slides.length > 1;
+	const nextSlide = useTvHomeHeroStore((state) => state.nextSlide);
+	const state = useDetails(item?.metadataId).data?.state;
+	const toggleWatchlist = useToggleWatchlist(item?.metadataId ?? "");
+	const inWatchlist = state?.inWatchlist ?? false;
+
+	useEffect(() => {
+		if (!rotating) return noop;
+		const timer = setInterval(nextSlide, SLIDE_MS);
+		return () => clearInterval(timer);
+	}, [rotating, nextSlide]);
 
 	return (
 		<TvHomeHero
 			item={item}
+			slide={slide}
+			slideCount={slides.length}
 			height={height}
 			onPlay={() => {
 				if (item !== undefined) onPlay(item);
@@ -138,8 +193,9 @@ export function TvHomeHeroHeader({ height, seed, onPlay, onDetails, onRandomPick
 			onDetails={() => {
 				if (item !== undefined) onDetails(item);
 			}}
-			onRandomPick={onRandomPick}
-			randomBusy={randomBusy}
+			inWatchlist={inWatchlist}
+			watchlistDisabled={state === undefined || toggleWatchlist.isPending}
+			onToggleWatchlist={() => toggleWatchlist.mutate(inWatchlist)}
 			onActionsFocus={onActionsFocus}
 		/>
 	);

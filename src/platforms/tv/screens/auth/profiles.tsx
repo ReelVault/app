@@ -14,7 +14,7 @@ import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
-import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
+import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -208,18 +208,6 @@ export default function TvProfilesScreen() {
 		if (mode === "create") {
 			return <CreateProfileForm policies={policies} onDone={() => setMode("pick")} onCancel={() => setMode("pick")} />;
 		}
-		if (logoutConfirm.visible) {
-			return (
-				<TvConfirmPanel
-					title={t().logoutConfirmTitle()}
-					message={t().logoutConfirmMessage()}
-					confirmLabel={t().logoutButton()}
-					cancelLabel={t().confirmCancel()}
-					onConfirm={logoutConfirm.confirm}
-					onCancel={logoutConfirm.cancel}
-				/>
-			);
-		}
 		return pickView;
 	})();
 
@@ -235,9 +223,19 @@ export default function TvProfilesScreen() {
 				backgroundColor: tvColors.background,
 			}}
 		>
-			{mode === "pick" && !logoutConfirm.visible ? <TvText variant="hero">{t().profilesTitle()}</TvText> : null}
+			{mode === "pick" ? <TvText variant="hero">{t().profilesTitle()}</TvText> : null}
 			{logoutConfirm.loggingOut ? <TvText variant="body">{t().loadingGeneric()}</TvText> : null}
 			{content}
+			{logoutConfirm.visible ? (
+				<TvConfirmDialog
+					title={t().logoutConfirmTitle()}
+					message={t().logoutConfirmMessage()}
+					confirmLabel={t().logoutButton()}
+					cancelLabel={t().confirmCancel()}
+					onConfirm={logoutConfirm.confirm}
+					onCancel={logoutConfirm.cancel}
+				/>
+			) : null}
 		</View>
 	);
 }

@@ -17,6 +17,12 @@ class TvAutoFocusView(context: Context, appContext: AppContext) : ExpoView(conte
 	private var active = false
 	private var initial = false
 
+	init {
+		// A focused control scales past this wrapper's bounds.
+		clipChildren = false
+		clipToPadding = false
+	}
+
 	fun setActive(next: Boolean) {
 		if (next && !active) TvFocusRegionView.claimFocus(this)
 		active = next

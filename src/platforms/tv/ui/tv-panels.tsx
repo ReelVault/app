@@ -2,15 +2,15 @@ import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { TvButton } from "./tv-button";
+import { TvDialog } from "./tv-dialog";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
-const PANEL_WIDTH = 460;
 const STATE_ICON_CIRCLE = 112;
 const STATE_ICON_SIZE = 52;
 
-export interface TvConfirmPanelProps {
+export interface TvConfirmDialogProps {
 	title: string;
 	message: string;
 	confirmLabel: string;
@@ -19,32 +19,19 @@ export interface TvConfirmPanelProps {
 	onCancel: () => void;
 }
 
-export function TvConfirmPanel({ title, message, confirmLabel, cancelLabel, onConfirm, onCancel }: TvConfirmPanelProps) {
+export function TvConfirmDialog({ title, message, confirmLabel, cancelLabel, onConfirm, onCancel }: TvConfirmDialogProps) {
 	return (
-		<View
-			style={{
-				width: PANEL_WIDTH,
-				alignSelf: "center",
-				alignItems: "center",
-				gap: 16,
-				padding: 32,
-				borderRadius: tvMetrics.radiusLg,
-				backgroundColor: tvColors.surface,
-			}}
-		>
-			<TvText variant="heading" style={{ textAlign: "center" }}>
-				{title}
-			</TvText>
+		<TvDialog title={title} onClose={onCancel}>
 			<TvText variant="body" style={{ textAlign: "center" }}>
 				{message}
 			</TvText>
-			<View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}>
+			<View style={{ flexDirection: "row", justifyContent: "center", gap: 12, marginTop: 8 }}>
 				<TvAutoFocus active>
 					<TvButton label={cancelLabel} onPress={onCancel} />
 				</TvAutoFocus>
 				<TvButton primary label={confirmLabel} onPress={onConfirm} />
 			</View>
-		</View>
+		</TvDialog>
 	);
 }
 

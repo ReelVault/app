@@ -1,19 +1,17 @@
 import { create } from "zustand";
-import type { HomeHeroItem } from "./tv-home-model";
 
-interface TvHomeHeroStore {
-	focusedHero: HomeHeroItem | undefined;
-	setFocusedHero: (focusedHero: HomeHeroItem | undefined) => void;
-	resetFocusedHero: () => void;
+interface TvHomeHeroState {
+	slide: number;
+	/** Off while the shelves are on screen, where the hero is not visible. */
+	rotating: boolean;
+	nextSlide: () => void;
+	setRotating: (rotating: boolean) => void;
 }
 
-export const useTvHomeHeroStore = create<TvHomeHeroStore>()((set) => ({
-	focusedHero: undefined,
-	setFocusedHero: (focusedHero) => set({ focusedHero }),
-	resetFocusedHero: () => set({ focusedHero: undefined }),
+/** A store, so a slide change redraws the backdrop and the copy without touching the shelves. */
+export const useTvHomeHeroStore = create<TvHomeHeroState>((set) => ({
+	slide: 0,
+	rotating: true,
+	nextSlide: () => set((state) => ({ slide: state.slide + 1 })),
+	setRotating: (rotating) => set({ rotating }),
 }));
-
-export function useHomeHero(seed: HomeHeroItem | undefined): HomeHeroItem | undefined {
-	const focusedHero = useTvHomeHeroStore((state) => state.focusedHero);
-	return focusedHero ?? seed;
-}

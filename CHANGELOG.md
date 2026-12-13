@@ -9,18 +9,23 @@
 - **[tv] Opening a series no longer crashes the app** — episode requests now include their media files, which the server omits otherwise (the phone app used the same request).
 - **[tv] The side rail opens only when you press left** — up/down and focus fallback can no longer land in it, it closes after you pick a destination, and its highlight keeps a margin on the right.
 - **[tv] Left and right stay on their line** — pressing right at the end of a row no longer jumps to another row, lists keep off-screen items focusable, and returning to a screen restores the focused item.
-- **[tv] Home and details open with a fullscreen hero** — an arrow at the bottom shows there is more below.
+- **[tv] Home and details open with a fullscreen hero** — an arrow at the bottom shows there is more below. The details hero is darker, so the buttons stay readable over bright artwork, and its copy sits in the middle of the screen.
+- **[tv] The home hero recommends titles** — it rotates through five "for you" picks every ten seconds, with play, details and add-to-list, instead of following the focused card.
+- **[tv] Confirmations, rating and "add to playlist" open as centered dialogs** — back closes them; clearing the watch history moved to the right of its title.
+- **[tv] Secondary actions are round icons** that show their label when focused, so the details actions stay on one line.
+- **[tv] The side rail hides what scrolls under it**, except over a hero; entering it lands on the current or last used section.
+- **[tv] Posters carry the "New season" and "Recently added" labels** the phone and web already show.
 - **[tv] Libraries and Playlists are in the side rail** — both were only reachable through other screens.
 - **[tv] Focused buttons are no longer cut off** in the search sidebar, settings and other scrolling lists.
 - **[tv] Playlist titles are visible again** — the rows of an open playlist showed only the poster.
 - **[tv] Safer defaults** — every confirmation starts on Cancel, and an empty watchlist offers a way back home.
-- **[tv] Focus lands where you expect** — screens open on their main action or first title, confirmations and pickers take focus, the update screen moves from "Download" to "Install" by itself, and after a button disappears focus goes to the one that replaced it.
+- **[tv] Focus lands where you expect** — screens open on their main action or first title (collections on the filter field), confirmations and pickers take focus, the update screen moves from "Download" to "Install" by itself, and after a button disappears focus goes to the one that replaced it.
 - **[tv] No more on-screen back button** — the remote's back key does that, as the Android TV guidelines recommend.
 
 ### Features
 
 - **Playlists** — the phone and TV app can list, create, rename and delete playlists, open one, remove or reorder its titles, and add the current title to a playlist from the details actions.
-- **Trending, Top 10 and a surprise pick** — the home screens gain a Trending shelf, a ranked Top 10 shelf and a random-pick action that opens a random title; the existing shelves keep their order and the new ones request only the card fields they render.
+- **Trending, Top 10 and a surprise pick** — the home screens gain a Trending shelf, a ranked Top 10 shelf, and the phone home a random-pick action that opens a random title; the existing shelves keep their order and the new ones request only the card fields they render.
 - **Genre and person screens ask for posters only** — their grids request the poster as the only image kind, so the backdrops and logos of each title are not downloaded.
 - **Collections in search** — phone and TV search now list matching collections next to titles and people, and open them directly.
 - **Filter collections** — the phone and TV collections screens have a filter field that searches collections by name on the server.

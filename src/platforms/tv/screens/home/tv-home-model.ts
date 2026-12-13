@@ -140,8 +140,10 @@ export function buildHomeShelves(
 	});
 }
 
-export function pickInitialHero(shelves: readonly HomeShelf[]): HomeHeroItem | undefined {
-	const preferred = shelves.find((shelf) => shelf.key === "recommended")?.entries.at(0);
-	const entry = preferred ?? shelves.at(0)?.entries.at(0);
-	return entry === undefined ? undefined : resolveEntryHero(entry);
+const FEATURED_SLIDES = 5;
+
+/** The hero's slides: the top recommendations, else the trending titles, else whatever the first shelf holds. */
+export function featuredHeroes(shelves: readonly HomeShelf[]): HomeHeroItem[] {
+	const source = shelves.find((shelf) => shelf.key === "recommended") ?? shelves.find((shelf) => shelf.key === "trending") ?? shelves.at(0);
+	return (source?.entries ?? []).slice(0, FEATURED_SLIDES).map((entry) => resolveEntryHero(entry));
 }

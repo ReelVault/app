@@ -10,6 +10,7 @@ class ReelvaultTvFocusModule : Module() {
 
 		View(TvFocusRegionView::class) {
 			Prop("rail") { view: TvFocusRegionView, rail: Boolean -> view.setRail(rail) }
+			Prop("dialog") { view: TvFocusRegionView, dialog: Boolean -> view.setDialog(dialog) }
 			Prop("page") { view: TvFocusRegionView, page: String -> view.setPage(page) }
 			AsyncFunction("releaseFocus") { view: TvFocusRegionView -> view.clearFocus() }.runOnQueue(Queues.MAIN)
 		}

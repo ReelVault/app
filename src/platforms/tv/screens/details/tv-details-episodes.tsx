@@ -185,7 +185,7 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 					maxToRenderPerBatch={4}
 					windowSize={3}
 					updateCellsBatchingPeriod={50}
-					contentContainerStyle={{ paddingLeft: tvMetrics.contentX, paddingRight: tvMetrics.safeX, gap: 10 }}
+					contentContainerStyle={{ paddingLeft: tvMetrics.contentX, paddingRight: tvMetrics.safeX, paddingVertical: 4, gap: 10 }}
 					renderItem={({ item, index }) => (
 						<TvSeasonChip
 							label={t().detailsSeasonNumber(item.seasonNumber)}

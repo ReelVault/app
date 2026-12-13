@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { TvFocusable, type TvFocusableProps } from "@/platforms/tv/ui/tv-focusable";
-import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
+import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
+import { TvText } from "./tv-text";
+import { tvColors } from "./tv-theme";
 
 export interface TvActionPillProps extends Omit<TvFocusableProps, "children" | "style" | "ring" | "scale" | "borderRadius"> {
 	label: string;
@@ -11,6 +11,8 @@ export interface TvActionPillProps extends Omit<TvFocusableProps, "children" | "
 	active?: boolean;
 	primary?: boolean;
 	progressPercent?: number;
+	/** Icon only until focused, so a row of actions stays on one line. */
+	compact?: boolean;
 }
 
 function pillBackground(focused: boolean, primary: boolean): string {
@@ -35,10 +37,11 @@ export function TvActionPill({
 	active = false,
 	primary = false,
 	progressPercent = 0,
+	compact = false,
 	...props
 }: TvActionPillProps): ReactNode {
 	return (
-		<TvFocusable ring={false} scale={1.06} borderRadius={999} {...props}>
+		<TvFocusable ring={false} scale={1.06} borderRadius={999} accessibilityLabel={label} {...props}>
 			{({ focused }) => {
 				const background = pillBackground(focused, primary);
 				const foreground = pillForeground(focused, primary);
@@ -50,16 +53,20 @@ export function TvActionPill({
 							flexDirection: "row",
 							alignItems: "center",
 							gap: 8,
-							paddingHorizontal: 16,
+							justifyContent: "center",
+							minWidth: 44,
+							paddingHorizontal: compact && !focused ? 0 : 16,
 							borderRadius: 999,
 							overflow: "hidden",
 							backgroundColor: background,
 						}}
 					>
 						<Icon size={20} color={iconColor} />
-						<TvText variant="label" color={foreground}>
-							{label}
-						</TvText>
+						{compact && !focused ? null : (
+							<TvText variant="label" color={foreground}>
+								{label}
+							</TvText>
+						)}
 						{progressPercent > 0 ? (
 							<View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 4, backgroundColor: "rgba(0,0,0,0.35)" }}>
 								<View

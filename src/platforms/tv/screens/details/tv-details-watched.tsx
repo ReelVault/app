@@ -2,7 +2,7 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import type { ReactNode } from "react";
 import { useWatchedToggle } from "@/common/features/details/use-watched-toggle";
 import { t } from "@/common/i18n/messages";
-import { TvActionPill } from "@/platforms/tv/screens/details/tv-action-pill";
+import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 
 export function TvWatchedButton({
 	metadataId,
@@ -18,6 +18,7 @@ export function TvWatchedButton({
 
 	return (
 		<TvActionPill
+			compact
 			label={watched ? t().detailsUnwatchAction() : t().detailsWatchedAction()}
 			icon={CircleCheck}
 			active={watched}

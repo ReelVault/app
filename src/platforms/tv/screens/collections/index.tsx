@@ -8,6 +8,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
@@ -37,17 +38,20 @@ export default function TvCollectionsScreen() {
 			items={items}
 			header={
 				<View style={{ paddingBottom: 12 }}>
-					<TvTextField
-						value={filter}
-						onChangeText={setFilter}
-						placeholder={t().collectionsFilterPlaceholder()}
-						autoCapitalize="none"
-						autoCorrect={false}
-						returnKeyType="search"
-						accessibilityLabel={t().collectionsFilterPlaceholder()}
-					/>
+					<TvAutoFocus initial>
+						<TvTextField
+							value={filter}
+							onChangeText={setFilter}
+							placeholder={t().collectionsFilterPlaceholder()}
+							autoCapitalize="none"
+							autoCorrect={false}
+							returnKeyType="search"
+							accessibilityLabel={t().collectionsFilterPlaceholder()}
+						/>
+					</TvAutoFocus>
 				</View>
 			}
+			focusFirstItem={false}
 			onSelect={(item) => router.push({ pathname: `/collections/${item.id}`, params: { name: item.title } })}
 			loading={query.isLoading}
 			failed={query.isError && collections.length === 0}

@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { memo, type ReactElement, useCallback, useMemo } from "react";
+import { memo, type ReactElement, type ReactNode, useCallback, useMemo } from "react";
 import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import { t } from "@/common/i18n/messages";
 import { TvButton } from "./tv-button";
@@ -38,7 +38,14 @@ const styles = StyleSheet.create({
 		paddingRight: tvMetrics.safeX,
 		paddingTop: tvMetrics.safeTop,
 	},
+	titleRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		gap: 16,
+	},
 	heading: {
+		flexShrink: 1,
 		gap: 4,
 	},
 	sortRow: {
@@ -137,6 +144,7 @@ interface TvGridListProps<T extends TvGridItem> {
 	footer?: ReactElement;
 	empty?: ReactElement;
 	columns?: number;
+	focusFirstItem?: boolean;
 }
 
 function toTvCardItem(item: TvGridItem) {
@@ -146,6 +154,7 @@ function toTvCardItem(item: TvGridItem) {
 		posterUrl: item.imageUrl,
 		progressPercent: item.progressPercent,
 		subtitle: item.subtitle,
+		newContent: item.newContent,
 	};
 }
 
@@ -181,15 +190,16 @@ export function TvPosterGrid<T extends TvGridItem>({
 	footer,
 	empty,
 	columns = POSTER_COLUMNS,
+	focusFirstItem = true,
 }: TvGridListProps<T>) {
 	const paddedItems = useMemo(() => padToColumns(items, columns), [items, columns]);
 	const renderItem = useCallback<ListRenderItem<T | null>>(
 		({ item, index }) => {
 			if (item === null) return <View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />;
 			const cell = <TvPosterCell item={item} onSelect={onSelect} />;
-			return index === 0 ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
+			return index === 0 && focusFirstItem ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
 		},
-		[onSelect],
+		[onSelect, focusFirstItem],
 	);
 	return (
 		<FlatList
@@ -288,6 +298,7 @@ function TvTileGrid<T extends TvGridItem>({
 	footer,
 	empty,
 	columns = TILE_COLUMNS,
+	focusFirstItem = true,
 }: TvGridListProps<T>) {
 	const { width } = useWindowDimensions();
 	const available = width - tvMetrics.contentX - tvMetrics.safeX;
@@ -295,9 +306,9 @@ function TvTileGrid<T extends TvGridItem>({
 	const renderItem = useCallback<ListRenderItem<T>>(
 		({ item, index }) => {
 			const cell = <TvTileCell item={item} width={tileWidth} onSelect={onSelect} />;
-			return index === 0 ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
+			return index === 0 && focusFirstItem ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
 		},
-		[tileWidth, onSelect],
+		[tileWidth, onSelect, focusFirstItem],
 	);
 	return (
 		<FlatList
@@ -325,6 +336,10 @@ function TvTileGrid<T extends TvGridItem>({
 export interface TvGridScreenProps<T extends TvGridItem> {
 	title: string;
 	subtitle?: string;
+	/** An action for the whole list, drawn at the right end of the title line. */
+	titleAction?: ReactNode;
+	/** Off for screens whose first stop is something in the header, such as a search field. */
+	focusFirstItem?: boolean;
 	variant?: TvGridVariant;
 	columns?: number;
 	items: readonly T[];
@@ -343,6 +358,8 @@ export interface TvGridScreenProps<T extends TvGridItem> {
 export function TvGridScreen<T extends TvGridItem>({
 	title,
 	subtitle,
+	titleAction,
+	focusFirstItem = true,
 	variant = "poster",
 	columns,
 	items,
@@ -373,12 +390,15 @@ export function TvGridScreen<T extends TvGridItem>({
 			<TvText variant="caption">{t().loadingGeneric()}</TvText>
 		</View>
 	) : undefined;
-	const grid = { items, onSelect, onEndReached, header, footer, empty, columns };
+	const grid = { items, onSelect, onEndReached, header, footer, empty, columns, focusFirstItem };
 	return (
 		<View style={styles.screen}>
-			<View style={styles.heading}>
-				<TvText variant="title">{title}</TvText>
-				{subtitle !== undefined ? <TvText variant="body">{subtitle}</TvText> : null}
+			<View style={styles.titleRow}>
+				<View style={styles.heading}>
+					<TvText variant="title">{title}</TvText>
+					{subtitle !== undefined ? <TvText variant="body">{subtitle}</TvText> : null}
+				</View>
+				{titleAction}
 			</View>
 			<View style={styles.body}>{variant === "tile" ? <TvTileGrid {...grid} /> : <TvPosterGrid {...grid} />}</View>
 		</View>

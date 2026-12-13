@@ -1,6 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
@@ -9,25 +8,11 @@ import { detach } from "@/common/lib/detach";
 import { formatShortDate } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
-import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
-import { TvText } from "@/platforms/tv/ui/tv-text";
+import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 
 const TILE_COLUMNS = 3;
 const THUMB_WIDTH = 480;
-
-const styles = StyleSheet.create({
-	header: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		alignItems: "center",
-		gap: 12,
-		paddingBottom: 12,
-	},
-	confirm: {
-		gap: 8,
-	},
-});
 
 export default function TvHistoryScreen() {
 	const router = useRouter();
@@ -58,31 +43,25 @@ export default function TvHistoryScreen() {
 	const handleSelect = useCallback((item: (typeof items)[number]) => router.push(`/details/${item.metadataId}`), [router]);
 	const title = typeof name === "string" && name.length > 0 ? name : t().settingsHistory();
 
-	const header = (
-		<View style={styles.header}>
-			{clearArmed ? (
-				<View style={styles.confirm}>
-					<TvText variant="heading">{t().historyClearTitle()}</TvText>
-					<TvText variant="body">{t().historyClearMessage()}</TvText>
-					<View style={styles.header}>
-						<TvButton
-							label={t().historyClear()}
-							primary
-							onPress={() => {
-								clearHistory.mutate(undefined, { onSettled: () => setClearArmed(false) });
-							}}
-						/>
-						<TvAutoFocus active>
-							<TvButton label={t().confirmCancel()} onPress={() => setClearArmed(false)} />
-						</TvAutoFocus>
-					</View>
-				</View>
-			) : (
+	const clearAction =
+		items.length === 0 ? undefined : (
+			<>
 				<TvButton label={t().historyClear()} onPress={() => setClearArmed(true)} />
-			)}
-			{clearHistory.isError ? <TvText variant="caption">{t().errorGeneric()}</TvText> : null}
-		</View>
-	);
+				{clearArmed ? (
+					<TvConfirmDialog
+						title={t().historyClearTitle()}
+						message={t().historyClearMessage()}
+						confirmLabel={t().historyClear()}
+						cancelLabel={t().confirmCancel()}
+						onConfirm={() => {
+							setClearArmed(false);
+							clearHistory.mutate();
+						}}
+						onCancel={() => setClearArmed(false)}
+					/>
+				) : null}
+			</>
+		);
 
 	return (
 		<TvGridScreen
@@ -90,7 +69,8 @@ export default function TvHistoryScreen() {
 			variant="tile"
 			columns={TILE_COLUMNS}
 			items={items}
-			header={header}
+			titleAction={clearAction}
+			subtitle={clearHistory.isError ? t().errorGeneric() : undefined}
 			onSelect={handleSelect}
 			loading={query.isLoading}
 			failed={query.isError && items.length === 0}

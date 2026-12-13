@@ -11,6 +11,7 @@ import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
 import { TvDetailsHero } from "@/platforms/tv/screens/details/tv-details-hero";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf, type TvShelfProps } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -44,18 +45,26 @@ const styles = StyleSheet.create({
 function useSectionScroll() {
 	const scrollRef = useRef<ScrollViewInstance>(null);
 	const sectionTops = useRef<Partial<Record<TvDetailsSection, number>>>({});
+	const reportRailHero = useRailHero();
 
 	const recordSectionTop = useCallback((section: TvDetailsSection, top: number) => {
 		sectionTops.current[section] = top;
 	}, []);
 
-	const focusSection = useCallback((section: TvDetailsSection) => {
-		const top = sectionTops.current[section];
-		if (top === undefined) return;
-		scrollRef.current?.scrollTo({ y: Math.max(0, top - tvMetrics.safeTop), animated: false });
-	}, []);
+	const focusSection = useCallback(
+		(section: TvDetailsSection) => {
+			const top = sectionTops.current[section];
+			if (top === undefined) return;
+			reportRailHero(false);
+			scrollRef.current?.scrollTo({ y: Math.max(0, top - tvMetrics.safeTop), animated: false });
+		},
+		[reportRailHero],
+	);
 
-	const scrollToTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), []);
+	const scrollToTop = useCallback(() => {
+		reportRailHero(true);
+		scrollRef.current?.scrollTo({ y: 0, animated: true });
+	}, [reportRailHero]);
 
 	return { scrollRef, recordSectionTop, focusSection, scrollToTop };
 }

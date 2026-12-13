@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { usePathname, useRouter } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
 import Folders from "lucide-react-native/icons/folders";
@@ -17,12 +18,14 @@ import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
+import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { BrandLogo, ClapperIcon } from "@/common/ui/brand-logo";
 import { TvAvatar } from "./tv-avatar";
 import { TvFocusRegion, type TvFocusRegionHandle } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
+import { useTvRailStore } from "./tv-rail-store";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
@@ -83,6 +86,13 @@ const styles = StyleSheet.create({
 		paddingRight: RAIL_INSET,
 		paddingTop: tvMetrics.safeTop,
 		paddingBottom: tvMetrics.safeBottom,
+	},
+	fade: {
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		left: 0,
+		width: tvMetrics.contentX,
 	},
 	scrim: {
 		position: "absolute",
@@ -286,6 +296,7 @@ const RailItem = memo(function RailItem({
 	return (
 		<View style={styles.hitArea}>
 			<TvFocusable
+				testID={`tv-rail-${itemKey}`}
 				ring={false}
 				scale={1}
 				accessibilityState={{ selected: active }}
@@ -334,6 +345,7 @@ export function TvSideRail() {
 	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const [focusedKey, setFocusedKey] = useState<RailKey>();
 	const expanded = focusedKey !== undefined;
+	const overHero = useTvRailStore((state) => state.overHero);
 	const expansion = useSharedValue(0);
 	const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -472,6 +484,17 @@ export function TvSideRail() {
 
 	return (
 		<TvFocusRegion rail ref={regionRef} pointerEvents="box-none" style={[styles.rail, { width: expandedWidth }]}>
+			{/* Rows scrolled sideways pass under the rail; this hides them before they reach its icons. A hero stays bare. */}
+			{overHero ? null : (
+				<LinearGradient
+					pointerEvents="none"
+					colors={[tvColors.background, tvColors.background, withAlpha(tvColors.background, 0)]}
+					locations={[0, tvMetrics.railWidth / tvMetrics.contentX, 1]}
+					start={{ x: 0, y: 0.5 }}
+					end={{ x: 1, y: 0.5 }}
+					style={styles.fade}
+				/>
+			)}
 			<Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
 			<View pointerEvents="none" style={styles.logo}>
 				<Animated.View style={collapsedLogoStyle}>

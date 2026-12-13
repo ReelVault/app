@@ -15,7 +15,7 @@ import { useProfileIdentity } from "@/common/features/session/use-profile-identi
 import { t } from "@/common/i18n/messages";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
-import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
+import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -83,24 +83,21 @@ export default function TvProfileScreen() {
 				{identity.serverLabel ? <TvText variant="caption">{identity.serverLabel}</TvText> : null}
 			</View>
 			<ScrollView style={[{ flex: 1 }, tvBleed.outer]} contentContainerStyle={[tvBleed.inner, { gap: 10, justifyContent: "center" }]}>
-				{logoutConfirm.visible ? (
-					<TvConfirmPanel
-						title={t().logoutConfirmTitle()}
-						message={t().logoutConfirmMessage()}
-						confirmLabel={t().logoutButton()}
-						cancelLabel={t().confirmCancel()}
-						onConfirm={logoutConfirm.confirm}
-						onCancel={logoutConfirm.cancel}
-					/>
-				) : (
-					<>
-						{menu.map((item) => (
-							<TvListRow key={item.key} icon={item.icon} label={item.label} value={item.value} onPress={() => router.push(item.path)} />
-						))}
-						<TvListRow icon={LogOut} label={t().logoutButton()} destructive onPress={logoutConfirm.request} />
-					</>
-				)}
+				{menu.map((item) => (
+					<TvListRow key={item.key} icon={item.icon} label={item.label} value={item.value} onPress={() => router.push(item.path)} />
+				))}
+				<TvListRow icon={LogOut} label={t().logoutButton()} destructive onPress={logoutConfirm.request} />
 			</ScrollView>
+			{logoutConfirm.visible ? (
+				<TvConfirmDialog
+					title={t().logoutConfirmTitle()}
+					message={t().logoutConfirmMessage()}
+					confirmLabel={t().logoutButton()}
+					cancelLabel={t().confirmCancel()}
+					onConfirm={logoutConfirm.confirm}
+					onCancel={logoutConfirm.cancel}
+				/>
+			) : null}
 		</View>
 	);
 }

@@ -10,10 +10,12 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { View } from "react-native";
 import { t } from "@/common/i18n/messages";
-import { TvActionPill } from "@/platforms/tv/screens/details/tv-action-pill";
 import { TvAddToPlaylist } from "@/platforms/tv/screens/details/tv-add-to-playlist";
 import { nextOpenPanel, type TvDetailsPanel } from "@/platforms/tv/screens/details/tv-details-panels";
 import { TvWatchedButton } from "@/platforms/tv/screens/details/tv-details-watched";
+import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -63,7 +65,7 @@ export function TvDetailsActions({
 	const rateIcon = rateIconFor(rating);
 	return (
 		<View style={{ gap: tvMetrics.gap }}>
-			<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: tvMetrics.gap }}>
+			<View style={{ flexDirection: "row", alignItems: "center", gap: tvMetrics.gap }}>
 				<TvAutoFocus initial={!playDisabled}>
 					<TvActionPill
 						primary
@@ -75,6 +77,7 @@ export function TvDetailsActions({
 					/>
 				</TvAutoFocus>
 				<TvActionPill
+					compact
 					label={inWatchlist ? t().detailsInWatchlist() : t().detailsAddToWatchlist()}
 					icon={inWatchlist ? Check : Plus}
 					active={inWatchlist}
@@ -83,12 +86,14 @@ export function TvDetailsActions({
 				/>
 				<TvWatchedButton metadataId={metadataId} fileIds={watchableFileIds} isWatched={isWatched} />
 				<TvActionPill
+					compact
 					label={t().detailsRateAction()}
 					icon={rateIcon}
 					active={rating !== null}
 					onPress={() => setOpenPanel((current) => nextOpenPanel(current, "rating"))}
 				/>
 				<TvActionPill
+					compact
 					label={t().playlistAddTo()}
 					icon={ListPlus}
 					active={openPanel === "playlist"}
@@ -97,22 +102,27 @@ export function TvDetailsActions({
 			</View>
 			{openPanel === "playlist" ? <TvAddToPlaylist metadataId={metadataId} onClose={() => setOpenPanel(null)} /> : null}
 			{openPanel === "rating" ? (
-				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
-					{ratingChoices.map((choice) => (
-						<TvAutoFocus key={choice.value} active={choice.value === (rating ?? 1)}>
-							<TvActionPill
-								label={choice.label}
-								icon={choice.icon}
-								active={rating === choice.value}
-								disabled={ratingPending}
-								onPress={() => {
-									onPickRating(choice.value);
-									setOpenPanel(null);
-								}}
-							/>
-						</TvAutoFocus>
-					))}
-				</View>
+				<TvDialog title={t().detailsRateAction()} width={560} onClose={() => setOpenPanel(null)}>
+					<View style={{ flexDirection: "row", justifyContent: "center", gap: tvMetrics.gap, paddingVertical: 8 }}>
+						{ratingChoices.map((choice) => (
+							<TvAutoFocus key={choice.value} active={choice.value === (rating ?? 1)}>
+								<TvActionPill
+									label={choice.label}
+									icon={choice.icon}
+									active={rating === choice.value}
+									disabled={ratingPending}
+									onPress={() => {
+										onPickRating(choice.value);
+										setOpenPanel(null);
+									}}
+								/>
+							</TvAutoFocus>
+						))}
+					</View>
+					<View style={{ alignItems: "center" }}>
+						<TvButton label={t().confirmCancel()} onPress={() => setOpenPanel(null)} />
+					</View>
+				</TvDialog>
 			) : null}
 		</View>
 	);

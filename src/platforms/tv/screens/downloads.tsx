@@ -8,7 +8,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
-import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
+import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -91,19 +91,18 @@ export default function TvDownloadsScreen() {
 	return (
 		<TvPage title={t().downloadsTitle()}>
 			<ScrollView contentContainerStyle={{ width: LIST_WIDTH, alignSelf: "center", gap: tvMetrics.rowGap, paddingBottom: 24 }}>
-				{removeJobId !== null ? (
-					<TvConfirmPanel
-						title={t().downloadsRemoveServerTitle()}
-						message={t().downloadsRemoveServerMessage()}
-						confirmLabel={t().downloadsRemoveServer()}
-						cancelLabel={t().confirmCancel()}
-						onConfirm={confirmRemove}
-						onCancel={cancelRemove}
-					/>
-				) : (
-					renderList()
-				)}
+				{renderList()}
 			</ScrollView>
+			{removeJobId !== null ? (
+				<TvConfirmDialog
+					title={t().downloadsRemoveServerTitle()}
+					message={t().downloadsRemoveServerMessage()}
+					confirmLabel={t().downloadsRemoveServer()}
+					cancelLabel={t().confirmCancel()}
+					onConfirm={confirmRemove}
+					onCancel={cancelRemove}
+				/>
+			) : null}
 		</TvPage>
 	);
 }

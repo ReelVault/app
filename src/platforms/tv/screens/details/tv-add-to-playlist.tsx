@@ -6,22 +6,25 @@ import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/fe
 import { t } from "@/common/i18n/messages";
 import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const PANEL_GAP = 12;
 const LIST_MAX_HEIGHT = 320;
+const ROW_FOCUS_ROOM = 28;
 
 const styles = StyleSheet.create({
 	list: {
 		maxHeight: LIST_MAX_HEIGHT,
+		marginHorizontal: -16,
 	},
 	listContent: {
 		gap: PANEL_GAP,
-		paddingHorizontal: 12,
-		paddingVertical: 6,
+		// A full-width row grows past its own width when focused, and the list clips at its edges.
+		paddingHorizontal: ROW_FOCUS_ROOM,
+		paddingVertical: 8,
 	},
 });
 
@@ -86,7 +89,14 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 	} else if (query.isLoading) {
 		body = <TvText variant="caption">{t().loadingGeneric()}</TvText>;
 	} else if (query.isError) {
-		body = <TvText variant="caption">{t().errorGeneric()}</TvText>;
+		body = (
+			<>
+				<TvText variant="caption">{t().errorGeneric()}</TvText>
+				<TvAutoFocus active>
+					<TvButton label={t().confirmCancel()} onPress={onClose} />
+				</TvAutoFocus>
+			</>
+		);
 	} else {
 		body = (
 			<FlatList
@@ -114,17 +124,8 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 	}
 
 	return (
-		<View
-			style={{
-				gap: PANEL_GAP,
-				maxWidth: 640,
-				padding: 20,
-				borderRadius: tvMetrics.radiusLg,
-				backgroundColor: tvColors.surface,
-			}}
-		>
-			<TvText variant="heading">{t().playlistAddTo()}</TvText>
+		<TvDialog title={t().playlistAddTo()} onClose={onClose}>
 			{body}
-		</View>
+		</TvDialog>
 	);
 }

@@ -5,7 +5,7 @@ import { type FlatList, type LayoutChangeEvent, type ListRenderItem, StyleSheet,
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { openRandomPick, playMetadata } from "@/common/features/home/home-model";
+import { playMetadata } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -14,21 +14,22 @@ import { TvHomeBackdrop, TvHomeHeroHeader } from "@/platforms/tv/screens/home/tv
 import { useTvHomeHeroStore } from "@/platforms/tv/screens/home/tv-home-hero-store";
 import {
 	buildHomeShelves,
+	featuredHeroes,
 	type HomeHeroItem,
 	type HomeShelf,
-	pickInitialHero,
 	resolveEntryHero,
 } from "@/platforms/tv/screens/home/tv-home-model";
 import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
+import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const HERO_HEIGHT_RATIO = 0.62;
 const DIM_DISTANCE = 320;
 const DIM_MAX_OPACITY = 0.93;
-const HERO_FOCUS_DEBOUNCE_MS = 250;
+const PREFETCH_DEBOUNCE_MS = 250;
 const SHELF_ROW_GAP = tvMetrics.rowGap;
 const MAX_SHELF_SCROLL_RETRIES = 5;
 
@@ -93,7 +94,6 @@ export default function TvHomeScreen() {
 	const continueWatching = useContinueWatching();
 	const popular = usePopular();
 	const [deferredReady, setDeferredReady] = useState(false);
-	const [randomBusy, setRandomBusy] = useState(false);
 	const { height: windowHeight } = useWindowDimensions();
 
 	const heroHeight = Math.round(windowHeight * HERO_HEIGHT_RATIO);
@@ -111,15 +111,15 @@ export default function TvHomeScreen() {
 		() => buildHomeShelves(serverUrl, visibleDiscover, continueItems ?? [], popularItems ?? []),
 		[serverUrl, visibleDiscover, continueItems, popularItems],
 	);
-	const seedHero = useMemo(() => pickInitialHero(shelves), [shelves]);
-	const seedBackdropUrl = seedHero?.backdropUrl;
+	const slides = useMemo(() => featuredHeroes(shelves), [shelves]);
+	const seedBackdropUrl = slides.at(0)?.backdropUrl;
 
 	// Warm the seed backdrop as soon as recommendations resolve, so it is cached when the loading gate clears.
 	useEffect(() => {
 		if (seedBackdropUrl !== undefined) detach(Image.prefetch(seedBackdropUrl, { cachePolicy: "memory-disk" }));
 	}, [seedBackdropUrl]);
-	const setFocusedHero = useTvHomeHeroStore((state) => state.setFocusedHero);
-	const resetFocusedHero = useTvHomeHeroStore((state) => state.resetFocusedHero);
+	const setRotating = useTvHomeHeroStore((state) => state.setRotating);
+	const reportRailHero = useRailHero();
 
 	const listRef = useRef<FlatList<HomeShelf>>(null);
 	const scrollY = useSharedValue(0);
@@ -135,7 +135,7 @@ export default function TvHomeScreen() {
 	// The index a scheduled animation frame may still retry. Kept apart from the attempt
 	// counter: measuring the target shelf is the signal to retry, not a reason to cancel it.
 	const pendingRetryIndexRef = useRef<number | null>(null);
-	const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	// New shelves may put the previously scrolled-to index elsewhere; let the next focus scroll again.
 	// Measured heights belong to the previous list, so they must not offset the new one.
@@ -155,10 +155,10 @@ export default function TvHomeScreen() {
 
 	useEffect(() => {
 		return () => {
-			if (heroTimerRef.current !== null) clearTimeout(heroTimerRef.current);
-			resetFocusedHero();
+			if (prefetchTimerRef.current !== null) clearTimeout(prefetchTimerRef.current);
+			setRotating(true);
 		};
-	}, [resetFocusedHero]);
+	}, [setRotating]);
 
 	// The frame after mount is the first paint; the below-fold shelves join in on the render after it.
 	useEffect(() => {
@@ -168,17 +168,13 @@ export default function TvHomeScreen() {
 		return () => cancelAnimationFrame(frame);
 	}, []);
 
-	const scheduleHero = useCallback(
-		(next: HomeHeroItem) => {
-			if (heroTimerRef.current !== null) clearTimeout(heroTimerRef.current);
-			heroTimerRef.current = setTimeout(() => {
-				heroTimerRef.current = null;
-				setFocusedHero(next);
-				detach(prefetchDetails(next.metadataId));
-			}, HERO_FOCUS_DEBOUNCE_MS);
-		},
-		[setFocusedHero],
-	);
+	const schedulePrefetch = useCallback((metadataId: string) => {
+		if (prefetchTimerRef.current !== null) clearTimeout(prefetchTimerRef.current);
+		prefetchTimerRef.current = setTimeout(() => {
+			prefetchTimerRef.current = null;
+			detach(prefetchDetails(metadataId));
+		}, PREFETCH_DEBOUNCE_MS);
+	}, []);
 
 	const scrollToShelf = useCallback((index: number) => {
 		if (scrolledToRef.current === index) return;
@@ -189,25 +185,32 @@ export default function TvHomeScreen() {
 	}, []);
 
 	const scrollToTop = useCallback(() => {
+		setRotating(true);
+		reportRailHero(true);
 		if (scrolledToRef.current === -1) return;
 		scrolledToRef.current = -1;
 		listRef.current?.scrollToOffset({ offset: 0, animated: true });
-	}, []);
+	}, [reportRailHero, setRotating]);
 
-	// The tiles are the list footer: Android scrolls them only just into view, so finish the move.
+	// The tiles are the list footer: Android scrolls them only just into view, so finish the move. The list's own
+	// scrollToEnd works from estimated row heights and stops short, so the scroll view is asked instead.
 	const scrollToBottom = useCallback(() => {
 		scrolledToRef.current = null;
-		listRef.current?.scrollToEnd({ animated: true });
-	}, []);
+		setRotating(false);
+		reportRailHero(false);
+		requestAnimationFrame(() => listRef.current?.getScrollResponder()?.scrollToEnd({ animated: true }));
+	}, [reportRailHero, setRotating]);
 
 	const focusCard = useCallback(
 		(shelf: HomeShelf, index: number, card: MediaCardModel) => {
 			const entry = shelf.entries.find((candidate) => candidate.card.id === card.id);
 			if (entry === undefined) return;
-			scheduleHero(resolveEntryHero(entry));
+			setRotating(false);
+			reportRailHero(false);
+			schedulePrefetch(resolveEntryHero(entry).metadataId);
 			scrollToShelf(index);
 		},
-		[scheduleHero, scrollToShelf],
+		[reportRailHero, schedulePrefetch, scrollToShelf, setRotating],
 	);
 
 	const openCard = useCallback(
@@ -220,14 +223,6 @@ export default function TvHomeScreen() {
 		},
 		[router],
 	);
-
-	// openRandomPick never rejects (it stays on home on failure), so the busy flag simply clears after it settles.
-	const runRandomPick = useCallback(async (): Promise<void> => {
-		if (randomBusy) return;
-		setRandomBusy(true);
-		await openRandomPick(router);
-		setRandomBusy(false);
-	}, [randomBusy, router]);
 
 	const playFocusedHero = useCallback(
 		(target: HomeHeroItem) => {
@@ -262,7 +257,7 @@ export default function TvHomeScreen() {
 
 	return (
 		<View style={styles.root}>
-			<TvHomeBackdrop seed={seedHero} />
+			<TvHomeBackdrop slides={slides} />
 			<TvUpdateNotice />
 			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />
 			<Animated.FlatList
@@ -299,11 +294,9 @@ export default function TvHomeScreen() {
 				ListHeaderComponent={
 					<TvHomeHeroHeader
 						height={heroSectionHeight}
-						seed={seedHero}
+						slides={slides}
 						onPlay={playFocusedHero}
 						onDetails={openFocusedHeroDetails}
-						onRandomPick={() => detach(runRandomPick())}
-						randomBusy={randomBusy}
 						onActionsFocus={scrollToTop}
 					/>
 				}

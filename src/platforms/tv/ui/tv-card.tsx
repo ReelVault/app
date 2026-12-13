@@ -2,13 +2,14 @@ import { Image } from "expo-image";
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
+import { t } from "@/common/i18n/messages";
 import { TvFocusable } from "./tv-focusable";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
 export type TvCardShape = "poster" | "landscape";
 
-type TvCardItem = Pick<MediaCardModel, "id" | "title" | "posterUrl" | "backdropUrl" | "progressPercent" | "rank"> & {
+type TvCardItem = Pick<MediaCardModel, "id" | "title" | "posterUrl" | "backdropUrl" | "progressPercent" | "rank" | "newContent"> & {
 	subtitle?: string;
 };
 
@@ -45,6 +46,25 @@ const styles = StyleSheet.create({
 	subtitle: {
 		color: tvColors.textMuted,
 	},
+	ribbonRow: {
+		position: "absolute",
+		left: 0,
+		right: 0,
+		bottom: 0,
+		alignItems: "center",
+	},
+	ribbon: {
+		paddingHorizontal: 7,
+		paddingVertical: 3,
+		borderTopLeftRadius: tvMetrics.radius,
+		borderTopRightRadius: tvMetrics.radius,
+		backgroundColor: tvColors.accent,
+	},
+	ribbonText: {
+		fontSize: 10,
+		fontWeight: "700",
+		textTransform: "uppercase",
+	},
 	rankBadge: {
 		position: "absolute",
 		top: 8,
@@ -62,11 +82,17 @@ function tvCardSize(shape: TvCardShape) {
 		: { width: tvMetrics.landscapeWidth, height: tvMetrics.landscapeHeight };
 }
 
+function newContentLabel(kind: TvCardItem["newContent"]): string | undefined {
+	if (kind === "episodes") return t().badgeNewSeason();
+	return kind === "title" ? t().badgeRecentlyAdded() : undefined;
+}
+
 export const TvCard = memo(function TvCard({ item, shape = "poster", onPress, onFocus, showTitle = true }: TvCardProps) {
 	const { width, height } = tvCardSize(shape);
 	const uri = shape === "landscape" ? (item.backdropUrl ?? item.posterUrl) : item.posterUrl;
 	const progress = item.progressPercent;
 	const rankLabel = item.rank === undefined ? undefined : `#${item.rank}`;
+	const ribbonLabel = newContentLabel(item.newContent);
 	return (
 		<View style={{ width }}>
 			<TvFocusable scale={1} onPress={onPress} onFocus={onFocus} accessibilityLabel={item.title}>
@@ -82,6 +108,15 @@ export const TvCard = memo(function TvCard({ item, shape = "poster", onPress, on
 							allowDownscaling
 							priority="low"
 						/>
+					)}
+					{ribbonLabel !== undefined && (
+						<View style={styles.ribbonRow}>
+							<View style={styles.ribbon}>
+								<TvText variant="caption" numberOfLines={1} color={tvColors.onAccent} style={styles.ribbonText}>
+									{ribbonLabel}
+								</TvText>
+							</View>
+						</View>
 					)}
 					{progress !== undefined && progress > 0 && (
 						<View style={styles.progressTrack}>

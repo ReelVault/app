@@ -14,7 +14,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
-import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
+import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -86,18 +86,7 @@ export default function TvPlaylistsScreen() {
 	const busy = createPlaylist.isPending || renamePlaylist.isPending;
 
 	let body: React.ReactNode;
-	if (deleting !== undefined) {
-		body = (
-			<TvConfirmPanel
-				title={t().playlistDeleteTitle()}
-				message={t().playlistDeleteMessage(deleting.name)}
-				confirmLabel={t().playlistDelete()}
-				cancelLabel={t().confirmCancel()}
-				onConfirm={confirmDelete}
-				onCancel={() => setDeleting(undefined)}
-			/>
-		);
-	} else if (editor !== undefined) {
+	if (editor !== undefined) {
 		body = (
 			<View
 				style={{
@@ -173,12 +162,22 @@ export default function TvPlaylistsScreen() {
 	return (
 		<TvPage title={t().playlistsTitle()}>
 			<View style={{ gap: 16, flex: 1 }}>
-				{deleting === undefined && editor === undefined && playlists.length > 0 ? (
+				{editor === undefined && playlists.length > 0 ? (
 					<View>
 						<TvButton primary label={t().playlistCreate()} icon={Plus} onPress={openCreate} />
 					</View>
 				) : null}
 				{body}
+				{deleting === undefined ? null : (
+					<TvConfirmDialog
+						title={t().playlistDeleteTitle()}
+						message={t().playlistDeleteMessage(deleting.name)}
+						confirmLabel={t().playlistDelete()}
+						cancelLabel={t().confirmCancel()}
+						onConfirm={confirmDelete}
+						onCancel={() => setDeleting(undefined)}
+					/>
+				)}
 			</View>
 		</TvPage>
 	);

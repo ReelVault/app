@@ -6,6 +6,8 @@ import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
+const COPY_MAX_WIDTH = 580;
+
 export interface TvDetailsHeroProps {
 	height: number;
 	backdropUrl: string | undefined;
@@ -38,35 +40,34 @@ export function TvDetailsHero({
 					allowDownscaling
 				/>
 			) : null}
+			<View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6,6,6,0.3)" }]} />
 			<LinearGradient
-				colors={["rgba(6,6,6,0.95)", "rgba(6,6,6,0.6)", "rgba(6,6,6,0)"]}
-				locations={[0, 0.5, 1]}
+				colors={["rgba(6,6,6,0.97)", "rgba(6,6,6,0.82)", "rgba(6,6,6,0.15)"]}
+				locations={[0, 0.55, 1]}
 				start={{ x: 0, y: 0.5 }}
 				end={{ x: 1, y: 0.5 }}
 				style={StyleSheet.absoluteFill}
 			/>
 			<LinearGradient
-				colors={["rgba(6,6,6,0)", "rgba(6,6,6,0.4)", tvColors.background]}
-				locations={[0.4, 0.75, 1]}
+				colors={["rgba(6,6,6,0)", "rgba(6,6,6,0.7)", tvColors.background]}
+				locations={[0.45, 0.8, 1]}
 				style={StyleSheet.absoluteFill}
 			/>
 			<View
 				onFocus={onFocusActions}
-				style={{ position: "absolute", bottom: tvMetrics.safeBottom + 40, left: tvMetrics.contentX, width: "62%", gap: 12 }}
+				style={{ flex: 1, justifyContent: "center", paddingLeft: tvMetrics.contentX, paddingBottom: tvMetrics.safeBottom, gap: 28 }}
 			>
-				<TvText variant="hero" numberOfLines={2}>
-					{title}
-				</TvText>
-				<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
-					{metaParts.map((part) => (
-						<TvText key={part} variant="label" color={tvColors.textSecondary}>
-							{part}
-						</TvText>
-					))}
+				<View style={{ width: COPY_MAX_WIDTH, gap: 14 }}>
+					<TvText variant="hero" numberOfLines={2}>
+						{title}
+					</TvText>
+					<TvText variant="label" color={tvColors.textSecondary}>
+						{metaParts.join("  •  ")}
+					</TvText>
+					<TvText variant="body" numberOfLines={3} style={{ lineHeight: 22 }}>
+						{overview}
+					</TvText>
 				</View>
-				<TvText variant="body" numberOfLines={3}>
-					{overview}
-				</TvText>
 				{children}
 			</View>
 			<TvScrollHint />
