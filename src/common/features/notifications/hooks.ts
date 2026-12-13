@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
 
 const PAGE_SIZE = 30;
@@ -33,22 +34,24 @@ export function useNotificationsPage({ page, unreadOnly }: UseNotificationsPageO
 }
 
 export function useUnreadNotificationCount(enabled = true) {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: [...queryKeys.notifications, "unread-count"],
 		queryFn: () => reelvault.notifications.getUnreadCount(),
 		staleTime: 30_000,
-		enabled,
+		enabled: enabled && ready,
 	});
 }
 
 /** Unread notifications about finished downloads; the same query key family lets realtime invalidate both counts. */
 export function useUnreadDownloadCount(enabled = true) {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: [...queryKeys.notifications, "unread-downloads"],
 		queryFn: () => reelvault.notifications.getPage({ page: 1, limit: 1, unreadOnly: true, type: "download_completed" }),
 		select: (page) => page.total,
 		staleTime: 30_000,
-		enabled,
+		enabled: enabled && ready,
 	});
 }
 

@@ -4,6 +4,7 @@ import type { useRouter } from "expo-router";
 import { collectionListFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
 
 const PAGE_SIZE = 30;
 export const MIN_QUERY_LENGTH = 2;
@@ -46,13 +47,14 @@ function fetchSearchPage(q: string, page: number): Promise<UniversalSearchRespon
 }
 
 export function useUniversalSearch(query: string) {
+	const ready = useSessionStore((state) => state.status === "ready");
 	const trimmed = query.trim();
 	return useInfiniteQuery({
 		queryKey: queryKeys.universalSearch(trimmed),
 		initialPageParam: 1,
 		getNextPageParam: (last: UniversalSearchResponse) => (last.hasMore ? last.page + 1 : undefined),
 		queryFn: ({ pageParam }) => fetchSearchPage(trimmed, pageParam),
-		enabled: trimmed.length >= MIN_QUERY_LENGTH,
+		enabled: ready && trimmed.length >= MIN_QUERY_LENGTH,
 		staleTime: SEARCH_STALE_TIME,
 	});
 }
@@ -61,11 +63,12 @@ const COLLECTION_SEARCH_LIMIT = 20;
 
 /** Collections matching `query` by name. Asked separately because mixed search pages are crowded out by titles. */
 export function useCollectionSearch(query: string) {
+	const ready = useSessionStore((state) => state.status === "ready");
 	const trimmed = query.trim();
 	return useQuery({
 		queryKey: queryKeys.collectionSearch(trimmed),
 		queryFn: () => reelvault.collections.getAll({ name: trimmed, limit: COLLECTION_SEARCH_LIMIT, fields: collectionListFields }),
-		enabled: trimmed.length >= MIN_QUERY_LENGTH,
+		enabled: ready && trimmed.length >= MIN_QUERY_LENGTH,
 		staleTime: SEARCH_STALE_TIME,
 	});
 }

@@ -2,6 +2,7 @@ import type { PlaybackCommand } from "@reelvault/sdk";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
@@ -12,9 +13,11 @@ const FALLBACK_POLL_MS = 30_000;
 const FOLLOW_UP_REFRESH_MS = 1_000;
 
 export function useRemoteSessions() {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: queryKeys.playbackSessions,
 		queryFn: () => reelvault.playbackSessions.listMine(),
+		enabled: ready,
 		refetchInterval: FALLBACK_POLL_MS,
 	});
 }

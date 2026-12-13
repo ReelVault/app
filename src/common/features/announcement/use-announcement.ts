@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { reelvault } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 
@@ -16,11 +17,13 @@ export function useAnnouncement(): {
 	dismissed: boolean;
 	dismiss: () => void;
 } {
+	const ready = useSessionStore((state) => state.status === "ready");
 	const [dismissedId, setDismissedId] = useState<string | undefined>();
 	const published = useQuery({
 		queryKey: ["announcement"],
 		queryFn: () => reelvault.announcement.get(),
 		staleTime: STALE_TIME,
+		enabled: ready,
 	});
 
 	useEffect(() => {

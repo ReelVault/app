@@ -10,11 +10,12 @@ import { detach } from "@/common/lib/detach";
 const HISTORY_PAGE_SIZE = 30;
 
 export function useProfilePreferences() {
+	const ready = useSessionStore((state) => state.status === "ready");
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	return useQuery({
 		queryKey: [...queryKeys.me, "preferences", activeProfileId ?? ""],
 		queryFn: () => reelvault.profiles.getPreferences(activeProfileId ?? ""),
-		enabled: activeProfileId !== undefined,
+		enabled: ready && activeProfileId !== undefined,
 	});
 }
 
@@ -29,9 +30,11 @@ export function useUpdatePreferences() {
 }
 
 export function useAuthSessions() {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: [...queryKeys.me, "sessions"],
 		queryFn: () => reelvault.me.listSessions(),
+		enabled: ready,
 	});
 }
 
@@ -57,11 +60,13 @@ function fetchHistoryPage(page: number) {
 }
 
 export function useWatchedHistory() {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useInfiniteQuery({
 		queryKey: [...queryKeys.me, "history"],
 		initialPageParam: 1,
 		getNextPageParam: (last: HistoryPage, allPages: HistoryPage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
 		queryFn: ({ pageParam }: { pageParam: number }) => fetchHistoryPage(pageParam),
+		enabled: ready,
 	});
 }
 
