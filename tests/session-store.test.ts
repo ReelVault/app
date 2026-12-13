@@ -12,7 +12,7 @@ interface RecordedRequest {
 
 const requests: RecordedRequest[] = [];
 const requestBodies: string[] = [];
-let respond: (request: RecordedRequest) => Response = () => Response.json({ code: "not.found" }, { status: 404 });
+let respond: (request: RecordedRequest) => Response | Promise<Response> = () => Response.json({ code: "not.found" }, { status: 404 });
 let stalled = false;
 
 function urlOf(input: RequestInfo | URL): string {
@@ -90,6 +90,30 @@ function answering(bodies: Record<string, unknown>): (request: RecordedRequest) 
 		const body = bodies[request.url];
 		return body === undefined ? Response.json({ code: "not.found" }, { status: 404 }) : Response.json(body);
 	};
+}
+
+function deferredResponse(): {
+	promise: Promise<Response>;
+	resolve: (response: Response) => void;
+	reject: (error: unknown) => void;
+} {
+	let settleResolve: (response: Response) => void = () => undefined;
+	let settleReject: (error: unknown) => void = () => undefined;
+	const promise = new Promise<Response>((resolve, reject) => {
+		settleResolve = resolve;
+		settleReject = reject;
+	});
+	return { promise, resolve: (response) => settleResolve(response), reject: (error) => settleReject(error) };
+}
+
+async function waitForRequest(url: string): Promise<void> {
+	for (let attempt = 0; attempt < 200; attempt += 1) {
+		if (requests.some((request) => request.url === url)) return;
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 0);
+		});
+	}
+	throw new Error(`request never issued: ${url}`);
 }
 
 function sessionFor(userId: string, profileId: string, profileName: string): Record<string, unknown> {
@@ -198,6 +222,84 @@ describe("launch with the server unreachable", () => {
 
 		expect(useSessionStore.getState().status).toBe("ready");
 		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+	});
+});
+
+describe("a session derive from the previous server", () => {
+	const ME_A = `${SERVER_A}/v1/me`;
+	const ME_B = `${SERVER_B}/v1/me`;
+
+	async function readyOnServerA(): Promise<string> {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({
+			[ME_A]: sessionFor("user-a", "profile-a", "Ana"),
+			[ME_B]: sessionFor("user-b", "profile-b", "Bo"),
+		});
+		await useSessionStore.getState().switchServer(idA);
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+		requests.length = 0;
+		return idB;
+	}
+
+	function stallServerA(pending: ReturnType<typeof deferredResponse>): void {
+		respond = (request) => (request.url === ME_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+	}
+
+	function expectServerB(): void {
+		const state = useSessionStore.getState();
+		expect(state.serverUrl).toBe(SERVER_B);
+		expect(state.status).toBe("ready");
+		expect(state.user?.id).toBe("user-b");
+		expect(state.activeProfile?.id).toBe("profile-b");
+	}
+
+	test("a late validateActive success for the old server does not overwrite the new server identity", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		stallServerA(pending);
+
+		const stale = useSessionStore.getState().validateActive();
+		await waitForRequest(ME_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.resolve(Response.json(sessionFor("user-a", "profile-a", "Ana")));
+		await stale;
+
+		expectServerB();
+	});
+
+	test("a late validateActive failure for the old server does not mark the new server unreachable", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		stallServerA(pending);
+
+		const stale = useSessionStore.getState().validateActive();
+		await waitForRequest(ME_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.reject(new TypeError("Network request failed"));
+		await stale;
+
+		expectServerB();
+	});
+
+	test("a late refresh result for the old server does not overwrite the new server identity", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		stallServerA(pending);
+
+		const stale = useSessionStore.getState().refresh();
+		await waitForRequest(ME_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.resolve(Response.json(sessionFor("user-a", "profile-a", "Ana")));
+		await stale;
+
+		expectServerB();
 	});
 });
 
