@@ -2,6 +2,7 @@ import { addEventListener } from "@react-native-community/netinfo";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppState } from "react-native";
+import { netInfoOnline } from "@/common/features/session/netinfo-online";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
 
@@ -13,7 +14,7 @@ export function useAppRevalidation(): void {
 			if (isActive) detach(useSessionStore.getState().refresh());
 		});
 		const netInfo = addEventListener((state) => {
-			onlineManager.setOnline(state.isConnected === true && state.isInternetReachable !== false);
+			onlineManager.setOnline(netInfoOnline(state));
 		});
 		return () => {
 			appState.remove();
