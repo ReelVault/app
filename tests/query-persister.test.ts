@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import sdkPackageJson from "@reelvault/sdk/package.json";
 import type { PersistedQuery } from "@tanstack/query-persist-client-core";
+import { QueryClient } from "@tanstack/react-query";
 
 const kvEntries = new Map<string, string>();
 
@@ -17,7 +18,9 @@ await mock.module("react-native-mmkv", () => ({
 	}),
 }));
 
-const { QUERY_CACHE_BUSTER, serializePersistedQuery } = await import("@/common/api/queries/query-persister");
+const { QUERY_CACHE_BUSTER, hasSavedLibrary, queryPersister, serializePersistedQuery } = await import(
+	"@/common/api/queries/query-persister"
+);
 
 function persistedQuery(queryKey: string[], data: unknown): PersistedQuery {
 	return {
@@ -92,5 +95,26 @@ describe("serializePersistedQuery", () => {
 		expect(serializePersistedQuery(libraries)).toBe(JSON.stringify(libraries));
 		expect(roundTrip(libraries)).toEqual(libraries);
 		expect(roundTrip(details)).toEqual(details);
+	});
+});
+
+describe("hasSavedLibrary", () => {
+	test("sees a write still waiting for its flush", async () => {
+		const client = new QueryClient();
+		await client.query({ queryKey: ["libraries"], queryFn: () => entries(3) });
+		const query = client.getQueryCache().find({ queryKey: ["libraries"] });
+		if (query === undefined) throw new Error("expected the libraries query in the cache");
+
+		// Nothing saved yet; this also pins the cached false the pending write must bypass.
+		expect(hasSavedLibrary()).toBe(false);
+		await queryPersister.persistQuery(query);
+		expect(kvEntries.size).toBe(0);
+		expect(hasSavedLibrary()).toBe(true);
+
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 60);
+		});
+		expect(kvEntries.size).toBeGreaterThan(0);
+		expect(hasSavedLibrary()).toBe(true);
 	});
 });

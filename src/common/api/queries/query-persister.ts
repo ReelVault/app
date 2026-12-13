@@ -85,6 +85,9 @@ const storage: AsyncStorage = {
 };
 
 export function hasSavedLibrary(): boolean {
+	// A write still waiting for its flush is already saved as far as readers are concerned; answering
+	// from the cache there would also pin a stale false until the flush invalidates it.
+	if (pendingWrites.size > 0) return true;
 	cachedHasSavedLibrary ??= queryCacheMmkv.getAllKeys().length > 0;
 	return cachedHasSavedLibrary;
 }
