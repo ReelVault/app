@@ -11,6 +11,7 @@ import {
 	openSearchResult,
 	SEARCH_DEBOUNCE_MS,
 	type SearchResultGroups,
+	sidebarWindow,
 	useCollectionSearch,
 	useUniversalSearch,
 } from "@/common/features/browse/search-hooks";
@@ -28,6 +29,7 @@ import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme
 
 const SIDEBAR_WIDTH = 280;
 const RESULT_COLUMNS = 4;
+const SIDEBAR_CHIP_COUNT = 24;
 
 const styles = StyleSheet.create({
 	screen: {
@@ -141,15 +143,20 @@ function ResultSection<T extends ResultItem>({
 	results: readonly T[];
 	onOpen: (result: T) => void;
 }) {
+	const [visibleCount, setVisibleCount] = useState(SIDEBAR_CHIP_COUNT);
 	if (results.length === 0) return null;
+	const visible = sidebarWindow(results, visibleCount);
 	return (
 		<View style={styles.section}>
 			<TvText variant="heading">{title}</TvText>
 			<View style={styles.chips}>
-				{results.map((result) => (
+				{visible.map((result) => (
 					<TvButton key={result.id} label={result.title} onPress={() => onOpen(result)} />
 				))}
 			</View>
+			{visibleCount < results.length ? (
+				<TvButton label={t().searchLoadMore()} onPress={() => setVisibleCount((count) => count + SIDEBAR_CHIP_COUNT)} />
+			) : null}
 		</View>
 	);
 }
@@ -189,6 +196,8 @@ function BrowseSidebar({
 	onClearHistory: () => void;
 }) {
 	const router = useRouter();
+	const [visibleGenreCount, setVisibleGenreCount] = useState(SIDEBAR_CHIP_COUNT);
+	const visibleGenres = sidebarWindow(genres, visibleGenreCount);
 	return (
 		<>
 			{history.length > 0 ? (
@@ -209,7 +218,7 @@ function BrowseSidebar({
 				<View style={styles.section}>
 					<TvText variant="heading">{t().searchBrowseGenres()}</TvText>
 					<View style={styles.chips}>
-						{genres.map((genre) => (
+						{visibleGenres.map((genre) => (
 							<TvButton
 								key={genre.id}
 								label={genre.name}
@@ -217,6 +226,9 @@ function BrowseSidebar({
 							/>
 						))}
 					</View>
+					{visibleGenreCount < genres.length ? (
+						<TvButton label={t().searchLoadMore()} onPress={() => setVisibleGenreCount((count) => count + SIDEBAR_CHIP_COUNT)} />
+					) : null}
 				</View>
 			) : null}
 		</>
@@ -282,7 +294,9 @@ export default function TvSearchScreen() {
 			<ScrollView fadingEdgeLength={tvMetrics.safeX} style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
 				<SearchField value={input} onChangeText={setInput} onSubmit={() => addToHistory(input)} />
 				{hasQuery ? (
+					// Keyed by the query so each section's chip window restarts at the first page for a new query.
 					<QuerySidebar
+						key={query}
 						total={search.data?.pages[0]?.total}
 						groups={groups}
 						collections={collectionItems}

@@ -35,6 +35,11 @@ export function groupResults(results: readonly SearchResult[]): SearchResultGrou
 	return { titles, people, collections, genres };
 }
 
+/** The first `visibleCount` sidebar chips; a long section mounts them in pages, never all at once. */
+export function sidebarWindow<T>(items: readonly T[], visibleCount: number): T[] {
+	return items.slice(0, Math.max(0, visibleCount));
+}
+
 export function openSearchResult(router: ReturnType<typeof useRouter>, result: SearchResult, onOpened?: () => void): void {
 	onOpened?.();
 	if (result.type === "person") router.push(`/person/${result.id}`);
