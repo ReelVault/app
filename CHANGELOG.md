@@ -45,6 +45,7 @@
 
 ### Fixes
 
+- **The playlist detail asks for its metadata include as a list** — the SDK types the include values, so `listItems` gets `["metadata"]`; the playlist keeps the same titles and cards.
 - **The details progress read follows the SDK's projected query** — `me.getPlaybackProgress` takes `{ metadataId }` now that the response projects its fields; the resume bars and the play button keep the same data.
 - **Person pages follow the core person row** — `GET /people/:id` now returns the core row and the image only when requested; the phone and TV person screens draw the avatar from the core image id and never displayed the relation, so their header types were narrowed to the by-id response (same look, no extra image request).
 - **Collection pages keep their hero preview** — the item count and the collage poster come from the cached collections list, since the per-collection route no longer carries them; a cold deep link shows the page without the collage poster and fills the count from the items list.

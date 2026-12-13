@@ -36,7 +36,7 @@ export function usePlaylistItems(playlistId: string) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.playlistItems(playlistId),
-		queryFn: () => reelvault.playlists.listItems(playlistId, { limit: 500, include: "metadata", fields: metadataCardFields }),
+		queryFn: () => reelvault.playlists.listItems(playlistId, { limit: 500, include: ["metadata"], fields: metadataCardFields }),
 		staleTime: 60_000,
 		enabled: ready && playlistId.length > 0,
 	});
