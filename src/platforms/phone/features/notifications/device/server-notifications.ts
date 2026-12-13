@@ -1,6 +1,7 @@
 import type { RealtimeEventMap } from "@reelvault/sdk/common";
 import { t } from "@/common/i18n/messages";
 import { translateNotificationText } from "@/common/lib/notification-text";
+import { inAppRouteFromPushLink } from "../push/push-link";
 import { categoryForNotificationType } from "./categories";
 import { presentDeviceNotification } from "./notifications";
 
@@ -18,8 +19,7 @@ export function isNotificationCreatedEvent(value: unknown): value is Notificatio
 }
 
 function notificationUrl(link: unknown): string {
-	if (typeof link !== "string" || !link.startsWith("/") || link.startsWith("/admin")) return "/notifications";
-	return link;
+	return inAppRouteFromPushLink(link) ?? "/notifications";
 }
 
 export async function presentServerNotification(event: NotificationCreatedEvent): Promise<void> {
