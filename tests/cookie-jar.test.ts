@@ -109,6 +109,51 @@ describe("serializeJar / deserializeJar", () => {
 		expect(restored).toEqual(new Map([["better-auth.session_token", "tok"]]));
 		expect(buildCookieHeader(restored)).toBe("better-auth.session_token=tok");
 	});
+
+	test("drops values that would inject another cookie into the header", () => {
+		const restored = deserializeJar({
+			"better-auth.session_token": "tok; current_profile_id=evil",
+			current_profile_id: "tok\r\ncurrent_profile_id=evil",
+			profile_unlock: "tok\nprofile_unlock=evil",
+		});
+		expect(restored).toEqual(new Map());
+		expect(buildCookieHeader(restored)).toBeUndefined();
+	});
+
+	test("drops empty, padded, control-bearing and non-string values", () => {
+		const restored = deserializeJar({
+			"better-auth.session_token": "",
+			current_profile_id: " p1",
+			profile_unlock: 42,
+			"__Secure-better-auth.session_token": { evil: true },
+		});
+		expect(restored).toEqual(new Map());
+		const padded = deserializeJar({ current_profile_id: "p1 " });
+		expect(padded).toEqual(new Map());
+		const controlled = deserializeJar({ current_profile_id: "p1\u0007" });
+		expect(controlled).toEqual(new Map());
+	});
+
+	test("keeps a legal token value with separators a cookie value may carry", () => {
+		const restored = deserializeJar({
+			"better-auth.session_token": "abc.def-ghi_jkl=mno",
+			current_profile_id: "p-1_2.3",
+		});
+		expect(restored).toEqual(
+			new Map([
+				["better-auth.session_token", "abc.def-ghi_jkl=mno"],
+				["current_profile_id", "p-1_2.3"],
+			]),
+		);
+	});
+
+	test("restores a missing or malformed record as an empty jar instead of throwing", () => {
+		expect(deserializeJar(undefined)).toEqual(new Map());
+		expect(deserializeJar(null)).toEqual(new Map());
+		expect(deserializeJar("better-auth.session_token=tok")).toEqual(new Map());
+		expect(deserializeJar(42)).toEqual(new Map());
+		expect(deserializeJar(["better-auth.session_token=tok"])).toEqual(new Map());
+	});
 });
 
 describe("extractSetCookies", () => {

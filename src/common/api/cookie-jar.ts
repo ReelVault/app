@@ -73,10 +73,29 @@ export function serializeJar(jar: CookieJar): Record<string, string> {
 	return Object.fromEntries(jar);
 }
 
-export function deserializeJar(record: Record<string, string>): CookieJar {
+function hasForbiddenCookieValueChar(value: string): boolean {
+	for (const char of value) {
+		const code = char.codePointAt(0) ?? 0;
+		if (char === ";" || code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true;
+	}
+	return false;
+}
+
+function isRestorableCookieValue(value: unknown): value is string {
+	return typeof value === "string" && value.length > 0 && value.trim() === value && !hasForbiddenCookieValueChar(value);
+}
+
+export function deserializeJar(record: unknown): CookieJar {
 	// A stored record is untrusted input like a Set-Cookie header: only allowlisted names
-	// may re-enter the jar, otherwise buildCookieHeader would replay them on every request.
-	return new Map(Object.entries(record).filter(([name]) => isAllowedName(name)));
+	// with values a header cannot break out of may re-enter the jar, otherwise
+	// buildCookieHeader would replay them on every request. A missing or malformed
+	// record restores as an empty jar instead of throwing on the restore path.
+	if (typeof record !== "object" || record === null || Array.isArray(record)) return new Map();
+	const jar = new Map<string, string>();
+	for (const [name, value] of Object.entries(record)) {
+		if (isAllowedName(name) && isRestorableCookieValue(value)) jar.set(name, value);
+	}
+	return jar;
 }
 
 export function extractSetCookies(headers: Headers): string[] {
