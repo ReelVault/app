@@ -33,7 +33,7 @@ export interface EpisodeProgressInfo {
 	watched: boolean;
 }
 
-export function episodeProgress(episodeId: string, progress: MetadataPlaybackProgress): EpisodeProgressInfo | null {
+export function episodeProgress(episodeId: string, progress: DetailsUserProgress): EpisodeProgressInfo | null {
 	if (!Object.hasOwn(progress.episodes, episodeId)) return null;
 	const entry = progress.episodes[episodeId];
 	if (entry.status === "watched") return { percent: 100, watched: true };
@@ -42,7 +42,8 @@ export function episodeProgress(episodeId: string, progress: MetadataPlaybackPro
 	return { percent: Math.min(100, (fileProgress.position / fileProgress.duration) * 100), watched: false };
 }
 
-export type DetailsUserProgress = MetadataPlaybackProgress;
+/** The sections the details screens read; the SDK query projects exactly these fields. */
+export type DetailsUserProgress = Pick<MetadataPlaybackProgress, "status" | "episodes" | "fileProgress" | "progress">;
 
 type DetailsFileStatus = DetailsUserProgress["fileProgress"][string];
 

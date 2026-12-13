@@ -46,6 +46,7 @@
 
 ### Fixes
 
+- **The details progress read asks only for the sections it draws** — following the SDK's projected playback-progress query, the request names the status, the episodes, the file progress and the current item, and the screen's progress type is exactly that projection.
 - **The playlist detail asks for its metadata include as a list** — the SDK types the include values, so `listItems` gets `["metadata"]`; the playlist keeps the same titles and cards.
 - **The details progress read follows the SDK's projected query** — `me.getPlaybackProgress` takes `{ metadataId }` now that the response projects its fields; the resume bars and the play button keep the same data.
 - **Person pages follow the core person row** — `GET /people/:id` now returns the core row and the image only when requested; the phone and TV person screens draw the avatar from the core image id and never displayed the relation, so their header types were narrowed to the by-id response (same look, no extra image request).
