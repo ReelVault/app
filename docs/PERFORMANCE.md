@@ -223,6 +223,8 @@ Device: MiTV-AFMU0, Android 14, armeabi-v7a, 2 GB RAM, 1280x720 at density 320. 
 | D-pad focus jank, home           | median 20.7% (20.3-21.7%)                       |
 | details open from the hero, jank | median 51.2% (34.5-66.7%)                       |
 
+Framestats summary of the details open (21 frames): p50 42 ms, p90 113 ms, GPU p50 12 ms / p90 14 ms, slow UI thread in 9 frames, slow draw commands in 8. Both the UI thread and the fill rate sit near the 16.6 ms budget, and the image widths already match the 1280-wide screen (backdrop 1280, episode 560, cast 240), so there is no over-fetch to trim; the remaining cost is the full-screen image plus two gradients and the mount of the sections, which the earlier hero-first split already addressed.
+
 ## References
 
 - Expo performance and startup: <https://docs.expo.dev/guides/performance/>, <https://expo.dev/articles/app-performance-and-reliability/app-startup-time>, <https://docs.expo.dev/eas/observe/reference/metrics>
