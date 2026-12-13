@@ -72,7 +72,13 @@ export default function DownloadsScreen() {
 	});
 	const copies = offlineCopies.data ?? [];
 	const savedIds = useMemo(() => savedJobIds(offlineCopies.data ?? []), [offlineCopies.data]);
-	const view = downloadsView({ online, queryFailed: query.isError, failure: query.error, copyCount: copies.length });
+	const view = downloadsView({
+		online,
+		queryFailed: query.isError,
+		failure: query.error,
+		copyCount: copies.length,
+		copiesLoading: offlineCopies.isLoading,
+	});
 
 	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
 		setLocalBusyJobId(copy.jobId);
@@ -93,6 +99,11 @@ export default function DownloadsScreen() {
 	return (
 		<Screen scroll>
 			<AppBar title={t().downloadsTitle()} onBack={() => router.back()} />
+			{view === "saved-loading" ? (
+				<Stack gap="md" style={styles.content}>
+					<SkeletonGrid rows={2} />
+				</Stack>
+			) : null}
 			{view === "saved-copies" ? (
 				<Stack gap="md" style={styles.content}>
 					<AppText variant="caption">{t().errorOffline()}</AppText>
@@ -122,7 +133,8 @@ export default function DownloadsScreen() {
 						</View>
 					))}
 				</Stack>
-			) : (
+			) : null}
+			{view === "error" || view === "list" ? (
 				<QueryState
 					loading={query.isLoading}
 					failed={view === "error"}
@@ -208,7 +220,7 @@ export default function DownloadsScreen() {
 						})}
 					</Stack>
 				</QueryState>
-			)}
+			) : null}
 			<ConfirmDialog
 				visible={removeJobId !== null}
 				title={t().downloadsRemoveServerTitle()}
