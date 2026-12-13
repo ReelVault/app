@@ -5,9 +5,16 @@ import { checkProperty, custom } from "./helpers/property.helper";
 const messages: NotificationTextMessages = {
 	notificationWorkerFailed: () => "A server task failed",
 	notificationUpdateAvailable: () => "Server update available",
+	notificationUpdateAvailableWeb: () => "Web update available",
 	notificationLibraryScanCompleted: () => "Library scan completed",
 	notificationPlaybackEnded: () => "Playback ended",
 	notificationDownloadCompleted: () => "Download finished",
+	notificationNewEpisode: (showTitle, seasonNumber, episodeNumber) => `New episode:${showTitle}:${seasonNumber}:${episodeNumber}`,
+	notificationNewEpisodeDigest: (showTitle, count) => `New episodes:${showTitle}:${count}`,
+	notificationLibraryAdded: (libraryTitle) => `Library added:${libraryTitle}`,
+	notificationLibraryChanged: (libraryTitle) => `Library changed:${libraryTitle}`,
+	notificationLibraryAddedDigest: (libraryTitle, count) => `Library changes:${libraryTitle}:${count}`,
+	notificationDigest: (count) => `Summary:${count}`,
 };
 
 describe("notification text", () => {
@@ -22,6 +29,45 @@ describe("notification text", () => {
 		expect(translateNotificationText("notification.library_scan_completed", messages)).toBe("Library scan completed");
 		expect(translateNotificationText("notification.playback_session_ended", messages)).toBe("Playback ended");
 		expect(translateNotificationText("notification.download_completed", messages)).toBe("Download finished");
+	});
+
+	test("maps the web update key instead of humanizing it", () => {
+		expect(translateNotificationText("notification.update_available_web", messages)).toBe("Web update available");
+	});
+
+	test("fills new-episode params from data", () => {
+		const data = { showTitle: "Severance", seasonNumber: 2, episodeNumber: 5, episodeTitle: "Pilot" };
+
+		expect(translateNotificationText("notification.new_episode", messages, data)).toBe("New episode:Severance:2:5");
+	});
+
+	test("passes nulls for missing or mistyped new-episode params", () => {
+		expect(translateNotificationText("notification.new_episode", messages, { showTitle: 7, seasonNumber: "2" })).toBe(
+			"New episode:null:null:null",
+		);
+		expect(translateNotificationText("notification.new_episode", messages)).toBe("New episode:null:null:null");
+		expect(translateNotificationText("notification.new_episode", messages, "not-a-record")).toBe("New episode:null:null:null");
+	});
+
+	test("fills digest counts from data", () => {
+		expect(translateNotificationText("notification.new_episode_digest", messages, { showTitle: "Severance", count: 4 })).toBe(
+			"New episodes:Severance:4",
+		);
+		expect(translateNotificationText("notification.library_added_digest", messages, { libraryTitle: "Movies", count: 3 })).toBe(
+			"Library changes:Movies:3",
+		);
+		expect(translateNotificationText("notification.digest", messages, { count: 9 })).toBe("Summary:9");
+		expect(translateNotificationText("notification.digest", messages, { count: "9" })).toBe("Summary:null");
+	});
+
+	test("distinguishes added and changed library notifications", () => {
+		expect(translateNotificationText("notification.library_added", messages, { libraryTitle: "Movies", change: "added" })).toBe(
+			"Library added:Movies",
+		);
+		expect(translateNotificationText("notification.library_added", messages, { libraryTitle: "Movies", change: "changed" })).toBe(
+			"Library changed:Movies",
+		);
+		expect(translateNotificationText("notification.library_added", messages, { libraryTitle: null })).toBe("Library added:null");
 	});
 
 	test("humanizes unknown dotted and snake_case keys", () => {

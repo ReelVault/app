@@ -26,8 +26,8 @@ export async function presentServerNotification(event: NotificationCreatedEvent)
 	if (typeof event.id !== "string" || typeof event.title !== "string") return;
 	const category = categoryForNotificationType(typeof event.type === "string" ? event.type : "");
 	const messages = t();
-	const title = translateNotificationText(event.title, messages);
-	const body = typeof event.message === "string" ? translateNotificationText(event.message, messages) : undefined;
+	const title = translateNotificationText(event.title, messages, event.data);
+	const body = typeof event.message === "string" ? translateNotificationText(event.message, messages, event.data) : undefined;
 	await presentDeviceNotification({
 		category,
 		title,

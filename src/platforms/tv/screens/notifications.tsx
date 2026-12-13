@@ -149,8 +149,8 @@ interface NotificationDetailProps {
 
 function NotificationDetail({ notification, onMarkRead, onDelete }: NotificationDetailProps) {
 	const messages = t();
-	const title = translateNotificationText(notification.title, messages);
-	const message = notification.message ? translateNotificationText(notification.message, messages) : undefined;
+	const title = translateNotificationText(notification.title, messages, notification.data);
+	const message = notification.message ? translateNotificationText(notification.message, messages, notification.data) : undefined;
 	return (
 		<View style={styles.detail}>
 			<TvText variant="heading" numberOfLines={3}>

@@ -382,9 +382,21 @@ export const es: AppMessages = {
 	notificationsUnreadCount: (count: number) => `${count} sin leer`,
 	notificationWorkerFailed: () => "Falló una tarea del servidor",
 	notificationUpdateAvailable: () => "Actualización del servidor disponible",
+	notificationUpdateAvailableWeb: () => "Actualización web disponible",
 	notificationLibraryScanCompleted: () => "Análisis de biblioteca completado",
 	notificationPlaybackEnded: () => "Reproducción terminada",
 	notificationDownloadCompleted: () => "Descarga finalizada",
+	notificationNewEpisode: (showTitle, seasonNumber, episodeNumber) => {
+		const episode = seasonNumber !== null && episodeNumber !== null ? ` S${seasonNumber}E${episodeNumber}` : "";
+		return showTitle !== null ? `Episodio nuevo: ${showTitle}${episode}` : `Episodio nuevo${episode}`;
+	},
+	notificationNewEpisodeDigest: (showTitle, count) =>
+		`${showTitle !== null ? `Episodios nuevos: ${showTitle}` : "Episodios nuevos"}${count !== null ? ` (${count} nuevos)` : ""}`,
+	notificationLibraryAdded: (libraryTitle) => (libraryTitle !== null ? `Añadido a ${libraryTitle}` : "Cambios en la biblioteca"),
+	notificationLibraryChanged: (libraryTitle) => (libraryTitle !== null ? `Cambiado en ${libraryTitle}` : "Cambios en la biblioteca"),
+	notificationLibraryAddedDigest: (libraryTitle, count) =>
+		`${libraryTitle !== null ? `Cambios en ${libraryTitle}` : "Cambios en la biblioteca"}${count !== null ? ` (${count} nuevos)` : ""}`,
+	notificationDigest: (count) => (count !== null ? `Resumen de notificaciones: ${count}` : "Resumen de notificaciones"),
 	notificationsChannelUpdates: () => "Actualizaciones",
 	notificationsChannelLibrary: () => "Biblioteca",
 	notificationsChannelSystem: () => "Servidor",

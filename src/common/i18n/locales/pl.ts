@@ -388,9 +388,23 @@ export const pl = {
 	notificationsUnreadCount: (count: number) => `${count} nieprzeczytanych`,
 	notificationWorkerFailed: () => "Zadanie serwera nie powiodło się",
 	notificationUpdateAvailable: () => "Dostępna aktualizacja serwera",
+	notificationUpdateAvailableWeb: () => "Dostępna aktualizacja web",
 	notificationLibraryScanCompleted: () => "Skanowanie biblioteki zakończone",
 	notificationPlaybackEnded: () => "Odtwarzanie zakończone",
 	notificationDownloadCompleted: () => "Pobieranie ukończone",
+	notificationNewEpisode: (showTitle: string | null, seasonNumber: number | null, episodeNumber: number | null) => {
+		const episode = seasonNumber !== null && episodeNumber !== null ? ` S${seasonNumber}E${episodeNumber}` : "";
+		return showTitle !== null ? `Nowy odcinek: ${showTitle}${episode}` : `Nowy odcinek${episode}`;
+	},
+	notificationNewEpisodeDigest: (showTitle: string | null, count: number | null) =>
+		`${showTitle !== null ? `Nowe odcinki: ${showTitle}` : "Nowe odcinki"}${count !== null ? ` (${count})` : ""}`,
+	notificationLibraryAdded: (libraryTitle: string | null) =>
+		libraryTitle !== null ? `Dodano do biblioteki: ${libraryTitle}` : "Zmiany w bibliotece",
+	notificationLibraryChanged: (libraryTitle: string | null) =>
+		libraryTitle !== null ? `Zmieniono w bibliotece: ${libraryTitle}` : "Zmiany w bibliotece",
+	notificationLibraryAddedDigest: (libraryTitle: string | null, count: number | null) =>
+		`${libraryTitle !== null ? `Zmiany w bibliotece: ${libraryTitle}` : "Zmiany w bibliotece"}${count !== null ? ` (${count})` : ""}`,
+	notificationDigest: (count: number | null) => (count !== null ? `Podsumowanie powiadomień: ${count}` : "Podsumowanie powiadomień"),
 	notificationsChannelUpdates: () => "Aktualizacje",
 	notificationsChannelLibrary: () => "Biblioteka",
 	notificationsChannelSystem: () => "Serwer",

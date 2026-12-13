@@ -379,9 +379,23 @@ export const en = {
 	notificationsUnreadCount: (count: number) => `${count} unread`,
 	notificationWorkerFailed: () => "A server task failed",
 	notificationUpdateAvailable: () => "Server update available",
+	notificationUpdateAvailableWeb: () => "Web update available",
 	notificationLibraryScanCompleted: () => "Library scan completed",
 	notificationPlaybackEnded: () => "Playback ended",
 	notificationDownloadCompleted: () => "Download finished",
+	notificationNewEpisode: (showTitle: string | null, seasonNumber: number | null, episodeNumber: number | null) => {
+		const episode = seasonNumber !== null && episodeNumber !== null ? ` S${seasonNumber}E${episodeNumber}` : "";
+		return showTitle !== null ? `New episode: ${showTitle}${episode}` : `New episode${episode}`;
+	},
+	notificationNewEpisodeDigest: (showTitle: string | null, count: number | null) =>
+		`${showTitle !== null ? `New episodes: ${showTitle}` : "New episodes"}${count !== null ? ` (${count} new)` : ""}`,
+	notificationLibraryAdded: (libraryTitle: string | null) =>
+		libraryTitle !== null ? `Added to library: ${libraryTitle}` : "Library changes",
+	notificationLibraryChanged: (libraryTitle: string | null) =>
+		libraryTitle !== null ? `Changed in library: ${libraryTitle}` : "Library changes",
+	notificationLibraryAddedDigest: (libraryTitle: string | null, count: number | null) =>
+		`${libraryTitle !== null ? `Library changes: ${libraryTitle}` : "Library changes"}${count !== null ? ` (${count} new)` : ""}`,
+	notificationDigest: (count: number | null) => (count !== null ? `Notification summary: ${count}` : "Notification summary"),
 	notificationsChannelUpdates: () => "Updates",
 	notificationsChannelLibrary: () => "Library",
 	notificationsChannelSystem: () => "Server",

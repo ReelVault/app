@@ -39,6 +39,21 @@ describe("buildNotificationRows", () => {
 		expect(rows[0]?.unread).toBe(false);
 	});
 
+	test("fills notification params from the item data", () => {
+		const rows = buildNotificationRows(
+			[
+				item({
+					title: "notification.new_episode",
+					data: { showTitle: "Severance", seasonNumber: 2, episodeNumber: 5 },
+				}),
+			],
+			en,
+			formatDate,
+		);
+
+		expect(rows[0]?.title).toBe("New episode: Severance S2E5");
+	});
+
 	test("preserves the input order", () => {
 		const rows = buildNotificationRows([item({ id: "a" }), item({ id: "b" })], en, formatDate);
 

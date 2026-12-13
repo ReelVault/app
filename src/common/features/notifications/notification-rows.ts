@@ -5,6 +5,7 @@ export interface NotificationLike {
 	id: string;
 	title: string;
 	message: string | null;
+	data?: unknown;
 	createdAt: Date;
 	readAt: Date | null;
 }
@@ -25,8 +26,8 @@ export function buildNotificationRows(
 ): NotificationRowModel[] {
 	return items.map((item) => ({
 		id: item.id,
-		title: translateNotificationText(item.title, messages),
-		message: item.message === null ? undefined : translateNotificationText(item.message, messages),
+		title: translateNotificationText(item.title, messages, item.data),
+		message: item.message === null ? undefined : translateNotificationText(item.message, messages, item.data),
 		date: formatDate(item.createdAt),
 		unread: item.readAt === null,
 	}));
