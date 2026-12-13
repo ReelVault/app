@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
 const SRC = join(ROOT, "src");
@@ -28,7 +28,7 @@ const ROUTE_ROOTS: Record<"phone" | "tv", string> = {
 // Routes a surface intentionally does not have. Keep empty unless the difference is deliberate.
 const ALLOWED_ROUTE_DIFFERENCES: ReadonlySet<string> = new Set();
 
-const IMPORT_PATTERN = /(?:from\s+|import\s*)["']([^"']+)["']/g;
+const IMPORT_PATTERN = /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["']([^"']+)["']/g;
 
 function walk(directory: string): string[] {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -49,10 +49,15 @@ function layerOf(relativePath: string): Layer | undefined {
 	return undefined;
 }
 
-function importedLayer(specifier: string): Layer | undefined {
+function importedLayer(specifier: string, fromPath: string): Layer | undefined {
 	if (specifier.startsWith("@/common/")) return "common";
 	if (specifier.startsWith("@/platforms/phone/")) return "phone";
 	if (specifier.startsWith("@/platforms/tv/")) return "tv";
+	if (specifier.startsWith("./") || specifier.startsWith("../") || specifier === "." || specifier === "..") {
+		const relativeToSrc = toPosix(relative(SRC, join(dirname(fromPath), specifier)));
+		if (relativeToSrc.startsWith("../")) return undefined;
+		return layerOf(relativeToSrc);
+	}
 	return undefined;
 }
 
@@ -70,7 +75,7 @@ function checkImportBoundaries(files: SourceFile[]): string[] {
 	for (const file of files) {
 		if (file.layer === undefined) continue;
 		for (const specifier of importsOf(file.path)) {
-			const target = importedLayer(specifier);
+			const target = importedLayer(specifier, file.path);
 			if (target === undefined || target === file.layer) continue;
 			if (!FORBIDDEN_IMPORTS[file.layer].has(target)) continue;
 			violations.push(`${toPosix(relative(ROOT, file.path))}: ${file.layer} must not import ${target} (${specifier})`);
