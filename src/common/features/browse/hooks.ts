@@ -1,4 +1,5 @@
 import { type InfiniteData, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import {
 	cardImagesInclude,
 	castFields,
@@ -17,7 +18,7 @@ import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
-import { flattenPages } from "@/common/features/browse/infinite-list";
+import { findRowInListQueries } from "@/common/features/browse/infinite-list";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
 import { detach } from "@/common/lib/detach";
@@ -197,22 +198,63 @@ export function useCollections(name?: string) {
 
 type CollectionPreview = Pick<CollectionsPage["data"][number], "metadataCount" | "posterImages" | "sortMode">;
 
+const COLLECTIONS_BY_NAME_SEGMENT = queryKeys.collectionsByName("")[1];
+
+function isCollectionsListQueryKey(queryKey: readonly unknown[]): boolean {
+	// The collections prefix also matches the by-id, items and search queries; only the list queries hold rows.
+	return (
+		queryKey[0] === queryKeys.collections[0] &&
+		(queryKey.length === queryKeys.collections.length || queryKey[1] === COLLECTIONS_BY_NAME_SEGMENT)
+	);
+}
+
+function readCollectionPreview(collectionId: string): CollectionPreview | undefined {
+	const row = findRowInListQueries(
+		queryClient.getQueriesData<InfiniteData<CollectionsPage>>({ queryKey: queryKeys.collections }),
+		collectionId,
+		isCollectionsListQueryKey,
+	);
+	return row === undefined ? undefined : { metadataCount: row.metadataCount, posterImages: row.posterImages, sortMode: row.sortMode };
+}
+
+function sameCollectionPreview(a: CollectionPreview | undefined, b: CollectionPreview | undefined): boolean {
+	if (a === b) return true;
+	if (a === undefined || b === undefined) return false;
+	return a.metadataCount === b.metadataCount && a.sortMode === b.sortMode && a.posterImages === b.posterImages;
+}
+
 /**
  * The count, collage posters and sort mode from the cached collections list row for a collection.
  * The by-id route returns them too, so a detail opened from the list reuses the row that was on
  * screen and the items grid can start without waiting for the by-id query; a cold deep link has no
- * cached row. One-off cache read — it never fetches.
+ * cached row. Subscribes to the query cache (without fetching) so a list page landing after mount
+ * fills the preview in; the snapshot stays cached between cache events.
  */
 export function useCollectionPreview(collectionId: string): CollectionPreview | undefined {
-	for (const [queryKey, data] of queryClient.getQueriesData<InfiniteData<CollectionsPage>>({
-		queryKey: queryKeys.collections,
-	})) {
-		// The prefix also matches the by-id, items and search queries; only the list queries hold rows.
-		if (queryKey.length > 1 && queryKey[1] !== "by-name") continue;
-		const row = flattenPages(data?.pages).find((collection) => collection.id === collectionId);
-		if (row !== undefined) return { metadataCount: row.metadataCount, posterImages: row.posterImages, sortMode: row.sortMode };
-	}
-	return undefined;
+	const cachedPreview = useRef<{ collectionId: string; preview: CollectionPreview | undefined } | undefined>(undefined);
+	const refreshPreview = useCallback((): CollectionPreview | undefined => {
+		const current = cachedPreview.current;
+		const next = readCollectionPreview(collectionId);
+		if (current?.collectionId === collectionId && sameCollectionPreview(current.preview, next)) return current.preview;
+		cachedPreview.current = { collectionId, preview: next };
+		return next;
+	}, [collectionId]);
+	const getSnapshot = useCallback((): CollectionPreview | undefined => {
+		const current = cachedPreview.current;
+		return current?.collectionId === collectionId ? current.preview : refreshPreview();
+	}, [collectionId, refreshPreview]);
+	const subscribe = useCallback(
+		(onStoreChange: () => void) =>
+			queryClient.getQueryCache().subscribe(() => {
+				const current = cachedPreview.current;
+				const primed = current?.collectionId === collectionId;
+				const before = primed ? current.preview : undefined;
+				const after = refreshPreview();
+				if (!(primed && sameCollectionPreview(before, after))) onStoreChange();
+			}),
+		[collectionId, refreshPreview],
+	);
+	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 export function useCollection(collectionId: string) {

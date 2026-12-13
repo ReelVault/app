@@ -19,6 +19,24 @@ function isCachedRows<T>(rows: unknown[] | undefined): rows is T[] {
 	return rows !== undefined;
 }
 
+interface ListQueryData<Row> {
+	pages: ReadonlyArray<{ data: readonly Row[] }> | undefined;
+}
+
+/** The first row with `id` among the list queries the predicate accepts; queries without data are skipped. */
+export function findRowInListQueries<Row extends { id: string }>(
+	entries: Iterable<readonly [readonly unknown[], ListQueryData<Row> | undefined]>,
+	id: string,
+	isListQueryKey: (queryKey: readonly unknown[]) => boolean,
+): Row | undefined {
+	for (const [queryKey, data] of entries) {
+		if (!isListQueryKey(queryKey)) continue;
+		const row = flattenPages(data?.pages).find((candidate) => candidate.id === id);
+		if (row !== undefined) return row;
+	}
+	return undefined;
+}
+
 /** Flattens SDK pages that wrap their rows in `data`. */
 export function flattenPages<T>(pages: ReadonlyArray<{ data: readonly T[] }> | undefined): T[] {
 	if (pages === undefined) return [];

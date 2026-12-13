@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { findRowInListQueries, flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 
 function makeLoader(hasNextPage: boolean | undefined, isFetchingNextPage: boolean) {
 	let calls = 0;
@@ -39,6 +39,35 @@ describe("flattenPages", () => {
 		expect(pages).toEqual(snapshot);
 		rows.push(99);
 		expect(pages).toEqual(snapshot);
+	});
+});
+
+describe("findRowInListQueries", () => {
+	const isListKey = (queryKey: readonly unknown[]): boolean =>
+		queryKey[0] === "collections" && (queryKey.length === 1 || queryKey[1] === "by-name");
+	const row = (id: string) => ({ id, title: `Title ${id}` });
+
+	test("finds the row in a later page of an accepted list query", () => {
+		const entries = [
+			[["collections"], { pages: [{ data: [row("a")] }, { data: [row("b"), row("c")] }] }] as const,
+			[["collections", "c-1"], { pages: [{ data: [row("c")] }] }] as const,
+		];
+
+		expect(findRowInListQueries(entries, "c", isListKey)).toEqual(row("c"));
+	});
+
+	test("skips queries the predicate rejects and queries without data", () => {
+		const entries = [
+			[["collections", "c-1"], { pages: [{ data: [row("c")] }] }] as const,
+			[["collections", "by-name", "x"], undefined] as const,
+		];
+
+		expect(findRowInListQueries(entries, "c", isListKey)).toBeUndefined();
+	});
+
+	test("returns undefined for a cold cache and for an unknown id", () => {
+		expect(findRowInListQueries([], "c", isListKey)).toBeUndefined();
+		expect(findRowInListQueries([[["collections"], { pages: [{ data: [row("a")] }] }] as const], "c", isListKey)).toBeUndefined();
 	});
 });
 
