@@ -34,6 +34,7 @@ export interface PushRegistrationPorts {
 	registerDevice(request: RegisterPushDeviceRequest): Promise<PushDeviceRegistration>;
 	unregisterDevice(deviceId: string): Promise<unknown>;
 	subscribeToTokenChanges(listener: () => void): () => void;
+	now?: () => number;
 }
 
 interface PushRegistrar {
@@ -43,6 +44,10 @@ interface PushRegistrar {
 }
 
 const QUIET_REGISTRATION_CODES: ReadonlySet<string> = new Set(["notifications.push_disabled", "notifications.push_device_limit"]);
+
+// A quiet refusal can clear server-side (push enabled, a device slot freed) while the app keeps
+// running, so it expires: retried after this window instead of on every sync, and never on a loop.
+const QUIET_REGISTRATION_RETRY_MS = 15 * 60 * 1000;
 
 function errorCodeOf(error: unknown): string | undefined {
 	if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
@@ -88,10 +93,17 @@ function sameRemoval(left: PendingPushRemoval, right: PendingPushRemoval): boole
 	return left.serverId === right.serverId && left.deviceId === right.deviceId;
 }
 
+interface SettledRegistration {
+	readonly key: string;
+	// When the server quietly refused this registration; undefined once actually registered.
+	readonly quietAt: number | undefined;
+}
+
 export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar {
 	let target: PushTarget | undefined;
-	let settledKey: string | undefined;
+	let settled: SettledRegistration | undefined;
 	let queue: Promise<void> = Promise.resolve();
+	const clockNow = ports.now ?? ((): number => Date.now());
 
 	function enqueue(task: () => Promise<void>): Promise<void> {
 		const run = (async (): Promise<void> => {
@@ -128,7 +140,7 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 	}
 
 	async function releaseFor(serverId: string): Promise<void> {
-		settledKey = undefined;
+		settled = undefined;
 		await flushRemovals(serverId);
 		const current = await ports.loadRegistration();
 		if (current === undefined || current.serverId !== serverId) return;
@@ -143,14 +155,14 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 		const token = await ports.fetchToken();
 		if (token === undefined) return;
 		const key = registrationKey(next, token);
-		if (key === settledKey) return;
+		if (settled?.key === key && (settled.quietAt === undefined || clockNow() - settled.quietAt < QUIET_REGISTRATION_RETRY_MS)) return;
 
 		let registration: PushDeviceRegistration;
 		try {
 			registration = await ports.registerDevice(requestFor(ports, platform, token, next.profileId));
 		} catch (error) {
 			const code = errorCodeOf(error);
-			if (code !== undefined && QUIET_REGISTRATION_CODES.has(code)) settledKey = key;
+			if (code !== undefined && QUIET_REGISTRATION_CODES.has(code)) settled = { key, quietAt: clockNow() };
 			return;
 		}
 
@@ -159,7 +171,7 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 			await removeDevice({ serverId: previous.serverId, deviceId: previous.deviceId });
 		}
 		await ports.saveRegistration({ serverId: next.serverId, profileId: next.profileId, token, deviceId: registration.device.id });
-		settledKey = key;
+		settled = { key, quietAt: undefined };
 	}
 
 	function runTarget(next: PushTarget): Promise<void> {

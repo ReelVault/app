@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
@@ -36,9 +37,16 @@ function startPushRegistration(ports: PushRegistrationPorts): () => void {
 	const detachRegistrar = attachPushRegistrar(registrar);
 	const stopFollowing = followPushTargets(registrar, targetSource);
 	const unsubscribeTokens = ports.subscribeToTokenChanges(() => detach(registrar.refresh()));
+	// Foregrounding is the retry trigger a long-lived process otherwise lacks: a registration the
+	// server quietly refused, or a token fetch that came back empty, is retried then (the registrar
+	// itself throttles quiet refusals, so this cannot hammer the server).
+	const unsubscribeAppState = AppState.addEventListener("change", (state) => {
+		if (state === "active") detach(registrar.refresh());
+	});
 	return () => {
 		stopFollowing();
 		unsubscribeTokens();
+		unsubscribeAppState.remove();
 		detachRegistrar();
 	};
 }

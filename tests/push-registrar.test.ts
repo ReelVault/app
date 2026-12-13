@@ -35,6 +35,7 @@ interface FakeState {
 	unregisterFails: boolean;
 	unregistered: string[];
 	nextDeviceNumber: number;
+	nowMs: number;
 }
 
 function registrationReply(deviceId: string): PushDeviceRegistration {
@@ -72,6 +73,7 @@ function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; port
 		unregisterFails: false,
 		unregistered: [],
 		nextDeviceNumber: 1,
+		nowMs: 1_000_000,
 		...overrides,
 	};
 	const ports: PushRegistrationPorts = {
@@ -112,6 +114,7 @@ function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; port
 			return Promise.resolve();
 		},
 		subscribeToTokenChanges: () => noop,
+		now: () => state.nowMs,
 	};
 	return { state, ports };
 }
@@ -188,7 +191,7 @@ describe("push registration", () => {
 		expect(state.saved?.profileId).toBe("profile-b");
 	});
 
-	test("quiet refusals are not retried for the same token", async () => {
+	test("quiet refusals are not retried inside the retry window but are after it", async () => {
 		for (const code of ["notifications.push_disabled", "notifications.push_device_limit"]) {
 			const { state, ports } = fakePorts({ registerFailures: [codedError(code)] });
 			const registrar = createPushRegistrar(ports);
@@ -198,7 +201,27 @@ describe("push registration", () => {
 
 			expect(state.registerRequests).toHaveLength(1);
 			expect(state.saved).toBeUndefined();
+
+			state.nowMs += 60 * 60 * 1000;
+			await registrar.sync(TARGET);
+
+			expect(state.registerRequests).toHaveLength(2);
+			expect(state.saved?.deviceId).toBe("device-1");
 		}
+	});
+
+	test("a token that only appears later registers on the next sync", async () => {
+		const { state, ports } = fakePorts({ token: undefined });
+		const registrar = createPushRegistrar(ports);
+
+		await registrar.sync(TARGET);
+		expect(state.registerRequests).toEqual([]);
+
+		state.token = "token-1";
+		await registrar.refresh();
+
+		expect(state.registerRequests).toHaveLength(1);
+		expect(state.saved?.deviceId).toBe("device-1");
 	});
 
 	test("other failures never reject and are retried on the next sync", async () => {
