@@ -17,6 +17,10 @@ export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 		if (sameOrigin) {
 			const cookie = options.controller.getCookieHeader();
 			if (cookie) headers.set("Cookie", cookie);
+			// Revalidate every read by ETag, so a write is visible at once and an unchanged body costs only a 304.
+			// React Native has no `cache` fetch option; this header is what the web client's `cache: "no-cache"`
+			// sends. It also covers servers that still answer private reads with a max-age.
+			if ((init.method ?? "GET") === "GET" && !headers.has("Cache-Control")) headers.set("Cache-Control", "max-age=0");
 		}
 		headers.set("x-client-shell", "native");
 		const response = await fetcher(url, { ...init, headers });

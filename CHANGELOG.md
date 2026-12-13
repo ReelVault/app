@@ -1,5 +1,9 @@
 # v0.6.0
 
+### Fixes
+
+- **The watchlist button updates right away** — it kept offering "add" for about two minutes because the old answer came from the device's HTTP cache. Ratings, watched marks and other changes no longer show stale for a few seconds either.
+
 ### Features
 
 - **Playlists** — the phone and TV app can list, create, rename and delete playlists, open one, remove or reorder its titles, and add the current title to a playlist from the details actions.

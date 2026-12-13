@@ -35,6 +35,23 @@ describe("createSessionFetcher", () => {
 		expect(headers.get("x-client-shell")).toBe("native");
 	});
 
+	test("revalidates same-origin reads and leaves writes, cross-origin and explicit values alone", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.addServer("http://server:3030");
+		const seen: Array<string | null> = [];
+		const fetcher: Fetcher = (_url, options) => {
+			seen.push(new Headers(options.headers).get("Cache-Control"));
+			return Promise.resolve(makeResponse([]));
+		};
+		const fetchWithSession = createSessionFetcher({ controller, fetcher });
+		await fetchWithSession("http://server:3030/v1/metadata/1", { method: "GET" });
+		await fetchWithSession("http://server:3030/v1/metadata/1", {});
+		await fetchWithSession("http://server:3030/v1/me/watchlist/1", { method: "PUT" });
+		await fetchWithSession("http://elsewhere:9/v1/metadata/1", { method: "GET" });
+		await fetchWithSession("http://server:3030/v1/metadata/1", { method: "GET", headers: { "Cache-Control": "no-cache" } });
+		expect(seen).toEqual(["max-age=0", "max-age=0", null, null, "no-cache"]);
+	});
+
 	test("skips cookies cross-origin but keeps shell header", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
 		await controller.addServer("http://server:3030");
