@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **The offline player no longer re-renders its screen twice a second** — the position lives in a playback clock that only a small time label subscribes to; the engine callbacks are stable and the file stat is resolved once per id instead of on every render.
 - **The next-episode button renders only when its state flips** — it derives the near-end boolean from the playback clock through `useSyncExternalStore` instead of subscribing to the raw position, so it no longer re-renders twice a second while it stays hidden.
 - **The scrubber drag no longer runs layout per frame** — the fill scales on the X axis from its left origin and the thumb translates instead of animating `width`/`left`, so a drag frame only touches transforms; the solid fill inside the clipped track is pixel-identical and the TV player already uses the pattern.
 - **A collection's grid no longer waits for its header** — the items query starts from the route id with the sort mode of the cached collections list row, so opening a collection from the list saves a full round trip; a cold deep link has neither and keeps waiting for by-id, as before. Verified on the phone.

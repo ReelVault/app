@@ -104,6 +104,8 @@ Kept (structural): the scrubber animates transforms instead of layout - the fill
 
 Kept (structural): the next-episode button subscribes to a boolean derived from the playback clock (`useSyncExternalStore`) instead of the raw position, so it re-renders only when the near-end state flips instead of twice a second while hidden. The playback audit found no high-severity cost: steady-state playback draws no app UI frames (20 s on the phone: 0 frames), the clock is event-driven and deduped, and its listeners, timers, decoders and session teardown read clean.
 
+Kept (structural): the offline player keeps its position in a playback clock instead of screen state - only the small time label subscribes - and resolves the synchronous file stat once per id; the engine callbacks are stable so the video element is not re-rendered on control toggles. Not exercised end-to-end on the device: reaching the screen needs a saved offline copy.
+
 Investigated and closed without a change: search typing re-renders. A temporary render counter showed that typing one more character while results are shown caused zero renders of the result sections before the debounce settled (one after it) - React Compiler already memoizes the element, so there is nothing to fix.
 
 Investigated and closed without a change: hero auto-rotation while offscreen. The rotation is already paused when the screen is not focused or the app is in the background; pausing it when the hero is scrolled out would need a scroll listener on home whose per-frame JS cost is larger than one 6 s timer, so it was not added.

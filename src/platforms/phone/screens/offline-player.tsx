@@ -4,10 +4,11 @@ import Play from "lucide-react-native/icons/play";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import X from "lucide-react-native/icons/x";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { offlineFileFor } from "@/common/features/downloads/offline-files";
+import { createPlaybackClock, type PlaybackClock, usePlaybackDuration, usePlaybackPosition } from "@/common/features/player/playback-clock";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { t } from "@/common/i18n/messages";
@@ -28,6 +29,13 @@ const SEEK_STEP_SECONDS = 10;
 
 function clockLabel(current: number, total: number): string {
 	return `${formatClock(current)} / ${formatClock(total)}`;
+}
+
+/** The only subscriber to the position tick, so playback re-renders this label and not the screen. */
+function ClockLabel({ clock }: { clock: PlaybackClock }): ReactNode {
+	const position = usePlaybackPosition(clock);
+	const duration = usePlaybackDuration(clock);
+	return <AppText variant="label">{clockLabel(position, duration)}</AppText>;
 }
 
 const styles = StyleSheet.create({
@@ -89,20 +97,33 @@ export default function OfflinePlayerScreen() {
 	const insets = useSafeAreaInsets();
 	const { jobId } = useLocalSearchParams<{ jobId: string }>();
 	const id = typeof jobId === "string" ? jobId : "";
-	const file = offlineFileFor(id);
-	const available = id.length > 0 && file.exists;
+	// The File getter stats synchronously: resolve it once per id instead of on every render.
+	const file = useMemo(() => offlineFileFor(id), [id]);
+	const available = useMemo(() => id.length > 0 && file.exists, [id, file]);
 	const videoRef = useRef<EngineVideoRef | null>(null);
+	const [clock] = useState(createPlaybackClock);
 	const [paused, setPaused] = useState(false);
-	const [position, setPosition] = useState(0);
-	const [duration, setDuration] = useState(0);
 	const [controlsVisible, setControlsVisible] = useState(true);
 	const [engineError, setEngineError] = useState<string | null>(null);
 
 	const seekBy = (delta: number): void => {
+		const position = clock.getPosition();
+		const duration = clock.getDuration();
 		const target = Math.min(Math.max(0, position + delta), duration > 0 ? duration : position + delta);
 		videoRef.current?.seek(target);
-		setPosition(target);
+		clock.setPosition(target);
 	};
+
+	const handleLoad = useCallback((durationSeconds: number) => clock.setDuration(durationSeconds), [clock]);
+	const handleProgress = useCallback(
+		(positionSeconds: number, durationSeconds: number) => {
+			clock.setPosition(positionSeconds);
+			if (durationSeconds > 0) clock.setDuration(durationSeconds);
+		},
+		[clock],
+	);
+	const handleEnd = useCallback(() => setPaused(true), []);
+	const handleError = useCallback((message: string) => setEngineError(message || t().offlinePlayerError()), []);
 
 	const renderMessage = (text: string): ReactNode => (
 		<Stack gap="lg" align="center" justify="center" style={styles.message}>
@@ -122,13 +143,10 @@ export default function OfflinePlayerScreen() {
 					headers={NO_HEADERS}
 					paused={paused}
 					videoRef={videoRef}
-					onLoad={(durationSeconds) => setDuration(durationSeconds)}
-					onProgress={(positionSeconds, durationSeconds) => {
-						setPosition(positionSeconds);
-						if (durationSeconds > 0) setDuration(durationSeconds);
-					}}
-					onEnd={() => setPaused(true)}
-					onError={(message) => setEngineError(message || t().offlinePlayerError())}
+					onLoad={handleLoad}
+					onProgress={handleProgress}
+					onEnd={handleEnd}
+					onError={handleError}
 				/>
 			</View>
 			<AppPressable style={styles.fill} onPress={() => setControlsVisible((visible) => !visible)} accessibilityRole="button" />
@@ -178,7 +196,7 @@ export default function OfflinePlayerScreen() {
 						</AppPressable>
 					</View>
 					<View style={styles.bottomBar} pointerEvents="none">
-						<AppText variant="label">{clockLabel(position, duration)}</AppText>
+						<ClockLabel clock={clock} />
 					</View>
 				</>
 			) : null}
