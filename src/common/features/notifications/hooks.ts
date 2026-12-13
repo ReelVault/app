@@ -4,7 +4,9 @@ import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { showToast } from "@/common/lib/toast-store";
 
 const PAGE_SIZE = 30;
 
@@ -16,6 +18,10 @@ function fetchNotificationsPage(page: number, unreadOnly: boolean) {
 
 function invalidateNotifications(): void {
 	detach(queryClient.invalidateQueries({ queryKey: queryKeys.notifications }));
+}
+
+function notifyMutationError(): void {
+	showToast(t().errorGeneric(), "error");
 }
 
 interface UseNotificationsPageOptions {
@@ -61,6 +67,7 @@ function useMarkDownloadNotificationsRead() {
 	return useMutation({
 		mutationFn: () => reelvault.notifications.markAllRead("download_completed"),
 		onSuccess: invalidateNotifications,
+		onError: notifyMutationError,
 	});
 }
 
@@ -78,6 +85,7 @@ export function useMarkNotificationRead() {
 	return useMutation({
 		mutationFn: (id: string) => reelvault.notifications.markRead(id),
 		onSuccess: invalidateNotifications,
+		onError: notifyMutationError,
 	});
 }
 
@@ -85,6 +93,7 @@ export function useMarkAllNotificationsRead() {
 	return useMutation({
 		mutationFn: () => reelvault.notifications.markAllRead(),
 		onSuccess: invalidateNotifications,
+		onError: notifyMutationError,
 	});
 }
 
@@ -92,5 +101,6 @@ export function useDeleteNotification() {
 	return useMutation({
 		mutationFn: (id: string) => reelvault.notifications.delete(id),
 		onSuccess: invalidateNotifications,
+		onError: notifyMutationError,
 	});
 }
