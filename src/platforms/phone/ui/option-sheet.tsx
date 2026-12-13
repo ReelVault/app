@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { FlatList, StyleSheet } from "react-native";
 import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -38,10 +39,12 @@ interface OptionSheetProps {
 
 export function OptionSheet({ title, options, onClose, initialIndex }: OptionSheetProps) {
 	const { colors } = useTheme();
+	const listRef = useRef<FlatList<SheetOption>>(null);
 	return (
 		<Dialog onClose={onClose}>
 			<AppText variant="heading">{title}</AppText>
 			<FlatList
+				ref={listRef}
 				data={options}
 				keyExtractor={(option) => option.key}
 				style={styles.list}
@@ -51,6 +54,12 @@ export function OptionSheet({ title, options, onClose, initialIndex }: OptionShe
 						? undefined
 						: (_data, index) => ({ length: layout.touchTarget, offset: layout.touchTarget * index, index })
 				}
+				onScrollToIndexFailed={(info) => {
+					// getItemLayout can underestimate rows at large system font scales; fall back to
+					// an offset estimated from the measured average row length.
+					const index = Math.min(Math.max(info.index, 0), Math.max(options.length - 1, 0));
+					listRef.current?.scrollToOffset({ offset: info.averageItemLength * index, animated: false });
+				}}
 				renderItem={({ item: option }) => (
 					<AppPressable
 						style={[styles.option, option.selected && { backgroundColor: colors.surface }]}
