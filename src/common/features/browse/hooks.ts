@@ -101,12 +101,19 @@ export function useDiscover() {
 	});
 }
 
-export function useUpcoming(limit = 40) {
-	const ready = useSessionReady();
-	return useQuery({
+/** Upcoming options, shared by the hook and prefetchers so a landed prefetch is the same cache entry. */
+export function upcomingQueryOptions(limit = 40) {
+	return {
 		queryKey: ["upcoming", limit],
 		queryFn: () => reelvault.discover.getUpcoming({ type: "any", limit }),
 		staleTime: 300_000,
+	};
+}
+
+export function useUpcoming(limit = 40) {
+	const ready = useSessionReady();
+	return useQuery({
+		...upcomingQueryOptions(limit),
 		enabled: ready,
 	});
 }
@@ -137,11 +144,18 @@ export function useContinueWatching(limit = 15) {
 	});
 }
 
+/** Libraries options, shared by the hook and prefetchers; the hook alone adds `refetchOnMount: "always"`. */
+export function librariesQueryOptions() {
+	return {
+		queryKey: queryKeys.libraries,
+		queryFn: () => reelvault.libraries.getAll({ fields: libraryFields }),
+	};
+}
+
 export function useLibraries() {
 	const ready = useSessionReady();
 	return useQuery({
-		queryKey: queryKeys.libraries,
-		queryFn: () => reelvault.libraries.getAll({ fields: libraryFields }),
+		...librariesQueryOptions(),
 		enabled: ready,
 		refetchOnMount: "always",
 	});
@@ -171,7 +185,7 @@ export function useCompanies() {
 const COLLECTIONS_PAGE_SIZE = 40;
 const COLLECTION_ITEMS_PAGE_SIZE = 36;
 
-export function fetchCollectionsPage(page: number, name: string | undefined) {
+function fetchCollectionsPage(page: number, name: string | undefined) {
 	return reelvault.collections.getAll({
 		page,
 		limit: COLLECTIONS_PAGE_SIZE,
@@ -482,7 +496,7 @@ const WATCHLIST_PAGE_SIZE = 36;
  * One watchlist page as cards: the page of entries projected to ids, then one batch of card fields for
  * those ids. The page keeps the server's paging numbers so the list can ask for the next one.
  */
-export async function fetchWatchlistPage(page: number) {
+async function fetchWatchlistPage(page: number) {
 	const entries = await reelvault.me.getWatchlist({
 		fields: watchlistFields,
 		sortBy: "createdAt",

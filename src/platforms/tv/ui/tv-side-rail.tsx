@@ -11,12 +11,11 @@ import Settings from "lucide-react-native/icons/settings";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { libraryFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
-import { queryKeys } from "@/common/api/queries/query-keys";
-import { reelvault } from "@/common/api/runtime";
-import { collectionsQueryOptions, watchlistQueryOptions } from "@/common/features/browse/hooks";
+import { genresQueryOptions } from "@/common/features/browse/genre-hooks";
+import { collectionsQueryOptions, librariesQueryOptions, watchlistQueryOptions } from "@/common/features/browse/hooks";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { preferencesQueryOptions } from "@/common/features/settings/hooks";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withAlpha } from "@/common/lib/color";
@@ -59,7 +58,6 @@ const ACTIVE_BAR_WIDTH = 3;
 const EXPANSION_MS = 160;
 const COLLAPSE_DELAY_MS = 80;
 const PREFETCH_DEBOUNCE_MS = 250;
-const GENRES_STALE_TIME = 600_000;
 
 const styles = StyleSheet.create({
 	logo: {
@@ -159,9 +157,8 @@ function railForeground(focused: boolean, active: boolean): string {
 	return active ? tvColors.textPrimary : tvColors.textSecondary;
 }
 
-// Watchlist and collections prefetch through the destination hooks' own query options, so a landed
-// prefetch is served from cache without changing the destination's loading or error states. The
-// remaining destinations are single fetches whose keys come from the same registry.
+// Every destination prefetches through its hook's own query options, so a landed prefetch is served
+// from cache without changing the destination's loading or error states.
 async function prefetchRailDestination(key: RailKey, profileId: string | undefined): Promise<void> {
 	try {
 		if (key === "watchlist") {
@@ -169,7 +166,7 @@ async function prefetchRailDestination(key: RailKey, profileId: string | undefin
 			return;
 		}
 		if (key === "libraries") {
-			await queryClient.query({ queryKey: queryKeys.libraries, queryFn: () => reelvault.libraries.getAll({ fields: libraryFields }) });
+			await queryClient.query(librariesQueryOptions());
 			return;
 		}
 		if (key === "collections") {
@@ -177,18 +174,11 @@ async function prefetchRailDestination(key: RailKey, profileId: string | undefin
 			return;
 		}
 		if (key === "search") {
-			await queryClient.query({
-				queryKey: ["genres", "list"],
-				queryFn: () => reelvault.genres.getAll({ limit: 100, sortBy: "name", sortOrder: "asc" }),
-				staleTime: GENRES_STALE_TIME,
-			});
+			await queryClient.query(genresQueryOptions());
 			return;
 		}
 		if (key === "settings" && profileId !== undefined) {
-			await queryClient.query({
-				queryKey: [...queryKeys.me, "preferences", profileId],
-				queryFn: () => reelvault.profiles.getPreferences(profileId),
-			});
+			await queryClient.query(preferencesQueryOptions(profileId));
 		}
 	} catch {
 		// A failed prefetch leaves the destination to load (and fail) exactly as it would without it.

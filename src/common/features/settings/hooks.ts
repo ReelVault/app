@@ -9,12 +9,19 @@ import { detach } from "@/common/lib/detach";
 
 const HISTORY_PAGE_SIZE = 30;
 
+/** Profile preferences options, shared by the hook and prefetchers so a landed prefetch is the same cache entry. */
+export function preferencesQueryOptions(profileId: string) {
+	return {
+		queryKey: [...queryKeys.me, "preferences", profileId],
+		queryFn: () => reelvault.profiles.getPreferences(profileId),
+	};
+}
+
 export function useProfilePreferences() {
 	const ready = useSessionStore((state) => state.status === "ready");
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	return useQuery({
-		queryKey: [...queryKeys.me, "preferences", activeProfileId ?? ""],
-		queryFn: () => reelvault.profiles.getPreferences(activeProfileId ?? ""),
+		...preferencesQueryOptions(activeProfileId ?? ""),
 		enabled: ready && activeProfileId !== undefined,
 	});
 }

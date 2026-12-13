@@ -13,12 +13,19 @@ export function sortLabel(sort: GenreSort): string {
 const PAGE_SIZE = 36;
 const GENRES_STALE_TIME = 600_000;
 
-export function useGenres({ enabled = true }: { enabled?: boolean } = {}) {
-	const ready = useSessionStore((state) => state.status === "ready");
-	return useQuery({
+/** Genres list options, shared by the hook and prefetchers so a landed prefetch is the same cache entry. */
+export function genresQueryOptions() {
+	return {
 		queryKey: ["genres", "list"],
 		queryFn: () => reelvault.genres.getAll({ limit: 100, sortBy: "name", sortOrder: "asc" }),
 		staleTime: GENRES_STALE_TIME,
+	};
+}
+
+export function useGenres({ enabled = true }: { enabled?: boolean } = {}) {
+	const ready = useSessionStore((state) => state.status === "ready");
+	return useQuery({
+		...genresQueryOptions(),
 		enabled: enabled && ready,
 	});
 }
