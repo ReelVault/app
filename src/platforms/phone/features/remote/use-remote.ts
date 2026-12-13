@@ -1,5 +1,6 @@
 import type { PlaybackCommand } from "@reelvault/sdk";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -29,12 +30,25 @@ interface RemoteCommandInput {
 
 export function useRemoteCommand() {
 	const queryClient = useQueryClient();
+	const followUpTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+	useEffect(
+		() => () => {
+			if (followUpTimer.current !== undefined) clearTimeout(followUpTimer.current);
+		},
+		[],
+	);
+
 	return useMutation({
 		mutationFn: ({ sessionId, command }: RemoteCommandInput) => reelvault.playbackSessions.sendCommand(sessionId, command),
 		onSuccess: async (result) => {
 			if (!result.delivered) showToast(t().remoteOffline(), "error");
 			await queryClient.invalidateQueries({ queryKey: queryKeys.playbackSessions });
-			setTimeout(() => detach(queryClient.invalidateQueries({ queryKey: queryKeys.playbackSessions })), FOLLOW_UP_REFRESH_MS);
+			if (followUpTimer.current !== undefined) clearTimeout(followUpTimer.current);
+			followUpTimer.current = setTimeout(
+				() => detach(queryClient.invalidateQueries({ queryKey: queryKeys.playbackSessions })),
+				FOLLOW_UP_REFRESH_MS,
+			);
 		},
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});

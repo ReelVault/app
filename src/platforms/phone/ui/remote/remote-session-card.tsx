@@ -8,7 +8,7 @@ import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Square from "lucide-react-native/icons/square";
 import Volume2 from "lucide-react-native/icons/volume-2";
 import VolumeX from "lucide-react-native/icons/volume-x";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "@/common/i18n/messages";
 import { formatClock } from "@/common/lib/duration";
@@ -19,6 +19,7 @@ import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { Row } from "@/common/ui/row";
 import { Stack } from "@/common/ui/stack";
+import { createPendingClear } from "@/platforms/phone/features/remote/pending-clear";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { Scrubber } from "@/platforms/phone/ui/scrubber";
 
@@ -102,10 +103,6 @@ const styles = StyleSheet.create({
 	},
 });
 
-function settle(clear: () => void) {
-	setTimeout(clear, SETTLE_MS);
-}
-
 type Send = (command: PlaybackCommand, onSettled?: () => void) => void;
 
 function SessionHeader({
@@ -165,21 +162,33 @@ interface TransportProps {
 
 function Transport({ paused, position, duration, send, onPendingPosition, onPendingPaused }: TransportProps) {
 	const { colors } = useTheme();
+	const [pendingClear] = useState(() => createPendingClear());
+
+	useEffect(
+		() => () => {
+			pendingClear.cancelAll();
+		},
+		[pendingClear],
+	);
 
 	function seekTo(target: number) {
 		const clamped = Math.max(0, duration === null ? target : Math.min(duration, target));
 		onPendingPosition(clamped);
-		send({ type: "seek", position: Math.round(clamped) }, () => settle(() => onPendingPosition(null)));
+		send({ type: "seek", position: Math.round(clamped) }, () =>
+			pendingClear.schedule("position", SETTLE_MS, () => onPendingPosition(null)),
+		);
 	}
 
 	function seekBy(relative: number) {
-		onPendingPosition(Math.max(0, position + relative));
-		send({ type: "seek", relative }, () => settle(() => onPendingPosition(null)));
+		const target = position + relative;
+		const clamped = Math.max(0, duration === null ? target : Math.min(duration, target));
+		onPendingPosition(clamped);
+		send({ type: "seek", relative }, () => pendingClear.schedule("position", SETTLE_MS, () => onPendingPosition(null)));
 	}
 
 	function togglePlayback() {
 		onPendingPaused(!paused);
-		send({ type: paused ? "play" : "pause" }, () => settle(() => onPendingPaused(null)));
+		send({ type: paused ? "play" : "pause" }, () => pendingClear.schedule("paused", SETTLE_MS, () => onPendingPaused(null)));
 	}
 
 	return (
