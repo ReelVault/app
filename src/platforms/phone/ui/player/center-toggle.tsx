@@ -11,7 +11,6 @@ export function CenterToggle({ paused, accent, onPress }: { paused: boolean; acc
 				style={[playerStyles.centerButton, { borderColor: accent }]}
 				onPress={onPress}
 				accessibilityLabel={paused ? t().playerPlayLabel() : t().playerPauseLabel()}
-				accessibilityState={{ selected: paused }}
 			>
 				<Text style={playerStyles.centerGlyph}>{paused ? "▶" : "❚❚"}</Text>
 			</AppPressable>
