@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **The JS bundle is stored uncompressed in the APK** — Hermes bytecode is memory-mapped instead of inflated at startup (Expo's own default). Cold starts (`am start -W` TotalTime, 12 runs per arm across two alternated rounds on the phone): median ~904 → ~774 ms; PSS unchanged (~257 MB), native heap ~72 → ~68 MB; the APK grows ~3.1 MB (41.5 → 44.6 MB). Same UI, same screens.
 - **Details follows the per-resource API** — a title request returns the core row plus only the relations the screen asks for (watchlist state, images, genres, collection, cast, seasons, media files), so each section keeps loading on its own and nothing unread is shipped. The community rating label is gone from the hero because the by-id route no longer carries it (the rating system is being removed).
 - **Downloads update from the socket instead of a 5-second poll** — progress events patch the cached download list in place and a terminal event refreshes it once, so the fallback poll runs every 30 seconds instead of 5 (12 → 2 requests per minute while a download runs) and only while a job is active.
 - **The player asks the playback view only for the sections it reads** — episode, markers, subtitles, progress, next episode, chapters and the subtitle delay; unread sections (actions, segments, segment modes) are no longer computed or sent (about 310 B of a 3.3 KB view on the sampled file, more for segmented streams).
