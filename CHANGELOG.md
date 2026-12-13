@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **Persisted queries write once per frame instead of once per fetch** — the MMKV cache write is coalesced into one flush (50 ms), reads see the pending value, and a lost flush can only drop a few milliseconds of a cache the next fetch rebuilds. Startup A/B on the phone (6 runs per arm): `TotalTime` median 834 → 824.5 ms and startup jank 13.40% → 12.73%, both inside the run-to-run spread; kept as no-regression hygiene.
 - **The phone shell stops re-rendering the navigator on navigation** — the stack subtree and its overlays are memoized, so the pathname subscriptions of the shell and tab bar no longer cascade into the navigator. Tab-navigation jank measured 0% in both arms, so the win is structural (fewer committed components), with no visual or behavioral change.
 - **Inactive phone tabs stop rendering** — the tab navigator freezes a screen when it loses focus (the root stack already did), so a background tab keeps its state but costs no render work. Same screens, same state.
 - **An unreachable server no longer holds the splash for half a minute** — the first session read uses an 8-second timeout with one retry instead of the general 15-second one, so the unreachable screen appears after ~20 s instead of ~34 s (measured on the phone against a host that accepts but never answers). A reachable server is unaffected.

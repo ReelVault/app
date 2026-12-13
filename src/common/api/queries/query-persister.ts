@@ -39,17 +39,48 @@ function invalidateSavedLibrary(): void {
 	cachedHasSavedLibrary = undefined;
 }
 
+/**
+ * A fetch persists its query synchronously today; several queries settling in the same frame (home does
+ * that on every start) each pay a JSON write. Writes are coalesced into one flush so the frame that
+ * resolves them is not charged per query. Reads see the pending value, and a crash can only lose the
+ * last few milliseconds of a cache that is rebuilt by the next fetch.
+ */
+const PENDING_FLUSH_MS = 50;
+const pendingWrites = new Map<string, string>();
+let flushScheduled = false;
+
+function flushWrites(): void {
+	flushScheduled = false;
+	if (pendingWrites.size === 0) return;
+	const writes = [...pendingWrites];
+	pendingWrites.clear();
+	for (const [key, value] of writes) queryCacheMmkv.set(key, value);
+	invalidateSavedLibrary();
+}
+
+function scheduleWrite(): void {
+	if (flushScheduled) return;
+	flushScheduled = true;
+	setTimeout(flushWrites, PENDING_FLUSH_MS);
+}
+
 const storage: AsyncStorage = {
-	getItem: (key) => queryCacheMmkv.getString(key) ?? null,
+	getItem: (key) => pendingWrites.get(key) ?? queryCacheMmkv.getString(key) ?? null,
 	setItem: (key, value) => {
-		queryCacheMmkv.set(key, value);
-		invalidateSavedLibrary();
+		pendingWrites.set(key, value);
+		scheduleWrite();
 	},
 	removeItem: (key) => {
+		pendingWrites.delete(key);
 		queryCacheMmkv.remove(key);
 		invalidateSavedLibrary();
 	},
-	entries: () => queryCacheMmkv.getAllKeys().map((key) => [key, queryCacheMmkv.getString(key) ?? ""]),
+	entries: () => {
+		const merged = new Map<string, string>();
+		for (const key of queryCacheMmkv.getAllKeys()) merged.set(key, queryCacheMmkv.getString(key) ?? "");
+		for (const [key, value] of pendingWrites) merged.set(key, value);
+		return [...merged.entries()];
+	},
 };
 
 export function hasSavedLibrary(): boolean {
