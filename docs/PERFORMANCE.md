@@ -213,6 +213,15 @@ Tried and rejected (keep them rejected):
 
 TV note: after dexopt settles, the current TV build is within noise of the previous one at home (153.4 vs 154.8 MB median PSS, 5 samples per side). TV-specific gains are below what the TV's noise floor can resolve - do not trust single-run TV numbers.
 
+## TV re-baseline (Android 14 unit, MiTV-AFMU0)
+
+Device: MiTV-AFMU0, Android 14, armeabi-v7a, 2 GB RAM, 1280x720 at density 320. Release build `app.reelvault.tv` carrying this session's `inlineRequires` and embedded fonts, local server through `adb reverse tcp:3030 tcp:3030`.
+
+| scenario                         | result (6 runs)                                 |
+| -------------------------------- | ----------------------------------------------- |
+| startup, `am start -W` TotalTime | median 657 ms (first run after install 1018 ms) |
+| D-pad focus jank, home           | median 20.7% (20.3-21.7%)                       |
+
 ## References
 
 - Expo performance and startup: <https://docs.expo.dev/guides/performance/>, <https://expo.dev/articles/app-performance-and-reliability/app-startup-time>, <https://docs.expo.dev/eas/observe/reference/metrics>
