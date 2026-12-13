@@ -151,6 +151,13 @@ describe("formatChangelog", () => {
 		expect(formatChangelog("**Full Changelog**: https://github.com/ReelVault/app/compare/v0.3.0...v0.4.0\n- item")).toBe("• item");
 	});
 
+	test("turns markdown links and images into their label text", () => {
+		expect(formatChangelog("See [the guide](https://example.test/guide) now")).toBe("See the guide now");
+		expect(formatChangelog("- **[Bold link](https://example.test/guide)**")).toBe("• Bold link");
+		expect(formatChangelog("![Settings screen](https://example.test/shots/settings.png)")).toBe("Settings screen");
+		expect(formatChangelog("Read [the guide][docs] first")).toBe("Read the guide first");
+	});
+
 	test("trims surrounding whitespace", () => {
 		expect(formatChangelog("\n\nhello\n\n")).toBe("hello");
 	});
