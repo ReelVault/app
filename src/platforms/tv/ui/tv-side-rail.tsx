@@ -372,6 +372,10 @@ export function TvSideRail() {
 	);
 	const handleSettingsPress = useCallback(() => router.push("/settings"), [router]);
 	const handleProfilePress = useCallback(() => router.replace("/(main)/profile"), [router]);
+	const handleSearchPress = useCallback(() => router.replace("/(main)/search"), [router]);
+	const handleHomePress = useCallback(() => router.replace("/(main)/home"), [router]);
+	const handleCollectionsPress = useCallback(() => router.push("/collections"), [router]);
+	const handleWatchlistPress = useCallback(() => router.replace("/(main)/watchlist"), [router]);
 
 	const mainEntries = useMemo<readonly RailEntry[]>(
 		() => [
@@ -380,25 +384,25 @@ export function TvSideRail() {
 				label: t().tabSearch(),
 				icon: Search,
 				active: pathname === "/search",
-				onPress: () => router.replace("/(main)/search"),
+				onPress: handleSearchPress,
 			},
-			{ key: "home", label: t().tabHome(), icon: House, active: pathname === "/home", onPress: () => router.replace("/(main)/home") },
+			{ key: "home", label: t().tabHome(), icon: House, active: pathname === "/home", onPress: handleHomePress },
 			{
 				key: "collections",
 				label: t().collectionsTitle(),
 				icon: LibraryBig,
 				active: pathname === "/collections",
-				onPress: () => router.push("/collections"),
+				onPress: handleCollectionsPress,
 			},
 			{
 				key: "watchlist",
 				label: t().tabMyList(),
 				icon: ListChecks,
 				active: pathname === "/watchlist",
-				onPress: () => router.replace("/(main)/watchlist"),
+				onPress: handleWatchlistPress,
 			},
 		],
-		[pathname, router],
+		[pathname, handleSearchPress, handleHomePress, handleCollectionsPress, handleWatchlistPress],
 	);
 	const profileName = activeProfile?.name ?? "?";
 	const longestLabel = Math.max(
