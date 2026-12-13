@@ -41,11 +41,6 @@ export const detailsStyles = StyleSheet.create({
 	meta: {
 		fontSize: typography.label,
 	},
-	ratingMeta: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.xs,
-	},
 	buttons: {
 		gap: spacing.md,
 		paddingHorizontal: layout.screenX,

@@ -42,15 +42,14 @@ export function DetailsRails({
 }): ReactNode {
 	return (
 		<View style={detailsStyles.railStack}>
-			{metadata.collections.map((collection) => (
+			{metadata.collection !== null ? (
 				<DetailsCollectionRow
-					key={collection.id}
-					collectionId={collection.id}
-					title={collection.name}
+					collectionId={metadata.collection.id}
+					title={metadata.collection.name}
 					serverUrl={serverUrl}
 					metadataId={metadataId}
 				/>
-			))}
+			) : null}
 			{similar !== undefined && similar.data.length > 0 ? (
 				<MediaRow
 					title={t().detailsSimilar()}

@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import Star from "lucide-react-native/icons/star";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -10,13 +9,12 @@ export interface TvDetailsHeroProps {
 	height: number;
 	backdropUrl: string | undefined;
 	title: string;
-	rating: string | undefined;
 	metaParts: readonly string[];
 	overview: string;
 	children: ReactNode;
 }
 
-export function TvDetailsHero({ height, backdropUrl, title, rating, metaParts, overview, children }: TvDetailsHeroProps): ReactNode {
+export function TvDetailsHero({ height, backdropUrl, title, metaParts, overview, children }: TvDetailsHeroProps): ReactNode {
 	return (
 		<View style={{ height, width: "100%", overflow: "hidden", backgroundColor: tvColors.background }}>
 			{backdropUrl !== undefined ? (
@@ -47,12 +45,6 @@ export function TvDetailsHero({ height, backdropUrl, title, rating, metaParts, o
 					{title}
 				</TvText>
 				<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
-					{rating !== undefined ? (
-						<View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-							<Star size={16} color={tvColors.warning} fill={tvColors.warning} />
-							<TvText variant="label">{rating}</TvText>
-						</View>
-					) : null}
 					{metaParts.map((part) => (
 						<TvText key={part} variant="label" color={tvColors.textSecondary}>
 							{part}

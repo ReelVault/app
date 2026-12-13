@@ -158,7 +158,6 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 					height={Math.round(windowHeight * HERO_HEIGHT_RATIO)}
 					backdropUrl={hero.backdropOrPosterUrl}
 					title={metadata.title}
-					rating={hero.ratingLabel}
 					metaParts={hero.metaParts}
 					overview={metadata.overview ?? t().detailsNoDescription()}
 				>

@@ -4,6 +4,7 @@ import type {
 	FieldPath,
 	LibraryWithRelations,
 	MediaFileWithRelation,
+	MetadataByIdResponse,
 	MetadataWithRelation,
 	Season,
 	WatchedHistoryWithRelations,
@@ -47,17 +48,19 @@ export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 /** A home shelf card plus the overview the TV hero shows for the focused title. */
 export const homeShelfFields = `${metadataCardFields},overview`;
 
-export const metadataDetailsFields = defineFields<MetadataWithRelation>()(
+// The by-id core row plus the subpaths of the groups Q1 includes; the server
+// only returns a group when its `include` name is sent, so fields alone never fetch them.
+export const metadataDetailsFields = defineFields<MetadataByIdResponse>()(
 	"id",
 	"title",
 	"type",
 	"overview",
 	"releaseDate",
-	"rating.avgScore",
+	"state.inWatchlist",
 	"genres.id",
 	"genres.name",
-	"collections.id",
-	"collections.name",
+	"collection.id",
+	"collection.name",
 	"images.imageType",
 	"images.data.id",
 	"images.data.updatedAt",
@@ -69,6 +72,15 @@ export type MetadataDetailsFields = typeof metadataDetailsFields;
 export const detailsSeasonFields = defineFields<Season>()("id", "seasonNumber");
 
 export type DetailsSeasonFields = typeof detailsSeasonFields;
+
+/** The `seasons` page fragment of Q4: core identity plus the fragment rows the episode tree groups by. */
+export const detailsSeasonsFragmentFields = defineFields<MetadataByIdResponse>()(
+	"id",
+	"type",
+	"seasons.data.id",
+	"seasons.data.seasonNumber",
+	"seasons.hasMore",
+);
 
 export const detailsEpisodeFields = defineFields<EpisodeWithRelations>()(
 	"id",
@@ -92,7 +104,7 @@ export const detailsMediaFileFields = defineFields<MediaFileWithRelation>()("id"
 export type DetailsMediaFileFields = typeof detailsMediaFileFields;
 
 /** The cast list of a title, requested on its own so the details screen does not wait for it. */
-export const castFields = defineFields<MetadataWithRelation>()("cast.character", "cast.data.id", "cast.data.name", "cast.data.imageId");
+export const castFields = defineFields<MetadataByIdResponse>()("cast.character", "cast.data.id", "cast.data.name", "cast.data.imageId");
 
 export type CastFields = typeof castFields;
 

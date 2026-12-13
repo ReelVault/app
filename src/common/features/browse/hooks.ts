@@ -6,6 +6,7 @@ import {
 	detailsEpisodeFields,
 	detailsMediaFileFields,
 	detailsSeasonFields,
+	detailsSeasonsFragmentFields,
 	homeShelfFields,
 	libraryFields,
 	metadataCardFields,
@@ -230,7 +231,10 @@ export function useCollectionItems(collectionId: string, sortMode?: string) {
 }
 
 function fetchDetails(metadataId: string) {
-	return reelvault.metadata.getById(metadataId, { fields: metadataDetailsFields, include: ["state"] });
+	return reelvault.metadata.getById(metadataId, {
+		fields: metadataDetailsFields,
+		include: ["state", "images", "genres", "collection"],
+	});
 }
 
 /** The title itself plus its watchlist/watch state; the only request the details hero waits for. */
@@ -300,8 +304,14 @@ async function fetchCursorPages<T>(fetchPage: (cursor: string | undefined) => Pr
 }
 
 async function fetchDetailsSeasons(metadataId: string) {
-	const [seasons, episodes] = await Promise.all([
-		fetchCursorPages((cursor) =>
+	// The by-id `seasons` fragment is the first page (20); anything beyond it pages through the seasons route.
+	const seasonsPage = async () => {
+		const fragment = await reelvault.metadata.getById(metadataId, {
+			fields: detailsSeasonsFragmentFields,
+			include: ["seasons"],
+		});
+		if (!fragment.seasons.hasMore) return fragment.seasons.data;
+		return fetchCursorPages((cursor) =>
 			reelvault.seasons.getAll({
 				metadataId,
 				fields: detailsSeasonFields,
@@ -310,7 +320,10 @@ async function fetchDetailsSeasons(metadataId: string) {
 				limit: 500,
 				...(cursor !== undefined ? { cursor } : {}),
 			}),
-		),
+		);
+	};
+	const [seasons, episodes] = await Promise.all([
+		seasonsPage(),
 		fetchCursorPages((cursor) =>
 			reelvault.episodes.getAll({
 				metadataId,
@@ -348,7 +361,7 @@ export function useCast(metadataId: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.cast(metadataId ?? ""),
-		queryFn: async () => (await reelvault.metadata.getById(metadataId ?? "", { fields: castFields })).cast,
+		queryFn: async () => (await reelvault.metadata.getById(metadataId ?? "", { fields: castFields, include: ["cast"] })).cast,
 		enabled: ready && Boolean(metadataId),
 		staleTime: 300_000,
 	});

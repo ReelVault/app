@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **Details follows the per-resource API** — a title request returns the core row plus only the relations the screen asks for (watchlist state, images, genres, collection, cast, seasons, media files), so each section keeps loading on its own and nothing unread is shipped. The community rating label is gone from the hero because the by-id route no longer carries it (the rating system is being removed).
 - **Downloads update from the socket instead of a 5-second poll** — progress events patch the cached download list in place and a terminal event refreshes it once, so the fallback poll runs every 30 seconds instead of 5 (12 → 2 requests per minute while a download runs) and only while a job is active.
 - **The player asks the playback view only for the sections it reads** — episode, markers, subtitles, progress, next episode, chapters and the subtitle delay; unread sections (actions, segments, segment modes) are no longer computed or sent (about 310 B of a 3.3 KB view on the sampled file, more for segmented streams).
 - **The remote reads the duration from the session** — the playback session summary now carries the media duration, so the remote screen no longer makes a separate request per file just to label the seek bar (the removed duration read was 210 B).

@@ -1,9 +1,8 @@
 import type {
 	EpisodeWithRelations,
 	MediaFileWithRelation,
+	MetadataByIdResponse,
 	MetadataPlaybackProgress,
-	MetadataState,
-	MetadataWithRelation,
 	Season,
 	SelectFields,
 	SmartPlaySuggestion,
@@ -17,7 +16,7 @@ import type {
 } from "@/common/api/queries/fields";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 
-export type DetailsMetadata = SelectFields<MetadataWithRelation, MetadataDetailsFields> & { state?: MetadataState };
+export type DetailsMetadata = SelectFields<MetadataByIdResponse, MetadataDetailsFields>;
 
 export type DetailsMediaFile = SelectFields<MediaFileWithRelation, DetailsMediaFileFields>;
 
@@ -73,7 +72,7 @@ function genreSummary(genres: ReadonlyArray<{ name: string }>): string {
 		.join(", ");
 }
 
-export type DetailsCast = SelectFields<MetadataWithRelation, CastFields>["cast"];
+export type DetailsCast = SelectFields<MetadataByIdResponse, CastFields>["cast"];
 
 type CastEntry = DetailsCast[number];
 
@@ -130,7 +129,6 @@ export interface DetailsHeroModel {
 	durationMinutes: number | null;
 	durationLabel: string;
 	metaParts: string[];
-	ratingLabel: string | undefined;
 	playTarget: PlayTarget;
 }
 
@@ -162,7 +160,6 @@ export function detailsHeroModel(
 		durationMinutes,
 		durationLabel,
 		metaParts: [year, typeOrRuntime, genreSummary(metadata.genres)].filter((part) => part.length > 0),
-		ratingLabel: metadata.rating.avgScore > 0 ? metadata.rating.avgScore.toFixed(1) : undefined,
 		playTarget: resolvePlayTarget(heroFiles, smartPlay),
 	};
 }
