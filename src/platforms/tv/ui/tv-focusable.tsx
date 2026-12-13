@@ -18,6 +18,8 @@ export function TvFocusable({
 	scale = tvMetrics.focusScale,
 	ring = true,
 	borderRadius = tvMetrics.radius,
+	disabled,
+	focusable,
 	onFocus,
 	onBlur,
 	accessibilityRole = "button",
@@ -29,6 +31,8 @@ export function TvFocusable({
 	const isFirstEffectRunRef = useRef(true);
 	// Only re-render on focus when a consumer actually reads the focused boolean; ring/scale run on the native driver either way.
 	const trackFocusedState = typeof children === "function" || focusedStyle !== undefined;
+	// A control disabled while focused stops showing as focused (the animation effect below follows this).
+	const shownFocused = focused && !disabled;
 
 	const startAnimation = useCallback(
 		(toValue: number) => {
@@ -44,12 +48,18 @@ export function TvFocusable({
 	useEffect(() => {
 		const isFirstRun = isFirstEffectRunRef.current;
 		isFirstEffectRunRef.current = false;
-		const animation = isFirstRun ? null : startAnimation(focused ? 1 : 0);
+		const animation = isFirstRun ? null : startAnimation(shownFocused ? 1 : 0);
 		return () => animation?.stop();
-	}, [focused, startAnimation]);
+	}, [shownFocused, startAnimation]);
+
+	// Animations started from handleFocus are not owned by the effect above; stop them on unmount.
+	useEffect(() => {
+		return () => animationRef.current?.stop();
+	}, []);
 
 	const handleFocus = useCallback<NonNullable<PressableProps["onFocus"]>>(
 		(event) => {
+			if (disabled) return;
 			if (trackFocusedState) {
 				setFocused(true);
 			} else {
@@ -57,7 +67,7 @@ export function TvFocusable({
 			}
 			onFocus?.(event);
 		},
-		[onFocus, startAnimation, trackFocusedState],
+		[disabled, onFocus, startAnimation, trackFocusedState],
 	);
 	const handleBlur = useCallback<NonNullable<PressableProps["onBlur"]>>(
 		(event) => {
@@ -75,11 +85,18 @@ export function TvFocusable({
 
 	// scale={1} must not attach an identity transform: it would still push the poster subtree through the transform pipeline every frame the ring fades.
 	return (
-		<Pressable accessibilityRole={accessibilityRole} onFocus={handleFocus} onBlur={handleBlur} {...props}>
+		<Pressable
+			accessibilityRole={accessibilityRole}
+			disabled={disabled}
+			focusable={focusable ?? !disabled}
+			onFocus={handleFocus}
+			onBlur={handleBlur}
+			{...props}
+		>
 			<Animated.View
-				style={[{ borderRadius, ...(scale === 1 ? null : { transform: [{ scale: scaleValue }] }) }, style, focused && focusedStyle]}
+				style={[{ borderRadius, ...(scale === 1 ? null : { transform: [{ scale: scaleValue }] }) }, style, shownFocused && focusedStyle]}
 			>
-				{typeof children === "function" ? children({ focused }) : children}
+				{typeof children === "function" ? children({ focused: shownFocused }) : children}
 				{ring && (
 					<Animated.View
 						pointerEvents="none"
