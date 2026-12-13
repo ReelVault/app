@@ -124,6 +124,7 @@ Tried and rejected (kept out of the tree):
 - `asyncRoutes` (lazy route components): startup median 801.5 → 862.5 ms on the phone, slower; reverted.
 - Pre-restoring the persisted home queries during the splash (`queryPersister.restoreQueries` for `discover` and `continue-watching` at module scope, in parallel with the session check): startup median 825.5 → 820 ms and startup jank 12.57% → 12.79% over 6 runs per arm, both inside the run-to-run spread; no measurable win; reverted.
 - Deferring the ready burst (realtime socket, push registration, update banner) one frame after first paint: a probe with the burst removed entirely measured a startup median of 744 ms against 770 ms with everything on, so the whole burst is worth at most ~3%; the one-frame gate reached 760 ms and 14.42% startup jank vs 770 ms and 13.87% - inside the spread. Delaying notification routing and push registration for no measurable gain was not kept.
+- Hermes compiler flags `-g0` and `-lazy`: `-g0 -lazy` measured a startup median of 767.5 ms and `-g0` alone 768 ms, against 743.5-752.5 ms for the same build without them (both on the phone, 6 runs per arm). Lazy compilation costs on the startup path and stripping debug info buys nothing; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
 
