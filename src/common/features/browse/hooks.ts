@@ -1,4 +1,3 @@
-import type { PaginatedResponse } from "@reelvault/sdk/common";
 import { type InfiniteData, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import {
 	cardImagesInclude,
@@ -17,6 +16,7 @@ import {
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { flattenPages } from "@/common/features/browse/infinite-list";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
@@ -319,18 +319,6 @@ export function useDetailsMediaFiles(metadataId: string | undefined, metadataTyp
 		enabled: ready && Boolean(metadataId) && metadataType === "movie",
 		staleTime: 300_000,
 	});
-}
-
-/** Every row of a cursor-paged list; `nextCursor` is absent on the last page. */
-async function fetchCursorPages<T>(fetchPage: (cursor: string | undefined) => Promise<PaginatedResponse<T>>): Promise<T[]> {
-	const rows: T[] = [];
-	let cursor: string | undefined;
-	do {
-		const page = await fetchPage(cursor);
-		rows.push(...page.data);
-		cursor = page.nextCursor;
-	} while (cursor !== undefined);
-	return rows;
 }
 
 async function fetchDetailsSeasons(metadataId: string) {
