@@ -122,6 +122,7 @@ Tried and rejected (kept out of the tree):
 - `maintainVisibleContentPosition={{ disabled: true }}` on every phone list: home fling jank 2.35% → 2.47%, no measurable gain; reverted.
 - Viewport-gating the cast and similar sections of details: with both requests disabled the details-open janky median was 38.3% vs 36.25% baseline (noise, no win), so the below-fold sections do not cost the open frame; reverted.
 - `asyncRoutes` (lazy route components): startup median 801.5 → 862.5 ms on the phone, slower; reverted.
+- Pre-restoring the persisted home queries during the splash (`queryPersister.restoreQueries` for `discover` and `continue-watching` at module scope, in parallel with the session check): startup median 825.5 → 820 ms and startup jank 12.57% → 12.79% over 6 runs per arm, both inside the run-to-run spread; no measurable win; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
 
