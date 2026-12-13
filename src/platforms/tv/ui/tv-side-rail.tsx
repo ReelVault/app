@@ -11,10 +11,11 @@ import Settings from "lucide-react-native/icons/settings";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { cardImagesInclude, collectionListFields, libraryFields, metadataCardFields, watchlistFields } from "@/common/api/queries/fields";
+import { libraryFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { collectionsQueryOptions, watchlistQueryOptions } from "@/common/features/browse/hooks";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
@@ -58,10 +59,7 @@ const ACTIVE_BAR_WIDTH = 3;
 const EXPANSION_MS = 160;
 const COLLAPSE_DELAY_MS = 80;
 const PREFETCH_DEBOUNCE_MS = 250;
-const WATCHLIST_PAGE_SIZE = 36;
-const COLLECTIONS_PAGE_SIZE = 40;
 const GENRES_STALE_TIME = 600_000;
-const COLLECTIONS_STALE_TIME = 60_000;
 
 const styles = StyleSheet.create({
 	logo: {
@@ -161,60 +159,13 @@ function railForeground(focused: boolean, active: boolean): string {
 	return active ? tvColors.textPrimary : tvColors.textSecondary;
 }
 
-// Mirrors fetchWatchlistPage in common/features/browse/hooks.ts; the hook's page fetch is not exported.
-async function fetchWatchlistPage(page: number) {
-	const entries = await reelvault.me.getWatchlist({
-		fields: watchlistFields,
-		sortBy: "createdAt",
-		sortOrder: "desc",
-		page,
-		limit: WATCHLIST_PAGE_SIZE,
-	});
-	const paging = { page: entries.page, totalPages: entries.totalPages, total: entries.total };
-	const metadataIds = entries.data.map((entry) => entry.metadataId);
-	if (metadataIds.length === 0) return { ...paging, data: [] };
-	// limit covers every id on the page, whatever the server default is.
-	const cards = await reelvault.metadata.getAll({
-		metadataIds: metadataIds.join(","),
-		fields: metadataCardFields,
-		include: cardImagesInclude,
-		// These grids draw posters only; backdrops and logos stay on the server.
-		imageTypes: "poster",
-		limit: metadataIds.length,
-	});
-	const byId = new Map(cards.data.map((card) => [card.id, card]));
-	// Watchlist entry order wins; titles missing from the catalog drop out.
-	const data = metadataIds.flatMap((metadataId) => {
-		const card = byId.get(metadataId);
-		return card === undefined ? [] : [card];
-	});
-	return { ...paging, data };
-}
-
-type WatchlistPage = Awaited<ReturnType<typeof fetchWatchlistPage>>;
-
-// Mirrors fetchCollectionsPage in common/features/browse/hooks.ts with no name filter.
-function fetchCollectionsPage(page: number) {
-	return reelvault.collections.getAll({
-		page,
-		limit: COLLECTIONS_PAGE_SIZE,
-		fields: collectionListFields,
-	});
-}
-
-type CollectionsPage = Awaited<ReturnType<typeof fetchCollectionsPage>>;
-
-// Keys, fetchers and staleTimes mirror the destination screens' hooks exactly, so a landed prefetch is
-// served from cache without changing the destination's loading or error states.
+// Watchlist and collections prefetch through the destination hooks' own query options, so a landed
+// prefetch is served from cache without changing the destination's loading or error states. The
+// remaining destinations are single fetches whose keys come from the same registry.
 async function prefetchRailDestination(key: RailKey, profileId: string | undefined): Promise<void> {
 	try {
 		if (key === "watchlist") {
-			await queryClient.infiniteQuery({
-				queryKey: queryKeys.watchlist,
-				initialPageParam: 1,
-				getNextPageParam: (last: WatchlistPage) => (last.page < last.totalPages ? last.page + 1 : undefined),
-				queryFn: ({ pageParam }: { pageParam: number }) => fetchWatchlistPage(pageParam),
-			});
+			await queryClient.infiniteQuery(watchlistQueryOptions);
 			return;
 		}
 		if (key === "libraries") {
@@ -222,14 +173,7 @@ async function prefetchRailDestination(key: RailKey, profileId: string | undefin
 			return;
 		}
 		if (key === "collections") {
-			await queryClient.infiniteQuery({
-				queryKey: queryKeys.collections,
-				initialPageParam: 1,
-				getNextPageParam: (last: CollectionsPage, allPages: CollectionsPage[]) =>
-					last.page < last.totalPages ? allPages.length + 1 : undefined,
-				queryFn: ({ pageParam }: { pageParam: number }) => fetchCollectionsPage(pageParam),
-				staleTime: COLLECTIONS_STALE_TIME,
-			});
+			await queryClient.infiniteQuery(collectionsQueryOptions());
 			return;
 		}
 		if (key === "search") {

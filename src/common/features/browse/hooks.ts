@@ -171,7 +171,7 @@ export function useCompanies() {
 const COLLECTIONS_PAGE_SIZE = 40;
 const COLLECTION_ITEMS_PAGE_SIZE = 36;
 
-function fetchCollectionsPage(page: number, name: string | undefined) {
+export function fetchCollectionsPage(page: number, name: string | undefined) {
 	return reelvault.collections.getAll({
 		page,
 		limit: COLLECTIONS_PAGE_SIZE,
@@ -182,17 +182,27 @@ function fetchCollectionsPage(page: number, name: string | undefined) {
 
 type CollectionsPage = Awaited<ReturnType<typeof fetchCollectionsPage>>;
 
+/**
+ * The collections list options, shared by the list hook and prefetchers so a landed prefetch is the
+ * same cache entry the hook reads — no hand-copied key, fetcher or staleTime to drift.
+ */
+export function collectionsQueryOptions(name?: string) {
+	return {
+		queryKey: name === undefined ? queryKeys.collections : queryKeys.collectionsByName(name),
+		initialPageParam: 1,
+		getNextPageParam: (last: CollectionsPage, allPages: CollectionsPage[]) =>
+			last.page < last.totalPages ? allPages.length + 1 : undefined,
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchCollectionsPage(pageParam, name),
+		staleTime: 60_000,
+	};
+}
+
 /** Collections list; a non-empty `name` filters it server-side. */
 export function useCollections(name?: string) {
 	const ready = useSessionReady();
 	const nameFilter = name !== undefined && name.trim().length > 0 ? name.trim() : undefined;
 	return useInfiniteQuery({
-		queryKey: nameFilter === undefined ? queryKeys.collections : queryKeys.collectionsByName(nameFilter),
-		initialPageParam: 1,
-		getNextPageParam: (last: CollectionsPage, allPages: CollectionsPage[]) =>
-			last.page < last.totalPages ? allPages.length + 1 : undefined,
-		queryFn: ({ pageParam }: { pageParam: number }) => fetchCollectionsPage(pageParam, nameFilter),
-		staleTime: 60_000,
+		...collectionsQueryOptions(nameFilter),
 		enabled: ready,
 	});
 }
@@ -472,7 +482,7 @@ const WATCHLIST_PAGE_SIZE = 36;
  * One watchlist page as cards: the page of entries projected to ids, then one batch of card fields for
  * those ids. The page keeps the server's paging numbers so the list can ask for the next one.
  */
-async function fetchWatchlistPage(page: number) {
+export async function fetchWatchlistPage(page: number) {
 	const entries = await reelvault.me.getWatchlist({
 		fields: watchlistFields,
 		sortBy: "createdAt",
@@ -503,13 +513,18 @@ async function fetchWatchlistPage(page: number) {
 
 type WatchlistPage = Awaited<ReturnType<typeof fetchWatchlistPage>>;
 
+/** The watchlist options, shared by the hook and prefetchers like `collectionsQueryOptions`. */
+export const watchlistQueryOptions = {
+	queryKey: queryKeys.watchlist,
+	initialPageParam: 1,
+	getNextPageParam: (last: WatchlistPage) => (last.page < last.totalPages ? last.page + 1 : undefined),
+	queryFn: ({ pageParam }: { pageParam: number }) => fetchWatchlistPage(pageParam),
+};
+
 export function useWatchlist() {
 	const ready = useSessionReady();
 	return useInfiniteQuery({
-		queryKey: queryKeys.watchlist,
-		initialPageParam: 1,
-		getNextPageParam: (last: WatchlistPage) => (last.page < last.totalPages ? last.page + 1 : undefined),
-		queryFn: ({ pageParam }: { pageParam: number }) => fetchWatchlistPage(pageParam),
+		...watchlistQueryOptions,
 		enabled: ready,
 	});
 }
