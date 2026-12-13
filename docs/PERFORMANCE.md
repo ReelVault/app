@@ -116,6 +116,7 @@ Tried and rejected (kept out of the tree):
 - Home below-fold query gating (below-fold lists `enabled` one frame after mount): startup median 792.5 → 808.5 ms and startup jank 23.6% → 26.6% on the phone, no win; reverted.
 - Phone home as one sectioned FlashList (virtualized rails): the UI tree is identical, but startup median 811.5 → 820.5 ms and home fling jank 2.63% → 4.44%; the plain ScrollView scrolls smoother; reverted.
 - Navigation inside a React transition (`router.setTransitionMode("always")`): details-open janky median 36.25% → 36.36%, p90 unchanged; no win; reverted.
+- ART compile-mode probe (phone, `cmd package compile`): full `speed` is slower than the shipped `speed-profile` (startup median 789.5 vs 719.5 ms), so an app-specific baseline profile would only change what the profile covers, not the compile mode; the investment is deferred.
 - `asyncRoutes` (lazy route components): startup median 801.5 → 862.5 ms on the phone, slower; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
