@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCollection, useCollectionItems, useServerUrl } from "@/common/features/browse/hooks";
+import { useCollection, useCollectionItems, useCollectionPreview, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -14,6 +14,8 @@ export default function TvCollectionScreen() {
 	const collectionQuery = useCollection(collectionId);
 	const collection = collectionQuery.data;
 	const itemsQuery = useCollectionItems(collection?.id ?? "", collection?.sortMode);
+	const preview = useCollectionPreview(collectionId);
+	const metadataCount = preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total;
 	const items = flattenPages(itemsQuery.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 	const title = name ?? collection?.name ?? t().collectionsTitle();
 
@@ -25,7 +27,7 @@ export default function TvCollectionScreen() {
 	return (
 		<TvGridScreen
 			title={title}
-			subtitle={collection !== undefined ? t().collectionItemsCount(collection.metadataCount) : undefined}
+			subtitle={collection !== undefined && metadataCount !== undefined ? t().collectionItemsCount(metadataCount) : undefined}
 			items={items}
 			onSelect={(item) => router.push(`/details/${item.id}`)}
 			loading={collectionQuery.isLoading || itemsQuery.isLoading}

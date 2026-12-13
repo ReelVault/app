@@ -39,6 +39,7 @@
 
 ### Fixes
 
+- **Collection pages keep their hero preview** — the item count and the collage poster come from the cached collections list, since the per-collection route no longer carries them; a cold deep link shows the page without the collage poster and fills the count from the items list.
 - **The TV home lists its shelves in the same order as the phone** — continue watching, popular, recommended, trending, Top 10, recently added movies, recently added shows.
 - **The player tolerates absent playback-view sections** — subtitles and progress are read defensively, since the SDK types them as optional.
 - **The app follows the SDK request pipeline** — the client no longer passes the removed GET-response-cache option; identical concurrent requests are still deduplicated by the SDK.

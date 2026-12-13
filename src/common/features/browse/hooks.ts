@@ -1,5 +1,5 @@
 import type { PaginatedResponse } from "@reelvault/sdk/common";
-import { useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import {
 	castFields,
 	collectionListFields,
@@ -16,6 +16,7 @@ import {
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { flattenPages } from "@/common/features/browse/infinite-list";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
 import { detach } from "@/common/lib/detach";
@@ -184,6 +185,25 @@ export function useCollections(name?: string) {
 		staleTime: 60_000,
 		enabled: ready,
 	});
+}
+
+type CollectionPreview = Pick<CollectionsPage["data"][number], "metadataCount" | "posterImages">;
+
+/**
+ * The count and collage posters from the cached collections list row for a collection. The by-id
+ * route returns neither, so a detail opened from the list reuses the row that was on screen; a cold
+ * deep link has no cached row. One-off cache read — it never fetches.
+ */
+export function useCollectionPreview(collectionId: string): CollectionPreview | undefined {
+	for (const [queryKey, data] of queryClient.getQueriesData<InfiniteData<CollectionsPage>>({
+		queryKey: queryKeys.collections,
+	})) {
+		// The prefix also matches the by-id, items and search queries; only the list queries hold rows.
+		if (queryKey.length > 1 && queryKey[1] !== "by-name") continue;
+		const row = flattenPages(data?.pages).find((collection) => collection.id === collectionId);
+		if (row !== undefined) return { metadataCount: row.metadataCount, posterImages: row.posterImages };
+	}
+	return undefined;
 }
 
 export function useCollection(collectionId: string) {

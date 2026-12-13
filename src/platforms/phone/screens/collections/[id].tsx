@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Layers from "lucide-react-native/icons/layers";
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { useCollection, useCollectionItems, useServerUrl } from "@/common/features/browse/hooks";
+import { useCollection, useCollectionItems, useCollectionPreview, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -70,9 +70,11 @@ export default function CollectionScreen() {
 	const collectionQuery = useCollection(collectionId);
 	const collection = collectionQuery.data;
 	const itemsQuery = useCollectionItems(collection?.id ?? "", collection?.sortMode);
+	const preview = useCollectionPreview(collectionId);
+	const metadataCount = preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total;
 	const items = flattenPages(itemsQuery.data?.pages).map((item) => toCardItem(serverUrl, item));
 	const title = name ?? collection?.name ?? t().collectionsTitle();
-	const heroPoster = collection?.posterImages.at(0);
+	const heroPoster = preview?.posterImages.at(0);
 	const heroPosterUrl =
 		heroPoster !== undefined ? resolveImageUrl(serverUrl, heroPoster.imageId, { width: 900, cacheKey: heroPoster.updatedAt }) : undefined;
 
@@ -102,8 +104,8 @@ export default function CollectionScreen() {
 					onPressItem={(metadataId) => router.push(`/details/${metadataId}`)}
 					onEndReached={loadMore}
 					ListHeaderComponent={
-						collection === undefined ? null : (
-							<CollectionHero name={collection.name} count={t().collectionItemsCount(collection.metadataCount)} posterUrl={heroPosterUrl} />
+						collection === undefined || metadataCount === undefined ? null : (
+							<CollectionHero name={collection.name} count={t().collectionItemsCount(metadataCount)} posterUrl={heroPosterUrl} />
 						)
 					}
 					ListFooterComponent={
