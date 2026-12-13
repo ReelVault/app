@@ -15,7 +15,10 @@ export default function MainLayout() {
 	}, [status, router]);
 
 	return (
-		<Tabs tabBar={() => null} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
+		<Tabs
+			tabBar={() => null}
+			screenOptions={{ headerShown: false, freezeOnBlur: true, sceneStyle: { backgroundColor: colors.background } }}
+		>
 			<Tabs.Screen name="home" />
 			<Tabs.Screen name="search" />
 			<Tabs.Screen name="watchlist" />
