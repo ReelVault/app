@@ -405,6 +405,16 @@ export const pl = {
 	notificationLibraryAddedDigest: (libraryTitle: string | null, count: number | null) =>
 		`${libraryTitle !== null ? `Zmiany w bibliotece: ${libraryTitle}` : "Zmiany w bibliotece"}${count !== null ? ` (${count})` : ""}`,
 	notificationDigest: (count: number | null) => (count !== null ? `Podsumowanie powiadomień: ${count}` : "Podsumowanie powiadomień"),
+	notificationUpdateFailed: (component: string | null) =>
+		component !== null ? `Instalacja aktualizacji nie powiodła się: ${component}` : "Instalacja aktualizacji nie powiodła się",
+	notificationBackupVerificationFailed: () => "Weryfikacja kopii zapasowej nie powiodła się",
+	notificationBackupStale: () => "Kopia zapasowa jest nieaktualna",
+	notificationMemoryHigh: (percent: number | null) =>
+		percent !== null ? `Wysokie zużycie pamięci (${percent}%)` : "Wysokie zużycie pamięci",
+	notificationMemoryCritical: (percent: number | null) =>
+		percent !== null ? `Krytyczne zużycie pamięci (${percent}%)` : "Krytyczne zużycie pamięci",
+	notificationDiskLow: (percent: number | null) =>
+		percent !== null ? `Mało wolnego miejsca na dysku (${percent}% zajęte)` : "Mało wolnego miejsca na dysku",
 	notificationsChannelUpdates: () => "Aktualizacje",
 	notificationsChannelLibrary: () => "Biblioteka",
 	notificationsChannelSystem: () => "Serwer",

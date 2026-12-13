@@ -11,6 +11,12 @@ export interface NotificationTextMessages {
 	notificationLibraryChanged: (libraryTitle: string | null) => string;
 	notificationLibraryAddedDigest: (libraryTitle: string | null, count: number | null) => string;
 	notificationDigest: (count: number | null) => string;
+	notificationUpdateFailed: (component: string | null) => string;
+	notificationBackupVerificationFailed: () => string;
+	notificationBackupStale: () => string;
+	notificationMemoryHigh: (percent: number | null) => string;
+	notificationMemoryCritical: (percent: number | null) => string;
+	notificationDiskLow: (percent: number | null) => string;
 }
 
 const KEY_SEPARATOR = /[._]/;
@@ -26,6 +32,11 @@ function stringParam(data: Record<string, unknown> | null, key: string): string 
 function numberParam(data: Record<string, unknown> | null, key: string): number | null {
 	const value = data?.[key];
 	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function percentParam(data: Record<string, unknown> | null): number | null {
+	const value = numberParam(data, "percent");
+	return value === null ? null : Math.round(value);
 }
 
 function isRecord(data: unknown): data is Record<string, unknown> {
@@ -54,6 +65,12 @@ const KNOWN_TEXTS: Partial<Record<string, NotificationTextRenderer>> = {
 	"notification.library_added_digest": (messages, data) =>
 		messages.notificationLibraryAddedDigest(stringParam(data, "libraryTitle"), numberParam(data, "count")),
 	"notification.digest": (messages, data) => messages.notificationDigest(numberParam(data, "count")),
+	"notification.update_failed": (messages, data) => messages.notificationUpdateFailed(stringParam(data, "component")),
+	"notification.backup_verification_failed": (messages) => messages.notificationBackupVerificationFailed(),
+	"notification.backup_stale": (messages) => messages.notificationBackupStale(),
+	"system.memory_high": (messages, data) => messages.notificationMemoryHigh(percentParam(data)),
+	"system.memory_critical": (messages, data) => messages.notificationMemoryCritical(percentParam(data)),
+	"system.disk_low": (messages, data) => messages.notificationDiskLow(percentParam(data)),
 };
 
 export function humanizeNotificationText(text: string): string {

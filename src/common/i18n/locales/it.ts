@@ -397,6 +397,14 @@ export const it: AppMessages = {
 	notificationLibraryAddedDigest: (libraryTitle, count) =>
 		`${libraryTitle !== null ? `Modifiche in ${libraryTitle}` : "Modifiche nella libreria"}${count !== null ? ` (${count} nuovi)` : ""}`,
 	notificationDigest: (count) => (count !== null ? `Riepilogo delle notifiche: ${count}` : "Riepilogo delle notifiche"),
+	notificationUpdateFailed: (component) =>
+		component !== null ? `Impossibile installare un aggiornamento: ${component}` : "Impossibile installare un aggiornamento",
+	notificationBackupVerificationFailed: () => "Verifica del backup non riuscita",
+	notificationBackupStale: () => "Il backup è obsoleto",
+	notificationMemoryHigh: (percent) => (percent !== null ? `L'uso della memoria è elevato (${percent}%)` : "L'uso della memoria è elevato"),
+	notificationMemoryCritical: (percent) =>
+		percent !== null ? `L'uso della memoria è critico (${percent}%)` : "L'uso della memoria è critico",
+	notificationDiskLow: (percent) => (percent !== null ? `Poco spazio su disco (${percent}% usato)` : "Poco spazio su disco"),
 	notificationsChannelUpdates: () => "Aggiornamenti",
 	notificationsChannelLibrary: () => "Libreria",
 	notificationsChannelSystem: () => "Server",

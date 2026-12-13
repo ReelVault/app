@@ -54,6 +54,14 @@ describe("buildNotificationRows", () => {
 		expect(rows[0]?.title).toBe("New episode: Severance S2E5");
 	});
 
+	test("fills server admin params from the item data", () => {
+		const disk = buildNotificationRows([item({ title: "system.disk_low", data: { percent: 87.4 } })], en, formatDate);
+		const update = buildNotificationRows([item({ title: "notification.update_failed", data: { component: "server" } })], en, formatDate);
+
+		expect(disk[0]?.title).toBe("Low disk space (87% used)");
+		expect(update[0]?.title).toBe("An update failed to install: server");
+	});
+
 	test("preserves the input order", () => {
 		const rows = buildNotificationRows([item({ id: "a" }), item({ id: "b" })], en, formatDate);
 

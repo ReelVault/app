@@ -15,6 +15,12 @@ const messages: NotificationTextMessages = {
 	notificationLibraryChanged: (libraryTitle) => `Library changed:${libraryTitle}`,
 	notificationLibraryAddedDigest: (libraryTitle, count) => `Library changes:${libraryTitle}:${count}`,
 	notificationDigest: (count) => `Summary:${count}`,
+	notificationUpdateFailed: (component) => `Update failed:${component}`,
+	notificationBackupVerificationFailed: () => "Backup verification failed",
+	notificationBackupStale: () => "Backup is stale",
+	notificationMemoryHigh: (percent) => `Memory high:${percent}`,
+	notificationMemoryCritical: (percent) => `Memory critical:${percent}`,
+	notificationDiskLow: (percent) => `Disk low:${percent}`,
 };
 
 describe("notification text", () => {
@@ -68,6 +74,26 @@ describe("notification text", () => {
 			"Library changed:Movies",
 		);
 		expect(translateNotificationText("notification.library_added", messages, { libraryTitle: null })).toBe("Library added:null");
+	});
+
+	test("maps server admin keys instead of humanizing them", () => {
+		expect(translateNotificationText("notification.update_failed", messages, { component: "server", version: "1.7.0" })).toBe(
+			"Update failed:server",
+		);
+		expect(translateNotificationText("notification.update_failed", messages)).toBe("Update failed:null");
+		expect(translateNotificationText("notification.update_failed", messages, { component: 7 })).toBe("Update failed:null");
+		expect(translateNotificationText("notification.backup_verification_failed", messages, { reason: "checksum", fileName: "a.db" })).toBe(
+			"Backup verification failed",
+		);
+		expect(translateNotificationText("notification.backup_stale", messages, { lastSuccessAt: null, ageMs: 1 })).toBe("Backup is stale");
+	});
+
+	test("rounds resource percents and drops non-numeric readings", () => {
+		expect(translateNotificationText("system.memory_high", messages, { percent: 87.4 })).toBe("Memory high:87");
+		expect(translateNotificationText("system.memory_critical", messages, { percent: 99.6 })).toBe("Memory critical:100");
+		expect(translateNotificationText("system.disk_low", messages, { percent: 92.2 })).toBe("Disk low:92");
+		expect(translateNotificationText("system.disk_low", messages, { percent: "87" })).toBe("Disk low:null");
+		expect(translateNotificationText("system.disk_low", messages)).toBe("Disk low:null");
 	});
 
 	test("humanizes unknown dotted and snake_case keys", () => {

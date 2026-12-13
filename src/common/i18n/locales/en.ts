@@ -396,6 +396,14 @@ export const en = {
 	notificationLibraryAddedDigest: (libraryTitle: string | null, count: number | null) =>
 		`${libraryTitle !== null ? `Library changes: ${libraryTitle}` : "Library changes"}${count !== null ? ` (${count} new)` : ""}`,
 	notificationDigest: (count: number | null) => (count !== null ? `Notification summary: ${count}` : "Notification summary"),
+	notificationUpdateFailed: (component: string | null) =>
+		component !== null ? `An update failed to install: ${component}` : "An update failed to install",
+	notificationBackupVerificationFailed: () => "Backup verification failed",
+	notificationBackupStale: () => "Backup is stale",
+	notificationMemoryHigh: (percent: number | null) => (percent !== null ? `Memory usage is high (${percent}%)` : "Memory usage is high"),
+	notificationMemoryCritical: (percent: number | null) =>
+		percent !== null ? `Memory usage is critical (${percent}%)` : "Memory usage is critical",
+	notificationDiskLow: (percent: number | null) => (percent !== null ? `Low disk space (${percent}% used)` : "Low disk space"),
 	notificationsChannelUpdates: () => "Updates",
 	notificationsChannelLibrary: () => "Library",
 	notificationsChannelSystem: () => "Server",
