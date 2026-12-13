@@ -6,6 +6,7 @@ import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+import { announcementRevision, isAnnouncementDismissed } from "./announcement-dismissal";
 
 const DISMISSED_KEY = "announcement.dismissed";
 const STALE_TIME = 300_000;
@@ -18,7 +19,7 @@ export function useAnnouncement(): {
 	dismiss: () => void;
 } {
 	const ready = useSessionStore((state) => state.status === "ready");
-	const [dismissedId, setDismissedId] = useState<string | undefined>();
+	const [dismissedRevision, setDismissedRevision] = useState<string | undefined>();
 	const published = useQuery({
 		queryKey: ["announcement"],
 		queryFn: () => reelvault.announcement.get(),
@@ -31,7 +32,7 @@ export function useAnnouncement(): {
 		const loadDismissed = async (): Promise<void> => {
 			try {
 				const stored = await store.get(DISMISSED_KEY);
-				if (active) setDismissedId(stored);
+				if (active) setDismissedRevision(stored);
 			} catch {
 				noop();
 			}
@@ -44,12 +45,13 @@ export function useAnnouncement(): {
 
 	const selected = published.data;
 	const announcement = selected?.active === true ? selected : undefined;
-	const dismissed = announcement !== undefined && dismissedId === announcement.id;
+	const dismissed = announcement !== undefined && isAnnouncementDismissed(dismissedRevision, announcement);
 
 	const dismiss = useCallback(() => {
 		if (announcement === undefined) return;
-		setDismissedId(announcement.id);
-		detach(store.set(DISMISSED_KEY, announcement.id));
+		const revision = announcementRevision(announcement.id, announcement.updatedAt);
+		setDismissedRevision(revision);
+		detach(store.set(DISMISSED_KEY, revision));
 	}, [announcement]);
 
 	return { announcement, dismissed, dismiss };
