@@ -6,6 +6,7 @@ const DEFAULT_TIMEOUT_MS = 1_500;
 export interface DiscoveredServer {
 	readonly id: string;
 	readonly url: string;
+	readonly name?: string;
 }
 
 export interface DiscoveryProbe {
@@ -36,8 +37,10 @@ export function transportFromNativeModule(nativeModule: NativeDiscoveryModule | 
 	};
 }
 
-function nonEmptyText(value: unknown): value is string {
-	return typeof value === "string" && value.length > 0;
+function trimmedText(value: unknown): string | undefined {
+	if (typeof value !== "string") return undefined;
+	const trimmed = value.trim();
+	return trimmed.length > 0 ? trimmed : undefined;
 }
 
 // The display fields of ServerDiscoveryReplySchema: optional, but non-empty text when present.
@@ -56,15 +59,16 @@ function parseDiscoveryReply(text: string): DiscoveredServer | undefined {
 	}
 	if (!isRecord(value)) return undefined;
 	const reply = value;
-	const id = nonEmptyText(reply.id) ? reply.id : undefined;
-	const address = nonEmptyText(reply.address) ? reply.address : undefined;
+	const id = trimmedText(reply.id);
+	const address = trimmedText(reply.address);
 	if (id === undefined || address === undefined) return undefined;
 	for (const field of OPTIONAL_TEXT_FIELDS) {
-		if (field in reply && !nonEmptyText(reply[field])) return undefined;
+		if (field in reply && trimmedText(reply[field]) === undefined) return undefined;
 	}
 	const url = normalizeServerUrl(address);
 	if (url === undefined) return undefined;
-	return { id, url };
+	const name = trimmedText(reply.name);
+	return name === undefined ? { id, url } : { id, url, name };
 }
 
 function dedupeServers(servers: readonly DiscoveredServer[]): DiscoveredServer[] {
@@ -92,5 +96,9 @@ export async function discoverLanServers(
 		const server = parseDiscoveryReply(reply);
 		if (server !== undefined) servers.push(server);
 	}
-	return dedupeServers(servers);
+	// UDP arrival order varies between scans; present servers by display label instead.
+	// Url/id tiebreakers keep the order deterministic even when two servers share a name.
+	return dedupeServers(servers).toSorted(
+		(a, b) => (a.name ?? a.url).localeCompare(b.name ?? b.url) || a.url.localeCompare(b.url) || a.id.localeCompare(b.id),
+	);
 }

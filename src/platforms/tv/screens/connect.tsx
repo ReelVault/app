@@ -47,7 +47,7 @@ export default function TvConnectScreen() {
 				<>
 					<TvButton label={t().discoveryScan()} disabled={discovery.scanning} onPress={() => detach(discovery.scan())} />
 					{discovery.servers.map((server) => (
-						<TvButton key={server.id} label={server.url} onPress={() => setUrl(server.url)} />
+						<TvButton key={server.id} label={server.name ?? server.url} onPress={() => setUrl(server.url)} />
 					))}
 					{discovery.failed && !discovery.scanning ? <TvText variant="caption">{t().discoveryFailed()}</TvText> : null}
 					{discovery.scanned && !discovery.scanning && discovery.servers.length === 0 ? (
