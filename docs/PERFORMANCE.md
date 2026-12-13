@@ -94,6 +94,8 @@ TV reference device: Android 11, 4× ARMv7, 1.8 GB RAM, 1920×1080 at density 32
 
 Phone reference (Android 13, release 0.5.0, D-pad focus): median 24 ms, p90 31 ms, 15.8% janky by the modern metric (83% legacy), PSS 270 MB. The phone is not the bottleneck; the TV is.
 
+Phone startup phase breakdown (`framestats`, one cold start of the 0.6.0 perf build, 107 frames): median 15.5 ms, p90 23.9 ms. The four worst frames (374, 338, 178, 94 ms) wait 368, 300, 171 and 72 ms before `SyncStart` - the main thread is still busy with earlier JS/UI work - while their draw and GPU parts stay under 23 ms. Startup is main-thread bound, not GPU bound, so only changes that reduce JS work at mount can move it.
+
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
 
 | scenario                   | before               | after              |
