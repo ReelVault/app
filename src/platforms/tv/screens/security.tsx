@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { FlatList, ScrollView, View } from "react-native";
 import { useSecurityScreen } from "@/common/features/settings/use-security-screen";
 import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features/settings/use-security-sessions";
 import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -13,7 +14,7 @@ type SecuritySession = NonNullable<ReturnType<typeof useSecuritySessions>["sessi
 
 const FORM_COLUMN_WIDTH = 380;
 
-function SessionRow({ session, onRevoke }: { session: SecuritySession; onRevoke: () => void }): ReactNode {
+function SessionRow({ session, onRevoke, disabled }: { session: SecuritySession; onRevoke: () => void; disabled: boolean }): ReactNode {
 	return (
 		<View
 			style={{
@@ -33,13 +34,13 @@ function SessionRow({ session, onRevoke }: { session: SecuritySession; onRevoke:
 					{sessionMeta(session)}
 				</TvText>
 			</View>
-			{session.isCurrent ? null : <TvButton label={t().securityRevoke()} onPress={onRevoke} />}
+			{session.isCurrent ? null : <TvButton label={t().securityRevoke()} disabled={disabled} onPress={onRevoke} />}
 		</View>
 	);
 }
 
 export default function TvSecurityScreen() {
-	const { sessions, revoke, revokeOthers } = useSecuritySessions();
+	const { sessions, sessionsIsPending, sessionsIsError, refetchSessions, revoke, revokeOthers } = useSecuritySessions();
 	const {
 		busy,
 		passwordError,
@@ -59,6 +60,20 @@ export default function TvSecurityScreen() {
 		disable,
 		generateCodes,
 	} = useSecurityScreen({ clearBackupCodesOnDisable: true, separateErrors: true });
+
+	let sessionsEmpty: ReactElement | undefined;
+	if (sessionsIsPending) {
+		sessionsEmpty = <TvText variant="body">{t().loadingGeneric()}</TvText>;
+	} else if (sessionsIsError) {
+		sessionsEmpty = (
+			<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+				<TvText variant="caption" color={tvColors.danger}>
+					{t().errorGeneric()}
+				</TvText>
+				<TvButton label={t().retryButton()} onPress={() => detach(refetchSessions())} />
+			</View>
+		);
+	}
 
 	return (
 		<TvPage title={t().settingsSecurity()}>
@@ -143,12 +158,17 @@ export default function TvSecurityScreen() {
 							<TvText variant="heading">{t().securitySessionsSection()}</TvText>
 						</View>
 					}
+					ListEmptyComponent={sessionsEmpty}
 					ListFooterComponent={
 						<View style={{ alignItems: "flex-start" }}>
-							<TvButton label={t().securityRevokeOthers()} onPress={() => revokeOthers.mutate()} />
+							<TvButton
+								label={t().securityRevokeOthers()}
+								disabled={sessions === undefined || revokeOthers.isPending}
+								onPress={() => revokeOthers.mutate()}
+							/>
 						</View>
 					}
-					renderItem={({ item }) => <SessionRow session={item} onRevoke={() => revoke.mutate(item.id)} />}
+					renderItem={({ item }) => <SessionRow session={item} disabled={revoke.isPending} onRevoke={() => revoke.mutate(item.id)} />}
 				/>
 			</View>
 		</TvPage>

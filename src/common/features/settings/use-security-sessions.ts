@@ -8,6 +8,7 @@ import { useAuthSessions, useRevokeSession } from "@/common/features/settings/ho
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { formatShortDate } from "@/common/lib/format";
+import { showToast } from "@/common/lib/toast-store";
 
 /**
  * The signed-in device list and its actions, shared by the phone and TV
@@ -17,16 +18,27 @@ export function useSecuritySessions() {
 	const router = useRouter();
 	const user = useSessionStore((state) => state.user);
 	const refresh = useSessionStore((state) => state.refresh);
-	const { data: sessions } = useAuthSessions();
+	const sessionsQuery = useAuthSessions();
 	const revoke = useRevokeSession();
 	const revokeOthers = useMutation({
 		mutationFn: () => reelvault.me.revokeOtherSessions(),
 		onSuccess: () => {
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
 		},
+		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 
-	return { router, user, refresh, sessions, revoke, revokeOthers };
+	return {
+		router,
+		user,
+		refresh,
+		sessions: sessionsQuery.data,
+		sessionsIsPending: sessionsQuery.isPending,
+		sessionsIsError: sessionsQuery.isError,
+		refetchSessions: sessionsQuery.refetch,
+		revoke,
+		revokeOthers,
+	};
 }
 
 export function deviceLabel(userAgent: string | null): string {

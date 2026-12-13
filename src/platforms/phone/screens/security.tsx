@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useSecurityScreen } from "@/common/features/settings/use-security-screen";
 import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features/settings/use-security-sessions";
 import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
 import { layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -34,7 +35,7 @@ const styles = StyleSheet.create({
 });
 
 export default function SecurityScreen() {
-	const { router, sessions, revoke, revokeOthers } = useSecuritySessions();
+	const { router, sessions, sessionsIsPending, sessionsIsError, refetchSessions, revoke, revokeOthers } = useSecuritySessions();
 	const {
 		phase,
 		busy,
@@ -62,6 +63,38 @@ export default function SecurityScreen() {
 	} = useSecurityScreen();
 
 	const { colors } = useTheme();
+
+	let sessionsContent: ReactNode = null;
+	if (sessions?.data) {
+		sessionsContent = sessions.data.map((session) => {
+			return (
+				<Row gap="md" align="center" justify="space-between" key={session.id} style={styles.sessionRow}>
+					<View style={styles.sessionInfo}>
+						<AppText variant="body" numberOfLines={1}>
+							{deviceLabel(session.userAgent)}
+						</AppText>
+						<AppText variant="caption">{sessionMeta(session)}</AppText>
+					</View>
+					{session.isCurrent ? null : (
+						<AppButton label={t().securityRevoke()} variant="ghost" disabled={revoke.isPending} onPress={() => revoke.mutate(session.id)} />
+					)}
+				</Row>
+			);
+		});
+	} else if (sessionsIsPending) {
+		sessionsContent = (
+			<SettingsBlock>
+				<AppText variant="body">{t().loadingGeneric()}</AppText>
+			</SettingsBlock>
+		);
+	} else if (sessionsIsError) {
+		sessionsContent = (
+			<SettingsBlock>
+				<AppText variant="error">{t().errorGeneric()}</AppText>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchSessions())} />
+			</SettingsBlock>
+		);
+	}
 
 	const renderTwoFactor = (): ReactNode => {
 		if (phase === "enabled") {
@@ -122,23 +155,14 @@ export default function SecurityScreen() {
 				{error ? <AppText variant="error">{error}</AppText> : null}
 				<SettingsSection title={t().securityTwoFactorSection()}>{renderTwoFactor()}</SettingsSection>
 				<SettingsSection title={t().securitySessionsSection()}>
-					{(sessions?.data ?? []).map((session) => {
-						return (
-							<Row gap="md" align="center" justify="space-between" key={session.id} style={styles.sessionRow}>
-								<View style={styles.sessionInfo}>
-									<AppText variant="body" numberOfLines={1}>
-										{deviceLabel(session.userAgent)}
-									</AppText>
-									<AppText variant="caption">{sessionMeta(session)}</AppText>
-								</View>
-								{session.isCurrent ? null : (
-									<AppButton label={t().securityRevoke()} variant="ghost" onPress={() => revoke.mutate(session.id)} />
-								)}
-							</Row>
-						);
-					})}
+					{sessionsContent}
 					<SettingsBlock>
-						<AppButton label={t().securityRevokeOthers()} variant="ghost" onPress={() => revokeOthers.mutate()} />
+						<AppButton
+							label={t().securityRevokeOthers()}
+							variant="ghost"
+							disabled={sessions === undefined || revokeOthers.isPending}
+							onPress={() => revokeOthers.mutate()}
+						/>
 					</SettingsBlock>
 				</SettingsSection>
 			</PageBody>

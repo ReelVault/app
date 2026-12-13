@@ -5,7 +5,9 @@ import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { showToast } from "@/common/lib/toast-store";
 
 const HISTORY_PAGE_SIZE = 30;
 
@@ -60,6 +62,7 @@ export function useRevokeSession() {
 		onSuccess: () => {
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "sessions"] }));
 		},
+		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 }
 
