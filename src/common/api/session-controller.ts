@@ -292,24 +292,26 @@ export class SessionController {
 	 * cookie multiplied the keychain/keystore round-trips by the cookie count.
 	 * Repeated identical cookies (the common re-sent session token) write nothing.
 	 */
-	async applySetCookies(headers: readonly string[]): Promise<number> {
-		let applied = 0;
-		if (this.current) {
-			let next = this.jar;
-			for (const header of headers) {
-				const parsed = parseSetCookie(header);
-				if (parsed === undefined) continue;
-				next = mergeParsedSetCookie(next, parsed);
-				applied++;
-			}
-			if (applied > 0) {
-				const changed = !cookieJarsEqual(this.jar, next);
-				this.jar = next;
-				if (changed) {
-					this.invalidateOriginAndCookieHeader();
-					await this.persistCurrent();
-				}
-			}
+	async applySetCookies(headers: readonly string[], options?: { fromServerId?: string }): Promise<number> {
+		const target = options?.fromServerId === undefined ? this.current : this.servers.find((server) => server.id === options.fromServerId);
+		if (target === undefined) return 0;
+		const isActive = this.current !== undefined && target.id === this.current.id;
+		const baseJar = isActive ? this.jar : deserializeJar(target.cookieJar);
+		const parsedCookies = headers.flatMap((header) => {
+			const parsed = parseSetCookie(header);
+			return parsed === undefined ? [] : [parsed];
+		});
+		let next = baseJar;
+		for (const parsed of parsedCookies) next = mergeParsedSetCookie(next, parsed);
+		const applied = parsedCookies.length;
+		if (applied === 0 || cookieJarsEqual(baseJar, next)) return applied;
+		if (isActive) {
+			this.jar = next;
+			this.invalidateOriginAndCookieHeader();
+			await this.persistCurrent();
+		} else {
+			target.cookieJar = serializeJar(next);
+			await this.persist();
 		}
 		return applied;
 	}
@@ -328,12 +330,25 @@ export class SessionController {
 		await this.persist();
 	}
 
+	private notifyListeners(): void {
+		for (const listener of this.listeners) {
+			try {
+				listener();
+			} catch (error: unknown) {
+				console.warn("Session controller listener failed", error);
+			}
+		}
+	}
+
 	private async persist(): Promise<void> {
 		const payload: StoredServers = { servers: this.servers, activeId: this.activeId };
 		this.current = this.servers.find((server) => server.id === this.activeId);
 		if (this.current) this.jar = deserializeJar(this.current.cookieJar);
 		this.invalidateOriginAndCookieHeader();
-		await this.store.set(SERVERS_KEY, JSON.stringify(payload));
-		for (const listener of this.listeners) listener();
+		try {
+			await this.store.set(SERVERS_KEY, JSON.stringify(payload));
+		} finally {
+			this.notifyListeners();
+		}
 	}
 }

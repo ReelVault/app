@@ -10,6 +10,14 @@ function makeResponse(setCookies: string[]): Response {
 	return new Response(null, { status: 200, headers });
 }
 
+function deferredResponse(): { promise: Promise<Response>; resolve: (response: Response) => void } {
+	let settle: (response: Response) => void = () => undefined;
+	const promise = new Promise<Response>((resolve) => {
+		settle = resolve;
+	});
+	return { promise, resolve: (response) => settle(response) };
+}
+
 describe("createSessionFetcher", () => {
 	test("injects cookies and shell header same-origin", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
@@ -79,6 +87,83 @@ describe("createSessionFetcher", () => {
 		await fetchWithSession("http://server:3030/v1/me", { method: "GET" });
 		await fetchWithSession("http://server:3030/v1/me", { method: "GET" });
 		expect(sent).toEqual(["better-auth.session_token=tok1", "better-auth.session_token=tok2"]);
+	});
+
+	test("a response in flight during a server switch does not touch the new server jar", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		const idA = await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const idB = await controller.addServer("http://b:2");
+		if (idA === undefined || idB === undefined) throw new Error("addServer failed");
+		await controller.switchServer(idA);
+
+		const pending = deferredResponse();
+		const fetcher: Fetcher = () => pending.promise;
+		const fetchWithSession = createSessionFetcher({ controller, fetcher });
+		const request = fetchWithSession("http://a:1/v1/me", { method: "GET" });
+		await controller.switchServer(idB);
+		pending.resolve(makeResponse(["better-auth.session_token=tokA2; Path=/"]));
+
+		const response = await request;
+		expect(response.status).toBe(200);
+		expect(controller.getCookieHeader()).toBeUndefined();
+
+		await controller.switchServer(idA);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA2");
+	});
+
+	test("a deferred response without a switch still captures the rotation", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.addServer("http://a:1");
+		const pending = deferredResponse();
+		const fetcher: Fetcher = () => pending.promise;
+		const fetchWithSession = createSessionFetcher({ controller, fetcher });
+		const request = fetchWithSession("http://a:1/v1/me", { method: "GET" });
+		pending.resolve(makeResponse(["better-auth.session_token=tok2; Path=/"]));
+
+		const response = await request;
+		expect(response.status).toBe(200);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok2");
+	});
+
+	test("a failed cookie write still returns the successful response", async () => {
+		class FailingStore extends InMemoryPersistentStore {
+			failWrites = false;
+			override set(key: string, value: string): Promise<void> {
+				if (this.failWrites) return Promise.reject(new Error("secure store locked"));
+				return super.set(key, value);
+			}
+		}
+
+		const store = new FailingStore();
+		const controller = new SessionController(store);
+		await controller.addServer("http://a:1");
+		store.failWrites = true;
+		const fetcher: Fetcher = () => Promise.resolve(makeResponse(["better-auth.session_token=tok2; Path=/"]));
+		const fetchWithSession = createSessionFetcher({ controller, fetcher });
+
+		const response = await fetchWithSession("http://a:1/v1/me", { method: "GET" });
+		expect(response.status).toBe(200);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok2");
+	});
+
+	test("a throwing listener does not block other listeners or the response", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.addServer("http://a:1");
+		let notifications = 0;
+		controller.subscribe(() => {
+			throw new Error("listener boom");
+		});
+		controller.subscribe(() => {
+			notifications++;
+		});
+		const fetcher: Fetcher = () => Promise.resolve(makeResponse(["current_profile_id=p9; Path=/"]));
+		const fetchWithSession = createSessionFetcher({ controller, fetcher });
+
+		const response = await fetchWithSession("http://a:1/v1/me", { method: "GET" });
+		expect(response.status).toBe(200);
+		expect(notifications).toBeGreaterThan(0);
+		expect(controller.getCookieHeader()).toBe("current_profile_id=p9");
 	});
 
 	test("keeps caller headers", async () => {

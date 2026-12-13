@@ -12,6 +12,7 @@ export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 	const fetcher = options.fetcher ?? fetch.bind(globalThis);
 	return async (url, init) => {
 		const sameOrigin = options.controller.isSameOrigin(url);
+		const fromServerId = sameOrigin ? options.controller.activeServer()?.id : undefined;
 		const headers = new Headers(init.headers);
 		if (sameOrigin) {
 			const cookie = options.controller.getCookieHeader();
@@ -20,7 +21,12 @@ export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 		headers.set("x-client-shell", "native");
 		const response = await fetcher(url, { ...init, headers });
 		if (sameOrigin) {
-			await options.controller.applySetCookies(extractSetCookies(response.headers));
+			try {
+				await options.controller.applySetCookies(extractSetCookies(response.headers), { fromServerId });
+			} catch (error: unknown) {
+				// A failed cookie write must not turn a successful response into a failed request; the in-memory jar keeps the rotation.
+				console.warn("Failed to persist session cookies", error);
+			}
 		}
 		return response;
 	};
