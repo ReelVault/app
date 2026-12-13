@@ -74,7 +74,9 @@ export function serializeJar(jar: CookieJar): Record<string, string> {
 }
 
 export function deserializeJar(record: Record<string, string>): CookieJar {
-	return new Map(Object.entries(record));
+	// A stored record is untrusted input like a Set-Cookie header: only allowlisted names
+	// may re-enter the jar, otherwise buildCookieHeader would replay them on every request.
+	return new Map(Object.entries(record).filter(([name]) => isAllowedName(name)));
 }
 
 export function extractSetCookies(headers: Headers): string[] {

@@ -91,12 +91,23 @@ describe("buildCookieHeader", () => {
 });
 
 describe("serializeJar / deserializeJar", () => {
-	test("round-trips", () => {
+	test("round-trips an allowlisted jar unchanged", () => {
 		const jar = new Map([
-			["a", "1"],
-			["b", "2"],
+			["better-auth.session_token", "tok"],
+			["current_profile_id", "p1"],
 		]);
 		expect(deserializeJar(serializeJar(jar))).toEqual(jar);
+	});
+
+	test("drops names outside the allowlist instead of replaying them", () => {
+		const restored = deserializeJar({
+			"better-auth.session_token": "tok",
+			evil: "1",
+			"__Host-tracker": "2",
+			"better-auth.session_token.bak": "3",
+		});
+		expect(restored).toEqual(new Map([["better-auth.session_token", "tok"]]));
+		expect(buildCookieHeader(restored)).toBe("better-auth.session_token=tok");
 	});
 });
 
@@ -171,11 +182,13 @@ describe("cookie jar properties", () => {
 		);
 	});
 
-	test("serializing and restoring a jar preserves every cookie", () => {
+	test("serializing and restoring a jar preserves every allowlisted cookie", () => {
 		checkProperty(
 			arrayOf(cookiePairs),
 			(entries) => {
-				const jar = new Map(entries.map(({ name, value }) => [name, value]));
+				const jar = new Map<string, string>(
+					entries.map(({ name, value }) => [name, value] as const).filter(([name]) => ALLOWED_NAMES.some((pattern) => pattern.test(name))),
+				);
 
 				expect(deserializeJar(serializeJar(jar))).toEqual(jar);
 			},
