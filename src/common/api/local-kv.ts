@@ -20,18 +20,32 @@ export const localKvStateStorage: StateStorage = {
 };
 
 export class LocalKvPersistentStore implements PersistentStore {
+	// MMKV throws synchronously; the PersistentStore contract promises a rejection,
+	// so a synchronous failure is caught here and returned as one.
 	get(key: string): Promise<string | undefined> {
-		return Promise.resolve(getLocalKv().getString(key));
+		try {
+			return Promise.resolve(getLocalKv().getString(key));
+		} catch (error) {
+			return Promise.reject(error);
+		}
 	}
 
 	set(key: string, value: string): Promise<void> {
-		getLocalKv().set(key, value);
-		return Promise.resolve();
+		try {
+			getLocalKv().set(key, value);
+			return Promise.resolve();
+		} catch (error) {
+			return Promise.reject(error);
+		}
 	}
 
 	remove(key: string): Promise<void> {
-		getLocalKv().remove(key);
-		return Promise.resolve();
+		try {
+			getLocalKv().remove(key);
+			return Promise.resolve();
+		} catch (error) {
+			return Promise.reject(error);
+		}
 	}
 }
 
