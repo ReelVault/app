@@ -1,5 +1,11 @@
 import type { AppMessages } from "../messages";
 
+const pluralRules = new Intl.PluralRules("fr");
+
+function plural(count: number, one: string, other: string): string {
+	return pluralRules.select(count) === "one" ? one : other;
+}
+
 export const fr: AppMessages = {
 	appName: () => "ReelVault",
 	connectSubtitle: () => "Connectez-vous à votre serveur pour continuer.",
@@ -142,9 +148,11 @@ export const fr: AppMessages = {
 	detailsNextUpRestore: () => "Afficher dans « À suivre »",
 	detailsRewatchMark: () => "Marquer pour revoir",
 	detailsRewatchClear: () => "Annuler le revisionnage",
-	detailsSeriesProgressValue: (watched: number, total: number) => `${watched} épisodes vus sur ${total}`,
+	detailsSeriesProgressValue: (watched: number, total: number) =>
+		`${watched} ${plural(watched, "épisode vu", "épisodes vus")} sur ${total}`,
 	insightsWrappedTitle: (year: number) => `Votre bilan ${year}`,
-	insightsWrappedSummary: (titles: number, days: number) => `${titles} titres · ${days} jours de visionnage`,
+	insightsWrappedSummary: (titles: number, days: number) =>
+		`${titles} ${plural(titles, "titre", "titres")} · ${days} ${plural(days, "jour", "jours")} de visionnage`,
 	insightsWrappedTopMovie: (title: string) => `Film le plus regardé : ${title}`,
 	offlineBack: () => "Retour",
 	offlinePlay: () => "Lire hors ligne",
@@ -153,7 +161,7 @@ export const fr: AppMessages = {
 	offlineBadge: () => "Hors ligne",
 	downloadsQueued: () => "Ajouté aux téléchargements",
 	downloadsTitle: () => "Téléchargements",
-	downloadsUnreadCount: (count: number) => `${count} nouveaux`,
+	downloadsUnreadCount: (count: number) => `${count} ${plural(count, "nouveau", "nouveaux")}`,
 	downloadsEmpty: () => "Aucun téléchargement pour l’instant.",
 	downloadsEmptyHint: () => "Téléchargez un titre depuis sa page de détails pour le voir ici.",
 	downloadsSave: () => "Enregistrer sur le téléphone",
@@ -236,7 +244,7 @@ export const fr: AppMessages = {
 	searchGenres: () => "Genres",
 	searchNoResults: () => "Aucun résultat.",
 	searchLoadMore: () => "Charger plus",
-	searchResultsCount: (n: number) => `${n} résultats`,
+	searchResultsCount: (n: number) => `${n} ${plural(n, "résultat", "résultats")}`,
 	searchKeywords: () => "Mots-clés",
 	searchCompanies: () => "Sociétés",
 	watchlistEmpty: () => "Votre liste est vide.",
@@ -329,11 +337,11 @@ export const fr: AppMessages = {
 	collectionsTitle: () => "Collections",
 	collectionsFilterPlaceholder: () => "Filtrer les collections…",
 	collectionsEmpty: () => "Aucune collection pour l’instant.",
-	collectionItemsCount: (count: number) => `${count} titres`,
+	collectionItemsCount: (count: number) => `${count} ${plural(count, "titre", "titres")}`,
 	collectionOpen: () => "Voir la collection",
 	playlistsTitle: () => "Listes de lecture",
 	playlistsEmpty: () => "Aucune liste de lecture pour l’instant.",
-	playlistItemsCount: (count: number) => `${count} titres`,
+	playlistItemsCount: (count: number) => `${count} ${plural(count, "titre", "titres")}`,
 	playlistCreate: () => "Nouvelle liste",
 	playlistNameLabel: () => "Nom",
 	playlistRename: () => "Renommer",
@@ -379,7 +387,7 @@ export const fr: AppMessages = {
 	notificationsMarkRead: () => "Marquer comme lu",
 	notificationsDelete: () => "Supprimer",
 	notificationsUnreadOnly: () => "Non lues uniquement",
-	notificationsUnreadCount: (count: number) => `${count} non lues`,
+	notificationsUnreadCount: (count: number) => `${count} ${plural(count, "non lue", "non lues")}`,
 	notificationWorkerFailed: () => "Une tâche du serveur a échoué",
 	notificationUpdateAvailable: () => "Mise à jour du serveur disponible",
 	notificationUpdateAvailableWeb: () => "Mise à jour web disponible",
@@ -438,7 +446,7 @@ export const fr: AppMessages = {
 	settingsDataSection: () => "Données",
 	nextUpMaxAgeLabel: () => "À suivre : jusqu’où remonter",
 	nextUpMaxAgeAll: () => "Sans limite",
-	nextUpMaxAgeDays: (days: number) => `${days} jours`,
+	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "jour", "jours")}`,
 	exportHistoryAction: () => "Exporter l’historique de visionnage",
 	prefsResumeRewind: () => "Reculer à la reprise",
 	prefsWatchlistAutoRemove: () => "Retirer les titres vus de ma liste",

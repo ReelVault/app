@@ -1,5 +1,11 @@
 import type { AppMessages } from "../messages";
 
+const pluralRules = new Intl.PluralRules("de");
+
+function plural(count: number, one: string, other: string): string {
+	return pluralRules.select(count) === "one" ? one : other;
+}
+
 export const de: AppMessages = {
 	appName: () => "ReelVault",
 	connectSubtitle: () => "Verbinde dich mit deinem Server, um fortzufahren.",
@@ -143,9 +149,9 @@ export const de: AppMessages = {
 	detailsNextUpRestore: () => "In „Als Nächstes“ anzeigen",
 	detailsRewatchMark: () => "Zum erneuten Ansehen markieren",
 	detailsRewatchClear: () => "Erneutes Ansehen abbrechen",
-	detailsSeriesProgressValue: (watched: number, total: number) => `${watched} von ${total} Folgen gesehen`,
+	detailsSeriesProgressValue: (watched: number, total: number) => `${watched} von ${total} ${plural(total, "Folge", "Folgen")} gesehen`,
 	insightsWrappedTitle: (year: number) => `Dein Rückblick ${year}`,
-	insightsWrappedSummary: (titles: number, days: number) => `${titles} Titel · ${days} Tage geschaut`,
+	insightsWrappedSummary: (titles: number, days: number) => `${titles} Titel · ${days} ${plural(days, "Tag", "Tage")} geschaut`,
 	insightsWrappedTopMovie: (title: string) => `Meistgesehener Film: ${title}`,
 	offlineBack: () => "Zurück",
 	offlinePlay: () => "Offline abspielen",
@@ -237,7 +243,7 @@ export const de: AppMessages = {
 	searchGenres: () => "Genres",
 	searchNoResults: () => "Keine Ergebnisse.",
 	searchLoadMore: () => "Mehr laden",
-	searchResultsCount: (n: number) => `${n} Ergebnisse`,
+	searchResultsCount: (n: number) => `${n} ${plural(n, "Ergebnis", "Ergebnisse")}`,
 	searchKeywords: () => "Schlagwörter",
 	searchCompanies: () => "Unternehmen",
 	watchlistEmpty: () => "Deine Merkliste ist leer.",
@@ -437,7 +443,7 @@ export const de: AppMessages = {
 	settingsDataSection: () => "Daten",
 	nextUpMaxAgeLabel: () => "Als Nächstes: wie weit zurück",
 	nextUpMaxAgeAll: () => "Kein Limit",
-	nextUpMaxAgeDays: (days: number) => `${days} Tage`,
+	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "Tag", "Tage")}`,
 	exportHistoryAction: () => "Wiedergabeverlauf exportieren",
 	prefsResumeRewind: () => "Beim Fortsetzen zurückspulen",
 	prefsWatchlistAutoRemove: () => "Gesehenes aus der Merkliste entfernen",

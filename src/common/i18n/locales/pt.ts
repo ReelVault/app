@@ -1,5 +1,11 @@
 import type { AppMessages } from "../messages";
 
+const pluralRules = new Intl.PluralRules("pt");
+
+function plural(count: number, one: string, other: string): string {
+	return pluralRules.select(count) === "one" ? one : other;
+}
+
 export const pt: AppMessages = {
 	appName: () => "ReelVault",
 	connectSubtitle: () => "Conecte-se ao seu servidor para continuar.",
@@ -141,9 +147,11 @@ export const pt: AppMessages = {
 	detailsNextUpRestore: () => "Mostrar em A seguir",
 	detailsRewatchMark: () => "Marcar para rever",
 	detailsRewatchClear: () => "Cancelar rever",
-	detailsSeriesProgressValue: (watched: number, total: number) => `${watched} de ${total} episódios assistidos`,
+	detailsSeriesProgressValue: (watched: number, total: number) =>
+		`${watched} de ${total} ${plural(total, "episódio assistido", "episódios assistidos")}`,
 	insightsWrappedTitle: (year: number) => `Seu resumo de ${year}`,
-	insightsWrappedSummary: (titles: number, days: number) => `${titles} títulos · ${days} dias assistindo`,
+	insightsWrappedSummary: (titles: number, days: number) =>
+		`${titles} ${plural(titles, "título", "títulos")} · ${days} ${plural(days, "dia", "dias")} assistindo`,
 	insightsWrappedTopMovie: (title: string) => `Filme mais assistido: ${title}`,
 	offlineBack: () => "Voltar",
 	offlinePlay: () => "Reproduzir offline",
@@ -152,7 +160,7 @@ export const pt: AppMessages = {
 	offlineBadge: () => "Offline",
 	downloadsQueued: () => "Adicionado aos downloads",
 	downloadsTitle: () => "Downloads",
-	downloadsUnreadCount: (count: number) => `${count} novos`,
+	downloadsUnreadCount: (count: number) => `${count} ${plural(count, "novo", "novos")}`,
 	downloadsEmpty: () => "Nenhum download ainda.",
 	downloadsEmptyHint: () => "Baixe um título na página de detalhes para vê-lo aqui.",
 	downloadsSave: () => "Salvar no celular",
@@ -235,7 +243,7 @@ export const pt: AppMessages = {
 	searchGenres: () => "Gêneros",
 	searchNoResults: () => "Nenhum resultado.",
 	searchLoadMore: () => "Carregar mais",
-	searchResultsCount: (n: number) => `${n} resultados`,
+	searchResultsCount: (n: number) => `${n} ${plural(n, "resultado", "resultados")}`,
 	searchKeywords: () => "Palavras-chave",
 	searchCompanies: () => "Empresas",
 	watchlistEmpty: () => "Sua lista está vazia.",
@@ -328,11 +336,11 @@ export const pt: AppMessages = {
 	collectionsTitle: () => "Coleções",
 	collectionsFilterPlaceholder: () => "Filtrar coleções…",
 	collectionsEmpty: () => "Nenhuma coleção ainda.",
-	collectionItemsCount: (count: number) => `${count} títulos`,
+	collectionItemsCount: (count: number) => `${count} ${plural(count, "título", "títulos")}`,
 	collectionOpen: () => "Ver coleção",
 	playlistsTitle: () => "Listas de reprodução",
 	playlistsEmpty: () => "Nenhuma lista de reprodução ainda.",
-	playlistItemsCount: (count: number) => `${count} títulos`,
+	playlistItemsCount: (count: number) => `${count} ${plural(count, "título", "títulos")}`,
 	playlistCreate: () => "Nova lista",
 	playlistNameLabel: () => "Nome",
 	playlistRename: () => "Renomear",
@@ -378,7 +386,7 @@ export const pt: AppMessages = {
 	notificationsMarkRead: () => "Marcar como lida",
 	notificationsDelete: () => "Excluir",
 	notificationsUnreadOnly: () => "Somente não lidas",
-	notificationsUnreadCount: (count: number) => `${count} não lidas`,
+	notificationsUnreadCount: (count: number) => `${count} ${plural(count, "não lida", "não lidas")}`,
 	notificationWorkerFailed: () => "Uma tarefa do servidor falhou",
 	notificationUpdateAvailable: () => "Atualização do servidor disponível",
 	notificationUpdateAvailableWeb: () => "Atualização web disponível",
@@ -435,7 +443,7 @@ export const pt: AppMessages = {
 	settingsDataSection: () => "Dados",
 	nextUpMaxAgeLabel: () => "A seguir: até quando voltar",
 	nextUpMaxAgeAll: () => "Sem limite",
-	nextUpMaxAgeDays: (days: number) => `${days} dias`,
+	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "dia", "dias")}`,
 	exportHistoryAction: () => "Exportar histórico de reprodução",
 	prefsResumeRewind: () => "Voltar ao retomar",
 	prefsWatchlistAutoRemove: () => "Remover assistidos da minha lista",

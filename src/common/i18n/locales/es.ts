@@ -1,5 +1,11 @@
 import type { AppMessages } from "../messages";
 
+const pluralRules = new Intl.PluralRules("es");
+
+function plural(count: number, one: string, other: string): string {
+	return pluralRules.select(count) === "one" ? one : other;
+}
+
 export const es: AppMessages = {
 	appName: () => "ReelVault",
 	connectSubtitle: () => "Conéctate a tu servidor para continuar.",
@@ -142,9 +148,11 @@ export const es: AppMessages = {
 	detailsNextUpRestore: () => "Mostrar en A continuación",
 	detailsRewatchMark: () => "Marcar para volver a ver",
 	detailsRewatchClear: () => "Cancelar volver a ver",
-	detailsSeriesProgressValue: (watched: number, total: number) => `Has visto ${watched} de ${total} episodios`,
+	detailsSeriesProgressValue: (watched: number, total: number) =>
+		`Has visto ${watched} de ${total} ${plural(total, "episodio", "episodios")}`,
 	insightsWrappedTitle: (year: number) => `Tu resumen de ${year}`,
-	insightsWrappedSummary: (titles: number, days: number) => `${titles} títulos · ${days} días viendo`,
+	insightsWrappedSummary: (titles: number, days: number) =>
+		`${titles} ${plural(titles, "título", "títulos")} · ${days} ${plural(days, "día", "días")} viendo`,
 	insightsWrappedTopMovie: (title: string) => `Película más vista: ${title}`,
 	offlineBack: () => "Atrás",
 	offlinePlay: () => "Reproducir sin conexión",
@@ -153,7 +161,7 @@ export const es: AppMessages = {
 	offlineBadge: () => "Sin conexión",
 	downloadsQueued: () => "Añadido a descargas",
 	downloadsTitle: () => "Descargas",
-	downloadsUnreadCount: (count: number) => `${count} nuevas`,
+	downloadsUnreadCount: (count: number) => `${count} ${plural(count, "nueva", "nuevas")}`,
 	downloadsEmpty: () => "Aún no hay descargas.",
 	downloadsEmptyHint: () => "Descarga un título desde su página de detalles para verlo aquí.",
 	downloadsSave: () => "Guardar en el teléfono",
@@ -236,7 +244,7 @@ export const es: AppMessages = {
 	searchGenres: () => "Géneros",
 	searchNoResults: () => "Sin resultados.",
 	searchLoadMore: () => "Cargar más",
-	searchResultsCount: (n: number) => `${n} resultados`,
+	searchResultsCount: (n: number) => `${n} ${plural(n, "resultado", "resultados")}`,
 	searchKeywords: () => "Palabras clave",
 	searchCompanies: () => "Empresas",
 	watchlistEmpty: () => "Tu lista está vacía.",
@@ -329,11 +337,11 @@ export const es: AppMessages = {
 	collectionsTitle: () => "Colecciones",
 	collectionsFilterPlaceholder: () => "Filtrar colecciones…",
 	collectionsEmpty: () => "Aún no hay colecciones.",
-	collectionItemsCount: (count: number) => `${count} títulos`,
+	collectionItemsCount: (count: number) => `${count} ${plural(count, "título", "títulos")}`,
 	collectionOpen: () => "Ver colección",
 	playlistsTitle: () => "Listas de reproducción",
 	playlistsEmpty: () => "Aún no hay listas de reproducción.",
-	playlistItemsCount: (count: number) => `${count} títulos`,
+	playlistItemsCount: (count: number) => `${count} ${plural(count, "título", "títulos")}`,
 	playlistCreate: () => "Nueva lista",
 	playlistNameLabel: () => "Nombre",
 	playlistRename: () => "Cambiar nombre",
@@ -436,7 +444,7 @@ export const es: AppMessages = {
 	settingsDataSection: () => "Datos",
 	nextUpMaxAgeLabel: () => "A continuación: hasta cuándo retroceder",
 	nextUpMaxAgeAll: () => "Sin límite",
-	nextUpMaxAgeDays: (days: number) => `${days} días`,
+	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "día", "días")}`,
 	exportHistoryAction: () => "Exportar historial de reproducción",
 	prefsResumeRewind: () => "Retroceder al reanudar",
 	prefsWatchlistAutoRemove: () => "Quitar de mi lista lo ya visto",

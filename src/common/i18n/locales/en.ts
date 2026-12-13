@@ -1,3 +1,9 @@
+const pluralRules = new Intl.PluralRules("en");
+
+function plural(count: number, one: string, other: string): string {
+	return pluralRules.select(count) === "one" ? one : other;
+}
+
 export const en = {
 	appName: () => "ReelVault",
 	connectSubtitle: () => "Connect to your server to continue.",
@@ -139,9 +145,10 @@ export const en = {
 	detailsNextUpRestore: () => "Show in Up next",
 	detailsRewatchMark: () => "Mark for rewatch",
 	detailsRewatchClear: () => "Cancel rewatch",
-	detailsSeriesProgressValue: (watched: number, total: number) => `Watched ${watched} of ${total} episodes`,
+	detailsSeriesProgressValue: (watched: number, total: number) => `Watched ${watched} of ${total} ${plural(total, "episode", "episodes")}`,
 	insightsWrappedTitle: (year: number) => `Your ${year} wrapped`,
-	insightsWrappedSummary: (titles: number, days: number) => `${titles} titles · ${days} days watching`,
+	insightsWrappedSummary: (titles: number, days: number) =>
+		`${titles} ${plural(titles, "title", "titles")} · ${days} ${plural(days, "day", "days")} watching`,
 	insightsWrappedTopMovie: (title: string) => `Most watched movie: ${title}`,
 	offlineBack: () => "Back",
 	offlinePlay: () => "Play offline",
@@ -233,7 +240,7 @@ export const en = {
 	searchGenres: () => "Genres",
 	searchNoResults: () => "No results.",
 	searchLoadMore: () => "Load more",
-	searchResultsCount: (n: number) => `${n} results`,
+	searchResultsCount: (n: number) => `${n} ${plural(n, "result", "results")}`,
 	searchKeywords: () => "Keywords",
 	searchCompanies: () => "Companies",
 	watchlistEmpty: () => "Your watchlist is empty.",
@@ -326,11 +333,11 @@ export const en = {
 	collectionsTitle: () => "Collections",
 	collectionsFilterPlaceholder: () => "Filter collections…",
 	collectionsEmpty: () => "No collections yet.",
-	collectionItemsCount: (count: number) => `${count} titles`,
+	collectionItemsCount: (count: number) => `${count} ${plural(count, "title", "titles")}`,
 	collectionOpen: () => "View collection",
 	playlistsTitle: () => "Playlists",
 	playlistsEmpty: () => "No playlists yet.",
-	playlistItemsCount: (count: number) => `${count} titles`,
+	playlistItemsCount: (count: number) => `${count} ${plural(count, "title", "titles")}`,
 	playlistCreate: () => "New playlist",
 	playlistNameLabel: () => "Name",
 	playlistRename: () => "Rename",
@@ -435,7 +442,7 @@ export const en = {
 	settingsDataSection: () => "Data",
 	nextUpMaxAgeLabel: () => "Up next: how far back",
 	nextUpMaxAgeAll: () => "No limit",
-	nextUpMaxAgeDays: (days: number) => `${days} days`,
+	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "day", "days")}`,
 	exportHistoryAction: () => "Export watch history",
 	prefsResumeRewind: () => "Rewind on resume",
 	prefsWatchlistAutoRemove: () => "Remove watched from watchlist",

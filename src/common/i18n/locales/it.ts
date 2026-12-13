@@ -1,5 +1,11 @@
 import type { AppMessages } from "../messages";
 
+const pluralRules = new Intl.PluralRules("it");
+
+function plural(count: number, one: string, other: string): string {
+	return pluralRules.select(count) === "one" ? one : other;
+}
+
 export const it: AppMessages = {
 	appName: () => "ReelVault",
 	connectSubtitle: () => "Connettiti al tuo server per continuare.",
@@ -142,9 +148,10 @@ export const it: AppMessages = {
 	detailsNextUpRestore: () => "Mostra in Prossimo",
 	detailsRewatchMark: () => "Segna da rivedere",
 	detailsRewatchClear: () => "Annulla rivisione",
-	detailsSeriesProgressValue: (watched: number, total: number) => `Visti ${watched} episodi su ${total}`,
+	detailsSeriesProgressValue: (watched: number, total: number) => `Visti ${watched} ${plural(watched, "episodio", "episodi")} su ${total}`,
 	insightsWrappedTitle: (year: number) => `Il tuo riepilogo ${year}`,
-	insightsWrappedSummary: (titles: number, days: number) => `${titles} titoli · ${days} giorni di visione`,
+	insightsWrappedSummary: (titles: number, days: number) =>
+		`${titles} ${plural(titles, "titolo", "titoli")} · ${days} ${plural(days, "giorno", "giorni")} di visione`,
 	insightsWrappedTopMovie: (title: string) => `Film più visto: ${title}`,
 	offlineBack: () => "Indietro",
 	offlinePlay: () => "Riproduci offline",
@@ -153,7 +160,7 @@ export const it: AppMessages = {
 	offlineBadge: () => "Offline",
 	downloadsQueued: () => "Aggiunto ai download",
 	downloadsTitle: () => "Download",
-	downloadsUnreadCount: (count: number) => `${count} nuovi`,
+	downloadsUnreadCount: (count: number) => `${count} ${plural(count, "nuovo", "nuovi")}`,
 	downloadsEmpty: () => "Ancora nessun download.",
 	downloadsEmptyHint: () => "Scarica un titolo dalla sua pagina dei dettagli per vederlo qui.",
 	downloadsSave: () => "Salva sul telefono",
@@ -236,7 +243,7 @@ export const it: AppMessages = {
 	searchGenres: () => "Generi",
 	searchNoResults: () => "Nessun risultato.",
 	searchLoadMore: () => "Carica altri",
-	searchResultsCount: (n: number) => `${n} risultati`,
+	searchResultsCount: (n: number) => `${n} ${plural(n, "risultato", "risultati")}`,
 	searchKeywords: () => "Parole chiave",
 	searchCompanies: () => "Aziende",
 	watchlistEmpty: () => "La tua lista è vuota.",
@@ -329,11 +336,11 @@ export const it: AppMessages = {
 	collectionsTitle: () => "Collezioni",
 	collectionsFilterPlaceholder: () => "Filtra collezioni…",
 	collectionsEmpty: () => "Ancora nessuna collezione.",
-	collectionItemsCount: (count: number) => `${count} titoli`,
+	collectionItemsCount: (count: number) => `${count} ${plural(count, "titolo", "titoli")}`,
 	collectionOpen: () => "Vedi collezione",
 	playlistsTitle: () => "Playlist",
 	playlistsEmpty: () => "Ancora nessuna playlist.",
-	playlistItemsCount: (count: number) => `${count} titoli`,
+	playlistItemsCount: (count: number) => `${count} ${plural(count, "titolo", "titoli")}`,
 	playlistCreate: () => "Nuova playlist",
 	playlistNameLabel: () => "Nome",
 	playlistRename: () => "Rinomina",
@@ -379,7 +386,7 @@ export const it: AppMessages = {
 	notificationsMarkRead: () => "Segna come letta",
 	notificationsDelete: () => "Elimina",
 	notificationsUnreadOnly: () => "Solo non lette",
-	notificationsUnreadCount: (count: number) => `${count} non lette`,
+	notificationsUnreadCount: (count: number) => `${count} ${plural(count, "non letta", "non lette")}`,
 	notificationWorkerFailed: () => "Un’attività del server non è riuscita",
 	notificationUpdateAvailable: () => "Aggiornamento del server disponibile",
 	notificationUpdateAvailableWeb: () => "Aggiornamento web disponibile",
@@ -436,7 +443,7 @@ export const it: AppMessages = {
 	settingsDataSection: () => "Dati",
 	nextUpMaxAgeLabel: () => "Prossimo: fino a quando risalire",
 	nextUpMaxAgeAll: () => "Nessun limite",
-	nextUpMaxAgeDays: (days: number) => `${days} giorni`,
+	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "giorno", "giorni")}`,
 	exportHistoryAction: () => "Esporta cronologia di visione",
 	prefsResumeRewind: () => "Riavvolgi alla ripresa",
 	prefsWatchlistAutoRemove: () => "Rimuovi i titoli visti dalla mia lista",

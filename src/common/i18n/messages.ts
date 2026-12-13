@@ -37,6 +37,11 @@ export function pickMessageLocale(locales: ReadonlyArray<{ languageCode?: string
 
 const locale: MessageLocale = pickMessageLocale(getLocales());
 
+/** Locale of the loaded catalog, frozen at startup together with the catalog itself. */
+export function currentMessageLocale(): MessageLocale {
+	return locale;
+}
+
 // require() lazily evaluates only the active catalog; a static import would evaluate every locale at startup.
 function loadCatalog(): AppMessages {
 	switch (locale) {
