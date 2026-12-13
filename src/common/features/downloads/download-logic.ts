@@ -1,5 +1,6 @@
 import type { DownloadJob, DownloadStatus, DownloadsListResponse } from "@reelvault/sdk/common";
-import { t } from "@/common/i18n/messages";
+import { currentMessageLocale, t } from "@/common/i18n/messages";
+import { formatDecimalForLocale } from "@/common/lib/format";
 
 export const DOWNLOAD_POLL_INTERVAL_MS = 30_000;
 
@@ -75,7 +76,8 @@ function formatBytes(bytes: number): string {
 		value /= BYTES_PER_UNIT;
 		unit += 1;
 	}
-	return `${value.toFixed(unit === 0 ? 0 : 1)} ${BYTE_UNIT_LABELS[unit]}`;
+	const scaled = unit === 0 ? String(Math.round(value)) : formatDecimalForLocale(value, currentMessageLocale());
+	return `${scaled} ${BYTE_UNIT_LABELS[unit]}`;
 }
 
 export function jobSummary(job: DownloadJob, options: JobSummaryOptions = {}): string {

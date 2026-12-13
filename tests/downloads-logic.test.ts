@@ -130,7 +130,7 @@ describe("statusLabel", () => {
 
 describe("jobSummary", () => {
 	test("a completed job with a known size shows the size, like the TV summary", () => {
-		expect(jobSummary(job({ sizeBytes: 1_500_000 }))).toBe("1080p · Gotowe · 1.4 MB");
+		expect(jobSummary(job({ sizeBytes: 1_500_000 }))).toBe("1080p · Gotowe · 1,4 MB");
 	});
 
 	test("a completed job without a known size shows no size", () => {
@@ -140,7 +140,7 @@ describe("jobSummary", () => {
 	test("a job in progress shows the rounded progress before the size", () => {
 		const processing = job({ status: "processing", progressPercent: 42.4, sizeBytes: 2_097_152 });
 
-		expect(jobSummary(processing)).toBe("1080p · Przygotowywanie · 42% · 2.0 MB");
+		expect(jobSummary(processing)).toBe("1080p · Przygotowywanie · 42% · 2,0 MB");
 	});
 
 	test("a finished job never shows progress", () => {
@@ -158,7 +158,7 @@ describe("jobSummary", () => {
 	test("the size can be shown alongside the saved note when asked for", () => {
 		const sized = job({ sizeBytes: 1_500_000 });
 
-		expect(jobSummary(sized, { saved: true, includeSize: true })).toBe("1080p · Gotowe · 1.4 MB · na telefonie");
+		expect(jobSummary(sized, { saved: true, includeSize: true })).toBe("1080p · Gotowe · 1,4 MB · na telefonie");
 	});
 
 	test("a small size reads in bytes", () => {

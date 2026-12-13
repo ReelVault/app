@@ -31,10 +31,11 @@ import {
 	playMetadata,
 } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { t } from "@/common/i18n/messages";
+import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
+import { formatDecimalForLocale } from "@/common/lib/format";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
 import { iconSize, layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -506,7 +507,7 @@ function HomeHero({
 									<Row gap="sm" align="center">
 										<Star size={iconSize.xs} color={colors.warning} />
 										<AppText variant="label" color={colors.textMuted}>
-											{slide.rating.toFixed(1)}
+											{formatDecimalForLocale(slide.rating, currentMessageLocale())}
 										</AppText>
 									</Row>
 								) : null}

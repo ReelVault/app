@@ -5,8 +5,9 @@ import Play from "lucide-react-native/icons/play";
 import Shuffle from "lucide-react-native/icons/shuffle";
 import Star from "lucide-react-native/icons/star";
 import { StyleSheet, View } from "react-native";
-import { t } from "@/common/i18n/messages";
+import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
+import { formatDecimalForLocale } from "@/common/lib/format";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -86,7 +87,7 @@ function TvHomeHero({ item, height, onPlay, onDetails, onRandomPick, randomBusy,
 							<View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
 								<Star size={STAR_SIZE} color={tvColors.rating} fill={tvColors.rating} />
 								<TvText variant="label" color={tvColors.textSecondary}>
-									{item.rating.toFixed(1)}
+									{formatDecimalForLocale(item.rating, currentMessageLocale())}
 								</TvText>
 							</View>
 						)}

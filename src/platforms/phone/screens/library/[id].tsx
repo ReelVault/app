@@ -12,9 +12,10 @@ import { sortLabel, useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { LIBRARY_SORTS, type LibrarySort, useLibraryQuery } from "@/common/features/browse/library-hooks";
-import { t } from "@/common/i18n/messages";
+import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
+import { formatDecimalForLocale } from "@/common/lib/format";
 import { type MediaCardItem, toCardItem } from "@/common/lib/media-images";
 import { iconSize, layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -113,7 +114,7 @@ function LibraryHeroSlide({ slide, width, onPress }: { slide: MediaCardItem; wid
 					{slide.rating !== undefined ? (
 						<Row gap="xs" align="center">
 							<Star size={iconSize.md} color={colors.warning} />
-							<AppText variant="label">{slide.rating.toFixed(1)}</AppText>
+							<AppText variant="label">{formatDecimalForLocale(slide.rating, currentMessageLocale())}</AppText>
 						</Row>
 					) : null}
 				</View>
