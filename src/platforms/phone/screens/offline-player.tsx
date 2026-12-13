@@ -16,6 +16,7 @@ import {
 } from "@/common/features/downloads/offline-files";
 import { isSafeOfflineJobId, restoreOfflinePosition } from "@/common/features/downloads/offline-index";
 import { createPlaybackClock, type PlaybackClock, usePlaybackDuration, usePlaybackPosition } from "@/common/features/player/playback-clock";
+import { activateKeepAwakeSafely, deactivateKeepAwakeSafely } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { t } from "@/common/i18n/messages";
@@ -128,6 +129,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	const [ended, setEnded] = useState(false);
 	const [controlsVisible, setControlsVisible] = useState(true);
 	const [engineError, setEngineError] = useState<string | null>(null);
+	const [engineRetryKey, setEngineRetryKey] = useState(0);
 	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const pausedRef = useRef(false);
 	const savedPositionRef = useRef<number | undefined>(undefined);
@@ -170,6 +172,14 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	useEffect(() => {
 		pausedRef.current = paused;
 	}, [paused]);
+
+	// Same keep-awake as the online player: the screen must not sleep out mid-film.
+	useEffect(() => {
+		detach(activateKeepAwakeSafely());
+		return () => {
+			detach(deactivateKeepAwakeSafely());
+		};
+	}, []);
 
 	const clearHideTimer = useCallback(() => {
 		if (hideTimerRef.current !== undefined) {
@@ -258,6 +268,15 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	}, [clearHideTimer, id]);
 	const handleError = useCallback((message: string) => setEngineError(message || t().offlinePlayerError()), []);
 
+	// Remount the engine and resume where it failed: reloading seeks to the saved position on load.
+	const retryEngine = useCallback(() => {
+		savedPositionRef.current = clock.getPosition();
+		restoreAppliedRef.current = false;
+		setEnded(false);
+		setEngineError(null);
+		setEngineRetryKey((key) => key + 1);
+	}, [clock]);
+
 	const replay = useCallback(() => {
 		videoRef.current?.seek(0);
 		clock.setPosition(0);
@@ -315,12 +334,23 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 
 	if (availability === "checking") return <View style={styles.root} />;
 	if (availability === "missing" || uri === null) return <View style={styles.root}>{renderMessage(t().offlineMissing())}</View>;
-	if (engineError !== null) return <View style={styles.root}>{renderMessage(engineError)}</View>;
+	if (engineError !== null) {
+		return (
+			<View style={styles.root}>
+				<Stack gap="lg" align="center" justify="center" style={styles.message}>
+					<AppText variant="heading">{engineError}</AppText>
+					<AppButton label={t().playerRetry()} variant="tonal" onPress={retryEngine} />
+					<AppButton label={t().offlineBack()} variant="tonal" onPress={goBack} />
+				</Stack>
+			</View>
+		);
+	}
 
 	return (
 		<View style={styles.root}>
 			<View style={styles.fill}>
 				<VideoEngine
+					key={engineRetryKey}
 					uri={uri}
 					headers={NO_HEADERS}
 					paused={paused}

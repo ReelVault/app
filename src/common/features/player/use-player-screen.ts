@@ -23,7 +23,7 @@ interface AutoSkipPreferences {
 	recap: boolean;
 }
 
-async function activateKeepAwakeSafely(): Promise<void> {
+export async function activateKeepAwakeSafely(): Promise<void> {
 	try {
 		await activateKeepAwakeAsync();
 	} catch {
@@ -31,7 +31,7 @@ async function activateKeepAwakeSafely(): Promise<void> {
 	}
 }
 
-async function deactivateKeepAwakeSafely(): Promise<void> {
+export async function deactivateKeepAwakeSafely(): Promise<void> {
 	try {
 		await deactivateKeepAwake();
 	} catch {
