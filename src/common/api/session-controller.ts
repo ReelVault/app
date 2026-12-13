@@ -1,3 +1,4 @@
+import { noop } from "@/common/lib/noop";
 import { normalizeServerUrl } from "@/common/lib/server-url";
 import {
 	buildCookieHeader,
@@ -76,6 +77,7 @@ export class SessionController {
 	private cookieHeaderCacheValid = false;
 	private readonly store: PersistentStore;
 	private readonly listeners = new Set<() => void>();
+	private persistTail: Promise<void> = Promise.resolve();
 
 	constructor(store: PersistentStore) {
 		this.store = store;
@@ -340,15 +342,30 @@ export class SessionController {
 		}
 	}
 
-	private async persist(): Promise<void> {
-		const payload: StoredServers = { servers: this.servers, activeId: this.activeId };
-		this.current = this.servers.find((server) => server.id === this.activeId);
-		if (this.current) this.jar = deserializeJar(this.current.cookieJar);
-		this.invalidateOriginAndCookieHeader();
-		try {
-			await this.store.set(SERVERS_KEY, JSON.stringify(payload));
-		} finally {
-			this.notifyListeners();
-		}
+	/**
+	 * Writes are serialized on a promise chain and the snapshot is built when a write runs,
+	 * so parallel rotations cannot land an older snapshot on disk after a newer one.
+	 */
+	private persist(): Promise<void> {
+		const write = (async (): Promise<void> => {
+			await this.persistTail;
+			this.current = this.servers.find((server) => server.id === this.activeId);
+			if (this.current) this.jar = deserializeJar(this.current.cookieJar);
+			this.invalidateOriginAndCookieHeader();
+			const payload: StoredServers = { servers: this.servers, activeId: this.activeId };
+			try {
+				await this.store.set(SERVERS_KEY, JSON.stringify(payload));
+			} finally {
+				this.notifyListeners();
+			}
+		})();
+		this.persistTail = (async (): Promise<void> => {
+			try {
+				await write;
+			} catch {
+				noop();
+			}
+		})();
+		return write;
 	}
 }

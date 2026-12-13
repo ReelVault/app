@@ -1,6 +1,58 @@
 import { describe, expect, test } from "bun:test";
-import { InMemoryPersistentStore } from "@/common/api/persistent-store";
+import { InMemoryPersistentStore, type PersistentStore } from "@/common/api/persistent-store";
 import { SessionController } from "@/common/api/session-controller";
+
+interface PendingWrite {
+	value: string;
+	settled: boolean;
+	settle: () => void;
+}
+
+/** A store whose writes complete only when the test settles them. */
+class DeferredStore implements PersistentStore {
+	private readonly entries = new Map<string, string>();
+	private readonly pendingWrites: PendingWrite[] = [];
+
+	get(key: string): Promise<string | undefined> {
+		return Promise.resolve(this.entries.get(key));
+	}
+
+	set(key: string, value: string): Promise<void> {
+		return new Promise<void>((resolve) => {
+			const pending: PendingWrite = { value, settled: false, settle: () => undefined };
+			pending.settle = () => {
+				pending.settled = true;
+				this.entries.set(key, value);
+				resolve();
+			};
+			this.pendingWrites.push(pending);
+		});
+	}
+
+	remove(key: string): Promise<void> {
+		this.entries.delete(key);
+		return Promise.resolve();
+	}
+
+	/** Settles writes newest-first, as a slow secure store could complete parallel writes. */
+	async drainWritesInReverse(): Promise<void> {
+		let emptyRounds = 0;
+		for (let attempt = 0; attempt < 200; attempt += 1) {
+			const pending = this.pendingWrites.findLast((entry) => !entry.settled);
+			if (pending === undefined) {
+				emptyRounds += 1;
+				if (emptyRounds >= 2) return;
+			} else {
+				emptyRounds = 0;
+				pending.settle();
+			}
+			await new Promise<void>((resolve) => {
+				setTimeout(resolve, 0);
+			});
+		}
+		throw new Error("writes never drained");
+	}
+}
 
 describe("SessionController", () => {
 	test("starts empty", async () => {
@@ -179,6 +231,22 @@ describe("SessionController", () => {
 		await controller.clearSession();
 		expect(controller.getCookieHeader()).toBeUndefined();
 		expect(controller.isSameOrigin("http://a:1/v1/me")).toBe(true);
+	});
+
+	test("parallel cookie rotations persist the newest snapshot, not an older one finishing last", async () => {
+		const store = new DeferredStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+
+		const added = controller.addServer("http://a:1");
+		const first = controller.applySetCookie("better-auth.session_token=T1; Path=/");
+		const second = controller.applySetCookie("better-auth.session_token=T2; Path=/");
+		await store.drainWritesInReverse();
+		await Promise.all([added, first, second]);
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=T2");
 	});
 
 	test("setUserLabel persists on active server", async () => {
