@@ -12,6 +12,7 @@ import { View } from "react-native";
 import { t } from "@/common/i18n/messages";
 import { TvActionPill } from "@/platforms/tv/screens/details/tv-action-pill";
 import { TvAddToPlaylist } from "@/platforms/tv/screens/details/tv-add-to-playlist";
+import { nextOpenPanel, type TvDetailsPanel } from "@/platforms/tv/screens/details/tv-details-panels";
 import { TvWatchedButton } from "@/platforms/tv/screens/details/tv-details-watched";
 import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -52,8 +53,7 @@ export function TvDetailsActions({
 	ratingPending,
 	onPickRating,
 }: TvDetailsActionsProps): ReactNode {
-	const [ratingOpen, setRatingOpen] = useState(false);
-	const [playlistOpen, setPlaylistOpen] = useState(false);
+	const [openPanel, setOpenPanel] = useState<TvDetailsPanel | null>(null);
 	const ratingChoices = [
 		{ value: 0, icon: ThumbsDown, label: t().ratingDislike() },
 		{ value: 1, icon: ThumbsUp, label: t().ratingLike() },
@@ -83,12 +83,17 @@ export function TvDetailsActions({
 					label={t().detailsRateAction()}
 					icon={rateIcon}
 					active={rating !== null}
-					onPress={() => setRatingOpen((open) => !open)}
+					onPress={() => setOpenPanel((current) => nextOpenPanel(current, "rating"))}
 				/>
-				<TvActionPill label={t().playlistAddTo()} icon={ListPlus} active={playlistOpen} onPress={() => setPlaylistOpen((open) => !open)} />
+				<TvActionPill
+					label={t().playlistAddTo()}
+					icon={ListPlus}
+					active={openPanel === "playlist"}
+					onPress={() => setOpenPanel((current) => nextOpenPanel(current, "playlist"))}
+				/>
 			</View>
-			{playlistOpen ? <TvAddToPlaylist metadataId={metadataId} onClose={() => setPlaylistOpen(false)} /> : null}
-			{ratingOpen ? (
+			{openPanel === "playlist" ? <TvAddToPlaylist metadataId={metadataId} onClose={() => setOpenPanel(null)} /> : null}
+			{openPanel === "rating" ? (
 				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
 					{ratingChoices.map((choice) => (
 						<TvActionPill
@@ -99,7 +104,7 @@ export function TvDetailsActions({
 							disabled={ratingPending}
 							onPress={() => {
 								onPickRating(choice.value);
-								setRatingOpen(false);
+								setOpenPanel(null);
 							}}
 						/>
 					))}
