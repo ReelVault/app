@@ -273,7 +273,7 @@ export function useDetails(metadataId: string | undefined) {
  */
 async function fetchDetailsProgress(metadataId: string) {
 	const [progress, suggestions, ratings, watchedHistory] = await Promise.all([
-		reelvault.me.getPlaybackProgress({ metadataId, fields: "status,episodes,fileProgress,progress" }),
+		reelvault.me.getPlaybackProgress({ metadataId, include: ["episodes", "fileProgress"] }),
 		reelvault.me.getPlaybackSuggestions(metadataId),
 		reelvault.me.getRatings({ metadataId, fields: "id,rating", limit: 1 }),
 		reelvault.me.getWatchedHistory({ metadataId, fields: "id", limit: 1 }),

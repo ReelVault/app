@@ -2,7 +2,7 @@ import type {
 	EpisodeWithRelations,
 	MediaFileWithRelation,
 	MetadataByIdResponse,
-	MetadataPlaybackProgress,
+	MetadataPlaybackProgressItem,
 	Season,
 	SelectFields,
 	SmartPlaySuggestion,
@@ -34,23 +34,20 @@ export interface EpisodeProgressInfo {
 }
 
 export function episodeProgress(episodeId: string, progress: DetailsUserProgress): EpisodeProgressInfo | null {
-	if (!Object.hasOwn(progress.episodes, episodeId)) return null;
-	const entry = progress.episodes[episodeId];
+	const entry = progress.episodes?.[episodeId];
+	if (entry === undefined) return null;
 	if (entry.status === "watched") return { percent: 100, watched: true };
 	const fileProgress = entry.progress;
 	if (fileProgress === null || fileProgress.duration <= 0) return null;
 	return { percent: Math.min(100, (fileProgress.position / fileProgress.duration) * 100), watched: false };
 }
 
-/** The sections the details screens read; the SDK query projects exactly these fields. */
-export type DetailsUserProgress = Pick<MetadataPlaybackProgress, "status" | "episodes" | "fileProgress" | "progress">;
-
-type DetailsFileStatus = DetailsUserProgress["fileProgress"][string];
+/** The title progress the details screens read; the per-file and per-episode records are requested includes. */
+export type DetailsUserProgress = MetadataPlaybackProgressItem;
 
 export function resumePercent(progress: DetailsUserProgress, mediaFileId: string | undefined): number {
 	if (mediaFileId === undefined) return 0;
-	const fileStatuses: Partial<Record<string, DetailsFileStatus>> = progress.fileProgress;
-	const entry = fileStatuses[mediaFileId]?.progress ?? progress.progress;
+	const entry = progress.fileProgress?.[mediaFileId]?.progress ?? progress.progress;
 	if (entry === null || entry.mediaFileId !== mediaFileId || entry.duration <= 0) return 0;
 	return Math.min(100, (entry.position / entry.duration) * 100);
 }

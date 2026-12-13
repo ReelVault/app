@@ -46,6 +46,7 @@
 
 ### Fixes
 
+- **The details progress asks for its episode and file records as includes** — the SDK's playback-progress read is now the core item plus opt-in `episodes`/`fileProgress`, so the request names both and the screen's type is the item response; the resume bars and per-episode progress keep the same data.
 - **The details progress read asks only for the sections it draws** — following the SDK's projected playback-progress query, the request names the status, the episodes, the file progress and the current item, and the screen's progress type is exactly that projection.
 - **The playlist detail asks for its metadata include as a list** — the SDK types the include values, so `listItems` gets `["metadata"]`; the playlist keeps the same titles and cards.
 - **The details progress read follows the SDK's projected query** — `me.getPlaybackProgress` takes `{ metadataId }` now that the response projects its fields; the resume bars and the play button keep the same data.
