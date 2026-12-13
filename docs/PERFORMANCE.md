@@ -113,6 +113,8 @@ Tried and rejected (kept out of the tree):
 - `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` static flag: focus 75-77% janky, the same as without it.
 - Limiting the home dim overlay to the hero height: 72-75% janky, the same as full-screen 73-77%. Removing the layer entirely gives 63-69%, so the cost is the animated blended layer itself, not its area; dropping it is a product decision.
 - Per-frame staggered mount of details sections: p95 200-250 ms but median 69-101 ms. The hero-first single-frame split is kept.
+- Home below-fold query gating (below-fold lists `enabled` one frame after mount): startup median 792.5 → 808.5 ms and startup jank 23.6% → 26.6% on the phone, no win; reverted.
+- `asyncRoutes` (lazy route components): startup median 801.5 → 862.5 ms on the phone, slower; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
 
@@ -148,6 +150,7 @@ Follow-up pass (same device): what the TV build carried over from the phone, and
 Measured on the phone and TV test devices (release perf build, fresh process, 90-150 s after install so dexopt settles). A fresh install can show a 20+ MB PSS transient from dexopt/JIT - let it settle and discard the first sample, or A/B alternates will lie.
 
 Kept:
+
 - Phone list-cell images use the memory-and-disk cache and skip the cross-fade on a cache hit; hero pagers window to the visible page plus neighbour; hero rotation pauses when the screen is not focused or the app is in the background. Medians over 6 runs per side: PSS 256.7 -> 240.5 MB, Graphics 75.9 -> 68.3 MB, native heap 76.4 -> 68.2 MB. Fling jank median 3.59% -> 3.18%.
 - Card models are cached by metadata identity (WeakMap keyed by metadata, then serverUrl) and phone cards / list render callbacks are memoized; `flattenPages` is cached by the pages array identity.
 - The SRT parser is a single index scan: 0.82 -> 0.27 ms for a 1,000-cue track (3.00x), with a 2,000-document fuzz corpus proving cue parity.
@@ -159,6 +162,7 @@ Kept:
 - Details and the play shortcut request only what they use: `include` limits the sections and `fields` projects the metadata to the paths the screen reads. Movie details 57 KB -> 11 KB raw (15.7 -> 6.4 KB gzip, JSON.parse 52.4 -> 9.5 us on Bun), series metadata object 45 KB -> 3.8 KB (whole response 146 -> 107 KB, 104 -> 84 us). The play shortcut drops to 1 KB (movie) / 31 KB (series) raw from 57 / 146 KB.
 
 Tried and rejected (keep them rejected):
+
 - Transform-only scrubber (`scaleX`/`translateX` instead of `width`/`left`): ~130 frames and 4.7-13.7% janky vs ~250 frames and 0.8-2.7% for the layout version on the same playback session. Reverted.
 - Splitting the AppRoot gate to mount the router under the splash before `me` resolves: cold-start TotalTime 899 vs 835 ms (+64 ms to first frame). On this hardware the network wait is shorter than the splash intro, so the overlap cannot pay off. Reverted.
 - Phone details hero-first mount split (the kept TV pattern): janky median 29.3% vs 26.7%, p99 105 vs 117 ms. No confirmed win. Reverted.
