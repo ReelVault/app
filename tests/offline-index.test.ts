@@ -22,22 +22,23 @@ const movie: OfflineCopy = { jobId: "job-1", title: "Heat.mkv", quality: "1080p"
 const episode: OfflineCopy = { jobId: "job-2", title: "Severance S01E01", quality: "720p" };
 
 describe("parseOfflineIndex", () => {
-	test("returns no copies when nothing was stored", () => {
-		expect(parseOfflineIndex(undefined)).toEqual([]);
+	test("returns no copies and is not corrupt when nothing was stored", () => {
+		expect(parseOfflineIndex(undefined)).toEqual({ copies: [], corrupt: false });
 	});
 
-	test("returns no copies for corrupt or non-array content", () => {
-		expect(parseOfflineIndex("{not json")).toEqual([]);
-		expect(parseOfflineIndex('{"jobId":"job-1"}')).toEqual([]);
+	test("returns no copies and flags corrupt or non-array content as corrupt", () => {
+		expect(parseOfflineIndex("{not json")).toEqual({ copies: [], corrupt: true });
+		expect(parseOfflineIndex('{"jobId":"job-1"}')).toEqual({ copies: [], corrupt: true });
 	});
 
-	test("drops entries that lack a string jobId, title or quality", () => {
+	test("keeps complete entries, drops entries that lack a string jobId, title or quality, and flags the index corrupt", () => {
 		const raw = JSON.stringify([movie, { jobId: "job-3", title: "No quality" }, 7, null]);
-		expect(parseOfflineIndex(raw)).toEqual([movie]);
+		expect(parseOfflineIndex(raw)).toEqual({ copies: [movie], corrupt: true });
 	});
 
-	test("round-trips a stored index", () => {
-		expect(parseOfflineIndex(serializeOfflineIndex([movie, episode]))).toEqual([movie, episode]);
+	test("round-trips a stored index without flagging it corrupt", () => {
+		expect(parseOfflineIndex(serializeOfflineIndex([movie, episode]))).toEqual({ copies: [movie, episode], corrupt: false });
+		expect(parseOfflineIndex(serializeOfflineIndex([]))).toEqual({ copies: [], corrupt: false });
 	});
 });
 
@@ -179,7 +180,7 @@ describe("offline index properties", () => {
 		checkProperty(
 			arrayOf(copy),
 			(copies) => {
-				expect(parseOfflineIndex(serializeOfflineIndex(copies))).toEqual(copies);
+				expect(parseOfflineIndex(serializeOfflineIndex(copies))).toEqual({ copies, corrupt: false });
 			},
 			{ runs: 200, seed: 0x4f46464c },
 		);

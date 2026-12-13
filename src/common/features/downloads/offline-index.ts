@@ -17,16 +17,27 @@ function isOfflineCopy(value: unknown): value is OfflineCopy {
 	);
 }
 
-export function parseOfflineIndex(raw: string | undefined): OfflineCopy[] {
-	if (raw === undefined) return [];
+export interface ParsedOfflineIndex {
+	copies: OfflineCopy[];
+	corrupt: boolean;
+}
+
+/**
+ * Parses the stored index, flagging anything that was stored but does not parse back
+ * cleanly: unreadable JSON, a non-array value, or an array holding entries that are
+ * not complete copies. A missing index is empty, not corrupt.
+ */
+export function parseOfflineIndex(raw: string | undefined): ParsedOfflineIndex {
+	if (raw === undefined) return { copies: [], corrupt: false };
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);
 	} catch {
-		return [];
+		return { copies: [], corrupt: true };
 	}
-	if (!Array.isArray(parsed)) return [];
-	return parsed.filter((entry): entry is OfflineCopy => isOfflineCopy(entry));
+	if (!Array.isArray(parsed)) return { copies: [], corrupt: true };
+	const copies = parsed.filter((entry): entry is OfflineCopy => isOfflineCopy(entry));
+	return { copies, corrupt: copies.length !== parsed.length };
 }
 
 export function serializeOfflineIndex(copies: readonly OfflineCopy[]): string {

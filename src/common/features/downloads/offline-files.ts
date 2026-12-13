@@ -95,7 +95,7 @@ async function settled(task: Promise<void>): Promise<void> {
 function updateOfflineIndex(update: (copies: OfflineCopy[]) => OfflineCopy[]): Promise<void> {
 	const write = (async () => {
 		await settled(pendingIndexWrite);
-		const current = parseOfflineIndex(await indexStore.get(OFFLINE_INDEX_KEY));
+		const current = parseOfflineIndex(await indexStore.get(OFFLINE_INDEX_KEY)).copies;
 		await indexStore.set(OFFLINE_INDEX_KEY, serializeOfflineIndex(update(current)));
 	})();
 	pendingIndexWrite = settled(write);
@@ -124,7 +124,12 @@ async function restoreInterruptedReplacements(copies: readonly OfflineCopy[]): P
 
 export async function listOfflineCopies(): Promise<OfflineCopy[]> {
 	await pendingIndexWrite;
-	const copies = parseOfflineIndex(await indexStore.get(OFFLINE_INDEX_KEY));
+	const parsed = parseOfflineIndex(await indexStore.get(OFFLINE_INDEX_KEY));
+	// A corrupt index must not turn orphan cleanup into deleting every saved copy:
+	// skip the restore and the sweep and report no copies until the next write
+	// stores a clean index again. The files themselves stay on disk.
+	if (parsed.corrupt) return [];
+	const copies = parsed.copies;
 	await restoreInterruptedReplacements(copies);
 	await cleanupOrphanedFiles(copies);
 	return copies.filter((copy) => isSavedOffline(copy.jobId));
