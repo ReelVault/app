@@ -100,6 +100,8 @@ Kept below the jank noise: the details mutations now invalidate only what change
 
 Kept (structural): a collection detail starts its items grid from the route id and the sort mode of the cached collections list row instead of waiting for the by-id query, removing one full round trip on every collection opened from the list. A cold deep link has neither and keeps waiting for by-id, as before. Verified on the phone: the collection screen opens with its header and all three grid cards.
 
+Investigated and closed without a change: search typing re-renders. A temporary render counter showed that typing one more character while results are shown caused zero renders of the result sections before the debounce settled (one after it) - React Compiler already memoizes the element, so there is nothing to fix.
+
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
 
 | scenario                   | before               | after              |
