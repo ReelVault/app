@@ -39,6 +39,7 @@
 
 ### Fixes
 
+- **Person pages follow the core person row** — `GET /people/:id` now returns the core row and the image only when requested; the phone and TV person screens draw the avatar from the core image id and never displayed the relation, so their header types were narrowed to the by-id response (same look, no extra image request).
 - **Collection pages keep their hero preview** — the item count and the collage poster come from the cached collections list, since the per-collection route no longer carries them; a cold deep link shows the page without the collage poster and fills the count from the items list.
 - **The TV home lists its shelves in the same order as the phone** — continue watching, popular, recommended, trending, Top 10, recently added movies, recently added shows.
 - **The player tolerates absent playback-view sections** — subtitles and progress are read defensively, since the SDK types them as optional.

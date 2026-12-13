@@ -1,4 +1,4 @@
-import type { PersonWithRelations } from "@reelvault/sdk/common";
+import type { PersonByIdResponse } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
 });
 
 interface PersonProfileProps {
-	person: PersonWithRelations;
+	person: PersonByIdResponse;
 	serverUrl: string | undefined;
 }
 

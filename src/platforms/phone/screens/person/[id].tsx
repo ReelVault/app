@@ -1,4 +1,4 @@
-import type { PersonWithRelations } from "@reelvault/sdk/common";
+import type { PersonByIdResponse } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Film from "lucide-react-native/icons/film";
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
 });
 
 interface PersonHeaderProps {
-	person: PersonWithRelations;
+	person: PersonByIdResponse;
 	serverUrl: string | undefined;
 }
 
