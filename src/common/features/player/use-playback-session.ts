@@ -138,6 +138,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				const progress = viewData.progress;
 				if (
 					progress !== null &&
+					progress !== undefined &&
 					!progress.completed &&
 					progress.position > 1 &&
 					progress.duration > progress.position + RESUME_TAIL_SECONDS
@@ -229,7 +230,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	} else if (session?.subtitleType === "external") {
 		activeSubtitleId = session.subtitleId;
 	}
-	const activeSubtitle = activeSubtitleId != null ? (view?.subtitles.find((subtitle) => subtitle.id === activeSubtitleId) ?? null) : null;
+	const activeSubtitle = activeSubtitleId != null ? (view?.subtitles?.find((subtitle) => subtitle.id === activeSubtitleId) ?? null) : null;
 	const externalSubtitleId = activeSubtitle?.type === "external" ? activeSubtitle.id : undefined;
 	const subtitlesQuery = useQuery({
 		queryKey: queryKeys.subtitleContent(externalSubtitleId ?? ""),

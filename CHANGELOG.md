@@ -34,6 +34,7 @@
 
 ### Fixes
 
+- **The player tolerates absent playback-view sections** — subtitles and progress are read defensively, since the SDK types them as optional.
 - **The app follows the SDK request pipeline** — the client no longer passes the removed GET-response-cache option; identical concurrent requests are still deduplicated by the SDK.
 - **A company shows all of its titles** — the company screen listed at most 100 titles in one request; it now loads them page by page as you scroll, using the same card fields as the other grids.
 - **A library of any size reads to the end** — library grids continue from the server's cursor instead of a page number, so a library with more than 10,000 titles no longer stops at the server's offset ceiling.
