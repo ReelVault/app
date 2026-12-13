@@ -218,6 +218,8 @@
 - **Pasted pairing link on a signed-in phone** — the login-code field now asks you to approve the code in Settings, instead of telling you to sign out.
 - **Translated errors on security and profile screens** — these screens show a translated message instead of the server's raw text. A sign-in that cannot reach the server shows the connection message.
 - **Polish wording** — the server-default language option reads "Ustawienie serwera", and the home title uses the same capitalization as the tab name.
+- **Server notification links stay inside the app** — presented and tapped notifications now share one allowlist of in-app routes, so a server link outside it (external, protocol-relative, backslash, admin, auth or player paths) falls back to Notifications instead of opening; playlist links now open the playlist.
+- **The update check gives up on a silent GitHub connection** — the latest-release lookup times out after 15 seconds instead of hanging, and the failed check stays silent as before.
 
 # v0.3.0
 
