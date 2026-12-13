@@ -47,7 +47,13 @@ export function useRevokeSession() {
 type HistoryPage = Awaited<ReturnType<typeof fetchHistoryPage>>;
 
 function fetchHistoryPage(page: number) {
-	return reelvault.me.getWatchedHistory({ page, limit: HISTORY_PAGE_SIZE, fields: watchedHistoryFields });
+	return reelvault.me.getWatchedHistory({
+		page,
+		limit: HISTORY_PAGE_SIZE,
+		fields: watchedHistoryFields,
+		// The rows are core by default: the relations the fields project come only when included.
+		include: ["metadata", "episode", "backdrop"],
+	});
 }
 
 export function useWatchedHistory() {

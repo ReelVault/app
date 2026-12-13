@@ -53,6 +53,9 @@
 
 ### Fixes
 
+- **The history list requests the records it draws** — the watched-history rows are core by default and the server prunes every relation that is not included, so the list now asks for `metadata`, `episode` and `backdrop`; without them every row threw on its title. Verified on the phone: history renders its rows.
+- **The embedded fonts keep their names on iOS** — iOS resolves a font by PostScript name (`Figtree-Regular`) while Android uses the asset file name, so the family constants pick the name per platform; the TV build embeds only the five fonts it loaded before, so its rendering is unchanged.
+- **The details watchlist flag tolerates a missing state section** — the SDK still declares `state` optional, so the read goes through the optional value instead of assuming the field projection makes it required.
 - **The card lists ask for their images** — the SDK list rows are now the title core plus opt-in fragments, so every list that draws a poster requests the `images` include beside its field projection (home shelves, discover top 10, popular, library/genre/person/company grids, catalog filters, collection items, watchlist cards and the TV side rail). Typecheck is clean on the rebuilt SDK dist, and the rebuilt app opens home and details on the phone.
 - **The details progress asks for its episode and file records as includes** — the SDK's playback-progress read is now the core item plus opt-in `episodes`/`fileProgress`, so the request names both and the screen's type is the item response; the resume bars and per-episode progress keep the same data.
 - **The details progress read asks only for the sections it draws** — following the SDK's projected playback-progress query, the request names the status, the episodes, the file progress and the current item, and the screen's progress type is exactly that projection.

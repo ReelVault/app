@@ -56,6 +56,7 @@ export function useDetailsScreen() {
 	});
 	const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(0);
 
+	const detailsState = details.data?.state;
 	return {
 		router,
 		metadataId,
@@ -66,7 +67,7 @@ export function useDetailsScreen() {
 		smartPlay: progressQuery.data?.smartPlay,
 		rating: progressQuery.data?.rating ?? null,
 		isWatched: progressQuery.data?.isWatched,
-		inWatchlist: details.data?.state.inWatchlist ?? false,
+		inWatchlist: detailsState?.inWatchlist ?? false,
 		similar,
 		cast: castQuery.data ?? NO_CAST,
 		seasons: seasonsQuery.data ?? NO_SEASONS,

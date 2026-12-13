@@ -5,6 +5,22 @@ const version = packageJson.version;
 const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
 const isTv = process.env.EXPO_TV === "1";
 
+const FIGTREE_FONTS = {
+	regular: "./node_modules/@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf",
+	medium: "./node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf",
+	semiBold: "./node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf",
+	bold: "./node_modules/@expo-google-fonts/figtree/700Bold/Figtree_700Bold.ttf",
+};
+const BRICOLAGE_FONTS = {
+	semiBold: "./node_modules/@expo-google-fonts/bricolage-grotesque/600SemiBold/BricolageGrotesque_600SemiBold.ttf",
+	bold: "./node_modules/@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf",
+	extraBold: "./node_modules/@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf",
+};
+// The TV surface loaded only this subset at runtime before, so embedding the same set keeps its rendering identical.
+const EMBEDDED_FONTS = isTv
+	? [FIGTREE_FONTS.regular, FIGTREE_FONTS.medium, BRICOLAGE_FONTS.semiBold, BRICOLAGE_FONTS.bold, BRICOLAGE_FONTS.extraBold]
+	: [...Object.values(FIGTREE_FONTS), ...Object.values(BRICOLAGE_FONTS)];
+
 const phonePlugins: NonNullable<ExpoConfig["plugins"]> = isTv
 	? []
 	: [
@@ -84,15 +100,7 @@ const config: ExpoConfig = {
 		[
 			"expo-font",
 			{
-				fonts: [
-					"./node_modules/@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf",
-					"./node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf",
-					"./node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf",
-					"./node_modules/@expo-google-fonts/figtree/700Bold/Figtree_700Bold.ttf",
-					"./node_modules/@expo-google-fonts/bricolage-grotesque/600SemiBold/BricolageGrotesque_600SemiBold.ttf",
-					"./node_modules/@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf",
-					"./node_modules/@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf",
-				],
+				fonts: EMBEDDED_FONTS,
 			},
 		],
 		"./plugins/with-release-signing.ts",
