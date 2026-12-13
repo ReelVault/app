@@ -6,6 +6,7 @@ type Activity = NonNullable<Application["activity"]>[number];
 
 export interface AndroidTvOptions {
 	landscape: boolean;
+	leanbackLauncher: boolean;
 }
 
 const TV_FEATURES = ["android.hardware.touchscreen", "android.software.leanback"] as const;
@@ -60,7 +61,11 @@ function forceLandscapeLauncher(root: ManifestRoot): void {
 
 export function applyAndroidTv(manifest: AndroidManifest, options: AndroidTvOptions): void {
 	addOptionalFeatures(manifest.manifest);
-	addLeanbackLauncher(manifest.manifest);
+	// Only the TV build joins the TV launcher: a side-installed phone build would otherwise show up
+	// there as a second, portrait entry next to the TV one.
+	if (options.leanbackLauncher) {
+		addLeanbackLauncher(manifest.manifest);
+	}
 	if (options.landscape) {
 		forceLandscapeLauncher(manifest.manifest);
 	}
@@ -68,7 +73,8 @@ export function applyAndroidTv(manifest: AndroidManifest, options: AndroidTvOpti
 
 const withAndroidTv: ConfigPlugin = (config) =>
 	withAndroidManifest(config, (mod) => {
-		applyAndroidTv(mod.modResults, { landscape: process.env.EXPO_TV === "1" });
+		const isTvBuild = process.env.EXPO_TV === "1";
+		applyAndroidTv(mod.modResults, { landscape: isTvBuild, leanbackLauncher: isTvBuild });
 		return mod;
 	});
 

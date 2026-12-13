@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { AndroidManifest } from "expo/config-plugins";
 import { applyAndroidTv } from "../plugins/with-android-tv";
 
-const PHONE = { landscape: false } as const;
-const TV = { landscape: true } as const;
+const PHONE = { landscape: false, leanbackLauncher: false } as const;
+const TV = { landscape: true, leanbackLauncher: true } as const;
 
 function createManifest(root: Partial<AndroidManifest["manifest"]> = {}): AndroidManifest {
 	return { manifest: { $: { "xmlns:android": "http://schemas.android.com/apk/res/android" }, queries: [], ...root } };
@@ -54,15 +54,20 @@ describe("applyAndroidTv", () => {
 		expect(featureNames(manifest)).toHaveLength(3);
 	});
 
-	test("adds LEANBACK_LAUNCHER to launcher intent filters only", () => {
-		const manifest = launcherManifest();
-		applyAndroidTv(manifest, PHONE);
-		const filters = activities(manifest)[0]?.["intent-filter"] ?? [];
-		expect((filters[0]?.category ?? []).map((category) => category.$["android:name"])).toEqual([
+	test("adds LEANBACK_LAUNCHER to launcher intent filters only on TV builds", () => {
+		const tvManifest = launcherManifest();
+		applyAndroidTv(tvManifest, TV);
+		const tvFilters = activities(tvManifest)[0]?.["intent-filter"] ?? [];
+		expect((tvFilters[0]?.category ?? []).map((category) => category.$["android:name"])).toEqual([
 			"android.intent.category.LAUNCHER",
 			"android.intent.category.LEANBACK_LAUNCHER",
 		]);
-		expect((filters[1]?.category ?? []).map((category) => category.$["android:name"])).toEqual(["android.intent.category.DEFAULT"]);
+		expect((tvFilters[1]?.category ?? []).map((category) => category.$["android:name"])).toEqual(["android.intent.category.DEFAULT"]);
+
+		const phoneManifest = launcherManifest();
+		applyAndroidTv(phoneManifest, PHONE);
+		const phoneFilters = activities(phoneManifest)[0]?.["intent-filter"] ?? [];
+		expect((phoneFilters[0]?.category ?? []).map((category) => category.$["android:name"])).toEqual(["android.intent.category.LAUNCHER"]);
 	});
 
 	test("keeps portrait on phone builds", () => {
