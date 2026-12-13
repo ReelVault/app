@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { audioPickerOptions, subtitlePickerOptions } from "@/common/features/player/player-picker-options";
+import { audioPickerOptions, selectedOptionIndex, subtitlePickerOptions } from "@/common/features/player/player-picker-options";
 import type { usePlaybackSession } from "@/common/features/player/use-playback-session";
 import { t } from "@/common/i18n/messages";
 import { OptionSheet } from "@/platforms/phone/ui/option-sheet";
@@ -16,20 +16,24 @@ export function PlayerPickers({
 	onClose: () => void;
 }): ReactNode {
 	if (pickerKind === "audio") {
+		const options = audioPickerOptions(playback, onClose);
 		return (
 			<OptionSheet
 				title={t().playerAudio()}
 				onClose={onClose}
-				options={audioPickerOptions(playback, onClose).map(({ onSelect, ...option }) => ({ ...option, onPress: onSelect }))}
+				initialIndex={selectedOptionIndex(options)}
+				options={options.map(({ onSelect, ...option }) => ({ ...option, onPress: onSelect }))}
 			/>
 		);
 	}
 	if (pickerKind === "subtitles") {
+		const options = subtitlePickerOptions(playback, onClose);
 		return (
 			<OptionSheet
 				title={t().playerSubtitles()}
 				onClose={onClose}
-				options={subtitlePickerOptions(playback, onClose).map(({ onSelect, ...option }) => ({ ...option, onPress: onSelect }))}
+				initialIndex={selectedOptionIndex(options)}
+				options={options.map(({ onSelect, ...option }) => ({ ...option, onPress: onSelect }))}
 			/>
 		);
 	}
