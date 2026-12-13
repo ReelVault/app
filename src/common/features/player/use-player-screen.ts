@@ -10,8 +10,10 @@ import { clampSeekTarget, type SkipMarker, shownDurationFor, takeAutoSkipMarker 
 import { usePlaybackSession } from "@/common/features/player/use-playback-session";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { useProfilePreferences } from "@/common/features/settings/hooks";
+import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+import { showToast } from "@/common/lib/toast-store";
 import { drainSeekQueue, type SeekQueueState } from "./seek-queue";
 
 const NO_MARKERS: readonly SkipMarker[] = [];
@@ -160,7 +162,7 @@ export function usePlayerScreen(fileId: string) {
 						}
 						clock.setPosition(result.localOffset);
 					} catch {
-						noop();
+						showToast(t().errorGeneric(), "error");
 					}
 				}),
 			);
