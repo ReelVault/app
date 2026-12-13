@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **The phone shell stops re-rendering the navigator on navigation** — the stack subtree and its overlays are memoized, so the pathname subscriptions of the shell and tab bar no longer cascade into the navigator. Tab-navigation jank measured 0% in both arms, so the win is structural (fewer committed components), with no visual or behavioral change.
 - **Inactive phone tabs stop rendering** — the tab navigator freezes a screen when it loses focus (the root stack already did), so a background tab keeps its state but costs no render work. Same screens, same state.
 - **An unreachable server no longer holds the splash for half a minute** — the first session read uses an 8-second timeout with one retry instead of the general 15-second one, so the unreachable screen appears after ~20 s instead of ~34 s (measured on the phone against a host that accepts but never answers). A reachable server is unaffected.
 - **Fewer re-renders in the home and grid cells** — list cells own their press closure behind a memo boundary (the closure used to be new per cell on every parent render), the shared date formatters are built once instead of per history row, and the phone home mounts its rails one frame after the hero like the TV home. A/B on the phone (6 runs per arm, same release build): startup median 792.5 → 801.5 ms and home-scroll jank 2.47% → 2.50%, both inside the run-to-run spread; kept as no-regression re-render hygiene.

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { View } from "react-native";
 import { AppRoot, AppStack } from "@/common/ui/app-root";
 import { OfflineBanner } from "@/common/ui/offline-banner";
@@ -9,23 +10,33 @@ import { UpdateBanner } from "@/platforms/phone/ui/update-banner";
 
 registerPhoneDeviceNotifications();
 
+/**
+ * The navigator and its overlays depend on nothing the shell reads, so they are memoized: a
+ * navigation re-renders the pathname subscribers (shell, tab bar) but not this subtree.
+ */
+const PhoneStack = memo(function PhoneStack() {
+	return (
+		<View style={{ flex: 1 }}>
+			<AppStack
+				extras={
+					<>
+						<OfflineBanner />
+						<UpdateBanner />
+						<DeviceNotificationHost />
+						<ToastHost />
+					</>
+				}
+			/>
+		</View>
+	);
+});
+
 function PhoneShell() {
 	const tabBarShown = useTabBarShown();
 	return (
 		<TabBarVisibilityProvider visible={tabBarShown}>
 			<View style={{ flex: 1 }}>
-				<View style={{ flex: 1 }}>
-					<AppStack
-						extras={
-							<>
-								<OfflineBanner />
-								<UpdateBanner />
-								<DeviceNotificationHost />
-								<ToastHost />
-							</>
-						}
-					/>
-				</View>
+				<PhoneStack />
 				{tabBarShown ? <PhoneTabBar /> : null}
 			</View>
 		</TabBarVisibilityProvider>
