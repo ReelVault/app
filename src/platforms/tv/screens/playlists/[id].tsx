@@ -70,7 +70,7 @@ export default function TvPlaylistScreen() {
 	const removeItem = useRemovePlaylistItem();
 	const reorderItems = useReorderPlaylistItems();
 	const playlist = playlistQuery.data;
-	const items = (itemsQuery.data?.data ?? []).toSorted((a, b) => a.position - b.position);
+	const items = itemsQuery.data?.data ?? [];
 	const title = playlist?.name ?? name ?? t().playlistsTitle();
 
 	const retry = (): void => {

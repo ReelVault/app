@@ -3,6 +3,7 @@ import { metadataCardFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { sortedPlaylistItems } from "@/common/features/playlists/playlist-logic";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
 
@@ -36,7 +37,10 @@ export function usePlaylistItems(playlistId: string) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.playlistItems(playlistId),
-		queryFn: () => reelvault.playlists.listItems(playlistId, { limit: 500, include: ["metadata"], fields: metadataCardFields }),
+		queryFn: async () => {
+			const response = await reelvault.playlists.listItems(playlistId, { limit: 500, include: ["metadata"], fields: metadataCardFields });
+			return { ...response, data: sortedPlaylistItems(response.data) };
+		},
 		staleTime: 60_000,
 		enabled: ready && playlistId.length > 0,
 	});

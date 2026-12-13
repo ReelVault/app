@@ -1,5 +1,25 @@
 import { describe, expect, test } from "bun:test";
-import { movedPlaylistItemIds } from "@/common/features/playlists/playlist-logic";
+import { movedPlaylistItemIds, sortedPlaylistItems } from "@/common/features/playlists/playlist-logic";
+
+describe("sortedPlaylistItems", () => {
+	test("orders items by position", () => {
+		const items = [
+			{ id: "c", position: 2 },
+			{ id: "a", position: 0 },
+			{ id: "b", position: 1 },
+		];
+		expect(sortedPlaylistItems(items).map((item) => item.id)).toEqual(["a", "b", "c"]);
+	});
+
+	test("does not mutate the input order", () => {
+		const items = [
+			{ id: "c", position: 2 },
+			{ id: "a", position: 0 },
+		];
+		sortedPlaylistItems(items);
+		expect(items.map((item) => item.id)).toEqual(["c", "a"]);
+	});
+});
 
 describe("movedPlaylistItemIds", () => {
 	test("moves an item up and down by one place", () => {
