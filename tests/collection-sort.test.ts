@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { CollectionSortMode } from "@reelvault/sdk/common";
 import { collectionSort } from "@/common/lib/collection-sort";
 
 describe("collectionSort", () => {
@@ -19,7 +20,9 @@ describe("collectionSort", () => {
 	});
 
 	test("unknown and missing modes fall back to creation date descending", () => {
-		expect(collectionSort("something_else")).toEqual({ sortBy: "createdAt", sortOrder: "desc" });
+		// An older server can send a mode this build does not know; typed callers cannot, so it arrives as a plain string.
+		const unknownMode = ["something_else"].join("");
+		expect(collectionSort(unknownMode as CollectionSortMode)).toEqual({ sortBy: "createdAt", sortOrder: "desc" });
 		expect(collectionSort(undefined)).toEqual({ sortBy: "createdAt", sortOrder: "desc" });
 	});
 });
