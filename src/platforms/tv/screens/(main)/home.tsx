@@ -130,7 +130,8 @@ export default function TvHomeScreen() {
 		opacity: interpolate(scrollY.value, [0, DIM_DISTANCE], [0, DIM_MAX_OPACITY], "clamp"),
 	}));
 	const scrolledToRef = useRef<number | null>(null);
-	const shelfHeightsRef = useRef<Map<number, number>>(new Map());
+	// Heights are tagged with the generation of the shelves list they were measured for (below).
+	const shelfHeightsRef = useRef<Map<number, { generation: number; height: number }>>(new Map());
 	const scrollRetryRef = useRef<{ index: number; attempts: number } | null>(null);
 	// The index a scheduled animation frame may still retry. Kept apart from the attempt
 	// counter: measuring the target shelf is the signal to retry, not a reason to cancel it.
@@ -138,7 +139,6 @@ export default function TvHomeScreen() {
 	const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	// New shelves may put the previously scrolled-to index elsewhere; let the next focus scroll again.
-	// Measured heights belong to the previous list, so they must not offset the new one.
 	const prevShelvesRef = useRef(shelves);
 	useEffect(() => {
 		if (prevShelvesRef.current === shelves) return;
@@ -146,12 +146,25 @@ export default function TvHomeScreen() {
 		scrolledToRef.current = null;
 		scrollRetryRef.current = null;
 		pendingRetryIndexRef.current = null;
-		shelfHeightsRef.current.clear();
 	}, [shelves]);
 
-	const measureShelf = useCallback((index: number, height: number) => {
-		shelfHeightsRef.current.set(index, height);
-	}, []);
+	// Measured heights belong to the list they were laid out for, so each is tagged with that list's
+	// generation and stale tags are ignored on read. The generation advances during render, before
+	// commit: clearing the map in a passive effect would wipe heights measured by rows laid out in
+	// the same commit as the list change, and a fixed-size row does not report layout again.
+	const [previousShelves, setPreviousShelves] = useState(shelves);
+	const [shelvesGeneration, setShelvesGeneration] = useState(0);
+	if (previousShelves !== shelves) {
+		setPreviousShelves(shelves);
+		setShelvesGeneration(shelvesGeneration + 1);
+	}
+
+	const measureShelf = useCallback(
+		(index: number, height: number) => {
+			shelfHeightsRef.current.set(index, { generation: shelvesGeneration, height });
+		},
+		[shelvesGeneration],
+	);
 
 	useEffect(() => {
 		return () => {
@@ -187,6 +200,9 @@ export default function TvHomeScreen() {
 	const scrollToTop = useCallback(() => {
 		setRotating(true);
 		reportRailHero(true);
+		// A retry scheduled for the shelf we are leaving must not scroll back down after the jump to the top.
+		pendingRetryIndexRef.current = null;
+		scrollRetryRef.current = null;
 		if (scrolledToRef.current === -1) return;
 		scrolledToRef.current = -1;
 		listRef.current?.scrollToOffset({ offset: 0, animated: true });
@@ -277,7 +293,10 @@ export default function TvHomeScreen() {
 					if (attempts >= MAX_SHELF_SCROLL_RETRIES) return;
 					scrollRetryRef.current = { index, attempts: attempts + 1 };
 					const measuredHeights: Array<number | undefined> = [];
-					for (let i = 0; i < index; i += 1) measuredHeights.push(shelfHeightsRef.current.get(i));
+					for (let i = 0; i < index; i += 1) {
+						const measured = shelfHeightsRef.current.get(i);
+						measuredHeights.push(measured?.generation === shelvesGeneration ? measured.height : undefined);
+					}
 					const offset = shelfScrollOffset(index, measuredHeights, averageItemLength, heroSectionHeight, SHELF_ROW_GAP);
 					listRef.current?.scrollToOffset({ offset, animated: true });
 					// The offset scroll brings the target into the render window; retry once it has laid out.
