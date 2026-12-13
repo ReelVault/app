@@ -19,6 +19,7 @@ import { type UpdatePhase, useUpdateStore } from "./update-store";
 const store = new LocalKvPersistentStore();
 
 let activeDownload: AbortController | undefined;
+let activeInstall = false;
 let verifiedDownload: VerifiedApkDigest | undefined;
 
 type SetPhase = (phase: UpdatePhase) => void;
@@ -74,6 +75,8 @@ async function runInstall(ready: ReadyPhase, setPhase: SetPhase): Promise<void> 
 		setPhase({ status: "ready", release: ready.release, fileUri: ready.fileUri, size: ready.size });
 	} catch (error) {
 		setPhase({ status: "error", release: ready.release, failure: updateFailureOf(error) });
+	} finally {
+		activeInstall = false;
 	}
 }
 
@@ -178,7 +181,9 @@ export function useAppUpdate(): AppUpdateState {
 	}, [setPhase, targetRelease]);
 
 	const install = useCallback(() => {
-		if (phase.status !== "ready") return;
+		// Synchronous gate: the rendered phase lags a fast second tap (mirrors activeDownload).
+		if (activeInstall || phase.status !== "ready") return;
+		activeInstall = true;
 		const ready = phase;
 		setPhase({ status: "installing", release: ready.release, fileUri: ready.fileUri, size: ready.size });
 		detach(runInstall(ready, setPhase));
