@@ -132,7 +132,10 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		const flags = { cancelled: false };
 		const loadView = async (): Promise<void> => {
 			try {
-				const viewData = await reelvault.playbackSessions.getView(mediaFileId);
+				// Only the sections the player reads; the view omits the rest (core: mediaFile, metadata, effectivePreferences).
+				const viewData = await reelvault.playbackSessions.getView(mediaFileId, {
+					include: ["episode", "markers", "subtitles", "progress", "nextEpisode", "chapters", "subtitleDelayMs"],
+				});
 				if (flags.cancelled) return;
 				setView(viewData);
 				const progress = viewData.progress;
