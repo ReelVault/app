@@ -9,6 +9,7 @@
 
 ### Performance
 
+- **Downloads update from the socket instead of a 5-second poll** — progress events patch the cached download list in place and a terminal event refreshes it once, so the fallback poll runs every 30 seconds instead of 5 (12 → 2 requests per minute while a download runs) and only while a job is active.
 - **The player asks the playback view only for the sections it reads** — episode, markers, subtitles, progress, next episode, chapters and the subtitle delay; unread sections (actions, segments, segment modes) are no longer computed or sent (about 310 B of a 3.3 KB view on the sampled file, more for segmented streams).
 - **The remote reads the duration from the session** — the playback session summary now carries the media duration, so the remote screen no longer makes a separate request per file just to label the seek bar (the removed duration read was 210 B).
 - **The browse filter chips ask only for their blocks** — the browse screen requests just the genres and decades of the filter options instead of all thirteen blocks (3.4 KB → 1.6 KB raw, 1.6 KB → 0.6 KB gzip from the same response).

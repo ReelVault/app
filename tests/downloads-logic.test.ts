@@ -1,11 +1,11 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { DownloadJob } from "@reelvault/sdk/common";
+import type { DownloadJob, DownloadsListItem, DownloadsListResponse } from "@reelvault/sdk/common";
 
 await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { DOWNLOAD_POLL_INTERVAL_MS, isJobInProgress, jobSummary, statusLabel } = await import(
+const { DOWNLOAD_POLL_INTERVAL_MS, applyDownloadProgress, isJobInProgress, jobSummary, statusLabel } = await import(
 	"../src/common/features/downloads/download-logic"
 );
 
@@ -27,9 +27,73 @@ function job(overrides: Partial<DownloadJob> = {}): DownloadJob {
 	};
 }
 
+function listItem(overrides: Partial<DownloadJob> = {}): DownloadsListItem {
+	return {
+		...job(overrides),
+		pinned: false,
+		type: "movie",
+		mediaType: null,
+		title: "A movie",
+		seasonNumber: null,
+		episodeNumber: null,
+		episodeTitle: null,
+	};
+}
+
+function listResponse(data: DownloadsListItem[]): DownloadsListResponse {
+	return {
+		page: 2,
+		limit: 50,
+		total: data.length,
+		totalPages: 3,
+		hasMore: true,
+		data,
+		quota: { usedBytes: 10, maxBytes: 0 },
+	};
+}
+
 describe("download poll interval", () => {
-	test("polls every five seconds while a job is in progress", () => {
-		expect(DOWNLOAD_POLL_INTERVAL_MS).toBe(5000);
+	test("falls back to a thirty-second poll while a job is in progress", () => {
+		expect(DOWNLOAD_POLL_INTERVAL_MS).toBe(30_000);
+	});
+});
+
+describe("applyDownloadProgress", () => {
+	test("patches percent and status of the matching job only", () => {
+		const cached = listResponse([
+			listItem({ id: "job-1", status: "processing", progressPercent: 10 }),
+			listItem({ id: "job-2", status: "pending", progressPercent: 0 }),
+		]);
+
+		const result = applyDownloadProgress(cached, { jobId: "job-1", percent: 42, state: "processing" });
+
+		expect(result?.data[0]?.progressPercent).toBe(42);
+		expect(result?.data[0]?.status).toBe("processing");
+		expect(result?.data[0]?.title).toBe("A movie");
+		expect(result?.data[1]).toBe(cached.data[1]);
+	});
+
+	test("preserves quota and pagination fields", () => {
+		const cached = listResponse([listItem({ id: "job-1", status: "processing", progressPercent: 10 })]);
+
+		const result = applyDownloadProgress(cached, { jobId: "job-1", percent: 100, state: "completed" });
+
+		expect(result?.quota).toBe(cached.quota);
+		expect(result).toMatchObject({ page: 2, limit: 50, total: 1, totalPages: 3, hasMore: true });
+		expect(result?.data[0]?.status).toBe("completed");
+	});
+
+	test("leaves jobs unchanged when no job matches", () => {
+		const cached = listResponse([listItem({ id: "job-1", status: "processing", progressPercent: 10 })]);
+
+		const result = applyDownloadProgress(cached, { jobId: "job-unknown", percent: 90, state: "processing" });
+
+		expect(result?.data[0]).toBe(cached.data[0]);
+		expect(result).toEqual(cached);
+	});
+
+	test("returns undefined when there is no cached list", () => {
+		expect(applyDownloadProgress(undefined, { jobId: "job-1", percent: 42, state: "processing" })).toBeUndefined();
 	});
 });
 

@@ -1,7 +1,7 @@
-import type { DownloadJob } from "@reelvault/sdk/common";
+import type { DownloadJob, DownloadStatus, DownloadsListResponse } from "@reelvault/sdk/common";
 import { t } from "@/common/i18n/messages";
 
-export const DOWNLOAD_POLL_INTERVAL_MS = 5000;
+export const DOWNLOAD_POLL_INTERVAL_MS = 30_000;
 
 const BYTE_UNIT_LABELS = ["B", "KB", "MB", "GB", "TB"] as const;
 const BYTES_PER_UNIT = 1024;
@@ -28,6 +28,17 @@ export interface JobActions {
 
 export function isJobInProgress(job: { status: string }): boolean {
 	return job.status === "pending" || job.status === "processing";
+}
+
+export function applyDownloadProgress(
+	cached: DownloadsListResponse | undefined,
+	update: { jobId: string; percent: number; state: DownloadStatus },
+): DownloadsListResponse | undefined {
+	if (cached === undefined) return undefined;
+	return {
+		...cached,
+		data: cached.data.map((job) => (job.id === update.jobId ? { ...job, progressPercent: update.percent, status: update.state } : job)),
+	};
 }
 
 // Omitting `saved` is the TV surface: no offline copies, and completed jobs stream instead.

@@ -1,9 +1,10 @@
-import type { RealtimeEnvelope, RealtimeResyncFrame } from "@reelvault/sdk/common";
+import type { DownloadsListResponse, RealtimeEnvelope, RealtimeEventMap, RealtimeResyncFrame } from "@reelvault/sdk/common";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { queryClient, resetQueryCache } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
+import { applyDownloadProgress } from "@/common/features/downloads/download-logic";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import {
 	advanceHeartbeat,
@@ -59,10 +60,28 @@ function isDownloadCompletedNotification(data: unknown): boolean {
 	return typeof data === "object" && data !== null && "type" in data && data.type === "download_completed";
 }
 
+const DOWNLOAD_STATUSES: ReadonlySet<string> = new Set(["pending", "processing", "completed", "failed", "cancelled"]);
+
+function isDownloadProgressEvent(data: unknown): data is RealtimeEventMap["download:progress"] {
+	return (
+		typeof data === "object" &&
+		data !== null &&
+		"jobId" in data &&
+		typeof data.jobId === "string" &&
+		"percent" in data &&
+		typeof data.percent === "number" &&
+		"state" in data &&
+		typeof data.state === "string" &&
+		DOWNLOAD_STATUSES.has(data.state)
+	);
+}
+
 function queryKeysForEvent(type: string, data: unknown): ReadonlyArray<readonly string[]> {
 	switch (type) {
 		case "notification:created":
 			return isDownloadCompletedNotification(data) ? [queryKeys.notifications, queryKeys.downloads] : [queryKeys.notifications];
+		case "download:updated":
+			return [queryKeys.downloads];
 		case "library:scan:completed":
 			return [queryKeys.discover, queryKeys.libraries, METADATA_PREFIX];
 		case "playback:session:ended":
@@ -174,6 +193,10 @@ export function useRealtime(): void {
 			if (event.type === "auth:session:revoked") {
 				handleSessionRevoked();
 				return;
+			}
+			const data = event.data;
+			if (event.type === "download:progress" && isDownloadProgressEvent(data)) {
+				queryClient.setQueryData(queryKeys.downloads, (cached: DownloadsListResponse | undefined) => applyDownloadProgress(cached, data));
 			}
 			for (const key of queryKeysForEvent(event.type, event.data)) {
 				detach(queryClient.invalidateQueries({ queryKey: [...key] }));
