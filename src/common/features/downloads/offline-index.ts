@@ -78,6 +78,31 @@ export function offlineRecoveryJobIds(
 		.map((copy) => copy.jobId);
 }
 
+/**
+ * A job id from a deep link must name a single file inside the offline directory:
+ * separators and traversal segments never reach the file constructor.
+ */
+export function isSafeOfflineJobId(jobId: string): boolean {
+	return jobId.length > 0 && jobId !== "." && jobId !== ".." && !jobId.includes("/") && !jobId.includes("\\") && !jobId.includes("\0");
+}
+
+export function offlinePositionKey(jobId: string): string {
+	return `offline-player.position.${jobId}`;
+}
+
+export function parseOfflinePosition(raw: string | undefined): number | undefined {
+	if (raw === undefined) return undefined;
+	const seconds = Number(raw);
+	return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+}
+
+/** The position to resume from, or zero for a missing, finished or invalid one. */
+export function restoreOfflinePosition(saved: number | undefined, durationSeconds: number): number {
+	if (saved === undefined || !Number.isFinite(saved) || saved <= 0) return 0;
+	if (durationSeconds > 0 && saved >= durationSeconds) return 0;
+	return saved;
+}
+
 export function orphanedOfflineFileNames(
 	fileNames: readonly string[],
 	copies: readonly OfflineCopy[],

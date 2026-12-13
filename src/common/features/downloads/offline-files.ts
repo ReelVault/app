@@ -5,9 +5,11 @@ import { noop } from "@/common/lib/noop";
 import {
 	type OfflineCopy,
 	offlineFileName,
+	offlinePositionKey,
 	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
 	parseOfflineIndex,
+	parseOfflinePosition,
 	replacedOfflineFileName,
 	serializeOfflineIndex,
 	temporaryOfflineFileName,
@@ -153,9 +155,35 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	}
 }
 
+/** Local playback position of a saved copy; best-effort, a lost position only restarts playback. */
+export async function loadOfflinePosition(jobId: string): Promise<number | undefined> {
+	try {
+		return parseOfflinePosition(await indexStore.get(offlinePositionKey(jobId)));
+	} catch {
+		return undefined;
+	}
+}
+
+export async function saveOfflinePosition(jobId: string, seconds: number): Promise<void> {
+	try {
+		await indexStore.set(offlinePositionKey(jobId), String(seconds));
+	} catch {
+		noop();
+	}
+}
+
+export async function clearOfflinePosition(jobId: string): Promise<void> {
+	try {
+		await indexStore.remove(offlinePositionKey(jobId));
+	} catch {
+		noop();
+	}
+}
+
 export async function removeOfflineCopy(jobId: string): Promise<void> {
 	deleteIfPresent(offlineFileFor(jobId));
 	deleteIfPresent(temporaryFileFor(jobId));
 	deleteIfPresent(replacedFileFor(jobId));
+	await clearOfflinePosition(jobId);
 	await updateOfflineIndex((copies) => withoutOfflineCopy(copies, jobId));
 }

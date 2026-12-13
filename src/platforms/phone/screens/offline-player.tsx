@@ -4,14 +4,22 @@ import Play from "lucide-react-native/icons/play";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import X from "lucide-react-native/icons/x";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { offlineFileFor } from "@/common/features/downloads/offline-files";
+import {
+	clearOfflinePosition,
+	listOfflineCopies,
+	loadOfflinePosition,
+	offlineFileFor,
+	saveOfflinePosition,
+} from "@/common/features/downloads/offline-files";
+import { isSafeOfflineJobId, restoreOfflinePosition } from "@/common/features/downloads/offline-index";
 import { createPlaybackClock, type PlaybackClock, usePlaybackDuration, usePlaybackPosition } from "@/common/features/player/playback-clock";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
 import { formatClock } from "@/common/lib/duration";
 import { iconSize, overlay, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -26,6 +34,10 @@ import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 const NO_HEADERS: Record<string, string> = {};
 
 const SEEK_STEP_SECONDS = 10;
+const AUTO_HIDE_MS = 4_000;
+const POSITION_SAVE_INTERVAL_MS = 5_000;
+
+type Availability = "checking" | "ready" | "missing";
 
 function clockLabel(current: number, total: number): string {
 	return `${formatClock(current)} / ${formatClock(total)}`;
@@ -92,54 +104,224 @@ const styles = StyleSheet.create({
 });
 
 export default function OfflinePlayerScreen() {
+	const { jobId } = useLocalSearchParams<{ jobId: string }>();
+	const id = typeof jobId === "string" ? jobId : "";
+	// Remount per copy so a changed deep-link id starts from a clean player state.
+	return <OfflinePlayerForJob key={id} jobId={id} />;
+}
+
+function PlayStateIcon({ ended, paused, color }: { ended: boolean; paused: boolean; color: string }): ReactNode {
+	if (ended) return <RotateCcw size={iconSize.lg} color={color} />;
+	if (paused) return <Play size={iconSize.xl} color={color} />;
+	return <Pause size={iconSize.xl} color={color} />;
+}
+
+function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const insets = useSafeAreaInsets();
-	const { jobId } = useLocalSearchParams<{ jobId: string }>();
-	const id = typeof jobId === "string" ? jobId : "";
-	// The File getter stats synchronously: resolve it once per id instead of on every render.
-	const file = useMemo(() => offlineFileFor(id), [id]);
-	const available = useMemo(() => id.length > 0 && file.exists, [id, file]);
 	const videoRef = useRef<EngineVideoRef | null>(null);
 	const [clock] = useState(createPlaybackClock);
+	const [availability, setAvailability] = useState<Availability>(() => (isSafeOfflineJobId(id) ? "checking" : "missing"));
+	const [uri, setUri] = useState<string | null>(null);
 	const [paused, setPaused] = useState(false);
+	const [ended, setEnded] = useState(false);
 	const [controlsVisible, setControlsVisible] = useState(true);
 	const [engineError, setEngineError] = useState<string | null>(null);
+	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const pausedRef = useRef(false);
+	const savedPositionRef = useRef<number | undefined>(undefined);
+	const restoreAppliedRef = useRef(false);
+	const lastPositionSaveRef = useRef(0);
 
-	const seekBy = (delta: number): void => {
+	// A deep link plays only a copy the offline index owns (listing the copies also restores
+	// an interrupted replacement), and only for an id that names one file in the offline folder.
+	useEffect(() => {
+		const cancelled = { value: false };
+		const isCancelled = (): boolean => cancelled.value;
+		if (!isSafeOfflineJobId(id)) {
+			return () => {
+				cancelled.value = true;
+			};
+		}
+		detach(
+			(async () => {
+				try {
+					const copies = await listOfflineCopies();
+					if (isCancelled()) return;
+					if (!copies.some((copy) => copy.jobId === id)) {
+						setAvailability("missing");
+						return;
+					}
+					savedPositionRef.current = await loadOfflinePosition(id);
+					if (isCancelled()) return;
+					setUri(offlineFileFor(id).uri);
+					setAvailability("ready");
+				} catch {
+					if (!isCancelled()) setAvailability("missing");
+				}
+			})(),
+		);
+		return () => {
+			cancelled.value = true;
+		};
+	}, [id]);
+
+	useEffect(() => {
+		pausedRef.current = paused;
+	}, [paused]);
+
+	const clearHideTimer = useCallback(() => {
+		if (hideTimerRef.current !== undefined) {
+			clearTimeout(hideTimerRef.current);
+			hideTimerRef.current = undefined;
+		}
+	}, []);
+
+	const scheduleHide = useCallback(() => {
+		clearHideTimer();
+		hideTimerRef.current = setTimeout(() => {
+			hideTimerRef.current = undefined;
+			setControlsVisible(false);
+		}, AUTO_HIDE_MS);
+	}, [clearHideTimer]);
+
+	const pokeControls = useCallback(() => {
+		setControlsVisible(true);
+		if (!pausedRef.current) scheduleHide();
+	}, [scheduleHide]);
+
+	// Controls stay while paused, ended or in error; they hide only during playback.
+	useEffect(() => {
+		if (paused || ended || engineError !== null || availability !== "ready") {
+			clearHideTimer();
+			return clearHideTimer;
+		}
+		scheduleHide();
+		return clearHideTimer;
+	}, [availability, clearHideTimer, ended, engineError, paused, scheduleHide]);
+
+	const savePositionNow = useCallback(() => {
+		if (!isSafeOfflineJobId(id)) return;
 		const position = clock.getPosition();
 		const duration = clock.getDuration();
-		const target = Math.min(Math.max(0, position + delta), duration > 0 ? duration : position + delta);
-		videoRef.current?.seek(target);
-		clock.setPosition(target);
-	};
+		if (duration > 0 && position >= duration) return;
+		detach(saveOfflinePosition(id, position));
+	}, [clock, id]);
 
-	const handleLoad = useCallback((durationSeconds: number) => clock.setDuration(durationSeconds), [clock]);
+	// Leaving the player (button, hardware back, unmount) keeps the place; playback saves are throttled.
+	useEffect(() => {
+		return () => {
+			clearHideTimer();
+			savePositionNow();
+		};
+	}, [clearHideTimer, savePositionNow]);
+
+	const savePositionThrottled = useCallback(
+		(position: number) => {
+			const now = Date.now();
+			if (now - lastPositionSaveRef.current < POSITION_SAVE_INTERVAL_MS) return;
+			lastPositionSaveRef.current = now;
+			if (!isSafeOfflineJobId(id)) return;
+			detach(saveOfflinePosition(id, position));
+		},
+		[id],
+	);
+
+	const handleLoad = useCallback(
+		(durationSeconds: number) => {
+			clock.setDuration(durationSeconds);
+			if (restoreAppliedRef.current) return;
+			restoreAppliedRef.current = true;
+			const target = restoreOfflinePosition(savedPositionRef.current, durationSeconds);
+			if (target > 0) {
+				videoRef.current?.seek(target);
+				clock.setPosition(target);
+			}
+		},
+		[clock],
+	);
 	const handleProgress = useCallback(
 		(positionSeconds: number, durationSeconds: number) => {
 			clock.setPosition(positionSeconds);
 			if (durationSeconds > 0) clock.setDuration(durationSeconds);
+			savePositionThrottled(positionSeconds);
 		},
-		[clock],
+		[clock, savePositionThrottled],
 	);
-	const handleEnd = useCallback(() => setPaused(true), []);
+	const handleEnd = useCallback(() => {
+		setEnded(true);
+		setPaused(true);
+		setControlsVisible(true);
+		clearHideTimer();
+		if (isSafeOfflineJobId(id)) detach(clearOfflinePosition(id));
+	}, [clearHideTimer, id]);
 	const handleError = useCallback((message: string) => setEngineError(message || t().offlinePlayerError()), []);
+
+	const replay = useCallback(() => {
+		videoRef.current?.seek(0);
+		clock.setPosition(0);
+		setEnded(false);
+		setPaused(false);
+		pokeControls();
+	}, [clock, pokeControls]);
+
+	const togglePlay = useCallback(() => {
+		if (ended) {
+			replay();
+			return;
+		}
+		pokeControls();
+		if (!pausedRef.current) savePositionNow();
+		setPaused(!pausedRef.current);
+	}, [ended, pokeControls, replay, savePositionNow]);
+
+	const seekBy = (delta: number): void => {
+		const duration = clock.getDuration();
+		// No duration yet means the engine has not loaded: seeking would move only the label.
+		if (duration <= 0) return;
+		const target = Math.min(Math.max(0, clock.getPosition() + delta), duration);
+		videoRef.current?.seek(target);
+		clock.setPosition(target);
+		setEnded(false);
+		pokeControls();
+		savePositionNow();
+	};
+
+	const handleBackgroundPress = (): void => {
+		if (controlsVisible) {
+			setControlsVisible(false);
+			clearHideTimer();
+		} else {
+			pokeControls();
+		}
+	};
+
+	const goBack = (): void => {
+		savePositionNow();
+		router.back();
+	};
 
 	const renderMessage = (text: string): ReactNode => (
 		<Stack gap="lg" align="center" justify="center" style={styles.message}>
 			<AppText variant="heading">{text}</AppText>
-			<AppButton label={t().offlineBack()} variant="tonal" onPress={() => router.back()} />
+			<AppButton label={t().offlineBack()} variant="tonal" onPress={goBack} />
 		</Stack>
 	);
 
-	if (!available) return <View style={styles.root}>{renderMessage(t().offlineMissing())}</View>;
+	let playLabel = t().remotePause();
+	if (ended) playLabel = t().playerReplay();
+	else if (paused) playLabel = t().remotePlay();
+
+	if (availability === "checking") return <View style={styles.root} />;
+	if (availability === "missing" || uri === null) return <View style={styles.root}>{renderMessage(t().offlineMissing())}</View>;
 	if (engineError !== null) return <View style={styles.root}>{renderMessage(engineError)}</View>;
 
 	return (
 		<View style={styles.root}>
 			<View style={styles.fill}>
 				<VideoEngine
-					uri={file.uri}
+					uri={uri}
 					headers={NO_HEADERS}
 					paused={paused}
 					videoRef={videoRef}
@@ -149,7 +331,7 @@ export default function OfflinePlayerScreen() {
 					onError={handleError}
 				/>
 			</View>
-			<AppPressable style={styles.fill} onPress={() => setControlsVisible((visible) => !visible)} accessibilityRole="button" />
+			<AppPressable style={styles.fill} onPress={handleBackgroundPress} accessibilityRole="button" />
 			{controlsVisible ? (
 				<>
 					<Row
@@ -159,12 +341,7 @@ export default function OfflinePlayerScreen() {
 						style={[styles.topBar, { paddingTop: insets.top + 12 }]}
 						pointerEvents="box-none"
 					>
-						<AppPressable
-							style={styles.round}
-							onPress={() => router.back()}
-							accessibilityRole="button"
-							accessibilityLabel={t().offlineBack()}
-						>
+						<AppPressable style={styles.round} onPress={goBack} accessibilityRole="button" accessibilityLabel={t().offlineBack()}>
 							<X size={iconSize.lg} color={colors.textPrimary} />
 						</AppPressable>
 						<AppText variant="label">{t().offlineBadge()}</AppText>
@@ -178,13 +355,8 @@ export default function OfflinePlayerScreen() {
 						>
 							<RotateCcw size={iconSize.lg} color={colors.textPrimary} />
 						</AppPressable>
-						<AppPressable
-							style={styles.round}
-							onPress={() => setPaused((value) => !value)}
-							accessibilityRole="button"
-							accessibilityLabel={paused ? t().remotePlay() : t().remotePause()}
-						>
-							{paused ? <Play size={iconSize.xl} color={colors.textPrimary} /> : <Pause size={iconSize.xl} color={colors.textPrimary} />}
+						<AppPressable style={styles.round} onPress={togglePlay} accessibilityRole="button" accessibilityLabel={playLabel}>
+							<PlayStateIcon ended={ended} paused={paused} color={colors.textPrimary} />
 						</AppPressable>
 						<AppPressable
 							style={styles.round}

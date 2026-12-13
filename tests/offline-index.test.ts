@@ -1,11 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
+	isSafeOfflineJobId,
 	type OfflineCopy,
 	offlineFileName,
+	offlinePositionKey,
 	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
 	parseOfflineIndex,
+	parseOfflinePosition,
 	replacedOfflineFileName,
+	restoreOfflinePosition,
 	serializeOfflineIndex,
 	temporaryOfflineFileName,
 	withOfflineCopy,
@@ -102,6 +106,47 @@ describe("offlineRecoveryJobIds", () => {
 
 	test("does not restore a copy that is not indexed", () => {
 		expect(offlineRecoveryJobIds([replacedOfflineFileName("job-9")], [movie], new Set())).toEqual([]);
+	});
+});
+
+describe("isSafeOfflineJobId", () => {
+	test("accepts plain job ids", () => {
+		expect(isSafeOfflineJobId("job-1")).toBe(true);
+		expect(isSafeOfflineJobId("9f1c2a44-1234-4abc-9def-0123456789ab")).toBe(true);
+	});
+
+	test("rejects empty ids and anything that could leave the offline directory", () => {
+		expect(isSafeOfflineJobId("")).toBe(false);
+		expect(isSafeOfflineJobId(".")).toBe(false);
+		expect(isSafeOfflineJobId("..")).toBe(false);
+		expect(isSafeOfflineJobId("../job-1")).toBe(false);
+		expect(isSafeOfflineJobId("a/b")).toBe(false);
+		expect(isSafeOfflineJobId("a\\b")).toBe(false);
+		expect(isSafeOfflineJobId("a\0b")).toBe(false);
+	});
+});
+
+describe("offline playback position", () => {
+	test("the position key is namespaced per job", () => {
+		expect(offlinePositionKey("job-1")).toBe("offline-player.position.job-1");
+	});
+
+	test("only a positive finite stored position parses", () => {
+		expect(parseOfflinePosition("42.5")).toBe(42.5);
+		expect(parseOfflinePosition(undefined)).toBeUndefined();
+		expect(parseOfflinePosition("")).toBeUndefined();
+		expect(parseOfflinePosition("0")).toBeUndefined();
+		expect(parseOfflinePosition("-3")).toBeUndefined();
+		expect(parseOfflinePosition("NaN")).toBeUndefined();
+		expect(parseOfflinePosition("Infinity")).toBeUndefined();
+	});
+
+	test("a saved position resumes only inside the media", () => {
+		expect(restoreOfflinePosition(120, 3600)).toBe(120);
+		expect(restoreOfflinePosition(undefined, 3600)).toBe(0);
+		expect(restoreOfflinePosition(3600, 3600)).toBe(0);
+		expect(restoreOfflinePosition(7200, 3600)).toBe(0);
+		expect(restoreOfflinePosition(120, 0)).toBe(120);
 	});
 });
 
