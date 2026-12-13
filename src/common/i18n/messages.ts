@@ -1,17 +1,23 @@
 import { getLocales } from "expo-localization";
+import type { de } from "./locales/de";
+import type { en } from "./locales/en";
+import type { es } from "./locales/es";
+import type { fr } from "./locales/fr";
+import type { it } from "./locales/it";
 import type { pl } from "./locales/pl";
+import type { pt } from "./locales/pt";
 
 type MessageLocale = "pl" | "en" | "es" | "de" | "fr" | "pt" | "it";
 
 export type AppMessages = typeof pl;
 
-declare function require(id: "./locales/pl"): { pl: AppMessages };
-declare function require(id: "./locales/en"): { en: AppMessages };
-declare function require(id: "./locales/es"): { es: AppMessages };
-declare function require(id: "./locales/de"): { de: AppMessages };
-declare function require(id: "./locales/fr"): { fr: AppMessages };
-declare function require(id: "./locales/pt"): { pt: AppMessages };
-declare function require(id: "./locales/it"): { it: AppMessages };
+declare function require(id: "./locales/pl"): { pl: typeof pl };
+declare function require(id: "./locales/en"): { en: typeof en };
+declare function require(id: "./locales/es"): { es: typeof es };
+declare function require(id: "./locales/de"): { de: typeof de };
+declare function require(id: "./locales/fr"): { fr: typeof fr };
+declare function require(id: "./locales/pt"): { pt: typeof pt };
+declare function require(id: "./locales/it"): { it: typeof it };
 
 const messageLocales = new Set<string>(["pl", "en", "es", "de", "fr", "pt", "it"]);
 
