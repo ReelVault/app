@@ -3,6 +3,7 @@
 ### Fixes
 
 - **The watchlist button updates right away** — it kept offering "add" for about two minutes because the old answer came from the device's HTTP cache. Ratings, watched marks and other changes no longer show stale for a few seconds either.
+- **Unknown links open the app** — an old or mistyped `reelvault://` link now lands on the app's start screen for your session instead of the router's unmatched-route page.
 
 ### TV fixes
 

@@ -6,7 +6,14 @@ import { inAppRouteFromPushLink } from "@/platforms/phone/features/notifications
 const ROUTE_ROOT = join(import.meta.dir, "..", "src", "platforms", "phone", "app");
 // Routes a server notification must never open: the root, setup and connection-state
 // screens, auth flows, and the player (a tap must not start playback on its own).
-const NOT_PUSH_ROUTES: ReadonlySet<string> = new Set(["/", "/connect", "/session-expired", "/server-unreachable", "/offline-player"]);
+const NOT_PUSH_ROUTES: ReadonlySet<string> = new Set([
+	"/+not-found",
+	"/",
+	"/connect",
+	"/session-expired",
+	"/server-unreachable",
+	"/offline-player",
+]);
 const NOT_PUSH_PREFIXES: readonly string[] = ["/auth/", "/player/"];
 const TSX_EXTENSION = /\.tsx$/;
 
