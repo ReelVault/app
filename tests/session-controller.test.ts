@@ -249,6 +249,58 @@ describe("SessionController", () => {
 		expect(restored.getCookieHeader()).toBe("better-auth.session_token=T2");
 	});
 
+	test("currentProfileId follows the profile cookie in the jar", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		expect(controller.currentProfileId).toBeUndefined();
+		await controller.setProfile("p1", "unlock1");
+		expect(controller.currentProfileId).toBe("p1");
+		await controller.applySetCookie("current_profile_id=p2; Path=/");
+		expect(controller.currentProfileId).toBe("p2");
+		await controller.clearSession();
+		expect(controller.currentProfileId).toBeUndefined();
+	});
+
+	test("hydrate restores a stored server whose record has no cookieJar", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [{ id: "http://a:1", serverUrl: "http://a:1", userLabel: undefined, lastUsedAt: "2026-01-01T00:00:00.000Z" }],
+				activeId: "http://a:1",
+			}),
+		);
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.serverUrl).toBe("http://a:1");
+		expect(controller.getCookieHeader()).toBeUndefined();
+		expect(controller.currentProfileId).toBeUndefined();
+	});
+
+	test("hydrate drops a stored cookie value that would inject another cookie", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [
+					{
+						id: "http://a:1",
+						serverUrl: "http://a:1",
+						userLabel: undefined,
+						cookieJar: { "better-auth.session_token": "tok; current_profile_id=evil", current_profile_id: 42 },
+						lastUsedAt: "2026-01-01T00:00:00.000Z",
+					},
+				],
+				activeId: "http://a:1",
+			}),
+		);
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.getCookieHeader()).toBeUndefined();
+		expect(controller.currentProfileId).toBeUndefined();
+	});
+
 	test("setUserLabel persists on active server", async () => {
 		const store = new InMemoryPersistentStore();
 		const controller = new SessionController(store);

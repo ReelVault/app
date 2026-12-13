@@ -180,6 +180,10 @@ export class SessionController {
 		return this.current?.serverUrl;
 	}
 
+	get currentProfileId(): string | undefined {
+		return this.jar.get(PROFILE_COOKIE);
+	}
+
 	getCookieHeader(): string | undefined {
 		if (!this.cookieHeaderCacheValid) {
 			this.cachedCookieHeader = buildCookieHeader(this.jar);

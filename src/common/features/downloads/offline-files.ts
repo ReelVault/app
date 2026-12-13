@@ -134,8 +134,8 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	if (!OFFLINE_DIRECTORY.exists) OFFLINE_DIRECTORY.create({ intermediates: true, idempotent: true });
 	inFlightJobIds.add(copy.jobId);
 	// The download runs on the identity active at its start; if the user switches
-	// server mid-save, the landed file must not be indexed under the new identity.
-	const serverAtStart = sessionController.serverUrl;
+	// server or profile mid-save, the landed file must not be indexed under the new identity.
+	const identityAtStart = { serverUrl: sessionController.serverUrl, profileId: sessionController.currentProfileId };
 	try {
 		const temporary = temporaryFileFor(copy.jobId);
 		deleteIfPresent(temporary);
@@ -165,11 +165,12 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 		}
 		// Index before dropping the old copy: if the index write fails, the previous copy is
 		// still on disk instead of being deleted ahead of a recorded new one. The identity
-		// is re-checked inside the serialized write: a server switched mid-download means
-		// this file belongs to the previous identity, so it is not indexed under the new one.
+		// is re-checked inside the serialized write: a server or profile switched
+		// mid-download means this file belongs to the previous identity, so it is not
+		// indexed under the new one.
 		const identity = { changed: false };
 		await updateOfflineIndex((copies) => {
-			if (sessionController.serverUrl !== serverAtStart) {
+			if (sessionController.serverUrl !== identityAtStart.serverUrl || sessionController.currentProfileId !== identityAtStart.profileId) {
 				identity.changed = true;
 				return copies;
 			}
@@ -184,7 +185,7 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 					noop();
 				}
 			}
-			throw new Error("Server changed while the offline copy was downloading");
+			throw new Error("Server or profile changed while the offline copy was downloading");
 		}
 		if (hadTarget) await clearOfflinePosition(copy.jobId);
 		deleteIfPresent(replaced);
