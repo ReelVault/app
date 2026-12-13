@@ -4,6 +4,8 @@
 
 - **The watchlist button updates right away** — it kept offering "add" for about two minutes because the old answer came from the device's HTTP cache. Ratings, watched marks and other changes no longer show stale for a few seconds either.
 - **Unknown links open the app** — an old or mistyped `reelvault://` link now lands on the app's start screen for your session instead of the router's unmatched-route page.
+- **"Saved on this phone" matches what can be played offline** — a file left without an entry in the downloads index (for example after the index was damaged) no longer reads as saved with a Play button that ends at a missing-copy screen; it can be saved again instead.
+- **Removing a copy saved on the phone reports failures** — a failed removal now shows an error instead of silently leaving the list unchanged, and one job's server action no longer disables the buttons of every other download card.
 
 ### TV fixes
 
