@@ -33,9 +33,10 @@ interface OptionSheetProps {
 	title: string;
 	options: readonly SheetOption[];
 	onClose: () => void;
+	initialIndex?: number;
 }
 
-export function OptionSheet({ title, options, onClose }: OptionSheetProps) {
+export function OptionSheet({ title, options, onClose, initialIndex }: OptionSheetProps) {
 	const { colors } = useTheme();
 	return (
 		<Dialog onClose={onClose}>
@@ -44,6 +45,12 @@ export function OptionSheet({ title, options, onClose }: OptionSheetProps) {
 				data={options}
 				keyExtractor={(option) => option.key}
 				style={styles.list}
+				initialScrollIndex={initialIndex}
+				getItemLayout={
+					initialIndex === undefined
+						? undefined
+						: (_data, index) => ({ length: layout.touchTarget, offset: layout.touchTarget * index, index })
+				}
 				renderItem={({ item: option }) => (
 					<AppPressable
 						style={[styles.option, option.selected && { backgroundColor: colors.surface }]}
