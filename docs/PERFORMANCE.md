@@ -126,6 +126,7 @@ Tried and rejected (kept out of the tree):
 - Deferring the ready burst (realtime socket, push registration, update banner) one frame after first paint: a probe with the burst removed entirely measured a startup median of 744 ms against 770 ms with everything on, so the whole burst is worth at most ~3%; the one-frame gate reached 760 ms and 14.42% startup jank vs 770 ms and 13.87% - inside the spread. Delaying notification routing and push registration for no measurable gain was not kept.
 - Hermes compiler flags `-g0` and `-lazy`: `-g0 -lazy` measured a startup median of 767.5 ms and `-g0` alone 768 ms, against 743.5-752.5 ms for the same build without them (both on the phone, 6 runs per arm). Lazy compilation costs on the startup path and stripping debug info buys nothing; reverted.
 - Mounting the animated splash one frame after the static overlay (to keep Reanimated/Worklets out of the first commit): startup median 956 ms and 15.2% startup jank against 752.5 ms and 12.56%, worse. `requestAnimationFrame` runs before the paint, so the deferred tree still lands in the first frame's work and the extra mount pass is charged on top; reverted.
+- Home leaf subscriptions (announcement banner and popular rail moved into components that own their hooks, with the shelf slot kept by an additive `keepEmpty` option): startup median 773.5 ms and 15.05% startup jank against 765.5 ms and 14.71% for the same build without it - no measurable win; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
 
