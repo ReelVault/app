@@ -221,6 +221,7 @@ Device: MiTV-AFMU0, Android 14, armeabi-v7a, 2 GB RAM, 1280x720 at density 320. 
 | -------------------------------- | ----------------------------------------------- |
 | startup, `am start -W` TotalTime | median 657 ms (first run after install 1018 ms) |
 | D-pad focus jank, home           | median 20.7% (20.3-21.7%)                       |
+| details open from the hero, jank | median 51.2% (34.5-66.7%)                       |
 
 ## References
 
