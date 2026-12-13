@@ -2,118 +2,121 @@
 
 <img src=".github/assets/banner.png" alt="ReelVault App" width="1200">
 
-# ReelVault App
+# ReelVault for Android and Android TV
 
-**Your media server, in your pocket.**
+### Your own movie library, in your pocket and on your TV.
 
+[![Download](https://img.shields.io/badge/⬇_Download_APK-00E676?style=for-the-badge)](https://github.com/ReelVault/app/releases/latest)
+
+[![Latest release](https://img.shields.io/github/v/release/ReelVault/app?color=00E676)](https://github.com/ReelVault/app/releases/latest)
 [![CI](https://github.com/ReelVault/app/actions/workflows/ci.yml/badge.svg)](https://github.com/ReelVault/app/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/ReelVault/app?style=for-the-badge&color=00E676)](https://github.com/ReelVault/app/releases)
-[![Docs](https://img.shields.io/badge/docs-reelvault.org-00E676?style=for-the-badge)](https://reelvault.org)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](LICENSE)
-
-[Docs](https://reelvault.org) · [What you get](#what-you-get) · [Getting started](#getting-started) · [Scripts](#scripts) · [Releases](#releases-and-in-app-updates) · [Repositories](#repositories)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 </div>
 
-The mobile app for [ReelVault](https://github.com/ReelVault/reelvault), the self-hosted media server. Connect to your server on your home network and browse, search and watch your library from your phone or TV, with progress, subtitles and settings tied to your profile. It's built with Expo and React Native from one codebase for iOS, Android and Android TV.
+This app connects to **your own** [ReelVault server](https://github.com/ReelVault/reelvault). It does not include any movies.
 
-> **Status: in development.** The app isn't released yet, so you build it yourself for now.
+> [!NOTE]
+> The app is young (version 0.x), so expect some rough edges. Please [report them](https://github.com/ReelVault/app/issues).
 
-## What you get
+## Install
 
-| What you get                                | How it works                                                                                                                                                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 🎬 **Your library on your phone**           | Browse libraries, including local-video libraries, with genre and sort filters. Collections, genres and people with their filmography are one tap away.                                                                        |
-| 🔎 **Search everything**                    | One search across titles, people, collections and genres, powered by the server's `/v1/search`.                                                                                                                                |
-| ▶ **Playback that remembers**               | Plays through the server's HLS streams with resume, audio and subtitle tracks (AD, SDH and forced labels), skip markers and next-episode playback. Pin, unpin or remove entries from Continue Watching.                        |
-| 👨‍👩‍👧 **Profiles with PINs**                   | Switch profiles with PIN protection where it is set. Manage names, PINs, avatars, creation and deletion, including kids profiles with a badge and PIN-protected switch rules.                                                  |
-| 🔔 **Watchlist, history and notifications** | Keep a watchlist and watch history, read notifications, and see the server's announcement banner, which you can dismiss.                                                                                                       |
-| ⚙️ **Settings from your phone**             | Change playback automation, subtitle style, audio language mode, theme, HDR and bitrate, plus password, 2FA and sessions.                                                                                                      |
-| 🔄 **Updates in the app**                   | On Android the app checks the latest release, downloads the APK in the app with progress and checksum verification, then opens the system installer. The phone notifies when an update is ready; the TV shows an in-app badge. |
+1. [Set up a ReelVault server](https://github.com/ReelVault/reelvault#install) and [allow other devices to connect](https://github.com/ReelVault/reelvault#watch-anywhere).
+2. Open the [latest release](https://github.com/ReelVault/app/releases/latest) and download one file:
 
-The admin panel stays in the web app.
+   | Your device | File |
+   |---|---|
+   | Phone or tablet | `ReelVault-<version>.apk` |
+   | Android TV / Google TV | `ReelVault-TV-<version>.apk` |
 
-## Getting started
+3. Open the file. Android asks you to allow installing from this source. Allow it, then install.
+4. Start the app, enter your server address (for example `192.168.1.20:3030`) and sign in.
 
-Requirements:
+Later updates appear inside the app, so you only do this once.
 
-- [Bun](https://bun.sh) 1.4 or newer
-- `@reelvault/sdk` 1.4.0: until 1.4.0 is published to npm, the local sibling package at `../sdk` is copied into `node_modules`, the same workflow the server uses
-- A ReelVault server that the device can reach on your network
-- Xcode for iOS builds, or Android Studio for Android builds
+> [!TIP]
+> No iPhone app is available to download yet. On iPhone, open your server's address in Safari.
+
+## What you can do
+
+- 🔎 **Browse and search** your movies, shows, people and collections.
+- ⏯️ **Keep watching** where you stopped, on any device.
+- 💬 **Pick audio and subtitles**, skip intros and jump to the next episode.
+- 📥 **Save titles on your phone** and watch them offline.
+- 👨‍👩‍👧 **Switch profiles**, with PINs and kids profiles.
+- 🔔 **Keep a watchlist** and get notifications.
+
+Server administration stays in the web app.
+
+## For developers
+
+Built with Expo and React Native, one codebase for iOS, Android and Android TV.
+
+<details>
+<summary><b>Run it from source</b></summary>
+
+You need [Bun](https://bun.sh) 1.4.2 or newer, a ReelVault server on your network, and Android Studio (or Xcode on macOS).
 
 ```bash
 bun install
 ```
 
-The app uses custom native modules, so [Expo Go](https://expo.dev/go) is not enough. Build a development client once for each device:
+The app uses custom native modules, so [Expo Go](https://expo.dev/go) is not enough. Build a development client once per device:
 
 ```bash
-bun run android         # Android: builds, installs on the connected device and starts Metro
-bunx expo run:ios       # iOS (macOS only)
+bun run android         # builds, installs on the connected device and starts Metro
+bunx expo run:ios       # macOS only
 ```
 
-Then start the dev server:
+After that, `bun run start` starts the dev server.
+
+</details>
+
+<details>
+<summary><b>Scripts</b></summary>
+
+| Command | What it does |
+|---|---|
+| `bun run start` | Start the Expo dev server |
+| `bun run android` | Build, install and start the dev client on Android |
+| `bun run ios` | Build and open the app on iOS (macOS only) |
+| `bun run typecheck` | Type-check |
+| `bun run lint` / `bun run lint:ox` | Biome / oxlint |
+| `bun test` | Unit tests |
+| `bun run build:android` | Standalone release APK (needs a keystore) |
+| `bun run build:android:dev-client` | Debug APK that needs Metro |
+
+</details>
+
+<details>
+<summary><b>Building APKs</b></summary>
+
+`bun run build:android` produces `android/app/build/outputs/apk/release/app-release.apk`. It contains the JavaScript bundle, so it runs without a computer:
 
 ```bash
-bun run start
+adb install android/app/build/outputs/apk/release/app-release.apk
 ```
 
-When the app opens, enter your server address and sign in. `http://` and `https://` both work: plain HTTP is allowed for self-hosted LAN servers, for example `http://192.168.1.20:3030`. A bare IP address defaults to `http://` for private/local addresses.
+For a test build without a keystore, use `bun run build:android:dev-client`. That debug APK (`android/app/build/outputs/apk/debug/app-debug.apk`) only works while Metro runs: start it with `bun run start -- --host lan` and enter `http://<computer-ip>:8081` in the dev client launcher.
 
-## Scripts
+- Local builds package only `arm64-v8a`. Set `ANDROID_ARCHS` for more, for example `ANDROID_ARCHS=armeabi-v7a,arm64-v8a`.
+- The build script finds the Android SDK in `ANDROID_HOME` (or `ANDROID_SDK_ROOT`), or in the default Android Studio location.
+- The `android/` folder is generated. After changing `app.config.ts` or native dependencies, run `bunx expo prebuild --platform android --no-install`.
 
-| Command                                               | What it does                                                            |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| `bun run start`                                       | Start the Expo dev server                                               |
-| `bun run android`                                     | Build, install and start the dev client on the connected Android device |
-| `bun run ios`                                         | Start and open the app on an iOS device (macOS only)                    |
-| `bun run typecheck`                                   | Type-check with `tsc`                                                   |
-| `bun run lint`                                        | Biome check                                                             |
-| `bun run lint:ox`                                     | oxlint, type-aware                                                      |
-| `bun test`                                            | Unit tests                                                              |
-| `bun run build:android` / `bun run build:android:dev` | Build a standalone release APK for testing (needs a keystore)           |
-| `bun run build:android:dev-client`                    | Build a local dev-client APK that needs Metro                           |
-| `bun run release:check v0.3.0`                        | Check that a release tag is valid before you push it                    |
+</details>
 
-`bun run build:android` (also available as `bun run build:android:dev`) builds the `release` variant locally. The result is `android/app/build/outputs/apk/release/app-release.apk`: it contains the JS bundle, so you can copy it to a phone, install it with `adb install android/app/build/outputs/apk/release/app-release.apk`, and use it without a computer or a running Metro server. Release APKs are built by CI from the release keystore configured in the repository; for a local test build use `bun run build:android:dev-client`, which needs no keystore.
+### Where things are
 
-`bun run build:android:dev-client` builds the `debug` variant instead. That APK is for iterating with Metro over USB or LAN: it contains no JS bundle, so it only works while the dev server is running. Its output is `android/app/build/outputs/apk/debug/app-debug.apk`; start Metro with `bun run start -- --host lan` and enter `http://<computer-ip>:8081` once in the dev client launcher.
+| Folder | What is inside |
+|---|---|
+| `src/common/api/` | Server connection and session, built on the SDK |
+| `src/common/features/` | Hooks and stores per feature: player, downloads, session and so on |
+| `src/common/ui/`, `design/`, `i18n/`, `lib/` | Shared components, design tokens, translations and helpers |
+| `src/platforms/phone/` | Phone routes (`app/`), screens and components |
+| `src/platforms/tv/` | The same for Android TV |
+| `tests/` | Unit tests, named after the module they cover |
 
-Local builds only package `arm64-v8a` native libraries, which keeps the APK small enough to copy to a phone. Set `ANDROID_ARCHS` to build other ABIs, for example `ANDROID_ARCHS=armeabi-v7a,arm64-v8a bun run build:android`.
-
-`scripts/android-build.ts` runs the same Gradle build on Linux, macOS and Windows, and `bun run android` uses it too. It finds the Android SDK in `ANDROID_HOME` (or `ANDROID_SDK_ROOT`), falling back to the default Android Studio location for your OS: `~/Android/Sdk` on Linux, `~/Library/Android/sdk` on macOS and `%LOCALAPPDATA%\Android\Sdk` on Windows. It also enables native access for the JVM automatically when the JDK is version 22 or newer. Set `ANDROID_HOME` once if your SDK lives elsewhere. The native project is generated by Expo: when the `android/` folder is missing, the build script runs `expo prebuild` first. After changing `app.config.ts` or native dependencies, run `bunx expo prebuild --platform android --no-install` again.
-
-Lint must pass without suppression comments. [AGENTS.md](AGENTS.md) describes the code standards and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) the project structure and lifecycle.
-
-## Releases and in-app updates
-
-Releases are published as version tags (`vMAJOR.MINOR.PATCH`), and the version in `package.json` is the version the app reports. Check a tag locally before pushing it:
-
-```bash
-bun run release:check v0.3.0
-```
-
-On Android the app asks GitHub for the latest release of this repository. A release is offered as an update only when it is newer than the installed build, is neither a draft nor a pre-release, and has an APK attached. The Updates page shows that release's changelog.
-
-The download button fetches the APK for the current variant (phone or TV) into the app cache, verifies its SHA-256 digest when GitHub provides one, and opens the system package installer. Android still asks for the usual install confirmation. The APK is signed with the same release key as the installed build, so app data survives the update.
-
-On phones, the app can check for updates in the background and posts a local notification when a new version or a downloaded APK is ready. Android TV has no notification shade, so it shows an in-app badge and the update notice on the home screen instead.
-
-Builds up to 0.2.0 only link to the release page, so moving to the first version with the in-app updater is a one-time manual install. Later releases update in place. Publishing a release is covered in [docs/RELEASING.md](docs/RELEASING.md).
-
-## Repositories
-
-| Repository                                                      | What it is                                          |
-| --------------------------------------------------------------- | --------------------------------------------------- |
-| [reelvault](https://github.com/ReelVault/reelvault)             | The server                                          |
-| [website](https://github.com/ReelVault/website)                 | Web and desktop client                              |
-| app (this repository)                                           | Mobile client, in development                       |
-| [sdk](https://github.com/ReelVault/sdk)                         | Typed TypeScript SDK, published as `@reelvault/sdk` |
-| [plugins](https://github.com/ReelVault/plugins)                 | Official plugins and their catalog                  |
-| [plugin-template](https://github.com/ReelVault/plugin-template) | Starting point for a new plugin                     |
-| [installer](https://github.com/ReelVault/installer)             | Installers, Docker setup and release bundles        |
-| [reelvault.org](https://github.com/ReelVault/reelvault.org)     | Documentation site                                  |
+Phone and TV never import each other, and `common/` imports neither. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Code standards: [AGENTS.md](AGENTS.md).
 
 ## License
 
