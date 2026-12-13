@@ -1,5 +1,4 @@
 import { t } from "@/common/i18n/messages";
-import { textSubtitles } from "./player-logic";
 import type { usePlaybackSession } from "./use-playback-session";
 
 type PlaybackController = ReturnType<typeof usePlaybackSession>;
@@ -33,7 +32,7 @@ export function audioPickerOptions(playback: PlaybackController, onDone: () => v
 }
 
 export function subtitlePickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
-	const trackOptions = textSubtitles(playback.view?.subtitles).map((track) => {
+	const trackOptions = (playback.view?.subtitles ?? []).map((track) => {
 		const tags = [
 			track.isForced ? t().playerForcedTag() : null,
 			track.isHearingImpaired ? "SDH" : null,
@@ -43,7 +42,7 @@ export function subtitlePickerOptions(playback: PlaybackController, onDone: () =
 		return {
 			key: track.id,
 			label: [...new Set(parts)].join(" • "),
-			selected: playback.subtitlesVisible && playback.activeSubtitleId === track.id,
+			selected: playback.subtitlesVisible && playback.session?.subtitleId === track.id,
 			onSelect: () => {
 				playback.changeSubtitle(track.id);
 				onDone();
