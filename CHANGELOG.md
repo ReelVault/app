@@ -9,6 +9,7 @@
 
 ### TV fixes
 
+- **[tv] A wide tile with the logo on the TV home screen** — the app now ships a launcher banner instead of showing up as a small icon with its name under it.
 - **[tv] Opening a series no longer crashes the app** — episode requests now include their media files, which the server omits otherwise (the phone app used the same request).
 - **[tv] The side rail opens only when you press left** — up/down and focus fallback can no longer land in it, it closes after you pick a destination, and its highlight keeps a margin on the right.
 - **[tv] Left and right stay on their line** — pressing right at the end of a row no longer jumps to another row, lists keep off-screen items focusable, and returning to a screen restores the focused item.

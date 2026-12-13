@@ -1,4 +1,6 @@
-import { type AndroidManifest, type ConfigPlugin, withAndroidManifest } from "expo/config-plugins";
+import { copyFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { type AndroidManifest, type ConfigPlugin, withAndroidManifest, withDangerousMod } from "expo/config-plugins";
 
 type ManifestRoot = AndroidManifest["manifest"];
 type Application = NonNullable<ManifestRoot["application"]>[number];
@@ -13,6 +15,8 @@ const TV_FEATURES = ["android.hardware.touchscreen", "android.software.leanback"
 const LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER";
 const LEANBACK_CATEGORY = "android.intent.category.LEANBACK_LAUNCHER";
 const LANDSCAPE = "landscape";
+const BANNER_SOURCE = "assets/images/tv-banner.png";
+const BANNER_RESOURCE = "tv_banner";
 
 function addOptionalFeatures(root: ManifestRoot): void {
 	const features = root["uses-feature"] ?? [];
@@ -59,20 +63,41 @@ function forceLandscapeLauncher(root: ManifestRoot): void {
 	});
 }
 
+// Without a banner the TV launcher falls back to the small square icon plus the app name.
+function addBanner(root: ManifestRoot): void {
+	for (const application of root.application ?? []) {
+		Object.assign(application.$, { "android:banner": `@drawable/${BANNER_RESOURCE}` });
+	}
+}
+
 export function applyAndroidTv(manifest: AndroidManifest, options: AndroidTvOptions): void {
 	addOptionalFeatures(manifest.manifest);
 	// Only the TV build joins the TV launcher: a side-installed phone build would otherwise show up
 	// there as a second, portrait entry next to the TV one.
 	if (options.leanbackLauncher) {
 		addLeanbackLauncher(manifest.manifest);
+		addBanner(manifest.manifest);
 	}
 	if (options.landscape) {
 		forceLandscapeLauncher(manifest.manifest);
 	}
 }
 
+const withTvBanner: ConfigPlugin = (config) =>
+	withDangerousMod(config, [
+		"android",
+		async (mod) => {
+			if (process.env.EXPO_TV === "1") {
+				const directory = join(mod.modRequest.platformProjectRoot, "app/src/main/res/drawable-xhdpi");
+				await mkdir(directory, { recursive: true });
+				await copyFile(join(mod.modRequest.projectRoot, BANNER_SOURCE), join(directory, `${BANNER_RESOURCE}.png`));
+			}
+			return mod;
+		},
+	]);
+
 const withAndroidTv: ConfigPlugin = (config) =>
-	withAndroidManifest(config, (mod) => {
+	withAndroidManifest(withTvBanner(config), (mod) => {
 		const isTvBuild = process.env.EXPO_TV === "1";
 		applyAndroidTv(mod.modResults, { landscape: isTvBuild, leanbackLauncher: isTvBuild });
 		return mod;

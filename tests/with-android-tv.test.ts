@@ -81,4 +81,14 @@ describe("applyAndroidTv", () => {
 		applyAndroidTv(manifest, TV);
 		expect(activities(manifest).map((activity) => activity.$["android:screenOrientation"])).toEqual(["landscape", "portrait"]);
 	});
+
+	test("declares the launcher banner on TV builds only", () => {
+		const tvManifest = launcherManifest();
+		applyAndroidTv(tvManifest, TV);
+		expect(tvManifest.manifest.application?.[0]?.$).toMatchObject({ "android:banner": "@drawable/tv_banner" });
+
+		const phoneManifest = launcherManifest();
+		applyAndroidTv(phoneManifest, PHONE);
+		expect(phoneManifest.manifest.application?.[0]?.$).not.toHaveProperty("android:banner");
+	});
 });
