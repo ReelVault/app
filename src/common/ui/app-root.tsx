@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { enableFreeze } from "react-native-screens";
 import { queryClient } from "@/common/api/queries/query-client";
-import { useAppUpdate } from "@/common/features/app-update/use-app-update";
+import { refetchAppUpdate } from "@/common/features/app-update/use-app-update";
 import { useRealtime } from "@/common/features/realtime/use-realtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useAppRevalidation } from "@/common/features/session/use-app-revalidation";
@@ -36,17 +36,16 @@ const FOREGROUND_CHECK_INTERVAL_MS = 5 * 60_000;
 let lastForegroundCheck = Date.now();
 
 function UpdateRuntime(): null {
-	const { refetch } = useAppUpdate();
 	useEffect(() => {
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state !== "active") return;
 			const now = Date.now();
 			if (now - lastForegroundCheck < FOREGROUND_CHECK_INTERVAL_MS) return;
 			lastForegroundCheck = now;
-			refetch();
+			refetchAppUpdate();
 		});
 		return () => subscription.remove();
-	}, [refetch]);
+	}, []);
 	return null;
 }
 

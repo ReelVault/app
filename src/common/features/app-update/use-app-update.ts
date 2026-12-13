@@ -3,6 +3,7 @@ import { File } from "expo-file-system";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
+import { queryClient } from "@/common/api/queries/query-client";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
@@ -74,6 +75,11 @@ async function runInstall(ready: ReadyPhase, setPhase: SetPhase): Promise<void> 
 	} catch (error) {
 		setPhase({ status: "error", release: ready.release, failure: updateFailureOf(error) });
 	}
+}
+
+/** Refetches the shared update check without mounting another instance of the hook. */
+export function refetchAppUpdate(): void {
+	detach(queryClient.refetchQueries({ queryKey: ["app-update"] }));
 }
 
 export interface AppUpdateState {

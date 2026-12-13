@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **The update check runs once instead of twice** — the foreground refresh now refetches the shared query instead of mounting a second `useAppUpdate` instance beside the banner's, so the duplicate observer, MMKV read and phase effects are gone. Structural change, not separately A/B'd; same banner and same update flow.
 - **The first frame does not wait for the safe-area insets** — the provider starts from the native window metrics instead of withholding the tree until the inset event arrives, so the ready subtree mounts in one commit. A/B on the phone (6 runs per arm): `TotalTime` median 803 → 809 ms (noise), startup jank 12.80% → 11.70% with a tighter spread; no regression.
 - **Persisted queries write once per frame instead of once per fetch** — the MMKV cache write is coalesced into one flush (50 ms), reads see the pending value, and a lost flush can only drop a few milliseconds of a cache the next fetch rebuilds. Startup A/B on the phone (6 runs per arm): `TotalTime` median 834 → 824.5 ms and startup jank 13.40% → 12.73%, both inside the run-to-run spread; kept as no-regression hygiene.
 - **The phone shell stops re-rendering the navigator on navigation** — the stack subtree and its overlays are memoized, so the pathname subscriptions of the shell and tab bar no longer cascade into the navigator. Tab-navigation jank measured 0% in both arms, so the win is structural (fewer committed components), with no visual or behavioral change.
