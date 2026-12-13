@@ -2,17 +2,64 @@ import { Directory, File, Paths } from "expo-file-system";
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { noop } from "@/common/lib/noop";
-import { type OfflineCopy, parseOfflineIndex, serializeOfflineIndex, withOfflineCopy, withoutOfflineCopy } from "./offline-index";
+import {
+	type OfflineCopy,
+	offlineFileName,
+	orphanedOfflineFileNames,
+	parseOfflineIndex,
+	replacedOfflineFileName,
+	serializeOfflineIndex,
+	temporaryOfflineFileName,
+	withOfflineCopy,
+	withoutOfflineCopy,
+} from "./offline-index";
 
 const OFFLINE_DIRECTORY = new Directory(Paths.document, "offline");
 const OFFLINE_INDEX_KEY = "offline.copies.v1";
 const indexStore = new LocalKvPersistentStore();
 let pendingIndexWrite: Promise<void> = Promise.resolve();
+const inFlightJobIds = new Set<string>();
 
 export const OFFLINE_COPIES_QUERY_KEY = ["offline-copies"] as const;
 
 export function offlineFileFor(jobId: string): File {
-	return new File(OFFLINE_DIRECTORY, `${jobId}.mp4`);
+	return new File(OFFLINE_DIRECTORY, offlineFileName(jobId));
+}
+
+function temporaryFileFor(jobId: string): File {
+	return new File(OFFLINE_DIRECTORY, temporaryOfflineFileName(jobId));
+}
+
+function replacedFileFor(jobId: string): File {
+	return new File(OFFLINE_DIRECTORY, replacedOfflineFileName(jobId));
+}
+
+function deleteIfPresent(file: File): void {
+	try {
+		if (file.exists) file.delete();
+	} catch {
+		noop();
+	}
+}
+
+/** Removes files no indexed copy or running download owns, e.g. from an interrupted save. */
+function cleanupOrphanedFiles(copies: readonly OfflineCopy[]): void {
+	if (!OFFLINE_DIRECTORY.exists) return;
+	let entries: Array<File | Directory>;
+	try {
+		entries = OFFLINE_DIRECTORY.list();
+	} catch {
+		noop();
+		return;
+	}
+	const files = entries.filter((entry): entry is File => entry instanceof File);
+	for (const name of orphanedOfflineFileNames(
+		files.map((file) => file.name),
+		copies,
+		inFlightJobIds,
+	)) {
+		deleteIfPresent(new File(OFFLINE_DIRECTORY, name));
+	}
 }
 
 export function isSavedOffline(jobId: string): boolean {
@@ -40,24 +87,51 @@ function updateOfflineIndex(update: (copies: OfflineCopy[]) => OfflineCopy[]): P
 export async function listOfflineCopies(): Promise<OfflineCopy[]> {
 	await pendingIndexWrite;
 	const copies = parseOfflineIndex(await indexStore.get(OFFLINE_INDEX_KEY));
+	cleanupOrphanedFiles(copies);
 	return copies.filter((copy) => isSavedOffline(copy.jobId));
 }
 
 export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	if (!OFFLINE_DIRECTORY.exists) OFFLINE_DIRECTORY.create({ intermediates: true, idempotent: true });
-	const cookie = sessionController.getCookieHeader();
-	const downloaded = await File.downloadFileAsync(reelvault.downloads.getFileUrl(copy.jobId), OFFLINE_DIRECTORY, {
-		headers: cookie !== undefined ? { Cookie: cookie } : {},
-	});
-	const target = offlineFileFor(copy.jobId);
-	if (target.exists) target.delete();
-	await downloaded.move(target);
-	await updateOfflineIndex((copies) => withOfflineCopy(copies, copy));
-	return target;
+	inFlightJobIds.add(copy.jobId);
+	try {
+		const temporary = temporaryFileFor(copy.jobId);
+		deleteIfPresent(temporary);
+		const cookie = sessionController.getCookieHeader();
+		const downloaded = await File.downloadFileAsync(reelvault.downloads.getFileUrl(copy.jobId), temporary, {
+			headers: cookie !== undefined ? { Cookie: cookie } : {},
+		});
+		const target = offlineFileFor(copy.jobId);
+		const replaced = replacedFileFor(copy.jobId);
+		// The working copy stays in place until the new download is ready to land.
+		const hadTarget = target.exists;
+		if (hadTarget) {
+			deleteIfPresent(replaced);
+			await target.move(replaced);
+		}
+		try {
+			await downloaded.move(target);
+		} catch (error) {
+			if (hadTarget) {
+				try {
+					await replaced.move(target);
+				} catch {
+					noop();
+				}
+			}
+			throw error;
+		}
+		deleteIfPresent(replaced);
+		await updateOfflineIndex((copies) => withOfflineCopy(copies, copy));
+		return target;
+	} finally {
+		inFlightJobIds.delete(copy.jobId);
+	}
 }
 
 export async function removeOfflineCopy(jobId: string): Promise<void> {
-	const file = offlineFileFor(jobId);
-	if (file.exists) file.delete();
+	deleteIfPresent(offlineFileFor(jobId));
+	deleteIfPresent(temporaryFileFor(jobId));
+	deleteIfPresent(replacedFileFor(jobId));
 	await updateOfflineIndex((copies) => withoutOfflineCopy(copies, jobId));
 }

@@ -40,3 +40,39 @@ export function withOfflineCopy(copies: readonly OfflineCopy[], copy: OfflineCop
 export function withoutOfflineCopy(copies: readonly OfflineCopy[], jobId: string): OfflineCopy[] {
 	return copies.filter((entry) => entry.jobId !== jobId);
 }
+
+export function offlineFileName(jobId: string): string {
+	return `${jobId}.mp4`;
+}
+
+export function temporaryOfflineFileName(jobId: string): string {
+	return `.tmp-${jobId}.mp4`;
+}
+
+export function replacedOfflineFileName(jobId: string): string {
+	return `.old-${jobId}.mp4`;
+}
+
+/**
+ * Files in the offline directory that nothing owns. A saved file is kept while its job is
+ * indexed; a temp or replaced file is kept while its job downloads, and a replaced file also
+ * survives for an indexed job whose saved file is gone (a replace interrupted mid-flight),
+ * so the last good copy is never swept before it can be restored or superseded.
+ */
+export function orphanedOfflineFileNames(
+	fileNames: readonly string[],
+	copies: readonly OfflineCopy[],
+	inFlightJobIds: ReadonlySet<string>,
+): string[] {
+	const present = new Set(fileNames);
+	const kept = new Set<string>();
+	for (const copy of copies) {
+		kept.add(offlineFileName(copy.jobId));
+		if (!present.has(offlineFileName(copy.jobId))) kept.add(replacedOfflineFileName(copy.jobId));
+	}
+	for (const jobId of inFlightJobIds) {
+		kept.add(temporaryOfflineFileName(jobId));
+		kept.add(replacedOfflineFileName(jobId));
+	}
+	return fileNames.filter((name) => !kept.has(name));
+}

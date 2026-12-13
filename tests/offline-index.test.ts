@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
 	type OfflineCopy,
+	offlineFileName,
+	orphanedOfflineFileNames,
 	parseOfflineIndex,
+	replacedOfflineFileName,
 	serializeOfflineIndex,
+	temporaryOfflineFileName,
 	withOfflineCopy,
 	withoutOfflineCopy,
 } from "@/common/features/downloads/offline-index";
@@ -49,6 +53,34 @@ describe("withoutOfflineCopy", () => {
 
 	test("leaves the index unchanged for an unknown job id", () => {
 		expect(withoutOfflineCopy([movie], "job-9")).toEqual([movie]);
+	});
+});
+
+describe("orphanedOfflineFileNames", () => {
+	test("keeps saved files of indexed copies", () => {
+		expect(orphanedOfflineFileNames([offlineFileName("job-1"), offlineFileName("job-2")], [movie], new Set())).toEqual([
+			offlineFileName("job-2"),
+		]);
+	});
+
+	test("sweeps temp files from interrupted saves and unknown files", () => {
+		const names = [temporaryOfflineFileName("job-1"), ".tmp-other.mp4", "stray.txt", temporaryOfflineFileName("job-9")];
+
+		expect(orphanedOfflineFileNames(names, [movie], new Set())).toEqual(names);
+	});
+
+	test("keeps temp and replaced files of a running download", () => {
+		const names = [temporaryOfflineFileName("job-1"), replacedOfflineFileName("job-1")];
+
+		expect(orphanedOfflineFileNames(names, [movie], new Set(["job-1"]))).toEqual([]);
+	});
+
+	test("keeps the replaced copy only while the saved file is missing", () => {
+		const replaced = replacedOfflineFileName("job-1");
+
+		expect(orphanedOfflineFileNames([replaced], [movie], new Set())).toEqual([]);
+		expect(orphanedOfflineFileNames([offlineFileName("job-1"), replaced], [movie], new Set())).toEqual([replaced]);
+		expect(orphanedOfflineFileNames([replaced], [], new Set())).toEqual([replaced]);
 	});
 });
 
