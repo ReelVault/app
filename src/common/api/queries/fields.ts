@@ -1,10 +1,12 @@
 import type {
 	CollectionWithRelations,
+	DiscoverListInclude,
 	EpisodeWithRelations,
 	FieldPath,
 	LibraryWithRelations,
 	MediaFileWithRelation,
 	MetadataByIdResponse,
+	MetadataListInclude,
 	MetadataWithRelation,
 	Season,
 	WatchedHistoryWithRelations,
@@ -47,6 +49,15 @@ export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 
 /** A home shelf card plus the overview the TV hero shows for the focused title. */
 export const homeShelfFields = `${metadataCardFields},overview`;
+
+/**
+ * The metadata list rows are the title core plus opt-in fragments, so every card list
+ * that draws its poster asks for the image fragment alongside its field projection.
+ */
+export const metadataCardInclude: MetadataListInclude[] = ["images"];
+
+/** The discover lists accept the same image fragment (their include set without `actions`). */
+export const discoverCardInclude: DiscoverListInclude[] = ["images"];
 
 // The by-id core row plus the subpaths of the groups Q1 includes; the server
 // only returns a group when its `include` name is sent, so fields alone never fetch them.

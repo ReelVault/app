@@ -7,9 +7,11 @@ import {
 	detailsMediaFileFields,
 	detailsSeasonFields,
 	detailsSeasonsFragmentFields,
+	discoverCardInclude,
 	homeShelfFields,
 	libraryFields,
 	metadataCardFields,
+	metadataCardInclude,
 	metadataDetailsFields,
 	watchlistFields,
 } from "@/common/api/queries/fields";
@@ -30,7 +32,7 @@ function useSessionReady(): boolean {
 	return useSessionStore((state) => state.status === "ready");
 }
 
-const HOME_SHELF = { limit: 12, fields: homeShelfFields } as const;
+const HOME_SHELF = { limit: 12, fields: homeShelfFields, include: discoverCardInclude } as const;
 const TOP10_LIMIT = 10;
 
 /**
@@ -66,7 +68,7 @@ export function useDiscover() {
 			},
 			{
 				queryKey: queryKeys.discoverList("top10"),
-				queryFn: () => reelvault.discover.getTop10({ limit: TOP10_LIMIT, fields: homeShelfFields }),
+				queryFn: () => reelvault.discover.getTop10({ limit: TOP10_LIMIT, fields: homeShelfFields, include: discoverCardInclude }),
 				...options,
 			},
 		],
@@ -112,7 +114,14 @@ export function usePopular(limit = 12) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: [...queryKeys.popular, limit],
-		queryFn: () => reelvault.metadata.getAll({ fields: metadataCardFields, sortBy: "popularity", sortOrder: "desc", limit }),
+		queryFn: () =>
+			reelvault.metadata.getAll({
+				fields: metadataCardFields,
+				include: metadataCardInclude,
+				sortBy: "popularity",
+				sortOrder: "desc",
+				limit,
+			}),
 		staleTime: 300_000,
 		enabled: ready,
 	});
@@ -225,6 +234,7 @@ function fetchCollectionItems(
 	return reelvault.metadata.getAll({
 		collectionIds: collectionId,
 		fields: metadataCardFields,
+		include: metadataCardInclude,
 		// These grids draw posters only; backdrops and logos stay on the server.
 		imageTypes: "poster",
 		sortBy,
@@ -441,6 +451,7 @@ async function fetchWatchlistPage(page: number) {
 	const cards = await reelvault.metadata.getAll({
 		metadataIds: metadataIds.join(","),
 		fields: metadataCardFields,
+		include: metadataCardInclude,
 		// These grids draw posters only; backdrops and logos stay on the server.
 		imageTypes: "poster",
 		limit: metadataIds.length,

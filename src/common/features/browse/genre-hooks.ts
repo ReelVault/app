@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { metadataCardFields } from "@/common/api/queries/fields";
+import { metadataCardFields, metadataCardInclude } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
 import { t } from "@/common/i18n/messages";
 
@@ -34,6 +34,7 @@ function fetchGenrePage(genreId: string, sort: GenreSort, page: number) {
 	return reelvault.metadata.getAll({
 		genreIds: genreId,
 		fields: metadataCardFields,
+		include: metadataCardInclude,
 		// These grids draw posters only; backdrops and logos stay on the server.
 		imageTypes: "poster",
 		sortBy: sort,
