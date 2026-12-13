@@ -92,6 +92,9 @@ export const queryPersister = experimental_createQueryPersister({
 	storage,
 	serialize: serializePersistedQuery,
 	prefix: "reelvault-query",
+	// Entries saved under another buster are discarded on restore. Bump it whenever the SDK
+	// changes the shape of persisted query data, so old rows never reach an incompatible query.
+	buster: "2026-12-13",
 	refetchOnRestore: true,
 	filters: {
 		predicate: (query) => {

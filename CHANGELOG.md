@@ -55,6 +55,7 @@
 
 ### Fixes
 
+- **The persisted query cache is versioned** — entries saved under another buster are discarded instead of being restored into a query whose data shape changed (the one-off `hasNextPage` crash after an install pointed at rows from older SDK contracts). The buster is bumped by hand when a contract break changes persisted data.
 - **The history list requests the records it draws** — the watched-history rows are core by default and the server prunes every relation that is not included, so the list now asks for `metadata`, `episode` and `backdrop`; without them every row threw on its title. Verified on the phone: history renders its rows.
 - **The embedded fonts keep their names on iOS** — iOS resolves a font by PostScript name (`Figtree-Regular`) while Android uses the asset file name, so the family constants pick the name per platform; the TV build embeds only the five fonts it loaded before, so its rendering is unchanged.
 - **The details watchlist flag tolerates a missing state section** — the SDK still declares `state` optional, so the read goes through the optional value instead of assuming the field projection makes it required.
