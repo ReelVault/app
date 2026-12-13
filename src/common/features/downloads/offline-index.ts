@@ -59,6 +59,25 @@ export function replacedOfflineFileName(jobId: string): string {
  * survives for an indexed job whose saved file is gone (a replace interrupted mid-flight),
  * so the last good copy is never swept before it can be restored or superseded.
  */
+/**
+ * Indexed copies whose saved file is gone while the replaced copy survived — the process died
+ * between moving the old copy aside and landing the new one. A copy still downloading is left
+ * alone: its replace is in flight, not interrupted.
+ */
+export function offlineRecoveryJobIds(
+	fileNames: readonly string[],
+	copies: readonly OfflineCopy[],
+	inFlightJobIds: ReadonlySet<string>,
+): string[] {
+	const present = new Set(fileNames);
+	return copies
+		.filter(
+			(copy) =>
+				!(inFlightJobIds.has(copy.jobId) || present.has(offlineFileName(copy.jobId))) && present.has(replacedOfflineFileName(copy.jobId)),
+		)
+		.map((copy) => copy.jobId);
+}
+
 export function orphanedOfflineFileNames(
 	fileNames: readonly string[],
 	copies: readonly OfflineCopy[],

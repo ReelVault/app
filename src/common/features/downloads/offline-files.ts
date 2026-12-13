@@ -5,6 +5,7 @@ import { noop } from "@/common/lib/noop";
 import {
 	type OfflineCopy,
 	offlineFileName,
+	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
 	parseOfflineIndex,
 	replacedOfflineFileName,
@@ -84,9 +85,30 @@ function updateOfflineIndex(update: (copies: OfflineCopy[]) => OfflineCopy[]): P
 	return write;
 }
 
+/** Restores the last good copy when a save was interrupted between moving it aside and landing the new file. */
+async function restoreInterruptedReplacements(copies: readonly OfflineCopy[]): Promise<void> {
+	if (!OFFLINE_DIRECTORY.exists) return;
+	let entries: Array<File | Directory>;
+	try {
+		entries = OFFLINE_DIRECTORY.list();
+	} catch {
+		noop();
+		return;
+	}
+	const fileNames = entries.filter((entry): entry is File => entry instanceof File).map((file) => file.name);
+	for (const jobId of offlineRecoveryJobIds(fileNames, copies, inFlightJobIds)) {
+		try {
+			await replacedFileFor(jobId).move(offlineFileFor(jobId));
+		} catch {
+			noop();
+		}
+	}
+}
+
 export async function listOfflineCopies(): Promise<OfflineCopy[]> {
 	await pendingIndexWrite;
 	const copies = parseOfflineIndex(await indexStore.get(OFFLINE_INDEX_KEY));
+	await restoreInterruptedReplacements(copies);
 	cleanupOrphanedFiles(copies);
 	return copies.filter((copy) => isSavedOffline(copy.jobId));
 }
@@ -121,8 +143,10 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 			}
 			throw error;
 		}
-		deleteIfPresent(replaced);
+		// Index before dropping the old copy: if the index write fails, the previous copy is
+		// still on disk instead of being deleted ahead of a recorded new one.
 		await updateOfflineIndex((copies) => withOfflineCopy(copies, copy));
+		deleteIfPresent(replaced);
 		return target;
 	} finally {
 		inFlightJobIds.delete(copy.jobId);

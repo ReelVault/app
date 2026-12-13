@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
 	type OfflineCopy,
 	offlineFileName,
+	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
 	parseOfflineIndex,
 	replacedOfflineFileName,
@@ -81,6 +82,26 @@ describe("orphanedOfflineFileNames", () => {
 		expect(orphanedOfflineFileNames([replaced], [movie], new Set())).toEqual([]);
 		expect(orphanedOfflineFileNames([offlineFileName("job-1"), replaced], [movie], new Set())).toEqual([replaced]);
 		expect(orphanedOfflineFileNames([replaced], [], new Set())).toEqual([replaced]);
+	});
+});
+
+describe("offlineRecoveryJobIds", () => {
+	test("restores an indexed copy whose saved file is gone but whose replaced copy survived", () => {
+		expect(offlineRecoveryJobIds([replacedOfflineFileName("job-1")], [movie], new Set())).toEqual(["job-1"]);
+	});
+
+	test("leaves a copy that is still downloading alone", () => {
+		expect(offlineRecoveryJobIds([replacedOfflineFileName("job-1")], [movie], new Set(["job-1"]))).toEqual([]);
+	});
+
+	test("does not restore when the saved file is present or the replaced copy is missing", () => {
+		expect(offlineRecoveryJobIds([offlineFileName("job-1"), replacedOfflineFileName("job-1")], [movie], new Set())).toEqual([]);
+		expect(offlineRecoveryJobIds([], [movie], new Set())).toEqual([]);
+		expect(offlineRecoveryJobIds([temporaryOfflineFileName("job-1")], [movie], new Set())).toEqual([]);
+	});
+
+	test("does not restore a copy that is not indexed", () => {
+		expect(offlineRecoveryJobIds([replacedOfflineFileName("job-9")], [movie], new Set())).toEqual([]);
 	});
 });
 
