@@ -110,6 +110,8 @@ Investigated and closed without a change: downloads per-event map. `applyDownloa
 
 Investigated and closed without a change: startup ContentProviders. Removing WorkManager's initializer crashes at launch (expo-background-task reads it eagerly), and removing Firebase, MLKit and EmojiCompat together measured a 775.5 ms startup median against 760-770 ms baseline - no win, so nothing was deferred.
 
+Investigated and closed without a change: shared skeleton pulse and remote poll gating. A shared pulse driver either synchronizes the skeleton phases (a visible change) or needs per-instance offset plumbing whose gain - a few native animation drivers during short loading states - cannot be measured here; gating the remote poll needs new WebSocket connection state in the realtime module for two requests a minute on a rarely open screen.
+
 Investigated and blocked: React Native feature flags (`enablePreparedTextLayout`, `enableAndroidTextMeasurementOptimizations`, `enableViewRecycling`, ...). `DefaultNewArchitectureEntryPoint.load()` already calls `ReactNativeFeatureFlags.override()` for the release level, and a second override throws "Feature flags cannot be overridden more than once" at startup (verified with a probe build that crashed on launch). The family cannot be set from the app until RN/Expo exposes a merge hook.
 
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
