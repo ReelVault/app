@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
+import { type FlatList, type LayoutChangeEvent, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
@@ -19,6 +19,7 @@ import {
 	pickInitialHero,
 	resolveEntryHero,
 } from "@/platforms/tv/screens/home/tv-home-model";
+import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
@@ -30,6 +31,7 @@ const DIM_DISTANCE = 320;
 const DIM_MAX_OPACITY = 0.93;
 const HERO_FOCUS_DEBOUNCE_MS = 250;
 const SHELF_ROW_GAP = tvMetrics.rowGap;
+const MAX_SHELF_SCROLL_RETRIES = 5;
 
 const styles = StyleSheet.create({
 	root: {
@@ -59,14 +61,19 @@ interface HomeShelfRowProps {
 	index: number;
 	onFocusCard: (shelf: HomeShelf, index: number, card: MediaCardModel) => void;
 	onSelectCard: (shelf: HomeShelf, card: MediaCardModel) => void;
+	onMeasureShelf: (index: number, height: number) => void;
 }
 
-const HomeShelfRow = memo(function HomeShelfRow({ shelf, index, onFocusCard, onSelectCard }: HomeShelfRowProps) {
+const HomeShelfRow = memo(function HomeShelfRow({ shelf, index, onFocusCard, onSelectCard, onMeasureShelf }: HomeShelfRowProps) {
 	const handleFocusItem = useCallback((card: MediaCardModel) => onFocusCard(shelf, index, card), [index, onFocusCard, shelf]);
 	const handleSelect = useCallback((card: MediaCardModel) => onSelectCard(shelf, card), [onSelectCard, shelf]);
+	const handleLayout = useCallback(
+		(event: LayoutChangeEvent) => onMeasureShelf(index, event.nativeEvent.layout.height),
+		[index, onMeasureShelf],
+	);
 
 	return (
-		<View style={styles.shelf}>
+		<View style={styles.shelf} onLayout={handleLayout}>
 			<TvShelf
 				title={shelf.title}
 				items={shelf.cards}
@@ -124,7 +131,23 @@ export default function TvHomeScreen() {
 		opacity: interpolate(scrollY.value, [0, DIM_DISTANCE], [0, DIM_MAX_OPACITY], "clamp"),
 	}));
 	const scrolledToRef = useRef<number | null>(null);
+	const shelfHeightsRef = useRef<Map<number, number>>(new Map());
+	const scrollRetryRef = useRef<{ index: number; attempts: number } | null>(null);
 	const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	// New shelves may put the previously scrolled-to index elsewhere; let the next focus scroll again.
+	const prevShelvesRef = useRef(shelves);
+	useEffect(() => {
+		if (prevShelvesRef.current === shelves) return;
+		prevShelvesRef.current = shelves;
+		scrolledToRef.current = null;
+		scrollRetryRef.current = null;
+	}, [shelves]);
+
+	const measureShelf = useCallback((index: number, height: number) => {
+		shelfHeightsRef.current.set(index, height);
+		if (scrollRetryRef.current?.index === index) scrollRetryRef.current = null;
+	}, []);
 
 	useEffect(() => {
 		return () => {
@@ -156,6 +179,7 @@ export default function TvHomeScreen() {
 	const scrollToShelf = useCallback((index: number) => {
 		if (scrolledToRef.current === index) return;
 		scrolledToRef.current = index;
+		scrollRetryRef.current = null;
 		listRef.current?.scrollToIndex({ index, viewPosition: 1, viewOffset: -tvMetrics.safeBottom, animated: true });
 	}, []);
 
@@ -209,8 +233,10 @@ export default function TvHomeScreen() {
 	);
 
 	const renderShelf = useCallback<ListRenderItem<HomeShelf>>(
-		({ item, index }) => <HomeShelfRow shelf={item} index={index} onFocusCard={focusCard} onSelectCard={openCard} />,
-		[focusCard, openCard],
+		({ item, index }) => (
+			<HomeShelfRow shelf={item} index={index} onFocusCard={focusCard} onSelectCard={openCard} onMeasureShelf={measureShelf} />
+		),
+		[focusCard, measureShelf, openCard],
 	);
 
 	const loading = discover.isLoading || continueWatching.isLoading;
@@ -239,7 +265,19 @@ export default function TvHomeScreen() {
 				scrollEventThrottle={16}
 				onScroll={scrollHandler}
 				onScrollToIndexFailed={({ averageItemLength, index }) => {
-					listRef.current?.scrollToOffset({ offset: averageItemLength * index + heroSectionHeight, animated: true });
+					const retry = scrollRetryRef.current;
+					const attempts = retry?.index === index ? retry.attempts : 0;
+					if (attempts >= MAX_SHELF_SCROLL_RETRIES) return;
+					scrollRetryRef.current = { index, attempts: attempts + 1 };
+					const measuredHeights: Array<number | undefined> = [];
+					for (let i = 0; i < index; i += 1) measuredHeights.push(shelfHeightsRef.current.get(i));
+					const offset = shelfScrollOffset(index, measuredHeights, averageItemLength, heroSectionHeight, SHELF_ROW_GAP);
+					listRef.current?.scrollToOffset({ offset, animated: true });
+					// The offset scroll brings the target into the render window; retry once it has laid out.
+					requestAnimationFrame(() => {
+						if (scrollRetryRef.current?.index !== index) return;
+						listRef.current?.scrollToIndex({ index, viewPosition: 1, viewOffset: -tvMetrics.safeBottom, animated: true });
+					});
 				}}
 				showsVerticalScrollIndicator={false}
 				style={styles.list}
