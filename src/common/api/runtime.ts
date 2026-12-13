@@ -22,6 +22,16 @@ export const reelvault = createReelVaultClient({
 	onUnauthorized: (requestUrl) => unauthorizedHandler?.(requestUrl),
 });
 
+/** Boot probe: the first `me` read gets a shorter ceiling so an unreachable server shows its screen sooner. */
+export const bootClient = createReelVaultClient({
+	fetcher: sessionFetcher,
+	getServerUrl,
+	credentials: "omit",
+	timeout: 8_000,
+	maxRetries: 1,
+	onUnauthorized: (requestUrl) => unauthorizedHandler?.(requestUrl),
+});
+
 export function setUnauthorizedHandler(handler: ((requestUrl: string) => void) | undefined): void {
 	unauthorizedHandler = handler;
 }

@@ -2,7 +2,7 @@ import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/clien
 import type { AuthProfile, AuthUser, Profile } from "@reelvault/sdk/common";
 import { create } from "zustand";
 import { resetQueryCache } from "@/common/api/queries/query-client";
-import { createProbeClient, reelvault, sessionController, setUnauthorizedHandler } from "@/common/api/runtime";
+import { bootClient, createProbeClient, reelvault, sessionController, setUnauthorizedHandler } from "@/common/api/runtime";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import {
 	decideQuickConnectScan,
@@ -90,7 +90,7 @@ function approvalFailure(error: unknown): QuickConnectApproval {
 }
 
 async function deriveSessionState(): Promise<SessionOutcome> {
-	const session = await reelvault.me.get();
+	const session = await bootClient.me.get();
 	const activeProfile = session.profile ?? undefined;
 	return {
 		user: session.user ?? undefined,

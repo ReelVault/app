@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **An unreachable server no longer holds the splash for half a minute** — the first session read uses an 8-second timeout with one retry instead of the general 15-second one, so the unreachable screen appears after ~20 s instead of ~34 s (measured on the phone against a host that accepts but never answers). A reachable server is unaffected.
 - **Fewer re-renders in the home and grid cells** — list cells own their press closure behind a memo boundary (the closure used to be new per cell on every parent render), the shared date formatters are built once instead of per history row, and the phone home mounts its rails one frame after the hero like the TV home. A/B on the phone (6 runs per arm, same release build): startup median 792.5 → 801.5 ms and home-scroll jank 2.47% → 2.50%, both inside the run-to-run spread; kept as no-regression re-render hygiene.
 - **The TV side rail stops re-rendering its items on every navigation** — each item's press handler is stable, so moving between sections commits only the two items whose active state changed instead of all four.
 - **The JS bundle is stored uncompressed in the APK** — Hermes bytecode is memory-mapped instead of inflated at startup (Expo's own default). Cold starts (`am start -W` TotalTime, 12 runs per arm across two alternated rounds on the phone): median ~904 → ~774 ms; PSS unchanged (~257 MB), native heap ~72 → ~68 MB; the APK grows ~3.1 MB (41.5 → 44.6 MB). Same UI, same screens.
