@@ -22,6 +22,7 @@ export function TvFocusable({
 	focusable,
 	onFocus,
 	onBlur,
+	onPress,
 	accessibilityRole = "button",
 	...props
 }: TvFocusableProps) {
@@ -30,9 +31,10 @@ export function TvFocusable({
 	const animationRef = useRef<Animated.CompositeAnimation | null>(null);
 	const isFirstEffectRunRef = useRef(true);
 	// Only re-render on focus when a consumer actually reads the focused boolean; ring/scale run on the native driver either way.
-	const trackFocusedState = typeof children === "function" || focusedStyle !== undefined;
-	// A control disabled while focused stops showing as focused (the animation effect below follows this).
-	const shownFocused = focused && !disabled;
+	const trackFocusedState = typeof children === "function" || focusedStyle !== undefined || disabled !== undefined;
+	// Android drops focus from a view that turns disabled, which throws the remote elsewhere while an action
+	// is pending. So a focused control stays enabled and only ignores presses until focus moves on.
+	const nativeDisabled = disabled === true && !focused;
 
 	const startAnimation = useCallback(
 		(toValue: number) => {
@@ -48,9 +50,9 @@ export function TvFocusable({
 	useEffect(() => {
 		const isFirstRun = isFirstEffectRunRef.current;
 		isFirstEffectRunRef.current = false;
-		const animation = isFirstRun ? null : startAnimation(shownFocused ? 1 : 0);
+		const animation = isFirstRun ? null : startAnimation(focused ? 1 : 0);
 		return () => animation?.stop();
-	}, [shownFocused, startAnimation]);
+	}, [focused, startAnimation]);
 
 	// Animations started from handleFocus are not owned by the effect above; stop them on unmount.
 	useEffect(() => {
@@ -59,7 +61,6 @@ export function TvFocusable({
 
 	const handleFocus = useCallback<NonNullable<PressableProps["onFocus"]>>(
 		(event) => {
-			if (disabled) return;
 			if (trackFocusedState) {
 				setFocused(true);
 			} else {
@@ -67,7 +68,7 @@ export function TvFocusable({
 			}
 			onFocus?.(event);
 		},
-		[disabled, onFocus, startAnimation, trackFocusedState],
+		[onFocus, startAnimation, trackFocusedState],
 	);
 	const handleBlur = useCallback<NonNullable<PressableProps["onBlur"]>>(
 		(event) => {
@@ -87,16 +88,17 @@ export function TvFocusable({
 	return (
 		<Pressable
 			accessibilityRole={accessibilityRole}
-			disabled={disabled}
-			focusable={focusable ?? !disabled}
+			disabled={nativeDisabled}
+			focusable={focusable ?? !nativeDisabled}
 			onFocus={handleFocus}
 			onBlur={handleBlur}
 			{...props}
+			onPress={disabled ? undefined : onPress}
 		>
 			<Animated.View
-				style={[{ borderRadius, ...(scale === 1 ? null : { transform: [{ scale: scaleValue }] }) }, style, shownFocused && focusedStyle]}
+				style={[{ borderRadius, ...(scale === 1 ? null : { transform: [{ scale: scaleValue }] }) }, style, focused && focusedStyle]}
 			>
-				{typeof children === "function" ? children({ focused: shownFocused }) : children}
+				{typeof children === "function" ? children({ focused }) : children}
 				{ring && (
 					<Animated.View
 						pointerEvents="none"

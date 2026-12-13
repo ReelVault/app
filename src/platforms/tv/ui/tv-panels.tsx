@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { TvButton } from "./tv-button";
+import { TvAutoFocus } from "./tv-focus-region";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
@@ -38,7 +39,9 @@ export function TvConfirmPanel({ title, message, confirmLabel, cancelLabel, onCo
 				{message}
 			</TvText>
 			<View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}>
-				<TvButton label={cancelLabel} onPress={onCancel} />
+				<TvAutoFocus active>
+					<TvButton label={cancelLabel} onPress={onCancel} />
+				</TvAutoFocus>
 				<TvButton primary label={confirmLabel} onPress={onConfirm} />
 			</View>
 		</View>

@@ -38,7 +38,6 @@ export default function TvCollectionScreen() {
 			onEndReached={() => {
 				loadNextPage(itemsQuery);
 			}}
-			onBack={() => router.back()}
 		/>
 	);
 }

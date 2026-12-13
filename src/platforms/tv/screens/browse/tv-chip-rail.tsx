@@ -2,6 +2,7 @@ import { useCallback, useRef } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvText } from "@/platforms/tv/ui/tv-text";
+import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const LABEL_WIDTH = 96;
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 50 };
@@ -63,6 +64,8 @@ export function TvChipRail<T extends string>({ label, options, value, onChange }
 				{label}
 			</TvText>
 			<FlatList
+				removeClippedSubviews={false}
+				fadingEdgeLength={tvMetrics.safeX}
 				ref={listRef}
 				horizontal
 				data={options}

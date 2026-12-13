@@ -11,12 +11,13 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const PANEL_WIDTH = 460;
 const ROW_GAP = 12;
@@ -25,6 +26,8 @@ const styles = StyleSheet.create({
 	listContent: {
 		gap: ROW_GAP,
 		paddingBottom: tvMetrics.safeBottom,
+		paddingHorizontal: 12,
+		paddingTop: 6,
 	},
 });
 
@@ -107,16 +110,18 @@ export default function TvPlaylistsScreen() {
 				}}
 			>
 				<TvText variant="heading">{editor.mode === "create" ? t().playlistCreate() : t().playlistRename()}</TvText>
-				<TvTextField
-					label={t().playlistNameLabel()}
-					value={name}
-					onChangeText={setName}
-					autoCapitalize="sentences"
-					autoCorrect={false}
-					returnKeyType="done"
-					onSubmitEditing={saveEditor}
-					accessibilityLabel={t().playlistNameLabel()}
-				/>
+				<TvAutoFocus active>
+					<TvTextField
+						label={t().playlistNameLabel()}
+						value={name}
+						onChangeText={setName}
+						autoCapitalize="sentences"
+						autoCorrect={false}
+						returnKeyType="done"
+						onSubmitEditing={saveEditor}
+						accessibilityLabel={t().playlistNameLabel()}
+					/>
+				</TvAutoFocus>
 				<View style={{ flexDirection: "row", gap: ROW_GAP, justifyContent: "flex-end" }}>
 					<TvButton label={t().confirmCancel()} onPress={() => setEditor(undefined)} />
 					<TvButton primary label={t().saveButton()} disabled={busy || name.trim().length === 0} onPress={saveEditor} />
@@ -142,19 +147,21 @@ export default function TvPlaylistsScreen() {
 	} else {
 		body = (
 			<FlatList
+				removeClippedSubviews={false}
 				data={playlists}
 				keyExtractor={(item) => item.id}
+				style={tvBleed.outer}
 				contentContainerStyle={styles.listContent}
-				renderItem={({ item }) => (
+				renderItem={({ item, index }) => (
 					<View style={{ flexDirection: "row", alignItems: "center", gap: ROW_GAP }}>
-						<View style={{ flex: 1 }}>
+						<TvAutoFocus initial={index === 0} style={{ flex: 1 }}>
 							<TvListRow
 								icon={ListVideo}
 								label={item.name}
 								value={t().playlistItemsCount(item.itemCount)}
 								onPress={() => router.push({ pathname: `/playlists/${item.id}`, params: { name: item.name } })}
 							/>
-						</View>
+						</TvAutoFocus>
 						<TvButton label={t().playlistRename()} icon={Pencil} onPress={() => openRename(item)} />
 						<TvButton label={t().playlistDelete()} icon={Trash2} onPress={() => setDeleting(item)} />
 					</View>
@@ -164,7 +171,7 @@ export default function TvPlaylistsScreen() {
 	}
 
 	return (
-		<TvPage title={t().playlistsTitle()} onBack={() => router.back()}>
+		<TvPage title={t().playlistsTitle()}>
 			<View style={{ gap: 16, flex: 1 }}>
 				{deleting === undefined && editor === undefined && playlists.length > 0 ? (
 					<View>

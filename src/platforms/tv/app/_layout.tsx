@@ -1,8 +1,10 @@
 import { usePathname } from "expo-router";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { AppRoot, AppStack } from "@/common/ui/app-root";
 import { OfflineBanner } from "@/common/ui/offline-banner";
+import { TvFocusRegion } from "@/platforms/tv/ui/tv-focus-region";
 import { TvSideRail } from "@/platforms/tv/ui/tv-side-rail";
 
 const FULLSCREEN_ROUTES = ["/player", "/offline-player"] as const;
@@ -19,11 +21,22 @@ function PersistentRail() {
 	return <TvSideRail />;
 }
 
+function ContentRegion({ children }: { children: ReactNode }) {
+	const pathname = usePathname();
+	return (
+		<TvFocusRegion page={pathname} style={{ flex: 1 }}>
+			{children}
+		</TvFocusRegion>
+	);
+}
+
 export default function TvLayout() {
 	return (
 		<AppRoot>
 			<View style={{ flex: 1 }}>
-				<AppStack extras={<OfflineBanner />} />
+				<ContentRegion>
+					<AppStack extras={<OfflineBanner />} />
+				</ContentRegion>
 				<PersistentRail />
 			</View>
 		</AppRoot>

@@ -4,6 +4,19 @@
 
 - **The watchlist button updates right away** — it kept offering "add" for about two minutes because the old answer came from the device's HTTP cache. Ratings, watched marks and other changes no longer show stale for a few seconds either.
 
+### TV fixes
+
+- **[tv] Opening a series no longer crashes the app** — episode requests now include their media files, which the server omits otherwise (the phone app used the same request).
+- **[tv] The side rail opens only when you press left** — up/down and focus fallback can no longer land in it, it closes after you pick a destination, and its highlight keeps a margin on the right.
+- **[tv] Left and right stay on their line** — pressing right at the end of a row no longer jumps to another row, lists keep off-screen items focusable, and returning to a screen restores the focused item.
+- **[tv] Home and details open with a fullscreen hero** — an arrow at the bottom shows there is more below.
+- **[tv] Libraries and Playlists are in the side rail** — both were only reachable through other screens.
+- **[tv] Focused buttons are no longer cut off** in the search sidebar, settings and other scrolling lists.
+- **[tv] Playlist titles are visible again** — the rows of an open playlist showed only the poster.
+- **[tv] Safer defaults** — every confirmation starts on Cancel, and an empty watchlist offers a way back home.
+- **[tv] Focus lands where you expect** — screens open on their main action or first title, confirmations and pickers take focus, the update screen moves from "Download" to "Install" by itself, and after a button disappears focus goes to the one that replaced it.
+- **[tv] No more on-screen back button** — the remote's back key does that, as the Android TV guidelines recommend.
+
 ### Features
 
 - **Playlists** — the phone and TV app can list, create, rename and delete playlists, open one, remove or reorder its titles, and add the current title to a playlist from the details actions.

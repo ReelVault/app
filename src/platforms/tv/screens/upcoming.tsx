@@ -46,7 +46,6 @@ export default function TvUpcomingScreen() {
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().upcomingEmpty()}
-			onBack={() => router.back()}
 		/>
 	);
 }

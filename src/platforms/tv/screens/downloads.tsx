@@ -89,7 +89,7 @@ export default function TvDownloadsScreen() {
 	};
 
 	return (
-		<TvPage title={t().downloadsTitle()} onBack={() => router.back()}>
+		<TvPage title={t().downloadsTitle()}>
 			<ScrollView contentContainerStyle={{ width: LIST_WIDTH, alignSelf: "center", gap: tvMetrics.rowGap, paddingBottom: 24 }}>
 				{removeJobId !== null ? (
 					<TvConfirmPanel

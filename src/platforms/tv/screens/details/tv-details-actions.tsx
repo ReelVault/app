@@ -14,6 +14,7 @@ import { TvActionPill } from "@/platforms/tv/screens/details/tv-action-pill";
 import { TvAddToPlaylist } from "@/platforms/tv/screens/details/tv-add-to-playlist";
 import { nextOpenPanel, type TvDetailsPanel } from "@/platforms/tv/screens/details/tv-details-panels";
 import { TvWatchedButton } from "@/platforms/tv/screens/details/tv-details-watched";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 function rateIconFor(rating: number | null): LucideIcon {
@@ -63,14 +64,16 @@ export function TvDetailsActions({
 	return (
 		<View style={{ gap: tvMetrics.gap }}>
 			<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: tvMetrics.gap }}>
-				<TvActionPill
-					primary
-					label={resumeAvailable ? t().heroResume() : t().detailsPlay()}
-					icon={Play}
-					disabled={playDisabled}
-					progressPercent={progressPercent}
-					onPress={onPlay}
-				/>
+				<TvAutoFocus initial={!playDisabled}>
+					<TvActionPill
+						primary
+						label={resumeAvailable ? t().heroResume() : t().detailsPlay()}
+						icon={Play}
+						disabled={playDisabled}
+						progressPercent={progressPercent}
+						onPress={onPlay}
+					/>
+				</TvAutoFocus>
 				<TvActionPill
 					label={inWatchlist ? t().detailsInWatchlist() : t().detailsAddToWatchlist()}
 					icon={inWatchlist ? Check : Plus}
@@ -96,17 +99,18 @@ export function TvDetailsActions({
 			{openPanel === "rating" ? (
 				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
 					{ratingChoices.map((choice) => (
-						<TvActionPill
-							key={choice.value}
-							label={choice.label}
-							icon={choice.icon}
-							active={rating === choice.value}
-							disabled={ratingPending}
-							onPress={() => {
-								onPickRating(choice.value);
-								setOpenPanel(null);
-							}}
-						/>
+						<TvAutoFocus key={choice.value} active={choice.value === (rating ?? 1)}>
+							<TvActionPill
+								label={choice.label}
+								icon={choice.icon}
+								active={rating === choice.value}
+								disabled={ratingPending}
+								onPress={() => {
+									onPickRating(choice.value);
+									setOpenPanel(null);
+								}}
+							/>
+						</TvAutoFocus>
 					))}
 				</View>
 			) : null}

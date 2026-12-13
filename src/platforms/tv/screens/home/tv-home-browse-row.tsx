@@ -70,7 +70,7 @@ async function prefetchBrowseTile(key: BrowseTileKey): Promise<void> {
 	}
 }
 
-export function TvHomeBrowseRow() {
+export function TvHomeBrowseRow({ onFocus }: { onFocus: () => void }) {
 	const router = useRouter();
 	const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -112,7 +112,10 @@ export function TvHomeBrowseRow() {
 					key={tile.key}
 					accessibilityLabel={tile.label}
 					onPress={() => router.push(tile.href)}
-					onFocus={() => schedulePrefetch(tile.key)}
+					onFocus={() => {
+						onFocus();
+						schedulePrefetch(tile.key);
+					}}
 					onBlur={clearPendingPrefetch}
 					style={{
 						width: TILE_WIDTH,

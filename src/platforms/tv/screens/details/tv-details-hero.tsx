@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -12,9 +13,18 @@ export interface TvDetailsHeroProps {
 	metaParts: readonly string[];
 	overview: string;
 	children: ReactNode;
+	onFocusActions: () => void;
 }
 
-export function TvDetailsHero({ height, backdropUrl, title, metaParts, overview, children }: TvDetailsHeroProps): ReactNode {
+export function TvDetailsHero({
+	height,
+	backdropUrl,
+	title,
+	metaParts,
+	overview,
+	children,
+	onFocusActions,
+}: TvDetailsHeroProps): ReactNode {
 	return (
 		<View style={{ height, width: "100%", overflow: "hidden", backgroundColor: tvColors.background }}>
 			{backdropUrl !== undefined ? (
@@ -40,7 +50,10 @@ export function TvDetailsHero({ height, backdropUrl, title, metaParts, overview,
 				locations={[0.4, 0.75, 1]}
 				style={StyleSheet.absoluteFill}
 			/>
-			<View style={{ position: "absolute", top: 60, left: tvMetrics.contentX, width: "62%", gap: 12 }}>
+			<View
+				onFocus={onFocusActions}
+				style={{ position: "absolute", bottom: tvMetrics.safeBottom + 40, left: tvMetrics.contentX, width: "62%", gap: 12 }}
+			>
 				<TvText variant="hero" numberOfLines={2}>
 					{title}
 				</TvText>
@@ -56,6 +69,7 @@ export function TvDetailsHero({ height, backdropUrl, title, metaParts, overview,
 				</TvText>
 				{children}
 			</View>
+			<TvScrollHint />
 		</View>
 	);
 }

@@ -19,7 +19,6 @@ export default function TvGenresScreen() {
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().genresEmpty()}
-			onBack={() => router.back()}
 		/>
 	);
 }

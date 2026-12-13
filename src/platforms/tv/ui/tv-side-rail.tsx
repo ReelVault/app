@@ -1,14 +1,16 @@
 import { usePathname, useRouter } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
+import Folders from "lucide-react-native/icons/folders";
 import House from "lucide-react-native/icons/house";
 import LibraryBig from "lucide-react-native/icons/library-big";
 import ListChecks from "lucide-react-native/icons/list-checks";
+import ListVideo from "lucide-react-native/icons/list-video";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { cardImagesInclude, collectionListFields, metadataCardFields, watchlistFields } from "@/common/api/queries/fields";
+import { cardImagesInclude, collectionListFields, libraryFields, metadataCardFields, watchlistFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -19,11 +21,12 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { BrandLogo, ClapperIcon } from "@/common/ui/brand-logo";
 import { TvAvatar } from "./tv-avatar";
+import { TvFocusRegion, type TvFocusRegionHandle } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
-type RailKey = "search" | "home" | "collections" | "watchlist" | "settings" | "profile";
+type RailKey = "search" | "home" | "libraries" | "collections" | "playlists" | "watchlist" | "settings" | "profile";
 
 interface RailEntry {
 	key: RailKey;
@@ -51,7 +54,6 @@ const ACTIVE_BAR_HEIGHT = 20;
 const ACTIVE_BAR_WIDTH = 3;
 const EXPANSION_MS = 160;
 const COLLAPSE_DELAY_MS = 80;
-const ITEM_SCALE = 1.04;
 const PREFETCH_DEBOUNCE_MS = 250;
 const WATCHLIST_PAGE_SIZE = 36;
 const COLLECTIONS_PAGE_SIZE = 40;
@@ -205,6 +207,10 @@ async function prefetchRailDestination(key: RailKey, profileId: string | undefin
 			});
 			return;
 		}
+		if (key === "libraries") {
+			await queryClient.query({ queryKey: queryKeys.libraries, queryFn: () => reelvault.libraries.getAll({ fields: libraryFields }) });
+			return;
+		}
 		if (key === "collections") {
 			await queryClient.infiniteQuery({
 				queryKey: queryKeys.collections,
@@ -246,6 +252,7 @@ interface RailItemProps {
 	icon?: LucideIcon;
 	leading?: ReactNode;
 	onPress: () => void;
+	onLeave: () => void;
 	onItemFocus: (key: RailKey) => void;
 	onItemBlur: (key: RailKey) => void;
 }
@@ -260,6 +267,7 @@ const RailItem = memo(function RailItem({
 	icon: Icon,
 	leading,
 	onPress,
+	onLeave,
 	onItemFocus,
 	onItemBlur,
 }: RailItemProps) {
@@ -279,10 +287,14 @@ const RailItem = memo(function RailItem({
 		<View style={styles.hitArea}>
 			<TvFocusable
 				ring={false}
-				scale={ITEM_SCALE}
+				scale={1}
+				accessibilityState={{ selected: active }}
 				borderRadius={ITEM_RADIUS}
 				accessibilityLabel={label}
-				onPress={onPress}
+				onPress={() => {
+					onPress();
+					onLeave();
+				}}
 				onFocus={() => onItemFocus(itemKey)}
 				onBlur={() => onItemBlur(itemKey)}
 			>
@@ -325,6 +337,7 @@ export function TvSideRail() {
 	const expansion = useSharedValue(0);
 	const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const regionRef = useRef<TvFocusRegionHandle>(null);
 
 	const clearPendingCollapse = useCallback(() => {
 		if (collapseTimerRef.current !== null) clearTimeout(collapseTimerRef.current);
@@ -371,11 +384,15 @@ export function TvSideRail() {
 		},
 		[clearPendingCollapse, clearPendingPrefetch],
 	);
+	// The rail outlives every screen, so focus has to be handed back or the rail stays open over the destination.
+	const leaveRail = useCallback(() => detach(regionRef.current?.releaseFocus() ?? Promise.resolve()), []);
 	const handleSettingsPress = useCallback(() => router.push("/settings"), [router]);
 	const handleProfilePress = useCallback(() => router.replace("/(main)/profile"), [router]);
 	const handleSearchPress = useCallback(() => router.replace("/(main)/search"), [router]);
 	const handleHomePress = useCallback(() => router.replace("/(main)/home"), [router]);
 	const handleCollectionsPress = useCallback(() => router.push("/collections"), [router]);
+	const handleLibrariesPress = useCallback(() => router.push("/libraries"), [router]);
+	const handlePlaylistsPress = useCallback(() => router.push("/playlists"), [router]);
 	const handleWatchlistPress = useCallback(() => router.replace("/(main)/watchlist"), [router]);
 
 	const mainEntries = useMemo<readonly RailEntry[]>(
@@ -389,11 +406,25 @@ export function TvSideRail() {
 			},
 			{ key: "home", label: t().tabHome(), icon: House, active: pathname === "/home", onPress: handleHomePress },
 			{
+				key: "libraries",
+				label: t().librariesTitle(),
+				icon: Folders,
+				active: pathname === "/libraries",
+				onPress: handleLibrariesPress,
+			},
+			{
 				key: "collections",
 				label: t().collectionsTitle(),
 				icon: LibraryBig,
 				active: pathname === "/collections",
 				onPress: handleCollectionsPress,
+			},
+			{
+				key: "playlists",
+				label: t().playlistsTitle(),
+				icon: ListVideo,
+				active: pathname === "/playlists",
+				onPress: handlePlaylistsPress,
 			},
 			{
 				key: "watchlist",
@@ -403,7 +434,15 @@ export function TvSideRail() {
 				onPress: handleWatchlistPress,
 			},
 		],
-		[pathname, handleSearchPress, handleHomePress, handleCollectionsPress, handleWatchlistPress],
+		[
+			pathname,
+			handleSearchPress,
+			handleHomePress,
+			handleLibrariesPress,
+			handleCollectionsPress,
+			handlePlaylistsPress,
+			handleWatchlistPress,
+		],
 	);
 	const profileName = activeProfile?.name ?? "?";
 	const longestLabel = Math.max(
@@ -432,7 +471,7 @@ export function TvSideRail() {
 	);
 
 	return (
-		<View pointerEvents="box-none" style={[styles.rail, { width: expandedWidth }]}>
+		<TvFocusRegion rail ref={regionRef} pointerEvents="box-none" style={[styles.rail, { width: expandedWidth }]}>
 			<Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
 			<View pointerEvents="none" style={styles.logo}>
 				<Animated.View style={collapsedLogoStyle}>
@@ -455,6 +494,7 @@ export function TvSideRail() {
 							expansion={expansion}
 							icon={entry.icon}
 							onPress={entry.onPress}
+							onLeave={leaveRail}
 							onItemFocus={handleItemFocus}
 							onItemBlur={handleItemBlur}
 						/>
@@ -471,6 +511,7 @@ export function TvSideRail() {
 					expansion={expansion}
 					icon={Settings}
 					onPress={handleSettingsPress}
+					onLeave={leaveRail}
 					onItemFocus={handleItemFocus}
 					onItemBlur={handleItemBlur}
 				/>
@@ -483,10 +524,11 @@ export function TvSideRail() {
 					expansion={expansion}
 					leading={avatar}
 					onPress={handleProfilePress}
+					onLeave={leaveRail}
 					onItemFocus={handleItemFocus}
 					onItemBlur={handleItemBlur}
 				/>
 			</View>
-		</View>
+		</TvFocusRegion>
 	);
 }

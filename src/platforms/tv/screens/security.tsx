@@ -7,7 +7,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type SecuritySession = NonNullable<ReturnType<typeof useSecuritySessions>["sessions"]>["data"][number];
 
@@ -39,7 +39,7 @@ function SessionRow({ session, onRevoke }: { session: SecuritySession; onRevoke:
 }
 
 export default function TvSecurityScreen() {
-	const { router, sessions, revoke, revokeOthers } = useSecuritySessions();
+	const { sessions, revoke, revokeOthers } = useSecuritySessions();
 	const {
 		busy,
 		passwordError,
@@ -61,9 +61,12 @@ export default function TvSecurityScreen() {
 	} = useSecurityScreen({ clearBackupCodesOnDisable: true, separateErrors: true });
 
 	return (
-		<TvPage title={t().settingsSecurity()} onBack={() => router.back()}>
+		<TvPage title={t().settingsSecurity()}>
 			<View style={{ flex: 1, flexDirection: "row", gap: 40 }}>
-				<ScrollView style={{ width: FORM_COLUMN_WIDTH }} contentContainerStyle={{ gap: tvMetrics.rowGap, paddingBottom: 24 }}>
+				<ScrollView
+					style={[{ width: FORM_COLUMN_WIDTH + tvBleed.inner.paddingHorizontal * 2 }, tvBleed.outer]}
+					contentContainerStyle={[tvBleed.inner, { gap: tvMetrics.rowGap, paddingBottom: 24 }]}
+				>
 					<TvText variant="heading">{t().securityPasswordSection()}</TvText>
 					<TvTextField
 						label={t().securityCurrentPassword()}
@@ -97,8 +100,9 @@ export default function TvSecurityScreen() {
 					<TvButton primary label={t().securityChangePassword()} disabled={changePassword.isPending} onPress={submitPasswordChange} />
 				</ScrollView>
 				<FlatList
-					style={{ flex: 1 }}
-					contentContainerStyle={{ gap: tvMetrics.rowGap, paddingBottom: 24 }}
+					removeClippedSubviews={false}
+					style={[{ flex: 1 }, tvBleed.outer]}
+					contentContainerStyle={[tvBleed.inner, { gap: tvMetrics.rowGap, paddingBottom: 24 }]}
 					data={sessions?.data ?? []}
 					keyExtractor={(session) => session.id}
 					ListHeaderComponent={

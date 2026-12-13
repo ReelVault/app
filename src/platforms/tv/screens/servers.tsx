@@ -101,7 +101,7 @@ export default function TvServersScreen() {
 	} = useServersScreen();
 
 	return (
-		<TvPage title={t().serversTitle()} onBack={() => router.back()}>
+		<TvPage title={t().serversTitle()}>
 			<ScrollView contentContainerStyle={{ width: LIST_WIDTH, alignSelf: "center", gap: tvMetrics.rowGap, paddingBottom: 24 }}>
 				{removalTarget !== undefined ? (
 					<TvConfirmPanel

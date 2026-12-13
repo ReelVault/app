@@ -91,7 +91,7 @@ export default function TvPersonScreen() {
 	const items = flattenPages(credits.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 
 	return (
-		<TvPageShell onBack={() => router.back()}>
+		<TvPageShell>
 			<View style={styles.body}>
 				{person !== undefined ? (
 					<PersonProfile person={person} serverUrl={serverUrl} />

@@ -27,6 +27,7 @@ export default function WatchlistScreen() {
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().watchlistEmpty()}
+			emptyAction={{ label: t().tabHome(), onPress: () => router.replace("/(main)/home") }}
 		/>
 	);
 }

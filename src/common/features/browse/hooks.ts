@@ -363,6 +363,10 @@ export function useDetailsMediaFiles(metadataId: string | undefined, metadataTyp
 	});
 }
 
+// The server strips `mediaFiles` from episode rows unless it is included, whatever `fields` says.
+// Spread into the query because the SDK's list type does not declare `include` yet.
+const EPISODE_INCLUDES = { include: ["mediaFiles"] };
+
 async function fetchDetailsSeasons(metadataId: string) {
 	// The by-id `seasons` fragment is the first page (20); anything beyond it pages through the seasons route.
 	const seasonsPage = async () => {
@@ -388,6 +392,7 @@ async function fetchDetailsSeasons(metadataId: string) {
 			reelvault.episodes.getAll({
 				metadataId,
 				fields: detailsEpisodeFields,
+				...EPISODE_INCLUDES,
 				sortBy: "episodeNumber",
 				sortOrder: "asc",
 				limit: 500,

@@ -17,7 +17,7 @@ import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const AVATAR_SIZE = 160;
 const HEADER_WIDTH = 300;
@@ -82,7 +82,7 @@ export default function TvProfileScreen() {
 				<TvText variant="caption">{identity.email}</TvText>
 				{identity.serverLabel ? <TvText variant="caption">{identity.serverLabel}</TvText> : null}
 			</View>
-			<ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10, justifyContent: "center", paddingVertical: 8 }}>
+			<ScrollView style={[{ flex: 1 }, tvBleed.outer]} contentContainerStyle={[tvBleed.inner, { gap: 10, justifyContent: "center" }]}>
 				{logoutConfirm.visible ? (
 					<TvConfirmPanel
 						title={t().logoutConfirmTitle()}

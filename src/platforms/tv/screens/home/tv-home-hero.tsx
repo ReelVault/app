@@ -9,13 +9,14 @@ import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 import { useHomeHero } from "./tv-home-hero-store";
 import type { HomeHeroItem } from "./tv-home-model";
 
 const COPY_MAX_WIDTH = 580;
-const COPY_TOP = tvMetrics.safeTop + 56;
+const COPY_BOTTOM = tvMetrics.safeBottom + 40;
 const STAR_SIZE = 18;
 const BOTTOM_SCRIM_START = 0.45;
 
@@ -73,7 +74,7 @@ function TvHomeHero({ item, height, onPlay, onDetails, onRandomPick, randomBusy,
 	const metaLine = [item?.year, item?.typeLabel].filter((part): part is string => part !== undefined && part.length > 0).join(" • ");
 
 	return (
-		<View style={{ height, paddingLeft: tvMetrics.contentX, paddingTop: COPY_TOP }}>
+		<View style={{ height, justifyContent: "flex-end", paddingLeft: tvMetrics.contentX, paddingBottom: COPY_BOTTOM }}>
 			{item !== undefined && (
 				<View style={{ width: COPY_MAX_WIDTH, gap: 10 }}>
 					<TvText variant="label" color={tvColors.accent}>
@@ -109,6 +110,7 @@ function TvHomeHero({ item, height, onPlay, onDetails, onRandomPick, randomBusy,
 					</View>
 				</View>
 			)}
+			<TvScrollHint />
 		</View>
 	);
 }

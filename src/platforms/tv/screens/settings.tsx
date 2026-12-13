@@ -28,10 +28,11 @@ import {
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmPanel } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type Preferences = NonNullable<ReturnType<typeof useProfilePreferences>["data"]>;
 type CategoryKey = "playback" | "subtitles" | "languages" | "video" | "profile" | "account";
@@ -281,18 +282,14 @@ export default function TvSettingsScreen() {
 					/>
 				))}
 			</View>
-			<ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
+			<ScrollView style={[{ flex: 1 }, tvBleed.outer]} contentContainerStyle={[tvBleed.inner, { gap: 10, paddingBottom: 24 }]}>
 				{picker !== undefined ? (
 					<>
 						<TvText variant="heading">{picker.title}</TvText>
 						{picker.rows.map((row) => (
-							<TvListRow
-								key={row.key}
-								label={row.label}
-								icon={row.selected ? Check : undefined}
-								selected={row.selected}
-								onPress={row.onSelect}
-							/>
+							<TvAutoFocus key={row.key} active={row.selected}>
+								<TvListRow label={row.label} icon={row.selected ? Check : undefined} selected={row.selected} onPress={row.onSelect} />
+							</TvAutoFocus>
 						))}
 						<View style={{ alignItems: "flex-start" }}>
 							<TvButton label={t().confirmCancel()} onPress={() => setPicker(undefined)} />

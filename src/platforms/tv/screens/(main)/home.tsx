@@ -26,7 +26,6 @@ import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const HERO_HEIGHT_RATIO = 0.62;
-const SHELF_PEEK = 150;
 const DIM_DISTANCE = 320;
 const DIM_MAX_OPACITY = 0.93;
 const HERO_FOCUS_DEBOUNCE_MS = 250;
@@ -98,7 +97,7 @@ export default function TvHomeScreen() {
 	const { height: windowHeight } = useWindowDimensions();
 
 	const heroHeight = Math.round(windowHeight * HERO_HEIGHT_RATIO);
-	const heroSectionHeight = Math.max(0, windowHeight - SHELF_PEEK);
+	const heroSectionHeight = windowHeight;
 
 	const continueItems = continueWatching.data?.data;
 	// Popular and the below-fold discover rails sit below the fold; hold their shelves until after first paint so
@@ -195,6 +194,12 @@ export default function TvHomeScreen() {
 		listRef.current?.scrollToOffset({ offset: 0, animated: true });
 	}, []);
 
+	// The tiles are the list footer: Android scrolls them only just into view, so finish the move.
+	const scrollToBottom = useCallback(() => {
+		scrolledToRef.current = null;
+		listRef.current?.scrollToEnd({ animated: true });
+	}, []);
+
 	const focusCard = useCallback(
 		(shelf: HomeShelf, index: number, card: MediaCardModel) => {
 			const entry = shelf.entries.find((candidate) => candidate.card.id === card.id);
@@ -261,6 +266,7 @@ export default function TvHomeScreen() {
 			<TvUpdateNotice />
 			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />
 			<Animated.FlatList
+				removeClippedSubviews={false}
 				ref={listRef}
 				data={shelves}
 				keyExtractor={shelfKeyExtractor}
@@ -301,7 +307,7 @@ export default function TvHomeScreen() {
 						onActionsFocus={scrollToTop}
 					/>
 				}
-				ListFooterComponent={<TvHomeBrowseRow />}
+				ListFooterComponent={<TvHomeBrowseRow onFocus={scrollToBottom} />}
 				renderItem={renderShelf}
 			/>
 		</View>

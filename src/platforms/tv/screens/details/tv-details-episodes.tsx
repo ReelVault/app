@@ -175,6 +175,8 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 			</TvText>
 			{seasons.length > 1 ? (
 				<FlatList
+					removeClippedSubviews={false}
+					fadingEdgeLength={tvMetrics.safeX}
 					horizontal
 					showsHorizontalScrollIndicator={false}
 					data={seasons}
@@ -195,6 +197,8 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 				/>
 			) : null}
 			<FlatList
+				removeClippedSubviews={false}
+				fadingEdgeLength={tvMetrics.safeX}
 				horizontal
 				showsHorizontalScrollIndicator={false}
 				data={selectedSeason.episodes}

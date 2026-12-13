@@ -6,6 +6,7 @@ import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/fe
 import { t } from "@/common/i18n/messages";
 import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -19,6 +20,8 @@ const styles = StyleSheet.create({
 	},
 	listContent: {
 		gap: PANEL_GAP,
+		paddingHorizontal: 12,
+		paddingVertical: 6,
 	},
 });
 
@@ -62,16 +65,18 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 	if (creating) {
 		body = (
 			<>
-				<TvTextField
-					label={t().playlistNameLabel()}
-					value={name}
-					onChangeText={setName}
-					autoCapitalize="sentences"
-					autoCorrect={false}
-					returnKeyType="done"
-					onSubmitEditing={createAndAdd}
-					accessibilityLabel={t().playlistNameLabel()}
-				/>
+				<TvAutoFocus active>
+					<TvTextField
+						label={t().playlistNameLabel()}
+						value={name}
+						onChangeText={setName}
+						autoCapitalize="sentences"
+						autoCorrect={false}
+						returnKeyType="done"
+						onSubmitEditing={createAndAdd}
+						accessibilityLabel={t().playlistNameLabel()}
+					/>
+				</TvAutoFocus>
 				<View style={{ flexDirection: "row", gap: PANEL_GAP }}>
 					<TvButton label={t().confirmCancel()} onPress={() => setCreating(false)} />
 					<TvButton primary label={t().playlistCreate()} disabled={busy || name.trim().length === 0} onPress={createAndAdd} />
@@ -85,12 +90,15 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 	} else {
 		body = (
 			<FlatList
+				removeClippedSubviews={false}
 				data={playlists}
 				keyExtractor={(playlist) => playlist.id}
 				style={styles.list}
 				contentContainerStyle={styles.listContent}
 				ListHeaderComponent={
-					<TvButton primary label={t().playlistCreate()} icon={Plus} disabled={busy} onPress={() => setCreating(true)} />
+					<TvAutoFocus active>
+						<TvButton primary label={t().playlistCreate()} icon={Plus} disabled={busy} onPress={() => setCreating(true)} />
+					</TvAutoFocus>
 				}
 				renderItem={({ item: playlist }) => (
 					<TvButton

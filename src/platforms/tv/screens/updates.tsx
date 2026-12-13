@@ -1,5 +1,4 @@
 import { openURL } from "expo-linking";
-import { useRouter } from "expo-router";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Download from "lucide-react-native/icons/download";
@@ -17,9 +16,10 @@ import { t } from "@/common/i18n/messages";
 import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const STATUS_COLUMN_WIDTH = 420;
 const STATUS_ICON_SIZE = 44;
@@ -167,7 +167,11 @@ function UpdateActions({
 	const { availableManualRelease } = model;
 	return (
 		<View style={{ alignItems: "flex-start", gap: 12 }}>
-			<PrimaryAction model={model} onCancel={onCancel} onInstall={onInstall} onDownload={onDownload} />
+			{model.primaryAction === "none" ? null : (
+				<TvAutoFocus initial={model.primaryAction === "download"} active={model.primaryAction === "install"}>
+					<PrimaryAction model={model} onCancel={onCancel} onInstall={onInstall} onDownload={onDownload} />
+				</TvAutoFocus>
+			)}
 			{model.failedInstall ? (
 				<TvButton label={t().updatesInstallOpenSettings()} onPress={() => detach(openInstallSettingsAsync())} />
 			) : null}
@@ -181,11 +185,10 @@ function UpdateActions({
 }
 
 export default function TvUpdatesScreen() {
-	const router = useRouter();
 	const { installedVersion, release, phase, isLoading, isError, refetch, download, install, cancelDownload } = useAppUpdate();
 
 	return (
-		<TvPage title={t().updatesTitle()} onBack={() => router.back()}>
+		<TvPage title={t().updatesTitle()}>
 			<View style={{ flex: 1, flexDirection: "row", gap: 40 }}>
 				<View style={{ width: STATUS_COLUMN_WIDTH, gap: tvMetrics.rowGap }}>
 					<UpdateStatus isLoading={isLoading} isError={isError} release={release} phase={phase} installedVersion={installedVersion} />
@@ -199,7 +202,7 @@ export default function TvUpdatesScreen() {
 						onDownload={download}
 					/>
 				</View>
-				<ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>
+				<ScrollView style={[{ flex: 1 }, tvBleed.outer]} contentContainerStyle={[tvBleed.inner, { gap: 16, paddingBottom: 24 }]}>
 					<ReleaseNotes release={release} />
 				</ScrollView>
 			</View>

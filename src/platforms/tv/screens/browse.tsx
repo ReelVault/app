@@ -55,7 +55,6 @@ export default function TvBrowseScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
-			onBack={() => router.back()}
 		/>
 	);
 }

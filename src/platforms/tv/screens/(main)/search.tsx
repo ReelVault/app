@@ -24,7 +24,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const SIDEBAR_WIDTH = 280;
 const RESULT_COLUMNS = 4;
@@ -40,12 +40,14 @@ const styles = StyleSheet.create({
 		backgroundColor: tvColors.background,
 	},
 	sidebar: {
-		width: SIDEBAR_WIDTH,
+		width: SIDEBAR_WIDTH + tvBleed.inner.paddingHorizontal * 2,
+		marginHorizontal: tvBleed.outer.marginHorizontal,
 		flexGrow: 0,
 		flexShrink: 0,
 	},
 	sidebarContent: {
 		gap: 20,
+		paddingHorizontal: tvBleed.inner.paddingHorizontal,
 		paddingVertical: 12,
 	},
 	input: {
@@ -277,7 +279,7 @@ export default function TvSearchScreen() {
 
 	return (
 		<View style={styles.screen}>
-			<ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
+			<ScrollView fadingEdgeLength={tvMetrics.safeX} style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
 				<SearchField value={input} onChangeText={setInput} onSubmit={() => addToHistory(input)} />
 				{hasQuery ? (
 					<QuerySidebar

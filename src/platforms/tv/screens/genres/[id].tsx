@@ -43,7 +43,6 @@ export default function TvGenreScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
-			onBack={() => router.back()}
 		/>
 	);
 }

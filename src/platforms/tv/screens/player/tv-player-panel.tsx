@@ -41,6 +41,8 @@ const styles = StyleSheet.create({
 	list: {
 		gap: tvMetrics.gap,
 		paddingBottom: tvMetrics.safeBottom,
+		paddingHorizontal: 12,
+		paddingTop: 6,
 	},
 	row: {
 		flexDirection: "row",
@@ -95,6 +97,7 @@ export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps)
 		<View style={styles.panel}>
 			<TvText variant="heading">{title}</TvText>
 			<FlatList
+				removeClippedSubviews={false}
 				data={options}
 				keyExtractor={optionKey}
 				initialNumToRender={8}

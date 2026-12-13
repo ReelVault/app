@@ -1,5 +1,4 @@
 import type { Notification } from "@reelvault/sdk/common";
-import { useRouter } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
@@ -9,6 +8,7 @@ import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { translateNotificationText } from "@/common/lib/notification-text";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
@@ -173,7 +173,6 @@ function NotificationDetail({ notification, onMarkRead, onDelete }: Notification
 }
 
 export default function TvNotificationsScreen() {
-	const router = useRouter();
 	const messages = t();
 	const [selectedId, setSelectedId] = useState<string>();
 	const { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove } = useNotificationsScreen();
@@ -189,11 +188,12 @@ export default function TvNotificationsScreen() {
 	);
 
 	return (
-		<TvPageShell title={messages.notificationsTitle()} onBack={() => router.back()}>
+		<TvPageShell title={messages.notificationsTitle()}>
 			<View style={styles.body}>
 				<View style={styles.column}>
 					<TvListRow label={messages.notificationsUnreadOnly()} toggle={unreadOnly} onPress={() => setUnreadOnly((current) => !current)} />
 					<FlatList
+						removeClippedSubviews={false}
 						data={rows}
 						keyExtractor={(item) => item.id}
 						initialNumToRender={8}
@@ -215,8 +215,8 @@ export default function TvNotificationsScreen() {
 							/>
 						}
 						ListFooterComponent={query.isFetchingNextPage ? <TvText variant="caption">{messages.loadingGeneric()}</TvText> : undefined}
-						renderItem={({ item }) => (
-							<View style={styles.cell}>
+						renderItem={({ item, index }) => (
+							<TvAutoFocus initial={index === 0} style={styles.cell}>
 								<NotificationRow
 									id={item.id}
 									title={item.title}
@@ -227,7 +227,7 @@ export default function TvNotificationsScreen() {
 									onFocus={handleRowFocus}
 									onPress={handleRowPress}
 								/>
-							</View>
+							</TvAutoFocus>
 						)}
 					/>
 				</View>

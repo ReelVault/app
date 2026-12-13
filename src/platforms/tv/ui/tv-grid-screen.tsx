@@ -1,10 +1,10 @@
 import { Image } from "expo-image";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { memo, type ReactElement, useCallback, useMemo } from "react";
 import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import { t } from "@/common/i18n/messages";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
+import { TvAutoFocus } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import type { TvGridItem } from "./tv-grid-item";
 import { TvText } from "./tv-text";
@@ -36,13 +36,10 @@ const styles = StyleSheet.create({
 		backgroundColor: tvColors.background,
 		paddingLeft: tvMetrics.contentX,
 		paddingRight: tvMetrics.safeX,
+		paddingTop: tvMetrics.safeTop,
 	},
 	heading: {
 		gap: 4,
-	},
-	backRow: {
-		flexDirection: "row",
-		marginBottom: 12,
 	},
 	sortRow: {
 		flexDirection: "row",
@@ -187,16 +184,16 @@ export function TvPosterGrid<T extends TvGridItem>({
 }: TvGridListProps<T>) {
 	const paddedItems = useMemo(() => padToColumns(items, columns), [items, columns]);
 	const renderItem = useCallback<ListRenderItem<T | null>>(
-		({ item }) =>
-			item === null ? (
-				<View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />
-			) : (
-				<TvPosterCell item={item} onSelect={onSelect} />
-			),
+		({ item, index }) => {
+			if (item === null) return <View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />;
+			const cell = <TvPosterCell item={item} onSelect={onSelect} />;
+			return index === 0 ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
+		},
 		[onSelect],
 	);
 	return (
 		<FlatList
+			removeClippedSubviews={false}
 			data={paddedItems}
 			numColumns={columns}
 			keyExtractor={posterKeyExtractor}
@@ -296,11 +293,15 @@ function TvTileGrid<T extends TvGridItem>({
 	const available = width - tvMetrics.contentX - tvMetrics.safeX;
 	const tileWidth = Math.floor((available - TILE_GAP * (columns - 1)) / columns);
 	const renderItem = useCallback<ListRenderItem<T>>(
-		({ item }) => <TvTileCell item={item} width={tileWidth} onSelect={onSelect} />,
+		({ item, index }) => {
+			const cell = <TvTileCell item={item} width={tileWidth} onSelect={onSelect} />;
+			return index === 0 ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
+		},
 		[tileWidth, onSelect],
 	);
 	return (
 		<FlatList
+			removeClippedSubviews={false}
 			data={items}
 			numColumns={columns}
 			keyExtractor={(item) => item.id}
@@ -333,9 +334,10 @@ export interface TvGridScreenProps<T extends TvGridItem> {
 	failed?: boolean;
 	onRetry?: () => void;
 	emptyMessage: string;
+	/** A way out of an empty list: D-pad focus needs somewhere to sit. */
+	emptyAction?: { label: string; onPress: () => void };
 	loadingMore?: boolean;
 	onEndReached?: () => void;
-	onBack?: () => void;
 }
 
 export function TvGridScreen<T extends TvGridItem>({
@@ -350,9 +352,9 @@ export function TvGridScreen<T extends TvGridItem>({
 	failed = false,
 	onRetry,
 	emptyMessage,
+	emptyAction,
 	loadingMore = false,
 	onEndReached,
-	onBack,
 }: TvGridScreenProps<T>) {
 	let stateMessage = emptyMessage;
 	if (failed) stateMessage = t().errorGeneric();
@@ -363,6 +365,7 @@ export function TvGridScreen<T extends TvGridItem>({
 				{stateMessage}
 			</TvText>
 			{failed && !loading && onRetry !== undefined ? <TvButton label={t().retryButton()} primary onPress={onRetry} /> : null}
+			{!(failed || loading) && emptyAction !== undefined ? <TvButton label={emptyAction.label} onPress={emptyAction.onPress} /> : null}
 		</View>
 	);
 	const footer = loadingMore ? (
@@ -372,19 +375,7 @@ export function TvGridScreen<T extends TvGridItem>({
 	) : undefined;
 	const grid = { items, onSelect, onEndReached, header, footer, empty, columns };
 	return (
-		<View
-			style={[
-				styles.screen,
-				{
-					paddingTop: onBack !== undefined ? tvMetrics.safeTop + 12 : tvMetrics.safeTop,
-				},
-			]}
-		>
-			{onBack !== undefined ? (
-				<View style={styles.backRow}>
-					<TvButton label={t().goBack()} icon={ArrowLeft} onPress={onBack} />
-				</View>
-			) : null}
+		<View style={styles.screen}>
 			<View style={styles.heading}>
 				<TvText variant="title">{title}</TvText>
 				{subtitle !== undefined ? <TvText variant="body">{subtitle}</TvText> : null}

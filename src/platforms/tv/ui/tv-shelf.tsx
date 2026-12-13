@@ -46,6 +46,8 @@ export function TvShelf({ title, items, shape = "poster", onSelect, onFocusItem,
 				{title}
 			</TvText>
 			<FlatList
+				removeClippedSubviews={false}
+				fadingEdgeLength={tvMetrics.safeX}
 				horizontal
 				data={items}
 				keyExtractor={(item) => item.id}

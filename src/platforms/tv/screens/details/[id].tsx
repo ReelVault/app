@@ -20,7 +20,6 @@ type DetailsScreen = ReturnType<typeof useDetailsScreen>;
 type DetailsData = NonNullable<DetailsScreen["details"]["data"]>;
 
 const SECTION_PADDING_TOP = 32;
-const HERO_HEIGHT_RATIO = 0.68;
 
 const styles = StyleSheet.create({
 	root: {
@@ -56,7 +55,9 @@ function useSectionScroll() {
 		scrollRef.current?.scrollTo({ y: Math.max(0, top - tvMetrics.safeTop), animated: false });
 	}, []);
 
-	return { scrollRef, recordSectionTop, focusSection };
+	const scrollToTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), []);
+
+	return { scrollRef, recordSectionTop, focusSection, scrollToTop };
 }
 
 const SimilarSection = memo(function SimilarSection({ title, items, shape, onSelect, onFocusItem, paddingLeft }: TvShelfProps): ReactNode {
@@ -85,7 +86,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		setSelectedSeasonIndex,
 	} = screen;
 	const { height: windowHeight } = useWindowDimensions();
-	const { scrollRef, recordSectionTop, focusSection } = useSectionScroll();
+	const { scrollRef, recordSectionTop, focusSection, scrollToTop } = useSectionScroll();
 	const metadata = data;
 	const hero = useMemo(
 		() =>
@@ -162,7 +163,8 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 			{/* A ScrollView keeps every section mounted: a virtualized list unmounts the focused row and sends D-pad focus back to the top. */}
 			<ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
 				<TvDetailsHero
-					height={Math.round(windowHeight * HERO_HEIGHT_RATIO)}
+					height={windowHeight}
+					onFocusActions={scrollToTop}
 					backdropUrl={hero.backdropOrPosterUrl}
 					title={metadata.title}
 					metaParts={hero.metaParts}

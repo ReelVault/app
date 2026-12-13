@@ -9,6 +9,7 @@ import { detach } from "@/common/lib/detach";
 import { formatShortDate } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
@@ -71,7 +72,9 @@ export default function TvHistoryScreen() {
 								clearHistory.mutate(undefined, { onSettled: () => setClearArmed(false) });
 							}}
 						/>
-						<TvButton label={t().confirmCancel()} onPress={() => setClearArmed(false)} />
+						<TvAutoFocus active>
+							<TvButton label={t().confirmCancel()} onPress={() => setClearArmed(false)} />
+						</TvAutoFocus>
 					</View>
 				</View>
 			) : (
@@ -97,7 +100,6 @@ export default function TvHistoryScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
-			onBack={() => router.back()}
 		/>
 	);
 }

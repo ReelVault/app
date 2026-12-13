@@ -165,6 +165,7 @@ export default function TvProfilesScreen() {
 			) : null}
 			{profilesQuery.isSuccess ? (
 				<FlatList
+					removeClippedSubviews={false}
 					horizontal
 					data={profiles}
 					keyExtractor={(profile) => profile.id}

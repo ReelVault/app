@@ -16,7 +16,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const POSTER_WIDTH = 54;
 const POSTER_HEIGHT = 80;
@@ -28,8 +28,10 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: ROW_GAP,
 	},
-	main: {
+	mainSlot: {
 		flex: 1,
+	},
+	main: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: 16,
@@ -57,6 +59,8 @@ const styles = StyleSheet.create({
 	listContent: {
 		gap: ROW_GAP,
 		paddingBottom: tvMetrics.safeBottom,
+		paddingHorizontal: 12,
+		paddingTop: 6,
 	},
 });
 
@@ -117,8 +121,10 @@ export default function TvPlaylistScreen() {
 	} else {
 		body = (
 			<FlatList
+				removeClippedSubviews={false}
 				data={items}
 				keyExtractor={(item) => item.id}
+				style={tvBleed.outer}
 				contentContainerStyle={styles.listContent}
 				renderItem={({ item, index }) => {
 					const card = item.metadata !== undefined ? toCardItem(serverUrl, item.metadata) : undefined;
@@ -126,30 +132,32 @@ export default function TvPlaylistScreen() {
 					const year = card?.releaseDate?.slice(0, 4);
 					return (
 						<View style={styles.row}>
-							<TvFocusable style={{ flex: 1 }} onPress={() => router.push(`/details/${item.metadataId}`)} accessibilityLabel={label}>
-								<View style={styles.main}>
-									<View style={styles.poster}>
-										{card?.posterUrl !== undefined ? (
-											<Image
-												source={{ uri: card.posterUrl }}
-												style={StyleSheet.absoluteFill}
-												contentFit="cover"
-												transition={{ duration: 150, skipOnCacheHit: "all" }}
-												recyclingKey={item.metadataId}
-												cachePolicy="memory-disk"
-											/>
-										) : (
-											<ListVideo size={22} color={tvColors.textSecondary} />
-										)}
+							<View style={styles.mainSlot}>
+								<TvFocusable onPress={() => router.push(`/details/${item.metadataId}`)} accessibilityLabel={label}>
+									<View style={styles.main}>
+										<View style={styles.poster}>
+											{card?.posterUrl !== undefined ? (
+												<Image
+													source={{ uri: card.posterUrl }}
+													style={StyleSheet.absoluteFill}
+													contentFit="cover"
+													transition={{ duration: 150, skipOnCacheHit: "all" }}
+													recyclingKey={item.metadataId}
+													cachePolicy="memory-disk"
+												/>
+											) : (
+												<ListVideo size={22} color={tvColors.textSecondary} />
+											)}
+										</View>
+										<View style={styles.text}>
+											<TvText variant="label" numberOfLines={2}>
+												{label}
+											</TvText>
+											<TvText variant="caption">{item.status === "unavailable" ? t().playlistUnavailable() : (year ?? "")}</TvText>
+										</View>
 									</View>
-									<View style={styles.text}>
-										<TvText variant="label" numberOfLines={2}>
-											{label}
-										</TvText>
-										<TvText variant="caption">{item.status === "unavailable" ? t().playlistUnavailable() : (year ?? "")}</TvText>
-									</View>
-								</View>
-							</TvFocusable>
+								</TvFocusable>
+							</View>
 							<TvButton
 								label={t().playlistMoveUp()}
 								icon={ChevronUp}
@@ -171,7 +179,7 @@ export default function TvPlaylistScreen() {
 	}
 
 	return (
-		<TvPage title={title} onBack={() => router.back()}>
+		<TvPage title={title}>
 			<View style={{ gap: 16, flex: 1 }}>
 				{playlist !== undefined ? <TvText variant="body">{t().playlistItemsCount(playlist.itemCount)}</TvText> : null}
 				{body}

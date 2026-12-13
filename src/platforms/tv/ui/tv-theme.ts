@@ -27,6 +27,9 @@ export const tvMetrics = {
 	focusBorder: 3,
 } as const;
 
+/** Scroll containers clip the focus scale: widen them by this much and pad the content back. */
+export const tvBleed = { outer: { marginHorizontal: -12 }, inner: { paddingHorizontal: 12, paddingVertical: 6 } } as const;
+
 export const tvFont = {
 	hero: 40,
 	title: 28,

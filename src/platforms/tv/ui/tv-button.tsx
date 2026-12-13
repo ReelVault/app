@@ -35,7 +35,7 @@ export function TvButton({ label, icon: Icon, primary = false, ...props }: TvBut
 						}}
 					>
 						{Icon !== undefined && <Icon size={20} color={foreground} />}
-						<TvText variant="label" color={foreground}>
+						<TvText variant="label" color={foreground} numberOfLines={1} style={{ flexShrink: 1 }}>
 							{label}
 						</TvText>
 					</View>

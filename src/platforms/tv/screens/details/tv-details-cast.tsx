@@ -93,6 +93,8 @@ export const TvCastShelf = memo(function TvCastShelf({
 				{t().castTitle()}
 			</TvText>
 			<FlatList
+				removeClippedSubviews={false}
+				fadingEdgeLength={tvMetrics.safeX}
 				horizontal
 				showsHorizontalScrollIndicator={false}
 				data={cast}

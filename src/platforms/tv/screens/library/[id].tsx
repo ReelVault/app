@@ -38,7 +38,6 @@ export default function TvLibraryScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
-			onBack={() => router.back()}
 		/>
 	);
 }

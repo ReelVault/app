@@ -27,7 +27,6 @@ export default function TvCompaniesScreen() {
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().companiesEmpty()}
-			onBack={() => router.back()}
 		/>
 	);
 }

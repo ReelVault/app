@@ -55,7 +55,6 @@ export default function TvLibrariesScreen() {
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().libraryEmpty()}
-			onBack={() => router.back()}
 		/>
 	);
 }
