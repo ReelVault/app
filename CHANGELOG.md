@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **A collection's grid no longer waits for its header** — the items query starts from the route id with the sort mode of the cached collections list row, so opening a collection from the list saves a full round trip; a cold deep link has neither and keeps waiting for by-id, as before. Verified on the phone.
 - **A details action refetches only what it changed** — rating and watched state invalidate the progress query (and continue-watching), watchlist the by-id query, instead of every query under the `details` prefix (by-id, progress, media files, seasons). Jank around the watched toggle over 10 runs per arm: 1.47% vs 1.96% median (overlapping distributions); up to 4 refetched queries drop to 1-2.
 - **The app does not wait for its fonts** — the 7 TTFs are embedded natively through the `expo-font` plugin, so `useFonts` is no longer a second startup gate beside session hydration. A/B on the phone (6 runs per arm): startup median 766 → 743.5 ms, 752.5 ms on re-measure (13.5–22.5 ms, 2–3%), startup jank 13.4% → 12.56%; the tab bar is pixel-identical to the previous build (screenshot diff 0.00%).
 - **The JS bundle defers module evaluation** (`inlineRequires` in the Metro config): Expo leaves it off, the React Native template enables it, so a module is evaluated at its first use instead of at import. A/B on the phone (6 runs per arm): startup median 823.5 → 776.5 ms (−47 ms, 5.7%), startup jank 12.56% → 11.91%; the home screen and the details screen were opened on-device afterwards with no errors.

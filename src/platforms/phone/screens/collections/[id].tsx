@@ -69,8 +69,12 @@ export default function CollectionScreen() {
 	const serverUrl = useServerUrl();
 	const collectionQuery = useCollection(collectionId);
 	const collection = collectionQuery.data;
-	const itemsQuery = useCollectionItems(collection?.id ?? "", collection?.sortMode);
 	const preview = useCollectionPreview(collectionId);
+	// The route id is enough to start the grid; the sort mode comes from the cached list row while
+	// the by-id query is still in flight, so the first page no longer waits a full round trip. A cold
+	// deep link has neither row nor sort mode and keeps waiting for by-id, as before.
+	const sortMode = collection?.sortMode ?? preview?.sortMode;
+	const itemsQuery = useCollectionItems(preview !== undefined || collection !== undefined ? collectionId : "", sortMode);
 	const metadataCount = preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total;
 	const items = flattenPages(itemsQuery.data?.pages).map((item) => toCardItem(serverUrl, item));
 	const title = name ?? collection?.name ?? t().collectionsTitle();

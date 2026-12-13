@@ -98,6 +98,8 @@ Phone startup phase breakdown (`framestats`, one cold start of the 0.6.0 perf bu
 
 Kept below the jank noise: the details mutations now invalidate only what changed - rating and watched state refetch the progress query (plus continue-watching for watched), watchlist refetches the by-id query exactly - instead of the whole `details` prefix, which also refetched media files and seasons. Jank around the watched toggle over 10 runs per arm: 1.47% vs 1.96% median, distributions overlapping; the request fan-out drops from up to 4 queries to 1-2 by construction.
 
+Kept (structural): a collection detail starts its items grid from the route id and the sort mode of the cached collections list row instead of waiting for the by-id query, removing one full round trip on every collection opened from the list. A cold deep link has neither and keeps waiting for by-id, as before. Verified on the phone: the collection screen opens with its header and all three grid cards.
+
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
 
 | scenario                   | before               | after              |
