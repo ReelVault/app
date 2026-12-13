@@ -16,7 +16,7 @@ import Popcorn from "lucide-react-native/icons/popcorn";
 import Shuffle from "lucide-react-native/icons/shuffle";
 import Star from "lucide-react-native/icons/star";
 import X from "lucide-react-native/icons/x";
-import { type ComponentRef, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -565,8 +565,17 @@ export default function HomeScreen() {
 	const popular = usePopular();
 	const announcementState = useAnnouncement();
 	const [cwMenuItem, setCwMenuItem] = useState<ContinueWatchingItem | null>(null);
+	const [railsReady, setRailsReady] = useState(false);
 	const randomBusyRef = useRef(false);
 	const [headerHeight, setHeaderHeight] = useState(0);
+
+	// The frame after mount is the first paint; the rails join in on the render after it, like the TV home.
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => {
+			setRailsReady(true);
+		});
+		return () => cancelAnimationFrame(frame);
+	}, []);
 
 	const cwItems = useMemo(() => continueWatching.data?.data ?? [], [continueWatching.data]);
 	const slides = useMemo(() => buildHeroSlides(serverUrl, discover.data, cwItems), [serverUrl, discover.data, cwItems]);
@@ -692,7 +701,7 @@ export default function HomeScreen() {
 				{announcementState.announcement !== undefined && !announcementState.dismissed ? (
 					<AnnouncementBanner announcement={announcementState.announcement} serverUrl={serverUrl} onDismiss={announcementState.dismiss} />
 				) : null}
-				{renderRails()}
+				{railsReady ? renderRails() : null}
 			</QueryState>
 		</View>
 	);

@@ -3,11 +3,18 @@ export function yearOf(releaseDate: string | null | undefined): string | undefin
 	return releaseDate.slice(0, 4);
 }
 
+const SHORT_DATE = new Intl.DateTimeFormat();
+
+/** Device-locale date; the formatter is built once instead of per row. */
+export function formatShortDate(value: Date | string | number): string {
+	const date = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(date.getTime())) return "";
+	return SHORT_DATE.format(date);
+}
+
 export function formatBirthday(birthday: string | null): string | undefined {
 	if (birthday === null) return undefined;
-	const date = new Date(birthday);
-	if (Number.isNaN(date.getTime())) return undefined;
-	return date.toLocaleDateString();
+	return formatShortDate(birthday) || undefined;
 }
 
 export function clampPercent(percentage: number): number {

@@ -9,6 +9,7 @@ import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-li
 import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { formatShortDate } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -97,7 +98,7 @@ export default function HistoryScreen() {
 									) : null}
 								</View>
 								<AppText variant="caption" color={colors.textMuted} style={styles.date}>
-									{new Date(item.watchedAt).toLocaleDateString()}
+									{formatShortDate(item.watchedAt)}
 								</AppText>
 							</AppPressable>
 						);

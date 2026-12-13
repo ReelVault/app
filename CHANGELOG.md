@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **Fewer re-renders in the home and grid cells** — list cells own their press closure behind a memo boundary (the closure used to be new per cell on every parent render), the shared date formatters are built once instead of per history row, and the phone home mounts its rails one frame after the hero like the TV home. A/B on the phone (6 runs per arm, same release build): startup median 792.5 → 801.5 ms and home-scroll jank 2.47% → 2.50%, both inside the run-to-run spread; kept as no-regression re-render hygiene.
 - **The TV side rail stops re-rendering its items on every navigation** — each item's press handler is stable, so moving between sections commits only the two items whose active state changed instead of all four.
 - **The JS bundle is stored uncompressed in the APK** — Hermes bytecode is memory-mapped instead of inflated at startup (Expo's own default). Cold starts (`am start -W` TotalTime, 12 runs per arm across two alternated rounds on the phone): median ~904 → ~774 ms; PSS unchanged (~257 MB), native heap ~72 → ~68 MB; the APK grows ~3.1 MB (41.5 → 44.6 MB). Same UI, same screens.
 - **Details follows the per-resource API** — a title request returns the core row plus only the relations the screen asks for (watchlist state, images, genres, collection, cast, seasons, media files), so each section keeps loading on its own and nothing unread is shipped. The community rating label is gone from the hero because the by-id route no longer carries it (the rating system is being removed).

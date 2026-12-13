@@ -6,6 +6,7 @@ import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-li
 import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { formatShortDate } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
@@ -38,7 +39,7 @@ export default function TvHistoryScreen() {
 		() =>
 			flattenPages(query.data?.pages).map((entry) => {
 				const thumbId = entry.episode?.imageId ?? entry.backdrop?.id ?? null;
-				const watched = new Date(entry.watchedAt).toLocaleDateString();
+				const watched = formatShortDate(entry.watchedAt);
 				const episodeLabel = entry.episode ? t().detailsEpisodeLabel(entry.episode.episodeNumber, entry.episode.title) : undefined;
 				return {
 					id: entry.id,

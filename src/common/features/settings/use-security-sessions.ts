@@ -7,6 +7,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useAuthSessions, useRevokeSession } from "@/common/features/settings/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { formatShortDate } from "@/common/lib/format";
 
 /**
  * The signed-in device list and its actions, shared by the phone and TV
@@ -39,5 +40,5 @@ function ipLabel(ipAddress: string | null): string {
 }
 
 export function sessionMeta(session: { ipAddress: string | null; createdAt: string; isCurrent: boolean }): string {
-	return `${ipLabel(session.ipAddress)} • ${new Date(session.createdAt).toLocaleDateString()}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
+	return `${ipLabel(session.ipAddress)} • ${formatShortDate(session.createdAt)}${session.isCurrent ? ` • ${t().securityCurrentSession()}` : ""}`;
 }

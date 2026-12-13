@@ -1,5 +1,5 @@
 import { FlashList, type ListRenderItem } from "@shopify/flash-list";
-import { type ReactNode, useCallback, useMemo } from "react";
+import { memo, type ReactNode, useCallback, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { layout } from "@/common/lib/theme";
@@ -28,10 +28,15 @@ function CardGap(): ReactNode {
 
 const keyExtractor = (item: MediaCardModel) => item.id;
 
+const CardCell = memo(function CardCell({ item, onPressItem }: { item: MediaCardModel; onPressItem: (metadataId: string) => void }) {
+	const onPress = useCallback(() => onPressItem(item.id), [onPressItem, item.id]);
+	return <MediaCard item={item} onPress={onPress} />;
+});
+
 export function MediaRow({ title, items, onPressItem }: MediaRowProps) {
 	const cards = useMemo(() => items ?? [], [items]);
 	const renderItem = useCallback<ListRenderItem<MediaCardModel>>(
-		({ item }) => <MediaCard item={item} onPress={() => onPressItem(item.id)} />,
+		({ item }) => <CardCell item={item} onPressItem={onPressItem} />,
 		[onPressItem],
 	);
 	if (cards.length === 0) return null;

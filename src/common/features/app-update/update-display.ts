@@ -7,9 +7,11 @@ import type { UpdatePhase } from "./update-store";
 
 /** Display helpers shared by the phone and TV update screens. */
 
+const UPDATE_DATE = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric" });
+
 function formatUpdateDate(value: string | undefined): string | undefined {
 	if (value === undefined) return undefined;
-	return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+	return UPDATE_DATE.format(new Date(value));
 }
 
 function formatUpdateSize(bytes: number | undefined): string | undefined {
