@@ -109,7 +109,7 @@ export function buildHomeShelves(
 			trendingItems: discover?.trending ?? [],
 			top10Items: (discover?.top10 ?? []).map((item) => ({ rank: item.rank, metadata: item.metadata })),
 		},
-		{ order: ["continue", "recentMovies", "recentShows", "recommended", "trending", "top10", "popular"] },
+		{ order: ["continue", "popular", "recommended", "trending", "top10", "recentMovies", "recentShows"] },
 	);
 	return descriptors.flatMap((descriptor) => {
 		if (descriptor.key === "continue") {

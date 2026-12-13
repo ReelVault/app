@@ -38,6 +38,7 @@
 
 ### Fixes
 
+- **The TV home lists its shelves in the same order as the phone** — continue watching, popular, recommended, trending, Top 10, recently added movies, recently added shows.
 - **The player tolerates absent playback-view sections** — subtitles and progress are read defensively, since the SDK types them as optional.
 - **The app follows the SDK request pipeline** — the client no longer passes the removed GET-response-cache option; identical concurrent requests are still deduplicated by the SDK.
 - **A company shows all of its titles** — the company screen listed at most 100 titles in one request; it now loads them page by page as you scroll, using the same card fields as the other grids.
