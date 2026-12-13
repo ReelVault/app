@@ -186,7 +186,15 @@ function Transport({ paused, position, duration, send, onPendingPosition, onPend
 		<>
 			<Stack gap="xs">
 				{duration !== null && duration > 0 ? (
-					<Scrubber style={styles.scrubber} value={position} max={duration} onSeekCommit={seekTo} />
+					<Scrubber
+						style={styles.scrubber}
+						value={position}
+						max={duration}
+						onSeekCommit={seekTo}
+						accessibilityLabel={`${formatClock(position)} / ${formatClock(duration)}`}
+						onAccessibilityIncrement={() => seekTo(position + SEEK_STEP_SECONDS)}
+						onAccessibilityDecrement={() => seekTo(position - SEEK_STEP_SECONDS)}
+					/>
 				) : null}
 				<Row style={styles.times}>
 					<AppText variant="caption">{formatClock(position)}</AppText>
@@ -250,7 +258,15 @@ function VolumeRow({ send }: { send: Send }) {
 			>
 				{volume === 0 ? <VolumeX size={iconSize.lg} color={colors.danger} /> : <Volume2 size={iconSize.lg} color={colors.textPrimary} />}
 			</AppPressable>
-			<Scrubber style={styles.volumeSlider} value={volume} max={1} onSeekCommit={changeVolume} />
+			<Scrubber
+				style={styles.volumeSlider}
+				value={volume}
+				max={1}
+				onSeekCommit={changeVolume}
+				accessibilityLabel={`${t().remoteVolume()} ${volumeLabel}`}
+				onAccessibilityIncrement={() => changeVolume(Math.min(1, Math.max(0, volume + 0.1)))}
+				onAccessibilityDecrement={() => changeVolume(Math.min(1, Math.max(0, volume - 0.1)))}
+			/>
 			<AppText variant="caption" style={styles.volumeValue}>
 				{volumeLabel}
 			</AppText>
