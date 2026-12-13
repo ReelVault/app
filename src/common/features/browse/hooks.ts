@@ -483,7 +483,7 @@ export function useToggleWatchlist(metadataId: string) {
 		mutationFn: async (inWatchlist: boolean) =>
 			inWatchlist ? reelvault.me.removeFromWatchlist(metadataId) : reelvault.me.addToWatchlist(metadataId),
 		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId) }));
+			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId), exact: true }));
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.watchlist }));
 		},
 	});

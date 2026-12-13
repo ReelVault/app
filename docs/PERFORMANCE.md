@@ -96,6 +96,8 @@ Phone reference (Android 13, release 0.5.0, D-pad focus): median 24 ms, p90 31 m
 
 Phone startup phase breakdown (`framestats`, one cold start of the 0.6.0 perf build, 107 frames): median 15.5 ms, p90 23.9 ms. The four worst frames (374, 338, 178, 94 ms) wait 368, 300, 171 and 72 ms before `SyncStart` - the main thread is still busy with earlier JS/UI work - while their draw and GPU parts stay under 23 ms. Startup is main-thread bound, not GPU bound, so only changes that reduce JS work at mount can move it.
 
+Kept below the jank noise: the details mutations now invalidate only what changed - rating and watched state refetch the progress query (plus continue-watching for watched), watchlist refetches the by-id query exactly - instead of the whole `details` prefix, which also refetched media files and seasons. Jank around the watched toggle over 10 runs per arm: 1.47% vs 1.96% median, distributions overlapping; the request fan-out drops from up to 4 queries to 1-2 by construction.
+
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
 
 | scenario                   | before               | after              |

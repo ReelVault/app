@@ -50,7 +50,7 @@ export function useDetailsScreen() {
 			}
 		},
 		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId) }));
+			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(metadataId), "progress"] }));
 		},
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
@@ -66,7 +66,7 @@ export function useDetailsScreen() {
 		smartPlay: progressQuery.data?.smartPlay,
 		rating: progressQuery.data?.rating ?? null,
 		isWatched: progressQuery.data?.isWatched,
-		inWatchlist: details.data?.state?.inWatchlist ?? false,
+		inWatchlist: details.data?.state.inWatchlist ?? false,
 		similar,
 		cast: castQuery.data ?? NO_CAST,
 		seasons: seasonsQuery.data ?? NO_SEASONS,

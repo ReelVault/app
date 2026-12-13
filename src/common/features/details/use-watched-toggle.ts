@@ -18,7 +18,7 @@ export function useWatchedToggle(metadataId: string, fileIds: string[], isWatche
 		},
 		onSuccess: () => {
 			detach(queryClient.invalidateQueries({ queryKey: ["watched", metadataId] }));
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId) }));
+			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(metadataId), "progress"] }));
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
 		},
 		onError: () => showToast(t().errorGeneric(), "error"),
