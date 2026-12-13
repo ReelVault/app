@@ -22,7 +22,9 @@ const styles = StyleSheet.create({
 		overflow: "hidden",
 	},
 	fill: {
+		width: "100%",
 		height: TRACK_HEIGHT,
+		transformOrigin: "left center",
 	},
 	thumb: {
 		position: "absolute",
@@ -89,11 +91,11 @@ export function Scrubber({ value, max, style, onSeekCommit, onSeekCancel }: Scru
 	});
 
 	const fillStyle = useAnimatedStyle(() => ({
-		width: shownFraction(dragging.value, dragFraction.value, value, max) * trackWidth.value,
+		transform: [{ scaleX: shownFraction(dragging.value, dragFraction.value, value, max) }],
 	}));
 
 	const thumbStyle = useAnimatedStyle(() => ({
-		left: shownFraction(dragging.value, dragFraction.value, value, max) * trackWidth.value,
+		transform: [{ translateX: shownFraction(dragging.value, dragFraction.value, value, max) * trackWidth.value }],
 		backgroundColor: dragging.value ? colors.accent : overlay.white,
 	}));
 
