@@ -11,7 +11,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
-import { t } from "@/common/i18n/messages";
+import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
 	},
 });
 
-const DATE_FORMAT = new Intl.DateTimeFormat();
+const DATE_FORMAT = new Intl.DateTimeFormat(currentMessageLocale());
 
 function iconForType(type: string): LucideIcon {
 	if (type.includes("playback")) return Film;

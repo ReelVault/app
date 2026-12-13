@@ -1,4 +1,5 @@
-import { t } from "@/common/i18n/messages";
+import { currentMessageLocale, t } from "@/common/i18n/messages";
+import { formatDecimalForLocale } from "@/common/lib/format";
 import { updateFailureMessage } from "./failure-text";
 import type { AppRelease } from "./release";
 import { isUpdateAvailable } from "./release";
@@ -7,7 +8,7 @@ import type { UpdatePhase } from "./update-store";
 
 /** Display helpers shared by the phone and TV update screens. */
 
-const UPDATE_DATE = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric" });
+const UPDATE_DATE = new Intl.DateTimeFormat(currentMessageLocale(), { year: "numeric", month: "long", day: "numeric" });
 
 function formatUpdateDate(value: string | undefined): string | undefined {
 	if (value === undefined) return undefined;
@@ -16,7 +17,7 @@ function formatUpdateDate(value: string | undefined): string | undefined {
 
 function formatUpdateSize(bytes: number | undefined): string | undefined {
 	if (bytes === undefined || bytes <= 0) return undefined;
-	return t().updatesMegabytes((bytes / (1024 * 1024)).toFixed(1));
+	return t().updatesMegabytes(formatDecimalForLocale(bytes / (1024 * 1024), currentMessageLocale()));
 }
 
 function updateStatusTitle(phase: UpdatePhase, availableRelease: AppRelease | undefined): string {

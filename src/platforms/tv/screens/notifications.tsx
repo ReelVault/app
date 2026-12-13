@@ -5,7 +5,7 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
-import { t } from "@/common/i18n/messages";
+import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { translateNotificationText } from "@/common/lib/notification-text";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
@@ -18,7 +18,7 @@ import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const DETAIL_WIDTH = 340;
 const DOT_SIZE = 10;
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const DATE_FORMAT = new Intl.DateTimeFormat(currentMessageLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 const styles = StyleSheet.create({
 	body: {
