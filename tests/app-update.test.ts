@@ -159,13 +159,22 @@ describe("formatChangelog", () => {
 describe("fetchLatestRelease", () => {
 	test("reads the latest release from the GitHub API", async () => {
 		const requested: string[] = [];
-		const fakeFetch = (url: string): Promise<Response> => {
+		let signal: AbortSignal | undefined;
+		const fakeFetch = (url: string, init?: RequestInit): Promise<Response> => {
 			requested.push(url);
+			signal = init?.signal ?? undefined;
 			return Promise.resolve(new Response(JSON.stringify(release()), { status: 200 }));
 		};
 		const result = await fetchLatestRelease(fakeFetch);
 		expect(requested).toEqual(["https://api.github.com/repos/ReelVault/app/releases/latest"]);
+		expect(signal).toBeInstanceOf(AbortSignal);
+		expect(signal?.aborted).toBe(false);
 		expect(result.tag_name).toBe("v0.2.0");
+	});
+
+	test("propagates a network failure so the caller can stay silent", async () => {
+		const fakeFetch = (): Promise<Response> => Promise.reject(new TypeError("Network request failed"));
+		await expect(fetchLatestRelease(fakeFetch)).rejects.toThrow("Network request failed");
 	});
 
 	test("throws on a failed lookup so the caller can stay silent", async () => {

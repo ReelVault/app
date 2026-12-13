@@ -1,8 +1,12 @@
 import { isNewerVersion } from "./version";
 
-const REPOSITORY = process.env.EXPO_PUBLIC_UPDATE_REPOSITORY ?? "ReelVault/app";
-const LATEST_RELEASE_API_URL = process.env.EXPO_PUBLIC_UPDATE_API_URL ?? `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
+const repositoryEnv: unknown = process.env.EXPO_PUBLIC_UPDATE_REPOSITORY;
+const apiUrlEnv: unknown = process.env.EXPO_PUBLIC_UPDATE_API_URL;
+const REPOSITORY = typeof repositoryEnv === "string" && repositoryEnv.length > 0 ? repositoryEnv : "ReelVault/app";
+const LATEST_RELEASE_API_URL =
+	typeof apiUrlEnv === "string" && apiUrlEnv.length > 0 ? apiUrlEnv : `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
 const LATEST_RELEASE_PAGE_URL = `https://github.com/${REPOSITORY}/releases/latest`;
+const LATEST_RELEASE_FETCH_TIMEOUT_MS = 15_000;
 const TV_ASSET_MARKER = /-tv-/i;
 const LEADING_V = /^v/;
 const MARKDOWN_HEADING = /^#{1,6}\s+/;
@@ -90,6 +94,7 @@ export async function fetchLatestRelease(fetchImpl: FetchLike = fetch): Promise<
 			"User-Agent": "ReelVault-App",
 			"X-GitHub-Api-Version": "2022-11-28",
 		},
+		signal: AbortSignal.timeout(LATEST_RELEASE_FETCH_TIMEOUT_MS),
 	});
 	if (!response.ok) throw new Error(`Latest release lookup failed with HTTP ${response.status}`);
 	const body: unknown = await response.json();
