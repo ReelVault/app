@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -40,6 +40,8 @@ export function useDetailsScreen() {
 	const similar = useSimilar(metadataId);
 	const castQuery = useCast(metadataId);
 	const seasonsQuery = useDetailsSeasons(metadataId, metadataType);
+	const { refetch: refetchSeasons } = seasonsQuery;
+	const retrySeasons = useCallback((): Promise<unknown> => refetchSeasons(), [refetchSeasons]);
 	const toggleWatchlist = useToggleWatchlist(metadataId);
 	const ratingMutation = useMutation({
 		mutationFn: async ({ rating, current }: { rating: number; current: number | null }) => {
@@ -72,6 +74,8 @@ export function useDetailsScreen() {
 		cast: castQuery.data ?? NO_CAST,
 		seasons: seasonsQuery.data ?? NO_SEASONS,
 		seasonsLoading: seasonsQuery.isLoading,
+		seasonsLoadFailed: seasonsQuery.isError,
+		retrySeasons,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,

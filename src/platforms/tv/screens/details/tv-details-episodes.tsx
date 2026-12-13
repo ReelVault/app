@@ -11,6 +11,7 @@ import {
 } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -135,6 +136,8 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 
 export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	seasons,
+	loadFailed,
+	onRetry,
 	selectedSeasonIndex,
 	onSelectSeason,
 	progress,
@@ -143,6 +146,8 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	onFocusSection,
 }: {
 	seasons: DetailsSeasons;
+	loadFailed: boolean;
+	onRetry: () => void;
 	selectedSeasonIndex: number;
 	onSelectSeason: (index: number) => void;
 	progress: DetailsUserProgress | undefined;
@@ -150,6 +155,17 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	onOpenEpisode: (mediaFileId: string) => void;
 	onFocusSection: () => void;
 }): ReactNode {
+	if (loadFailed && seasons.length === 0) {
+		return (
+			<View style={{ gap: tvMetrics.gap, paddingLeft: tvMetrics.contentX }}>
+				<TvText variant="heading">{t().detailsEpisodes()}</TvText>
+				<TvText variant="body">{t().errorGeneric()}</TvText>
+				<View>
+					<TvButton label={t().retryButton()} primary onPress={onRetry} />
+				</View>
+			</View>
+		);
+	}
 	if (seasons.length === 0) return null;
 	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
 	return (

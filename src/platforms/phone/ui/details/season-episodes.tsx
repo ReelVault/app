@@ -21,6 +21,8 @@ export function SeasonEpisodes({
 	progress,
 	seasons,
 	loading,
+	loadFailed,
+	onRetry,
 	selectedSeasonIndex,
 	onSelectSeason,
 	serverUrl,
@@ -30,6 +32,8 @@ export function SeasonEpisodes({
 	progress: DetailsUserProgress | undefined;
 	seasons: DetailsSeasons;
 	loading: boolean;
+	loadFailed: boolean;
+	onRetry: () => void;
 	selectedSeasonIndex: number;
 	onSelectSeason: (index: number) => void;
 	serverUrl: string | undefined;
@@ -44,6 +48,17 @@ export function SeasonEpisodes({
 	}
 	if (metadataType !== "tv_show") return null;
 	if (loading && seasons.length === 0) return <SkeletonGrid rows={2} />;
+	if (loadFailed && seasons.length === 0) {
+		return (
+			<View style={detailsStyles.season}>
+				<AppText variant="heading">{t().detailsEpisodes()}</AppText>
+				<AppText variant="body" color={colors.textMuted}>
+					{t().errorGeneric()}
+				</AppText>
+				<AppButton label={t().retryButton()} variant="tonal" onPress={onRetry} />
+			</View>
+		);
+	}
 	if (seasons.length === 0) return null;
 	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
 	const visibleEpisodes = episodesExpanded ? selectedSeason.episodes : selectedSeason.episodes.slice(0, INITIAL_EPISODE_COUNT);

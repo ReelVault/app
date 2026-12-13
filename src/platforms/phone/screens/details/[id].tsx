@@ -44,6 +44,8 @@ export default function DetailsScreen() {
 		cast: castEntries,
 		seasons,
 		seasonsLoading,
+		seasonsLoadFailed,
+		retrySeasons,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
@@ -142,6 +144,8 @@ export default function DetailsScreen() {
 					progress={progress}
 					seasons={seasons}
 					loading={seasonsLoading}
+					loadFailed={seasonsLoadFailed}
+					onRetry={() => detach(retrySeasons())}
 					selectedSeasonIndex={selectedSeasonIndex}
 					onSelectSeason={setSelectedSeasonIndex}
 					serverUrl={serverUrl}

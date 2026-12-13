@@ -77,6 +77,8 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		similar,
 		cast: castEntries,
 		seasons,
+		seasonsLoadFailed,
+		retrySeasons,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
@@ -107,6 +109,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		return () => cancelAnimationFrame(frame);
 	}, []);
 	const onOpenEpisode = useCallback((mediaFileId: string) => router.push(`/player/${mediaFileId}`), [router]);
+	const onRetrySeasons = useCallback(() => detach(retrySeasons()), [retrySeasons]);
 	const onOpenPerson = useCallback((personId: string) => router.push(`/person/${personId}`), [router]);
 	const onFocusEpisodes = useCallback(() => focusSection("episodes"), [focusSection]);
 	const onFocusCast = useCallback(() => focusSection("cast"), [focusSection]);
@@ -119,6 +122,8 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 				return (
 					<TvEpisodesShelf
 						seasons={seasons}
+						loadFailed={seasonsLoadFailed}
+						onRetry={onRetrySeasons}
 						selectedSeasonIndex={selectedSeasonIndex}
 						onSelectSeason={setSelectedSeasonIndex}
 						progress={progress}
@@ -135,6 +140,8 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		},
 		[
 			seasons,
+			seasonsLoadFailed,
+			onRetrySeasons,
 			selectedSeasonIndex,
 			setSelectedSeasonIndex,
 			progress,
