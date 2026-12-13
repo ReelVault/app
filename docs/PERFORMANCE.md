@@ -102,6 +102,8 @@ Kept (structural): a collection detail starts its items grid from the route id a
 
 Investigated and closed without a change: search typing re-renders. A temporary render counter showed that typing one more character while results are shown caused zero renders of the result sections before the debounce settled (one after it) - React Compiler already memoizes the element, so there is nothing to fix.
 
+Investigated and blocked: React Native feature flags (`enablePreparedTextLayout`, `enableAndroidTextMeasurementOptimizations`, `enableViewRecycling`, ...). `DefaultNewArchitectureEntryPoint.load()` already calls `ReactNativeFeatureFlags.override()` for the release level, and a second override throws "Feature flags cannot be overridden more than once" at startup (verified with a probe build that crashed on launch). The family cannot be set from the app until RN/Expo exposes a merge hook.
+
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
 
 | scenario                   | before               | after              |
