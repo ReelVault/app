@@ -48,3 +48,11 @@ export function usePlaybackSeconds(clock: PlaybackClock): number {
 export function usePlaybackDuration(clock: PlaybackClock): number {
 	return useSyncExternalStore(clock.subscribe, clock.getDuration);
 }
+
+/**
+ * A primitive derived from the clock: the component re-renders only when the derived value
+ * changes, instead of on every position tick. Keep `select` primitive-valued.
+ */
+export function usePlaybackDerived<T extends string | number | boolean>(clock: PlaybackClock, select: () => T): T {
+	return useSyncExternalStore(clock.subscribe, select);
+}

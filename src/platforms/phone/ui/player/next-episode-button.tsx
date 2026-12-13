@@ -1,7 +1,7 @@
 import FastForward from "lucide-react-native/icons/fast-forward";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { type PlaybackClock, usePlaybackPosition } from "@/common/features/player/playback-clock";
+import { type PlaybackClock, usePlaybackDerived } from "@/common/features/player/playback-clock";
 import { isNearEnd, shouldShowNextEpisode } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { iconSize } from "@/common/lib/theme";
@@ -27,8 +27,7 @@ export function NextEpisodeButton({
 	onPress: () => void;
 }): ReactNode {
 	const { colors } = useTheme();
-	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
-	const nearEnd = isNearEnd(shownDuration, nextEpisode, absolutePosition);
+	const nearEnd = usePlaybackDerived(clock, () => isNearEnd(shownDuration, nextEpisode, streamStartTime + clock.getPosition()));
 	if (!shouldShowNextEpisode(nearEnd, ended, controlsVisible)) return null;
 	return (
 		<View style={[playerStyles.skipButton, { bottom: 148 }]}>
