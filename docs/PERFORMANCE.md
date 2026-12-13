@@ -118,6 +118,7 @@ Tried and rejected (kept out of the tree):
 - Navigation inside a React transition (`router.setTransitionMode("always")`): details-open janky median 36.25% → 36.36%, p90 unchanged; no win; reverted.
 - ART compile-mode probe (phone, `cmd package compile`): full `speed` is slower than the shipped `speed-profile` (startup median 789.5 vs 719.5 ms), so an app-specific baseline profile would only change what the profile covers, not the compile mode; the investment is deferred.
 - `maintainVisibleContentPosition={{ disabled: true }}` on every phone list: home fling jank 2.35% → 2.47%, no measurable gain; reverted.
+- Viewport-gating the cast and similar sections of details: with both requests disabled the details-open janky median was 38.3% vs 36.25% baseline (noise, no win), so the below-fold sections do not cost the open frame; reverted.
 - `asyncRoutes` (lazy route components): startup median 801.5 → 862.5 ms on the phone, slower; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
