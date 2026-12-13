@@ -284,6 +284,7 @@ export const pl = {
 	playerAudio: () => "Audio",
 	playerSubtitles: () => "Napisy",
 	playerSubtitlesOff: () => "Wyłączone",
+	playerForcedTag: () => "Wymuszone",
 	playerAudioTrackNo: (number: number) => `Ścieżka audio ${number}`,
 	playerChapters: () => "Rozdziały",
 	playerChapterNo: (number: number) => `Rozdział ${number}`,

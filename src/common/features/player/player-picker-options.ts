@@ -1,4 +1,5 @@
 import { t } from "@/common/i18n/messages";
+import { textSubtitles } from "./player-logic";
 import type { usePlaybackSession } from "./use-playback-session";
 
 type PlaybackController = ReturnType<typeof usePlaybackSession>;
@@ -9,6 +10,11 @@ export interface PickerOption {
 	selected: boolean;
 	/** Applies the choice; the screen decides what happens after. */
 	onSelect: () => void;
+}
+
+export function selectedOptionIndex(options: readonly PickerOption[]): number | undefined {
+	const index = options.findIndex((option) => option.selected);
+	return index >= 0 ? index : undefined;
 }
 
 export function audioPickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
@@ -27,13 +33,17 @@ export function audioPickerOptions(playback: PlaybackController, onDone: () => v
 }
 
 export function subtitlePickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
-	const trackOptions = (playback.view?.subtitles ?? []).map((track) => {
-		const tags = [track.isForced ? "Forced" : null, track.isHearingImpaired ? "SDH" : null, track.machineTranslated === true ? "MT" : null];
+	const trackOptions = textSubtitles(playback.view?.subtitles).map((track) => {
+		const tags = [
+			track.isForced ? t().playerForcedTag() : null,
+			track.isHearingImpaired ? "SDH" : null,
+			track.machineTranslated === true ? "MT" : null,
+		];
 		const parts = [track.language, track.label, ...tags].filter((part) => part !== null);
 		return {
 			key: track.id,
 			label: [...new Set(parts)].join(" • "),
-			selected: playback.subtitlesVisible && playback.session?.subtitleId === track.id,
+			selected: playback.subtitlesVisible && playback.activeSubtitleId === track.id,
 			onSelect: () => {
 				playback.changeSubtitle(track.id);
 				onDone();

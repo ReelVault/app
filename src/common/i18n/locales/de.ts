@@ -284,6 +284,7 @@ export const de: AppMessages = {
 	playerAudio: () => "Audio",
 	playerSubtitles: () => "Untertitel",
 	playerSubtitlesOff: () => "Aus",
+	playerForcedTag: () => "Erzwungen",
 	playerAudioTrackNo: (number: number) => `Audiospur ${number}`,
 	playerChapters: () => "Kapitel",
 	playerChapterNo: (number: number) => `Kapitel ${number}`,

@@ -281,6 +281,7 @@ export const en = {
 	playerAudio: () => "Audio",
 	playerSubtitles: () => "Subtitles",
 	playerSubtitlesOff: () => "Off",
+	playerForcedTag: () => "Forced",
 	playerAudioTrackNo: (number: number) => `Audio track ${number}`,
 	playerChapters: () => "Chapters",
 	playerChapterNo: (number: number) => `Chapter ${number}`,
