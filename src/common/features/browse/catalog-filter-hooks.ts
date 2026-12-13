@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { metadataCardFields, metadataCardInclude } from "@/common/api/queries/fields";
+import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
@@ -45,7 +45,7 @@ function fetchBrowsePage(filters: BrowseFilters, page: number) {
 		genreIds: filters.genreId,
 		decade: filters.decade,
 		fields: metadataCardFields,
-		include: metadataCardInclude,
+		include: cardImagesInclude,
 		// These grids draw posters only; backdrops and logos stay on the server.
 		imageTypes: "poster",
 		sortBy: "popularity",

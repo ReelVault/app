@@ -8,7 +8,7 @@ import Settings from "lucide-react-native/icons/settings";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { collectionListFields, metadataCardFields, metadataCardInclude, watchlistFields } from "@/common/api/queries/fields";
+import { cardImagesInclude, collectionListFields, metadataCardFields, watchlistFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -165,7 +165,7 @@ async function fetchWatchlistPage(page: number) {
 	const cards = await reelvault.metadata.getAll({
 		metadataIds: metadataIds.join(","),
 		fields: metadataCardFields,
-		include: metadataCardInclude,
+		include: cardImagesInclude,
 		// These grids draw posters only; backdrops and logos stay on the server.
 		imageTypes: "poster",
 		limit: metadataIds.length,

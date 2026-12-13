@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { metadataCardFields, metadataCardInclude } from "@/common/api/queries/fields";
+import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useServerUrl } from "@/common/features/browse/hooks";
@@ -12,7 +12,7 @@ function fetchCompanyTitlesPage(companyId: string, cursor: string | undefined) {
 	return reelvault.metadata.getAll({
 		companyIds: companyId,
 		fields: metadataCardFields,
-		include: metadataCardInclude,
+		include: cardImagesInclude,
 		// These grids draw posters only; backdrops and logos stay on the server.
 		imageTypes: "poster",
 		sortBy: "sortTitle",

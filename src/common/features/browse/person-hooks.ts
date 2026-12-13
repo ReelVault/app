@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { metadataCardFields, metadataCardInclude } from "@/common/api/queries/fields";
+import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
 
 const PERSON_STALE_TIME = 600_000;
@@ -18,7 +18,7 @@ function fetchCredits(personId: string, page: number) {
 	return reelvault.metadata.getAll({
 		personIds: personId,
 		fields: metadataCardFields,
-		include: metadataCardInclude,
+		include: cardImagesInclude,
 		// These grids draw posters only; backdrops and logos stay on the server.
 		imageTypes: "poster",
 		sortBy: "popularity",

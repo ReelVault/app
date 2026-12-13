@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { metadataCardFields, metadataCardInclude } from "@/common/api/queries/fields";
+import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
 
 export const LIBRARY_SORTS = ["createdAt", "sortTitle"] as const;
@@ -12,7 +12,7 @@ function fetchLibraryPage(libraryId: string, sort: LibrarySort, cursor: string |
 		libraryIds: libraryId,
 		...(genreId !== undefined ? { genreIds: genreId } : {}),
 		fields: metadataCardFields,
-		include: metadataCardInclude,
+		include: cardImagesInclude,
 		sortBy: sort,
 		sortOrder: sort === "createdAt" ? "desc" : "asc",
 		limit: PAGE_SIZE,

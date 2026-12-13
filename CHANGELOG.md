@@ -55,6 +55,7 @@
 
 ### Fixes
 
+- **The card includes are typed as the literal they are** — the SDK widened the include union with `rating`, so the shared constant is `Array<"images">` (one constant serves the metadata and discover lists) and fits every endpoint's narrower include union. `rating` itself is only accepted by `GET /metadata` and the app draws no card ratings, so nothing new is requested.
 - **The persisted query cache is versioned** — entries saved under another buster are discarded instead of being restored into a query whose data shape changed (the one-off `hasNextPage` crash after an install pointed at rows from older SDK contracts). The buster is bumped by hand when a contract break changes persisted data.
 - **The history list requests the records it draws** — the watched-history rows are core by default and the server prunes every relation that is not included, so the list now asks for `metadata`, `episode` and `backdrop`; without them every row threw on its title. Verified on the phone: history renders its rows.
 - **The embedded fonts keep their names on iOS** — iOS resolves a font by PostScript name (`Figtree-Regular`) while Android uses the asset file name, so the family constants pick the name per platform; the TV build embeds only the five fonts it loaded before, so its rendering is unchanged.
