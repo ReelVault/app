@@ -1,5 +1,4 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -17,7 +16,6 @@ import { SplashHost } from "@/common/features/splash/splash-overlay";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
-import { fontAssets } from "@/common/lib/fonts";
 import { ThemeProvider, useTheme } from "@/common/lib/theme-context";
 
 const styles = StyleSheet.create({
@@ -56,8 +54,7 @@ interface AppRootProps {
 /** Providers, fonts, session hydration and splash shared by every surface. */
 export function AppRoot({ children }: AppRootProps) {
 	const hydrated = useSessionStore((state) => state.hydrated);
-	const [fontsLoaded] = useFonts(fontAssets);
-	const ready = hydrated && fontsLoaded;
+	const ready = hydrated;
 	useRealtime();
 
 	return (

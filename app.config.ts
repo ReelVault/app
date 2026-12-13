@@ -81,6 +81,20 @@ const config: ExpoConfig = {
 			},
 		],
 		"expo-secure-store",
+		[
+			"expo-font",
+			{
+				fonts: [
+					"./node_modules/@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf",
+					"./node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf",
+					"./node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf",
+					"./node_modules/@expo-google-fonts/figtree/700Bold/Figtree_700Bold.ttf",
+					"./node_modules/@expo-google-fonts/bricolage-grotesque/600SemiBold/BricolageGrotesque_600SemiBold.ttf",
+					"./node_modules/@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf",
+					"./node_modules/@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf",
+				],
+			},
+		],
 		"./plugins/with-release-signing.ts",
 		"./plugins/with-android-tv.ts",
 		"./plugins/with-dev-build-identity.ts",
