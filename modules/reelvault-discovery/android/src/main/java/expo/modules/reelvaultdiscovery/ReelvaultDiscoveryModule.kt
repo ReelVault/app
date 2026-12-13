@@ -31,8 +31,16 @@ private fun probeLocalNetwork(payload: String, port: Int, timeoutMs: Int): List<
     val replies = LinkedHashSet<String>()
     DatagramSocket().use { socket ->
         socket.broadcast = true
+        var sent = 0
         for (target in broadcastTargets()) {
-            runCatching { socket.send(DatagramPacket(probe, probe.size, target, port)) }
+            if (runCatching { socket.send(DatagramPacket(probe, probe.size, target, port)) }.isSuccess) {
+                sent += 1
+            }
+        }
+        // No probe left the device (e.g. networking is off): the scan never happened, so
+        // fail instead of returning an empty list that reads as "no servers on this network".
+        if (sent == 0) {
+            throw IOException("No discovery probe could be sent")
         }
         val buffer = ByteArray(RECEIVE_BUFFER_BYTES)
         while (replies.size < MAX_REPLIES) {
