@@ -88,6 +88,7 @@ function UpdateStatusCard({
 				<Stack gap="xs" style={styles.progress}>
 					<ProgressBar percent={card.percent} height={layout.progressHeight} />
 					<AppText variant="caption">{t().updatesDownloading(Math.round(card.percent))}</AppText>
+					{card.downloadingSizeLabel !== undefined ? <AppText variant="caption">{card.downloadingSizeLabel}</AppText> : null}
 				</Stack>
 			) : null}
 			{card.isVerifying ? <AppText variant="caption">{t().updatesVerifying()}</AppText> : null}

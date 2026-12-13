@@ -98,8 +98,8 @@ function ReleaseNotes({ release }: { release: AppRelease | undefined }): ReactNo
 		<View style={{ gap: 10 }}>
 			<TvText variant="heading">{t().updatesChangelog()}</TvText>
 			{noteLines.length > 0 ? (
-				noteLines.map((line) => (
-					<TvText key={line} variant="body" color={tvColors.textPrimary}>
+				noteLines.map((line, index) => (
+					<TvText key={index} variant="body" color={tvColors.textPrimary}>
 						{line}
 					</TvText>
 				))

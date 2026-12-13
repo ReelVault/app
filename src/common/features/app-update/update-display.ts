@@ -69,7 +69,7 @@ export function updateStatusCardModel(
 		statusKind,
 		title: updateStatusTitle(phase, availableRelease),
 		publishedAtLabel: formatUpdateDate(availableRelease?.publishedAt),
-		sizeLabel: formatUpdateSize(updatePhaseSize(phase)),
+		sizeLabel: phase.status === "downloading" ? undefined : formatUpdateSize(updatePhaseSize(phase)),
 		downloadingSizeLabel: phase.status === "downloading" ? formatUpdateSize(phase.totalBytes) : undefined,
 		percent: updateProgressPercent(phase),
 		isDownloading: phase.status === "downloading",
