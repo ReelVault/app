@@ -415,6 +415,109 @@ describe("a session derive from the previous server", () => {
 			sessionController.ensureSessionToken = originalEnsure;
 		}
 	});
+
+	test("a late register success for the old server does not sign in after a switch", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		const REGISTER_A = `${SERVER_A}/v1/auth/register`;
+		respond = (request) => (request.url === REGISTER_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+
+		const registering = useSessionStore.getState().register("ana", "ana@example.test", "secret");
+		await waitForRequest(REGISTER_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.resolve(Response.json({ token: "tok-late" }));
+		await registering;
+
+		expectServerB();
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-b");
+		expect(requests.map((request) => request.url)).not.toContain(ME_A);
+	});
+
+	test("a late register failure for the old server sets no error on the new server", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		const REGISTER_A = `${SERVER_A}/v1/auth/register`;
+		respond = (request) => (request.url === REGISTER_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+
+		const registering = useSessionStore.getState().register("ana", "ana@example.test", "secret");
+		await waitForRequest(REGISTER_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.resolve(Response.json({ code: "auth.register_failed", message: "Email already taken" }, { status: 400 }));
+		await registering;
+
+		expectServerB();
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-b");
+	});
+
+	test("a late verifyTotp success for the old server does not sign in after a switch", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		const VERIFY_A = `${SERVER_A}/v1/auth/two-factor/verify`;
+		respond = (request) => (request.url === VERIFY_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+
+		const verifying = useSessionStore.getState().verifyTotp("123456");
+		await waitForRequest(VERIFY_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+		useSessionStore.setState({ totpRequired: true });
+
+		pending.resolve(Response.json({ token: "tok-late-verified" }));
+		await verifying;
+
+		expectServerB();
+		expect(useSessionStore.getState().totpRequired).toBe(true);
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-b");
+		expect(requests.map((request) => request.url)).not.toContain(ME_A);
+	});
+
+	test("a late verifyTotp rejection for the old server sets no error on the new server", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		const VERIFY_A = `${SERVER_A}/v1/auth/two-factor/verify`;
+		respond = (request) => (request.url === VERIFY_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+
+		const verifying = useSessionStore.getState().verifyTotp("123456");
+		await waitForRequest(VERIFY_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+		useSessionStore.setState({ totpRequired: true });
+
+		pending.resolve(Response.json({ code: "auth.totp_invalid", message: "Invalid code" }, { status: 400 }));
+		await verifying;
+
+		expectServerB();
+		expect(useSessionStore.getState().totpRequired).toBe(true);
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-b");
+	});
+
+	test("a late verifyTotp without a token for the old server sets no error on the new server", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		const VERIFY_A = `${SERVER_A}/v1/auth/two-factor/verify`;
+		respond = (request) => (request.url === VERIFY_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+
+		const verifying = useSessionStore.getState().verifyTotp("123456");
+		await waitForRequest(VERIFY_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+		useSessionStore.setState({ totpRequired: true });
+
+		pending.resolve(Response.json({ token: null }));
+		await verifying;
+
+		expectServerB();
+		expect(useSessionStore.getState().totpRequired).toBe(true);
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-b");
+	});
 });
 
 describe("connect to an address that does not answer", () => {
