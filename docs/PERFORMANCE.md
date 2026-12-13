@@ -127,6 +127,7 @@ Tried and rejected (kept out of the tree):
 - Hermes compiler flags `-g0` and `-lazy`: `-g0 -lazy` measured a startup median of 767.5 ms and `-g0` alone 768 ms, against 743.5-752.5 ms for the same build without them (both on the phone, 6 runs per arm). Lazy compilation costs on the startup path and stripping debug info buys nothing; reverted.
 - Mounting the animated splash one frame after the static overlay (to keep Reanimated/Worklets out of the first commit): startup median 956 ms and 15.2% startup jank against 752.5 ms and 12.56%, worse. `requestAnimationFrame` runs before the paint, so the deferred tree still lands in the first frame's work and the extra mount pass is charged on top; reverted.
 - Home leaf subscriptions (announcement banner and popular rail moved into components that own their hooks, with the shelf slot kept by an additive `keepEmpty` option): startup median 773.5 ms and 15.05% startup jank against 765.5 ms and 14.71% for the same build without it - no measurable win; reverted.
+- Terser `compress.passes: 2` for the production bundle: the Hermes bytecode went from 5,066,000 to 5,065,932 bytes (68 B), no measurable effect, and the untyped minifier config fails the lint gate; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
 
