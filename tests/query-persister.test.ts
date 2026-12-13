@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import sdkPackageJson from "@reelvault/sdk/package.json";
 import type { PersistedQuery } from "@tanstack/query-persist-client-core";
 
 const kvEntries = new Map<string, string>();
@@ -16,7 +17,7 @@ await mock.module("react-native-mmkv", () => ({
 	}),
 }));
 
-const { serializePersistedQuery } = await import("@/common/api/queries/query-persister");
+const { QUERY_CACHE_BUSTER, serializePersistedQuery } = await import("@/common/api/queries/query-persister");
 
 function persistedQuery(queryKey: string[], data: unknown): PersistedQuery {
 	return {
@@ -47,6 +48,12 @@ function roundTrip(query: PersistedQuery): PersistedQuery {
 function entries(count: number): Array<{ id: string; title: string }> {
 	return Array.from({ length: count }, (_, index) => ({ id: `m-${index}`, title: `Title ${index}` }));
 }
+
+describe("QUERY_CACHE_BUSTER", () => {
+	test("is tied to the installed SDK version", () => {
+		expect(QUERY_CACHE_BUSTER.startsWith(`${sdkPackageJson.version}:`)).toBe(true);
+	});
+});
 
 describe("serializePersistedQuery", () => {
 	test("truncates infinite data to 2 aligned pages", () => {

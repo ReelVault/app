@@ -1,3 +1,4 @@
+import sdkPackageJson from "@reelvault/sdk/package.json";
 import { type AsyncStorage, experimental_createQueryPersister, type PersistedQuery } from "@tanstack/query-persist-client-core";
 import { queryCacheMmkv } from "../local-kv";
 
@@ -88,13 +89,17 @@ export function hasSavedLibrary(): boolean {
 	return cachedHasSavedLibrary;
 }
 
+// Entries saved under another buster are discarded on restore. The SDK version moves the
+// buster whenever a contract change reshapes persisted data; bump SHAPE_VERSION for a
+// persisted-shape change made on the app side only.
+const PERSISTED_SHAPE_VERSION = 1;
+export const QUERY_CACHE_BUSTER = `${sdkPackageJson.version}:${PERSISTED_SHAPE_VERSION}`;
+
 export const queryPersister = experimental_createQueryPersister({
 	storage,
 	serialize: serializePersistedQuery,
 	prefix: "reelvault-query",
-	// Entries saved under another buster are discarded on restore. Bump it whenever the SDK
-	// changes the shape of persisted query data, so old rows never reach an incompatible query.
-	buster: "2026-12-13",
+	buster: QUERY_CACHE_BUSTER,
 	refetchOnRestore: true,
 	filters: {
 		predicate: (query) => {
