@@ -2,6 +2,7 @@ import type { MediaChapter } from "@reelvault/sdk/common";
 import ListVideo from "lucide-react-native/icons/list-video";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { type PlaybackClock, usePlaybackDerived } from "@/common/features/player/playback-clock";
 import { findChapterIndex, formatTime } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { iconSize } from "@/common/lib/theme";
@@ -12,17 +13,19 @@ import { playerStyles } from "./player-styles";
 
 interface ChaptersSheetProps {
 	chapters: MediaChapter[];
-	currentSeconds: number;
+	clock: PlaybackClock;
+	streamStartTime: number;
 	onSelect: (seconds: number) => void;
 	onClose: () => void;
 }
 
-function ChaptersSheet({ chapters, currentSeconds, onSelect, onClose }: ChaptersSheetProps): ReactNode {
-	const currentIndex = findChapterIndex(chapters, currentSeconds);
+function ChaptersSheet({ chapters, clock, streamStartTime, onSelect, onClose }: ChaptersSheetProps): ReactNode {
+	const currentIndex = usePlaybackDerived(clock, () => findChapterIndex(chapters, streamStartTime + clock.getPosition()));
 	return (
 		<OptionSheet
 			title={t().playerChapters()}
 			onClose={onClose}
+			initialIndex={currentIndex >= 0 ? currentIndex : undefined}
 			options={chapters.map((chapter, position) => ({
 				key: chapter.id,
 				label: chapter.title ?? t().playerChapterNo(position + 1),
@@ -36,13 +39,19 @@ function ChaptersSheet({ chapters, currentSeconds, onSelect, onClose }: Chapters
 
 interface ChaptersControlProps {
 	chapters: MediaChapter[];
-	readCurrentSeconds: () => number;
+	clock: PlaybackClock;
+	streamStartTime: number;
 	onSeek: (seconds: number) => void;
+	onSheetOpenChange?: (open: boolean) => void;
 }
 
-export function ChaptersControl({ chapters, readCurrentSeconds, onSeek }: ChaptersControlProps): ReactNode {
+export function ChaptersControl({ chapters, clock, streamStartTime, onSeek, onSheetOpenChange }: ChaptersControlProps): ReactNode {
 	const { colors } = useTheme();
-	const [sheetSeconds, setSheetSeconds] = useState<number | null>(null);
+	const [sheetOpen, setSheetOpen] = useState(false);
+	const setOpen = (open: boolean): void => {
+		setSheetOpen(open);
+		onSheetOpenChange?.(open);
+	};
 	if (chapters.length === 0) return null;
 	return (
 		<>
@@ -51,17 +60,18 @@ export function ChaptersControl({ chapters, readCurrentSeconds, onSeek }: Chapte
 				variant="ghost"
 				icon={<ListVideo size={iconSize.md} color={colors.textPrimary} />}
 				style={playerStyles.iconButton}
-				onPress={() => setSheetSeconds(readCurrentSeconds())}
+				onPress={() => setOpen(true)}
 			/>
-			{sheetSeconds !== null ? (
+			{sheetOpen ? (
 				<ChaptersSheet
 					chapters={chapters}
-					currentSeconds={sheetSeconds}
+					clock={clock}
+					streamStartTime={streamStartTime}
 					onSelect={(seconds) => {
 						onSeek(seconds);
-						setSheetSeconds(null);
+						setOpen(false);
 					}}
-					onClose={() => setSheetSeconds(null)}
+					onClose={() => setOpen(false)}
 				/>
 			) : null}
 		</>

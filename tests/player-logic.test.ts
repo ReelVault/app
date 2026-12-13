@@ -2,6 +2,7 @@ import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { ReelVaultError } from "@reelvault/sdk/client";
 import {
 	clampSeekTarget,
+	controlsHeldByInteraction,
 	findActiveMarker,
 	findChapterIndex,
 	formatTime,
@@ -114,6 +115,22 @@ describe("next episode", () => {
 		expect(shouldShowNextEpisode(true, false, true)).toBe(true);
 		expect(shouldShowNextEpisode(true, true, true)).toBe(false);
 		expect(shouldShowNextEpisode(true, false, false)).toBe(false);
+	});
+});
+
+describe("controlsHeldByInteraction", () => {
+	const noHolds = { paused: false, ended: false, scrubbing: false, pickerOpen: false, chaptersOpen: false };
+
+	test("nothing held lets the auto-hide timer run", () => {
+		expect(controlsHeldByInteraction(noHolds)).toBe(false);
+	});
+
+	test("each single hold keeps the controls visible", () => {
+		expect(controlsHeldByInteraction({ ...noHolds, paused: true })).toBe(true);
+		expect(controlsHeldByInteraction({ ...noHolds, ended: true })).toBe(true);
+		expect(controlsHeldByInteraction({ ...noHolds, scrubbing: true })).toBe(true);
+		expect(controlsHeldByInteraction({ ...noHolds, pickerOpen: true })).toBe(true);
+		expect(controlsHeldByInteraction({ ...noHolds, chaptersOpen: true })).toBe(true);
 	});
 });
 

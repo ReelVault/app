@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type PlaybackClock, usePlaybackPosition } from "@/common/features/player/playback-clock";
-import { findActiveMarker, formatTime, type SkipMarker } from "@/common/features/player/player-logic";
+import { findActiveMarker, formatTime, SEEK_STEP_SECONDS, type SkipMarker } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { iconSize, overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -19,7 +19,6 @@ import { playerStyles } from "./player-styles";
 
 export function PlayerControls({
 	chapters,
-	readCurrentSeconds,
 	onSeek,
 	onBack,
 	onPickSubtitles,
@@ -36,10 +35,12 @@ export function PlayerControls({
 	shownDuration,
 	onSeekCommit,
 	onSeekCancel,
+	onScrubStart,
+	onScrubEnd,
+	onChaptersSheetOpenChange,
 	insets,
 }: {
 	chapters: MediaChapter[];
-	readCurrentSeconds: () => number;
 	onSeek: (seconds: number) => void;
 	onBack: () => void;
 	onPickSubtitles: () => void;
@@ -56,6 +57,9 @@ export function PlayerControls({
 	shownDuration: number;
 	onSeekCommit: (target: number) => void;
 	onSeekCancel: () => void;
+	onScrubStart?: () => void;
+	onScrubEnd?: () => void;
+	onChaptersSheetOpenChange?: (open: boolean) => void;
 	insets: ReturnType<typeof useSafeAreaInsets>;
 }): ReactNode {
 	const { colors } = useTheme();
@@ -71,7 +75,13 @@ export function PlayerControls({
 					<ChevronLeft size={iconSize.lg} color={colors.textPrimary} />
 				</AppPressable>
 				<View style={playerStyles.topSpacer} />
-				<ChaptersControl chapters={chapters} readCurrentSeconds={readCurrentSeconds} onSeek={onSeek} />
+				<ChaptersControl
+					chapters={chapters}
+					clock={clock}
+					streamStartTime={streamStartTime}
+					onSeek={onSeek}
+					onSheetOpenChange={onChaptersSheetOpenChange}
+				/>
 				{subtitleCount > 0 ? (
 					<AppButton
 						label={t().playerSubtitles()}
@@ -102,6 +112,8 @@ export function PlayerControls({
 					onSkipMarker={onSkipMarker}
 					onSeekCommit={onSeekCommit}
 					onSeekCancel={onSeekCancel}
+					onScrubStart={onScrubStart}
+					onScrubEnd={onScrubEnd}
 				/>
 			</View>
 		</View>
@@ -117,6 +129,8 @@ function PlaybackTimeline({
 	onSkipMarker,
 	onSeekCommit,
 	onSeekCancel,
+	onScrubStart,
+	onScrubEnd,
 }: {
 	clock: PlaybackClock;
 	streamStartTime: number;
@@ -126,6 +140,8 @@ function PlaybackTimeline({
 	onSkipMarker: (marker: SkipMarker) => void;
 	onSeekCommit: (target: number) => void;
 	onSeekCancel: () => void;
+	onScrubStart?: () => void;
+	onScrubEnd?: () => void;
 }): ReactNode {
 	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
 	const activeMarker = findActiveMarker(markers, absolutePosition);
@@ -138,7 +154,17 @@ function PlaybackTimeline({
 			) : null}
 			<View style={playerStyles.seekRow}>
 				<Text style={playerStyles.timeLabel}>{formatTime(absolutePosition)}</Text>
-				<Scrubber value={absolutePosition} max={shownDuration} onSeekCommit={onSeekCommit} onSeekCancel={onSeekCancel} />
+				<Scrubber
+					value={absolutePosition}
+					max={shownDuration}
+					onSeekCommit={onSeekCommit}
+					onSeekCancel={onSeekCancel}
+					onScrubStart={onScrubStart}
+					onScrubEnd={onScrubEnd}
+					accessibilityLabel={`${formatTime(absolutePosition)} / ${formatTime(shownDuration)}`}
+					onAccessibilityIncrement={() => onSeekCommit(absolutePosition + SEEK_STEP_SECONDS)}
+					onAccessibilityDecrement={() => onSeekCommit(absolutePosition - SEEK_STEP_SECONDS)}
+				/>
 				<Text style={playerStyles.timeLabel}>{formatTime(shownDuration)}</Text>
 			</View>
 		</>

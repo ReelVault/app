@@ -5,7 +5,15 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { queryKeys } from "@/common/api/queries/query-keys";
-import { createTapTimer, handlePlayerTap, isSpuriousEnd, playNextEpisode } from "@/common/features/player/player-logic";
+import {
+	clampSeekTarget,
+	controlsHeldByInteraction,
+	createTapTimer,
+	formatTime,
+	handlePlayerTap,
+	isSpuriousEnd,
+	playNextEpisode,
+} from "@/common/features/player/player-logic";
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import { t } from "@/common/i18n/messages";
@@ -13,6 +21,7 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { showToast } from "@/common/lib/toast-store";
 import { AppText } from "@/common/ui/app-text";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
@@ -67,6 +76,8 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	const { colors } = useTheme();
 	const { width: windowWidth } = useWindowDimensions();
 	const [pickerKind, setPickerKind] = useState<"audio" | "subtitles" | null>(null);
+	const [scrubbing, setScrubbing] = useState(false);
+	const [chaptersOpen, setChaptersOpen] = useState(false);
 	const [controlsVisible, setControlsVisible] = useState(true);
 	const [lastInteractionAt, setLastInteractionAt] = useState(() => Date.now());
 	const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
@@ -78,7 +89,9 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	}, []);
 
 	useEffect(() => {
-		if (!controlsVisible || paused || ended) return noop;
+		if (!controlsVisible || controlsHeldByInteraction({ paused, ended, scrubbing, pickerOpen: pickerKind !== null, chaptersOpen })) {
+			return noop;
+		}
 		const hideAfter = Math.max(500, CONTROLS_HIDE_DELAY_MS - (Date.now() - lastInteractionAt));
 		const timer = setTimeout(() => {
 			setControlsVisible(false);
@@ -86,7 +99,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [controlsVisible, paused, ended, lastInteractionAt]);
+	}, [controlsVisible, paused, ended, scrubbing, pickerKind, chaptersOpen, lastInteractionAt]);
 
 	useEffect(() => {
 		detach(lockAsync(OrientationLock.LANDSCAPE));
@@ -106,10 +119,35 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 
 	const seekBy = useCallback(
 		(deltaSeconds: number) => {
-			applySeek(streamStartTime + clock.getPosition() + deltaSeconds);
+			const target = streamStartTime + clock.getPosition() + deltaSeconds;
+			applySeek(target);
+			showToast(
+				`${deltaSeconds < 0 ? t().playerSeekBack() : t().playerSeekForward()} ${formatTime(clampSeekTarget(target, shownDuration))}`,
+			);
 		},
-		[applySeek, clock, streamStartTime],
+		[applySeek, clock, shownDuration, streamStartTime],
 	);
+
+	const handleScrubStart = useCallback((): void => {
+		setScrubbing(true);
+	}, []);
+
+	const handleScrubEnd = useCallback((): void => {
+		setScrubbing(false);
+	}, []);
+
+	const handleChaptersSheetOpenChange = useCallback(
+		(open: boolean) => {
+			setChaptersOpen(open);
+			if (!open) bumpInteraction();
+		},
+		[bumpInteraction],
+	);
+
+	const closePicker = useCallback((): void => {
+		setPickerKind(null);
+		bumpInteraction();
+	}, [bumpInteraction]);
 
 	const handleEnd = useCallback(() => {
 		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
@@ -192,7 +230,6 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 			{controlsVisible ? (
 				<PlayerControls
 					chapters={chapters}
-					readCurrentSeconds={readCurrentSeconds}
 					onSeek={applySeek}
 					onBack={() => router.back()}
 					onPickSubtitles={() => setPickerKind("subtitles")}
@@ -212,6 +249,9 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 					shownDuration={shownDuration}
 					onSeekCommit={applySeek}
 					onSeekCancel={bumpInteraction}
+					onScrubStart={handleScrubStart}
+					onScrubEnd={handleScrubEnd}
+					onChaptersSheetOpenChange={handleChaptersSheetOpenChange}
 					insets={insets}
 				/>
 			) : null}
@@ -258,7 +298,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 					<AppText variant="caption">{t().loadingGeneric()}</AppText>
 				</View>
 			) : null}
-			<PlayerPickers playback={playback} pickerKind={pickerKind} onClose={() => setPickerKind(null)} />
+			<PlayerPickers playback={playback} pickerKind={pickerKind} onClose={closePicker} />
 		</View>
 	);
 }

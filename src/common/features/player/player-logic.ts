@@ -154,6 +154,16 @@ export function shouldShowNextEpisode(nearEnd: boolean, ended: boolean, controls
 	return nearEnd && !ended && controlsVisible;
 }
 
+export function controlsHeldByInteraction(holds: {
+	paused: boolean;
+	ended: boolean;
+	scrubbing: boolean;
+	pickerOpen: boolean;
+	chaptersOpen: boolean;
+}): boolean {
+	return holds.paused || holds.ended || holds.scrubbing || holds.pickerOpen || holds.chaptersOpen;
+}
+
 export function playNextEpisode(router: { replace: (path: string) => void }, nextEpisode: { mediaFileId: string } | null): void {
 	if (nextEpisode !== null) router.replace(`/player/${nextEpisode.mediaFileId}`);
 }

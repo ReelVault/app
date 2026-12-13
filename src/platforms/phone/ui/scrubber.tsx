@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { type AccessibilityActionEvent, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -42,6 +42,11 @@ interface ScrubberProps {
 	style?: StyleProp<ViewStyle>;
 	onSeekCommit: (target: number) => void;
 	onSeekCancel?: () => void;
+	onScrubStart?: () => void;
+	onScrubEnd?: () => void;
+	accessibilityLabel?: string;
+	onAccessibilityIncrement?: () => void;
+	onAccessibilityDecrement?: () => void;
 }
 
 function clampFraction(x: number, trackWidth: number, max: number): number {
@@ -58,7 +63,18 @@ function shownFraction(dragging: boolean, dragFraction: number, value: number, m
 }
 
 /** Draggable progress bar. Tracks the finger on the UI thread and reports the committed target value. */
-export function Scrubber({ value, max, style, onSeekCommit, onSeekCancel }: ScrubberProps): ReactNode {
+export function Scrubber({
+	value,
+	max,
+	style,
+	onSeekCommit,
+	onSeekCancel,
+	onScrubStart,
+	onScrubEnd,
+	accessibilityLabel,
+	onAccessibilityIncrement,
+	onAccessibilityDecrement,
+}: ScrubberProps): ReactNode {
 	const { colors } = useTheme();
 	const trackWidth = useSharedValue(0);
 	const dragFraction = useSharedValue(0);
@@ -70,6 +86,7 @@ export function Scrubber({ value, max, style, onSeekCommit, onSeekCancel }: Scru
 			"worklet";
 			dragging.value = true;
 			dragFraction.value = clampFraction(event.x, trackWidth.value, max);
+			if (onScrubStart) scheduleOnRN(onScrubStart);
 		},
 		onUpdate: (event) => {
 			"worklet";
@@ -81,12 +98,14 @@ export function Scrubber({ value, max, style, onSeekCommit, onSeekCancel }: Scru
 			if (!dragging.value) return;
 			dragging.value = false;
 			scheduleOnRN(onSeekCommit, dragFraction.value * max);
+			if (onScrubEnd) scheduleOnRN(onScrubEnd);
 		},
 		onFinalize: (event) => {
 			"worklet";
 			if (!dragging.value) return;
 			dragging.value = false;
 			if (event.canceled && onSeekCancel) scheduleOnRN(onSeekCancel);
+			if (onScrubEnd) scheduleOnRN(onScrubEnd);
 		},
 	});
 
@@ -99,6 +118,16 @@ export function Scrubber({ value, max, style, onSeekCommit, onSeekCancel }: Scru
 		backgroundColor: dragging.value ? colors.accent : overlay.white,
 	}));
 
+	const clampedValue = max > 0 ? Math.min(Math.max(0, value), max) : 0;
+	const accessibilityActions = [
+		...(onAccessibilityIncrement ? [{ name: "increment" as const }] : []),
+		...(onAccessibilityDecrement ? [{ name: "decrement" as const }] : []),
+	];
+	const handleAccessibilityAction = (event: AccessibilityActionEvent): void => {
+		if (event.nativeEvent.actionName === "increment") onAccessibilityIncrement?.();
+		if (event.nativeEvent.actionName === "decrement") onAccessibilityDecrement?.();
+	};
+
 	return (
 		<GestureDetector gesture={panGesture}>
 			<View
@@ -106,6 +135,16 @@ export function Scrubber({ value, max, style, onSeekCommit, onSeekCancel }: Scru
 				onLayout={(event) => {
 					trackWidth.set(event.nativeEvent.layout.width);
 				}}
+				{...(accessibilityLabel !== undefined
+					? {
+							accessible: true,
+							accessibilityLabel,
+							accessibilityRole: "adjustable" as const,
+							accessibilityValue: { min: 0, max, now: clampedValue },
+							accessibilityActions,
+							onAccessibilityAction: handleAccessibilityAction,
+						}
+					: {})}
 			>
 				<View pointerEvents="none" style={[styles.track, { backgroundColor: colors.border }]}>
 					<Animated.View style={[styles.fill, { backgroundColor: colors.accent }, fillStyle]} />
