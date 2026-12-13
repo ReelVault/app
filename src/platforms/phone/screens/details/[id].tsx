@@ -6,6 +6,7 @@ import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import { useState } from "react";
 import { Share, useWindowDimensions, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
+import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { castMembers, detailsHeroModel, watchableFileIds } from "@/common/features/details/details-logic";
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
@@ -58,7 +59,7 @@ export default function DetailsScreen() {
 		},
 		onSuccess: () => {
 			showToast(t().downloadsQueued(), "info");
-			detach(queryClient.invalidateQueries({ queryKey: ["downloads", "mine"] }));
+			detach(queryClient.invalidateQueries({ queryKey: queryKeys.downloads }));
 		},
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
