@@ -108,6 +108,8 @@ Investigated and closed without a change: hero auto-rotation while offscreen. Th
 
 Investigated and closed without a change: downloads per-event map. `applyDownloadProgress` clones only the updated job (the rest keep identity) and maps a handful of jobs per event; batching the updates into one flush per frame would save renders only during heavy progress bursts and cannot be measured with the tools here, so it was not added.
 
+Investigated and closed without a change: startup ContentProviders. Removing WorkManager's initializer crashes at launch (expo-background-task reads it eagerly), and removing Firebase, MLKit and EmojiCompat together measured a 775.5 ms startup median against 760-770 ms baseline - no win, so nothing was deferred.
+
 Investigated and blocked: React Native feature flags (`enablePreparedTextLayout`, `enableAndroidTextMeasurementOptimizations`, `enableViewRecycling`, ...). `DefaultNewArchitectureEntryPoint.load()` already calls `ReactNativeFeatureFlags.override()` for the release level, and a second override throws "Feature flags cannot be overridden more than once" at startup (verified with a probe build that crashed on launch). The family cannot be set from the app until RN/Expo exposes a merge hook.
 
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
