@@ -106,6 +106,30 @@ function deferredResponse(): {
 	return { promise, resolve: (response) => settleResolve(response), reject: (error) => settleReject(error) };
 }
 
+function deferredVoid(): {
+	promise: Promise<void>;
+	resolve: () => void;
+	reject: (error: unknown) => void;
+} {
+	let settleResolve: () => void = () => undefined;
+	let settleReject: (error: unknown) => void = () => undefined;
+	const promise = new Promise<void>((resolve, reject) => {
+		settleResolve = resolve;
+		settleReject = reject;
+	});
+	return { promise, resolve: () => settleResolve(), reject: (error) => settleReject(error) };
+}
+
+async function waitUntil(condition: () => boolean, what: string): Promise<void> {
+	for (let attempt = 0; attempt < 200; attempt += 1) {
+		if (condition()) return;
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 0);
+		});
+	}
+	throw new Error(`condition never met: ${what}`);
+}
+
 async function waitForRequest(url: string): Promise<void> {
 	for (let attempt = 0; attempt < 200; attempt += 1) {
 		if (requests.some((request) => request.url === url)) return;
@@ -300,6 +324,96 @@ describe("a session derive from the previous server", () => {
 		await stale;
 
 		expectServerB();
+	});
+
+	test("a late login success for the old server does not sign in after a switch", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		const LOGIN_A = `${SERVER_A}/v1/auth/login`;
+		respond = (request) => (request.url === LOGIN_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+
+		const loggingIn = useSessionStore.getState().login("ana@example.test", "secret");
+		await waitForRequest(LOGIN_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.resolve(Response.json({ token: "tok-late" }));
+		await loggingIn;
+
+		expectServerB();
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+		expect(requests.map((request) => request.url)).not.toContain(ME_A);
+	});
+
+	test("a late profile switch for the old server does not change the new server's profile", async () => {
+		const idB = await readyOnServerA();
+		const pending = deferredResponse();
+		const SWITCH_A = `${SERVER_A}/v1/me/sessions/current`;
+		respond = (request) => (request.url === SWITCH_A ? pending.promise : Response.json(sessionFor("user-b", "profile-b", "Bo")));
+
+		const switching = useSessionStore.getState().selectProfile("profile-a");
+		await waitForRequest(SWITCH_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.resolve(Response.json({ unlockToken: "unlock-late" }));
+		expect(await switching).toBe(false);
+
+		expectServerB();
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-b");
+	});
+
+	test("a redeem whose adoption finishes after a switch does not report the new server as its result", async () => {
+		const idB = await readyOnServerA();
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A, user: undefined, activeProfile: undefined });
+		const pending = deferredResponse();
+		const REDEEM_A = `${SERVER_A}/v1/auth/quick-connect/redeem`;
+		respond = (request) => {
+			if (request.url === REDEEM_A) return Response.json({ token: "tok-voucher" });
+			if (request.url === ME_A) return pending.promise;
+			return Response.json(sessionFor("user-b", "profile-b", "Bo"));
+		};
+
+		const redeeming = useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
+		await waitForRequest(ME_A);
+		await useSessionStore.getState().switchServer(idB);
+		expectServerB();
+
+		pending.resolve(Response.json(sessionFor("user-a", "profile-a", "Ana")));
+
+		expect(await redeeming).toBe(false);
+		expectServerB();
+		expect(useSessionStore.getState().errorMessage).toBeUndefined();
+	});
+
+	test("a redeem whose adoption fails after a switch sets no error on the new server", async () => {
+		const idB = await readyOnServerA();
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A, user: undefined, activeProfile: undefined });
+		const adoption = deferredVoid();
+		const originalEnsure = sessionController.ensureSessionToken;
+		let adoptionStarted = false;
+		sessionController.ensureSessionToken = () => {
+			adoptionStarted = true;
+			return adoption.promise;
+		};
+		try {
+			const REDEEM_A = `${SERVER_A}/v1/auth/quick-connect/redeem`;
+			respond = (request) =>
+				request.url === REDEEM_A ? Response.json({ token: "tok-voucher" }) : Response.json(sessionFor("user-b", "profile-b", "Bo"));
+
+			const redeeming = useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
+			await waitUntil(() => adoptionStarted, "session token adoption");
+			await useSessionStore.getState().switchServer(idB);
+			expectServerB();
+
+			adoption.reject(new Error("Secure store locked"));
+
+			expect(await redeeming).toBe(false);
+			expectServerB();
+			expect(useSessionStore.getState().errorMessage).toBeUndefined();
+		} finally {
+			sessionController.ensureSessionToken = originalEnsure;
+		}
 	});
 });
 
@@ -521,16 +635,21 @@ describe("quick connect code fallback", () => {
 describe("push registration release", () => {
 	let released: Array<{ serverId: string; requestsBefore: number }> = [];
 	let detachRegistrar: (() => void) | undefined;
+	// When set, the next release waits on this gate instead of resolving at once.
+	let stalledRelease: ReturnType<typeof deferredVoid> | undefined;
 
 	beforeEach(() => {
 		released = [];
+		stalledRelease = undefined;
 		registerDeviceNotificationBridge({ releasePushRegistration });
 		detachRegistrar = attachPushRegistrar({
 			sync: () => Promise.resolve(),
 			refresh: () => Promise.resolve(),
 			release: (serverId) => {
 				released.push({ serverId, requestsBefore: requests.length });
-				return Promise.resolve();
+				const gate = stalledRelease;
+				stalledRelease = undefined;
+				return gate === undefined ? Promise.resolve() : gate.promise;
 			},
 		});
 	});
@@ -623,6 +742,112 @@ describe("push registration release", () => {
 
 		expect(connected).toBe(true);
 		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
+	});
+
+	test("a logout stalled on the push release does not log out the server switched to meanwhile", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+			[`${SERVER_B}/v1/me`]: sessionFor("user-b", "profile-b", "Bo"),
+		});
+		await useSessionStore.getState().switchServer(idA);
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+		released = [];
+		requests.length = 0;
+
+		const gate = deferredVoid();
+		stalledRelease = gate;
+		const loggingOut = useSessionStore.getState().logout();
+		await waitUntil(() => released.length > 0, "push release for logout");
+		await useSessionStore.getState().switchServer(idB);
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-b");
+
+		gate.resolve();
+		await loggingOut;
+
+		expect(requests.map((request) => request.url)).not.toContain(`${SERVER_B}/v1/auth/logout`);
+		expect(requests.map((request) => request.url)).not.toContain(`${SERVER_A}/v1/auth/logout`);
+		expect(sessionController.serverUrl).toBe(SERVER_B);
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-b");
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("ready");
+		expect(state.activeProfile?.id).toBe("profile-b");
+	});
+
+	test("a switch stalled on the push release does not switch after a logout meanwhile", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+			[`${SERVER_B}/v1/me`]: sessionFor("user-b", "profile-b", "Bo"),
+		});
+		await useSessionStore.getState().switchServer(idA);
+		released = [];
+		requests.length = 0;
+
+		const gate = deferredVoid();
+		stalledRelease = gate;
+		const switching = useSessionStore.getState().switchServer(idB);
+		await waitUntil(() => released.length > 0, "push release for switch");
+		await useSessionStore.getState().logout();
+
+		gate.resolve();
+		await switching;
+
+		expect(sessionController.serverUrl).toBe(SERVER_A);
+		expect(sessionController.getCookieHeader()).toBeUndefined();
+		expect(requests.map((request) => request.url)).not.toContain(`${SERVER_B}/v1/me`);
+		expect(useSessionStore.getState().status).toBe("anonymous");
+	});
+
+	test("a connect stalled on the push release does not add the server after a logout meanwhile", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		respond = answering({ [`${SERVER_B}/v1/setup`]: { required: false } });
+		released = [];
+
+		const gate = deferredVoid();
+		stalledRelease = gate;
+		const connecting = useSessionStore.getState().connect(SERVER_B);
+		await waitUntil(() => released.length > 0, "push release for connect");
+		await useSessionStore.getState().logout();
+
+		gate.resolve();
+
+		expect(await connecting).toBe(false);
+		expect(sessionController.listServers().map((server) => server.serverUrl)).toEqual([SERVER_A]);
+		expect(sessionController.serverUrl).toBe(SERVER_A);
+	});
+
+	test("removing the active server stalled on the push release does not remove it after a logout meanwhile", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		await signIn(SERVER_B, "tok-b");
+		respond = answering({
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+			[`${SERVER_B}/v1/me`]: sessionFor("user-b", "profile-b", "Bo"),
+		});
+		await useSessionStore.getState().switchServer(idA);
+		released = [];
+
+		const gate = deferredVoid();
+		stalledRelease = gate;
+		const removing = useSessionStore.getState().removeServer(idA);
+		await waitUntil(() => released.length > 0, "push release for remove");
+		await useSessionStore.getState().logout();
+
+		gate.resolve();
+		await removing;
+
+		expect(
+			sessionController
+				.listServers()
+				.map((server) => server.serverUrl)
+				.toSorted(),
+		).toEqual([SERVER_A, SERVER_B]);
+		expect(sessionController.serverUrl).toBe(SERVER_A);
+		expect(sessionController.getCookieHeader()).toBeUndefined();
 	});
 });
 

@@ -45,7 +45,7 @@ interface SessionState {
 	login: (email: string, password: string) => Promise<void>;
 	register: (username: string, email: string, password: string) => Promise<void>;
 	verifyTotp: (code: string) => Promise<void>;
-	adoptToken: (token: string) => Promise<void>;
+	adoptToken: (token: string) => Promise<boolean>;
 	redeemQuickConnect: (code: string) => Promise<boolean>;
 	approveQuickConnect: (code: string) => Promise<QuickConnectApproval>;
 	selectProfile: (profileId: string, pin?: string) => Promise<boolean>;
@@ -219,6 +219,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 			const setup = await probe.setup.get();
 			if (!isCurrentIdentity(epoch)) return false;
 			await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+			if (!isCurrentIdentity(epoch)) return false;
 			await sessionController.addServer(url);
 			if (!isCurrentIdentity(epoch)) return false;
 			set({
@@ -299,25 +300,32 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 	adoptToken: async (token) => {
 		const epoch = bumpIdentityEpoch();
 		await sessionController.ensureSessionToken(token);
-		if (!isCurrentIdentity(epoch)) return;
+		if (!isCurrentIdentity(epoch)) return false;
 		const derived = await deriveOutcomeOrProfileRequired();
-		if (!isCurrentIdentity(epoch)) return;
-		if (derived !== null) set({ ...derived, errorMessage: undefined });
-		else set({ errorMessage: t().sessionConfirmFailed() });
+		if (!isCurrentIdentity(epoch)) return false;
+		if (derived !== null) {
+			set({ ...derived, errorMessage: undefined });
+			return true;
+		}
+		set({ errorMessage: t().sessionConfirmFailed() });
+		return false;
 	},
 
 	redeemQuickConnect: async (code) => {
 		set({ errorMessage: undefined });
 		const epoch = identityEpoch;
-		let adoptAttempted = false;
+		let adoptEpoch: number | undefined;
 		try {
 			const response = await reelvault.auth.quickConnectRedeem(code);
 			if (!isCurrentIdentity(epoch)) return false;
-			adoptAttempted = true;
-			await get().adoptToken(response.token);
-			return selectSignedIn(get());
+			const adoption = get().adoptToken(response.token);
+			// adoptToken bumps the epoch synchronously before its first await, so this is its epoch.
+			adoptEpoch = identityEpoch;
+			const adopted = await adoption;
+			return adopted && selectSignedIn(get());
 		} catch (error) {
-			if (!(adoptAttempted || isCurrentIdentity(epoch))) return false;
+			const stale = adoptEpoch === undefined ? !isCurrentIdentity(epoch) : identityEpoch !== adoptEpoch;
+			if (stale) return false;
 			const needsSignIn = kindRequiredByServerCode(serverCodeOf(error)) === "pair" && !selectSignedIn(get());
 			set({ errorMessage: needsSignIn ? t().quickConnectNeedsSignIn() : describeError(error) });
 			return false;
@@ -367,6 +375,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		}
 		const epoch = bumpIdentityEpoch();
 		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+		if (!isCurrentIdentity(epoch)) return;
 		const switched = await sessionController.switchServer(serverId);
 		if (!isCurrentIdentity(epoch)) return;
 		if (!switched) {
@@ -383,6 +392,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		const removesActive = sessionController.activeServer()?.id === serverId;
 		const epoch = removesActive ? bumpIdentityEpoch() : identityEpoch;
 		if (removesActive) await deviceNotificationBridge().releasePushRegistration(serverId);
+		if (removesActive && !isCurrentIdentity(epoch)) return;
 		await sessionController.removeServer(serverId);
 		if (!removesActive) return;
 		if (!isCurrentIdentity(epoch)) return;
@@ -406,11 +416,13 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 	logout: async () => {
 		const epoch = bumpIdentityEpoch();
 		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+		if (!isCurrentIdentity(epoch)) return;
 		try {
 			await reelvault.auth.logout();
 		} catch {
 			noop();
 		}
+		if (!isCurrentIdentity(epoch)) return;
 		await sessionController.clearSession();
 		if (!isCurrentIdentity(epoch)) return;
 		resetQueryCache();
