@@ -133,20 +133,25 @@ export default function TvHomeScreen() {
 	const scrolledToRef = useRef<number | null>(null);
 	const shelfHeightsRef = useRef<Map<number, number>>(new Map());
 	const scrollRetryRef = useRef<{ index: number; attempts: number } | null>(null);
+	// The index a scheduled animation frame may still retry. Kept apart from the attempt
+	// counter: measuring the target shelf is the signal to retry, not a reason to cancel it.
+	const pendingRetryIndexRef = useRef<number | null>(null);
 	const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	// New shelves may put the previously scrolled-to index elsewhere; let the next focus scroll again.
+	// Measured heights belong to the previous list, so they must not offset the new one.
 	const prevShelvesRef = useRef(shelves);
 	useEffect(() => {
 		if (prevShelvesRef.current === shelves) return;
 		prevShelvesRef.current = shelves;
 		scrolledToRef.current = null;
 		scrollRetryRef.current = null;
+		pendingRetryIndexRef.current = null;
+		shelfHeightsRef.current.clear();
 	}, [shelves]);
 
 	const measureShelf = useCallback((index: number, height: number) => {
 		shelfHeightsRef.current.set(index, height);
-		if (scrollRetryRef.current?.index === index) scrollRetryRef.current = null;
 	}, []);
 
 	useEffect(() => {
@@ -180,6 +185,7 @@ export default function TvHomeScreen() {
 		if (scrolledToRef.current === index) return;
 		scrolledToRef.current = index;
 		scrollRetryRef.current = null;
+		pendingRetryIndexRef.current = null;
 		listRef.current?.scrollToIndex({ index, viewPosition: 1, viewOffset: -tvMetrics.safeBottom, animated: true });
 	}, []);
 
@@ -274,8 +280,10 @@ export default function TvHomeScreen() {
 					const offset = shelfScrollOffset(index, measuredHeights, averageItemLength, heroSectionHeight, SHELF_ROW_GAP);
 					listRef.current?.scrollToOffset({ offset, animated: true });
 					// The offset scroll brings the target into the render window; retry once it has laid out.
+					pendingRetryIndexRef.current = index;
 					requestAnimationFrame(() => {
-						if (scrollRetryRef.current?.index !== index) return;
+						if (pendingRetryIndexRef.current !== index) return;
+						pendingRetryIndexRef.current = null;
 						listRef.current?.scrollToIndex({ index, viewPosition: 1, viewOffset: -tvMetrics.safeBottom, animated: true });
 					});
 				}}
