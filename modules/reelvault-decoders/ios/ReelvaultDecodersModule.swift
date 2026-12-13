@@ -43,14 +43,21 @@ private let decodableAudioFormats: [(AudioFormatID, String)] = [
   (kAudioFormatLinearPCM, "pcm"),
 ]
 
-private func detectAudioCodecs() -> [String] {
+private func detectAudioFormatIDs() -> [AudioFormatID]? {
   var size: UInt32 = 0
-  var found = ["aac", "mp3"]
   guard AudioFormatGetPropertyInfo(kAudioFormatProperty_DecodeFormatIDs, 0, nil, &size) == noErr else {
-    return found
+    return nil
   }
   var ids = [AudioFormatID](repeating: 0, count: Int(size) / MemoryLayout<AudioFormatID>.size)
   guard AudioFormatGetProperty(kAudioFormatProperty_DecodeFormatIDs, 0, nil, &size, &ids) == noErr else {
+    return nil
+  }
+  return ids
+}
+
+private func detectAudioCodecs() -> [String] {
+  var found = ["aac", "mp3"]
+  guard let ids = detectAudioFormatIDs() else {
     return found
   }
   let decodable = Set(ids)
@@ -66,11 +73,34 @@ private func detectHdrTransfers() -> [String] {
   return ["smpte2084", "arib-std-b67"]
 }
 
+// Plain-text dump of everything the probe decides from, so a device that misbehaves can be
+// diagnosed (probe vs VideoToolbox vs AVPlayer) from the user's own report instead of guesses.
 private func buildReport() -> String {
-  [
+  let av1Hardware: String
+  if #available(iOS 16.0, tvOS 16.0, *) {
+    av1Hardware = "\(VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1))"
+  } else {
+    av1Hardware = "unsupported-os"
+  }
+  let hdrEligible: String
+  if #available(iOS 14.0, tvOS 14.0, *) {
+    hdrEligible = "\(AVPlayer.eligibleForHDRPlayback)"
+  } else {
+    hdrEligible = "unsupported-os"
+  }
+  let audioFormatIDs: String
+  if let ids = detectAudioFormatIDs() {
+    audioFormatIDs = ids.map { "\($0)" }.joined(separator: ",")
+  } else {
+    audioFormatIDs = "unavailable"
+  }
+  return [
     "device=\(UIDevice.current.model) os=\(UIDevice.current.systemVersion)",
     "video=\(detectVideoCodecs())",
     "audio=\(detectAudioCodecs())",
     "hdr=\(detectHdrTransfers())",
+    "hwDecode.hevc=\(VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)) hwDecode.vp9=\(VTIsHardwareDecodeSupported(kCMVideoCodecType_VP9)) hwDecode.av1=\(av1Hardware)",
+    "eligibleForHDRPlayback=\(hdrEligible)",
+    "audioDecodeFormatIDs=\(audioFormatIDs)",
   ].joined(separator: "\n")
 }
