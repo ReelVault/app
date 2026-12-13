@@ -55,6 +55,9 @@
 
 ### Fixes
 
+- **Cookies land only on the server that sent them** — a response still in flight while another server becomes active no longer writes its cookies into the new server's session; they are kept on the server the request started from. A failed cookie write (for example a locked secure store) or a misbehaving session listener also no longer turns a successful response into a failed request — the rotation stays in memory and the next response writes it again.
+- **A local network without internet is not offline** — only the link itself now decides whether the device is online, so a home server stays usable while the internet connection is down; an unreachable server is still reported on its own.
+- **Details stops paging on a broken cursor** — if the server repeats a cursor or never ends the list, the episode tree fails with an error instead of requesting pages forever.
 - **The card includes are typed as the literal they are** — the SDK widened the include union with `rating`, so the shared constant is `Array<"images">` (one constant serves the metadata and discover lists) and fits every endpoint's narrower include union. `rating` itself is only accepted by `GET /metadata` and the app draws no card ratings, so nothing new is requested.
 - **The persisted query cache is versioned** — entries saved under another buster are discarded instead of being restored into a query whose data shape changed (the one-off `hasNextPage` crash after an install pointed at rows from older SDK contracts). The buster is bumped by hand when a contract break changes persisted data.
 - **The history list requests the records it draws** — the watched-history rows are core by default and the server prunes every relation that is not included, so the list now asks for `metadata`, `episode` and `backdrop`; without them every row threw on its title. Verified on the phone: history renders its rows.
