@@ -28,7 +28,9 @@ export function useLanDiscovery(transport: DiscoveryTransport = lanDiscoveryTran
 		// Only a completed scan counts as scanned; a failed one is reported as failed, not as empty.
 		scanned: query.isSuccess,
 		failed: query.isError,
-		servers: query.data ?? [],
+		// A failed refetch keeps the previous data in React Query; after an error the
+		// stale list must not render as if it were the current scan result.
+		servers: query.isError ? [] : (query.data ?? []),
 		scan: async (): Promise<void> => {
 			await query.refetch();
 		},
