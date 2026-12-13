@@ -115,6 +115,7 @@ Tried and rejected (kept out of the tree):
 - Per-frame staggered mount of details sections: p95 200-250 ms but median 69-101 ms. The hero-first single-frame split is kept.
 - Home below-fold query gating (below-fold lists `enabled` one frame after mount): startup median 792.5 → 808.5 ms and startup jank 23.6% → 26.6% on the phone, no win; reverted.
 - Phone home as one sectioned FlashList (virtualized rails): the UI tree is identical, but startup median 811.5 → 820.5 ms and home fling jank 2.63% → 4.44%; the plain ScrollView scrolls smoother; reverted.
+- Navigation inside a React transition (`router.setTransitionMode("always")`): details-open janky median 36.25% → 36.36%, p90 unchanged; no win; reverted.
 - `asyncRoutes` (lazy route components): startup median 801.5 → 862.5 ms on the phone, slower; reverted.
 
 ## December 2026 pass: Android 10 TV box (armeabi-v7a, 2 GB)
