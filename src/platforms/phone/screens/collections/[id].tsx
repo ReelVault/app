@@ -62,11 +62,7 @@ function CollectionHero({ name, count, posterUrl }: { name: string; count: strin
 	);
 }
 
-export default function CollectionScreen() {
-	const router = useRouter();
-	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-	const collectionId = typeof id === "string" ? id : "";
-	const serverUrl = useServerUrl();
+function useCollectionScreenData(collectionId: string, name: string | undefined, serverUrl: string | undefined) {
 	const collectionQuery = useCollection(collectionId);
 	const collection = collectionQuery.data;
 	const preview = useCollectionPreview(collectionId);
@@ -75,21 +71,36 @@ export default function CollectionScreen() {
 	// deep link has neither row nor sort mode and keeps waiting for by-id, as before.
 	const sortMode = collection?.sortMode ?? preview?.sortMode;
 	const itemsQuery = useCollectionItems(preview !== undefined || collection !== undefined ? collectionId : "", sortMode);
-	const metadataCount = preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total;
-	const items = flattenPages(itemsQuery.data?.pages).map((item) => toCardItem(serverUrl, item));
-	const title = name ?? collection?.name ?? t().collectionsTitle();
 	const heroPoster = preview?.posterImages.at(0);
-	const heroPosterUrl =
-		heroPoster !== undefined ? resolveImageUrl(serverUrl, heroPoster.imageId, { width: 900, cacheKey: heroPoster.updatedAt }) : undefined;
-
-	const loadMore = (): void => {
-		loadNextPage(itemsQuery);
+	return {
+		collectionQuery,
+		itemsQuery,
+		metadataCount: preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total,
+		items: flattenPages(itemsQuery.data?.pages).map((item) => toCardItem(serverUrl, item)),
+		title: name ?? collection?.name ?? t().collectionsTitle(),
+		heroPosterUrl:
+			heroPoster !== undefined ? resolveImageUrl(serverUrl, heroPoster.imageId, { width: 900, cacheKey: heroPoster.updatedAt }) : undefined,
+		retry: (): void => {
+			if (collectionQuery.isError) detach(collectionQuery.refetch());
+			if (itemsQuery.isError) detach(itemsQuery.refetch());
+		},
+		loadMore: (): void => {
+			loadNextPage(itemsQuery);
+		},
 	};
+}
 
-	const retry = (): void => {
-		if (collectionQuery.isError) detach(collectionQuery.refetch());
-		if (itemsQuery.isError) detach(itemsQuery.refetch());
-	};
+export default function CollectionScreen() {
+	const router = useRouter();
+	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+	const collectionId = typeof id === "string" ? id : "";
+	const serverUrl = useServerUrl();
+	const { collectionQuery, itemsQuery, metadataCount, items, title, heroPosterUrl, retry, loadMore } = useCollectionScreenData(
+		collectionId,
+		name,
+		serverUrl,
+	);
+	const collection = collectionQuery.data;
 
 	return (
 		<Screen>

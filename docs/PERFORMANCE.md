@@ -104,6 +104,8 @@ Kept (structural): the scrubber animates transforms instead of layout - the fill
 
 Investigated and closed without a change: search typing re-renders. A temporary render counter showed that typing one more character while results are shown caused zero renders of the result sections before the debounce settled (one after it) - React Compiler already memoizes the element, so there is nothing to fix.
 
+Investigated and closed without a change: hero auto-rotation while offscreen. The rotation is already paused when the screen is not focused or the app is in the background; pausing it when the hero is scrolled out would need a scroll listener on home whose per-frame JS cost is larger than one 6 s timer, so it was not added.
+
 Investigated and blocked: React Native feature flags (`enablePreparedTextLayout`, `enableAndroidTextMeasurementOptimizations`, `enableViewRecycling`, ...). `DefaultNewArchitectureEntryPoint.load()` already calls `ReactNativeFeatureFlags.override()` for the release level, and a second override throws "Feature flags cannot be overridden more than once" at startup (verified with a probe build that crashed on launch). The family cannot be set from the app until RN/Expo exposes a merge hook.
 
 Release-mode `app.reelvault.tv.perf` build of this tree, before and after the TV pass:
