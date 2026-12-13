@@ -14,6 +14,7 @@ private const val LIMITED_BROADCAST = "255.255.255.255"
 private const val MAX_REPLIES = 32
 private const val RECEIVE_BUFFER_BYTES = 2048
 private const val NANOS_PER_MILLISECOND = 1_000_000L
+private const val RECEIVE_ERROR_BACKOFF_MS = 10L
 
 class ReelvaultDiscoveryModule : Module() {
     override fun definition() = ModuleDefinition {
@@ -54,7 +55,14 @@ private fun probeLocalNetwork(payload: String, port: Int, timeoutMs: Int): List<
                 break
             } catch (error: IOException) {
                 // One failed receive (e.g. an ICMP error) must not end the scan: replies can still
-                // arrive before the deadline, which the loop head checks.
+                // arrive before the deadline, which the loop head checks. A receive that keeps
+                // failing immediately would otherwise spin until the deadline, so back off briefly.
+                try {
+                    Thread.sleep(RECEIVE_ERROR_BACKOFF_MS)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
                 continue
             }
             // The server answers from its listener socket, so a real reply carries the discovery
