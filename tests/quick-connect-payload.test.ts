@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	kindRequiredByServerCode,
+	nextQuickConnectDelay,
 	parseQuickConnectPayload,
 	type QuickConnectPayload,
 } from "@/common/features/session/quick-connect-payload";
@@ -117,5 +118,22 @@ describe("kindRequiredByServerCode", () => {
 		expect(kindRequiredByServerCode("auth.session_invalid")).toBeUndefined();
 		expect(kindRequiredByServerCode("quick_connect.code_requires_redeem ")).toBeUndefined();
 		expect(kindRequiredByServerCode(undefined)).toBeUndefined();
+	});
+});
+
+describe("nextQuickConnectDelay", () => {
+	test("polls every 3 seconds while checks succeed", () => {
+		expect(nextQuickConnectDelay(0)).toBe(3_000);
+	});
+
+	test("doubles per consecutive failure up to a 15-second cap", () => {
+		expect(nextQuickConnectDelay(1)).toBe(6_000);
+		expect(nextQuickConnectDelay(2)).toBe(12_000);
+		expect(nextQuickConnectDelay(3)).toBe(15_000);
+		expect(nextQuickConnectDelay(10)).toBe(15_000);
+	});
+
+	test("a negative count reads as no failures yet", () => {
+		expect(nextQuickConnectDelay(-2)).toBe(3_000);
 	});
 });

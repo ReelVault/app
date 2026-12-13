@@ -6,7 +6,7 @@ import { t } from "@/common/i18n/messages";
 import { withBusy } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { decideQuickConnectScan, parseQuickConnectPayload } from "./quick-connect-payload";
+import { decideQuickConnectScan, nextQuickConnectDelay, parseQuickConnectPayload } from "./quick-connect-payload";
 import { quickConnectNotice, quickConnectStartErrorMessage, selectSignedIn, useSessionStore } from "./session-store";
 
 export type QuickConnectMode = "choice" | "show" | "enter";
@@ -80,27 +80,40 @@ export function useQuickConnect() {
 
 	useEffect(() => {
 		if (mode !== "show" || !initiated) return noop;
-		let cancelled = false;
-		const isCancelled = (): boolean => cancelled;
-		const timer = setInterval(() => {
-			if (cancelled || settled.current || status === "ready" || status === "profileRequired") return;
-			if (expiresAt !== undefined && expiresAt <= Date.now()) return;
-			detach(
-				(async () => {
-					try {
-						const check = await reelvault.auth.quickConnectCheck(initiated.secret);
-						if (isCancelled() || settled.current || !check.authenticated || !check.token) return;
-						settled.current = true;
-						await finishAdoption(check.token);
-					} catch {
-						return;
-					}
-				})(),
-			);
-		}, POLL_INTERVAL_MS);
+		const secret = initiated.secret;
+		const state = { cancelled: false, consecutiveErrors: 0 };
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const isExpired = (): boolean => expiresAt !== undefined && expiresAt <= Date.now();
+		const isCancelled = (): boolean => state.cancelled;
+		const isSettled = (): boolean => settled.current;
+		// Each check is scheduled only after the previous one settles, so a slow
+		// server (a check may hang up to the client's timeout) never stacks polls.
+		function schedule(delayMs: number): void {
+			if (state.cancelled || settled.current) return;
+			timer = setTimeout(() => {
+				detach(poll());
+			}, delayMs);
+		}
+		async function poll(): Promise<void> {
+			if (state.cancelled || settled.current || status === "ready" || status === "profileRequired" || isExpired()) return;
+			try {
+				const check = await reelvault.auth.quickConnectCheck(secret);
+				state.consecutiveErrors = 0;
+				if (isCancelled() || isSettled() || !check.authenticated || !check.token) {
+					schedule(nextQuickConnectDelay(state.consecutiveErrors));
+					return;
+				}
+				settled.current = true;
+				await finishAdoption(check.token);
+			} catch {
+				state.consecutiveErrors += 1;
+				schedule(nextQuickConnectDelay(state.consecutiveErrors));
+			}
+		}
+		schedule(POLL_INTERVAL_MS);
 		return () => {
-			cancelled = true;
-			clearInterval(timer);
+			state.cancelled = true;
+			if (timer !== undefined) clearTimeout(timer);
 		};
 	}, [mode, initiated, finishAdoption, status, expiresAt]);
 

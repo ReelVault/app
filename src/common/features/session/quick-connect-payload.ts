@@ -128,6 +128,18 @@ export function quickConnectScanStep(input: QuickConnectScanInput): QuickConnect
 	return { kind: "notice", decision };
 }
 
+const QUICK_CONNECT_POLL_BASE_MS = 3_000;
+const QUICK_CONNECT_POLL_MAX_MS = 15_000;
+
+/**
+ * Delay before the next authorization check: the base interval after a success,
+ * doubled per consecutive failure up to the cap. A check itself can take up to
+ * the client's 15 s timeout, so polls are chained after completion, never overlapped.
+ */
+export function nextQuickConnectDelay(consecutiveErrors: number): number {
+	return Math.min(QUICK_CONNECT_POLL_MAX_MS, QUICK_CONNECT_POLL_BASE_MS * 2 ** Math.max(0, consecutiveErrors));
+}
+
 export function kindRequiredByServerCode(serverCode: string | undefined): QuickConnectKind | undefined {
 	if (serverCode === "quick_connect.code_requires_authorize") return "pair";
 	if (serverCode === "quick_connect.code_requires_redeem") return "redeem";
