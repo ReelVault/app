@@ -97,6 +97,11 @@ export function firstPlayableFile<T extends { isDefault: boolean }>(files: reado
 	return files.find((file) => file.isDefault) ?? files.at(0);
 }
 
+/** The first `visibleCount` episodes; expanding a long season mounts them in pages, never all at once. */
+export function episodeWindow<T>(episodes: readonly T[], visibleCount: number): T[] {
+	return episodes.slice(0, Math.max(0, visibleCount));
+}
+
 interface PlayTarget {
 	mediaFileId: string | undefined;
 	resumeFileId: string | undefined;

@@ -3,7 +3,13 @@ import { Image } from "expo-image";
 import Play from "lucide-react-native/icons/play";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { type DetailsSeasons, type DetailsUserProgress, episodeProgress, firstPlayableFile } from "@/common/features/details/details-logic";
+import {
+	type DetailsSeasons,
+	type DetailsUserProgress,
+	episodeProgress,
+	episodeWindow,
+	firstPlayableFile,
+} from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { iconSize, layout, overlay } from "@/common/lib/theme";
@@ -15,6 +21,7 @@ import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
 
 const INITIAL_EPISODE_COUNT = 15;
+const EPISODE_PAGE_SIZE = 25;
 
 export function SeasonEpisodes({
 	metadataType,
@@ -40,11 +47,11 @@ export function SeasonEpisodes({
 	onOpenEpisode: (mediaFileId: string) => void;
 }): ReactNode {
 	const { colors } = useTheme();
-	const [episodesExpanded, setEpisodesExpanded] = useState(false);
+	const [visibleCount, setVisibleCount] = useState(INITIAL_EPISODE_COUNT);
 	const [previousSelectedSeasonIndex, setPreviousSelectedSeasonIndex] = useState(selectedSeasonIndex);
 	if (previousSelectedSeasonIndex !== selectedSeasonIndex) {
 		setPreviousSelectedSeasonIndex(selectedSeasonIndex);
-		setEpisodesExpanded(false);
+		setVisibleCount(INITIAL_EPISODE_COUNT);
 	}
 	if (metadataType !== "tv_show") return null;
 	if (loading && seasons.length === 0) return <SkeletonGrid rows={2} />;
@@ -61,7 +68,7 @@ export function SeasonEpisodes({
 	}
 	if (seasons.length === 0) return null;
 	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
-	const visibleEpisodes = episodesExpanded ? selectedSeason.episodes : selectedSeason.episodes.slice(0, INITIAL_EPISODE_COUNT);
+	const visibleEpisodes = episodeWindow(selectedSeason.episodes, visibleCount);
 	const seasonChipActive = { backgroundColor: colors.accent, borderColor: colors.accent };
 	const seasonChipTextActive = { color: colors.onAccent };
 	return (
@@ -141,8 +148,8 @@ export function SeasonEpisodes({
 					</AppPressable>
 				);
 			})}
-			{!episodesExpanded && selectedSeason.episodes.length > INITIAL_EPISODE_COUNT ? (
-				<AppButton label={t().searchLoadMore()} variant="ghost" onPress={() => setEpisodesExpanded(true)} />
+			{visibleCount < selectedSeason.episodes.length ? (
+				<AppButton label={t().searchLoadMore()} variant="ghost" onPress={() => setVisibleCount((count) => count + EPISODE_PAGE_SIZE)} />
 			) : null}
 		</View>
 	);
