@@ -7,7 +7,7 @@ import type { it } from "./locales/it";
 import type { pl } from "./locales/pl";
 import type { pt } from "./locales/pt";
 
-type MessageLocale = "pl" | "en" | "es" | "de" | "fr" | "pt" | "it";
+export type MessageLocale = "pl" | "en" | "es" | "de" | "fr" | "pt" | "it";
 
 export type AppMessages = typeof pl;
 
@@ -20,13 +20,22 @@ declare function require(id: "./locales/pt"): { pt: typeof pt };
 declare function require(id: "./locales/it"): { it: typeof it };
 
 const messageLocales = new Set<string>(["pl", "en", "es", "de", "fr", "pt", "it"]);
+const LANGUAGE_SUBTAG_SEPARATOR = /[-_]/;
 
 function isMessageLocale(code: string | null | undefined): code is MessageLocale {
 	return code != null && messageLocales.has(code);
 }
 
-const languageCode = getLocales().at(0)?.languageCode;
-const locale: MessageLocale = isMessageLocale(languageCode) ? languageCode : "en";
+/** The first supported language in the system preference list, falling back to English. */
+export function pickMessageLocale(locales: ReadonlyArray<{ languageCode?: string | null | undefined }>): MessageLocale {
+	for (const { languageCode } of locales) {
+		const base = languageCode?.split(LANGUAGE_SUBTAG_SEPARATOR, 1)[0];
+		if (isMessageLocale(base)) return base;
+	}
+	return "en";
+}
+
+const locale: MessageLocale = pickMessageLocale(getLocales());
 
 // require() lazily evaluates only the active catalog; a static import would evaluate every locale at startup.
 function loadCatalog(): AppMessages {
