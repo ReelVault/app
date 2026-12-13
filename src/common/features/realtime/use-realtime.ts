@@ -249,7 +249,7 @@ export function useRealtime(): void {
 			if (disposed) return;
 			connectedAt = 0;
 			hasOpened = false;
-			const url = reelvault.events.getWebSocketUrl({ profileId, since: lastSeq, compact: true });
+			const url = reelvault.events.getWebSocketUrl({ profileId, since: lastSeq });
 			const cookie = sessionController.getCookieHeader();
 			const headers: Record<string, string> = cookie ? { Cookie: cookie } : {};
 			socket = createHeaderWebSocket(url, headers);

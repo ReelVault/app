@@ -139,7 +139,7 @@ export function useContinueWatching(limit = 15) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: [...queryKeys.continueWatching, limit],
-		queryFn: () => reelvault.me.getContinueWatching(limit),
+		queryFn: () => reelvault.me.getContinueWatching({ limit }),
 		enabled: ready,
 	});
 }
