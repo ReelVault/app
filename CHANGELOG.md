@@ -49,7 +49,7 @@
 
 ### Fixes
 
-- **The card lists ask for their images** — the SDK list rows are now the title core plus opt-in fragments, so every list that draws a poster requests the `images` include beside its field projection (home shelves, discover top 10, popular, library/genre/person/company grids, catalog filters, collection items, watchlist cards and the TV side rail). Verified against the SDK source (0 app type errors) since `dist` is stale while the SDK tree has WIP.
+- **The card lists ask for their images** — the SDK list rows are now the title core plus opt-in fragments, so every list that draws a poster requests the `images` include beside its field projection (home shelves, discover top 10, popular, library/genre/person/company grids, catalog filters, collection items, watchlist cards and the TV side rail). Typecheck is clean on the rebuilt SDK dist, and the rebuilt app opens home and details on the phone.
 - **The details progress asks for its episode and file records as includes** — the SDK's playback-progress read is now the core item plus opt-in `episodes`/`fileProgress`, so the request names both and the screen's type is the item response; the resume bars and per-episode progress keep the same data.
 - **The details progress read asks only for the sections it draws** — following the SDK's projected playback-progress query, the request names the status, the episodes, the file progress and the current item, and the screen's progress type is exactly that projection.
 - **The playlist detail asks for its metadata include as a list** — the SDK types the include values, so `listItems` gets `["metadata"]`; the playlist keeps the same titles and cards.
