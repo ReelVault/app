@@ -17,10 +17,9 @@ import {
 	bitrateOptions,
 	hdrOptions,
 	languageOptions,
-	MAX_AGE_DAYS,
-	type MaxAgeOption,
-	maxAgeOptionFor,
-	nextUpOptions,
+	maxAgeDaysForValue,
+	maxAgeValueFor,
+	nextUpOptionsFor,
 	subtitleBackgroundOptions,
 	subtitleColorOptions,
 	subtitlePositionOptions,
@@ -79,11 +78,11 @@ export default function TvSettingsScreen() {
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const logout = useSessionStore((state) => state.logout);
-	const { data: preferences } = useProfilePreferences();
+	const { data: preferences, isError: preferencesFailed, refetch: refetchPreferences } = useProfilePreferences();
 	const update = useUpdatePreferences();
 	const nextUpQuery = useNextUpRules();
 	const nextUpMutation = useMutation({
-		mutationFn: (option: MaxAgeOption) => reelvault.me.setNextUpMaxAgeDays(MAX_AGE_DAYS[option]),
+		mutationFn: (value: string) => reelvault.me.setNextUpMaxAgeDays(maxAgeDaysForValue(value)),
 		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules })),
 	});
 	const [category, setCategory] = useState<CategoryKey>("playback");
@@ -154,8 +153,11 @@ export default function TvSettingsScreen() {
 					...(nextUpQuery.data === undefined
 						? []
 						: [
-								optionRow(t().nextUpMaxAgeLabel(), maxAgeOptionFor(nextUpQuery.data.maxAgeDays), nextUpOptions, (next) =>
-									nextUpMutation.mutate(next),
+								optionRow(
+									t().nextUpMaxAgeLabel(),
+									maxAgeValueFor(nextUpQuery.data.maxAgeDays),
+									nextUpOptionsFor(nextUpQuery.data.maxAgeDays),
+									(next) => nextUpMutation.mutate(next),
 								),
 							]),
 				];
@@ -231,6 +233,16 @@ export default function TvSettingsScreen() {
 					<TvText variant="caption">{user?.email ?? activeProfile?.name ?? ""}</TvText>
 					{accountRows()}
 				</>
+			);
+		}
+		if (preferences === undefined && preferencesFailed) {
+			return (
+				<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+					<TvText variant="caption" color={tvColors.danger}>
+						{t().errorGeneric()}
+					</TvText>
+					<TvButton label={t().retryButton()} onPress={() => detach(refetchPreferences())} />
+				</View>
 			);
 		}
 		if (preferences === undefined) return <TvText variant="body">{t().loadingGeneric()}</TvText>;

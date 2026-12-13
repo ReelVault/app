@@ -13,10 +13,9 @@ import {
 	bitrateOptions,
 	hdrOptions,
 	languageOptions,
-	MAX_AGE_DAYS,
-	type MaxAgeOption,
-	maxAgeOptionFor,
-	nextUpOptions,
+	maxAgeDaysForValue,
+	maxAgeValueFor,
+	nextUpOptionsFor,
 	subtitleBackgroundOptions,
 	subtitleColorOptions,
 	subtitlePositionOptions,
@@ -56,10 +55,17 @@ function NextUpMaxAgeRow({
 	onChange,
 }: {
 	maxAgeDays: number | null | undefined;
-	onChange: (option: MaxAgeOption) => void;
+	onChange: (value: string) => void;
 }): ReactNode {
 	if (maxAgeDays === undefined) return null;
-	return <OptionsRow label={t().nextUpMaxAgeLabel()} value={maxAgeOptionFor(maxAgeDays)} options={nextUpOptions} onChange={onChange} />;
+	return (
+		<OptionsRow
+			label={t().nextUpMaxAgeLabel()}
+			value={maxAgeValueFor(maxAgeDays)}
+			options={nextUpOptionsFor(maxAgeDays)}
+			onChange={onChange}
+		/>
+	);
 }
 
 function ExportHistoryButton(): ReactNode {
@@ -97,12 +103,17 @@ export default function SettingsScreen() {
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const logout = useSessionStore((state) => state.logout);
-	const { data: preferences } = useProfilePreferences();
+	const {
+		data: preferences,
+		isPending: preferencesPending,
+		isError: preferencesFailed,
+		refetch: refetchPreferences,
+	} = useProfilePreferences();
 	const update = useUpdatePreferences();
 	const queryClient = useQueryClient();
 	const nextUpQuery = useNextUpRules();
 	const nextUpMutation = useMutation({
-		mutationFn: (option: MaxAgeOption) => reelvault.me.setNextUpMaxAgeDays(MAX_AGE_DAYS[option]),
+		mutationFn: (value: string) => reelvault.me.setNextUpMaxAgeDays(maxAgeDaysForValue(value)),
 		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules })),
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
@@ -117,6 +128,18 @@ export default function SettingsScreen() {
 		{ value: "light", label: t().themeLight() },
 		{ value: "dark", label: t().themeDark() },
 	];
+
+	let preferencesFallback: ReactNode = null;
+	if (preferencesFailed) {
+		preferencesFallback = (
+			<Stack gap="sm">
+				<AppText variant="error">{t().errorGeneric()}</AppText>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchPreferences())} />
+			</Stack>
+		);
+	} else if (preferencesPending) {
+		preferencesFallback = <AppText variant="body">{t().loadingGeneric()}</AppText>;
+	}
 
 	const pickAvatar = async (): Promise<void> => {
 		if (!activeProfile) return;
@@ -273,8 +296,14 @@ export default function SettingsScreen() {
 								value={preferences.theme}
 								options={themeOptions}
 								onChange={(next) => {
+									const previous = preferences.theme;
 									themeStore.getState().setPreference(next);
-									update.mutate({ theme: next });
+									update.mutate(
+										{ theme: next },
+										{
+											onError: () => themeStore.getState().setPreference(previous),
+										},
+									);
 								}}
 							/>
 						</SettingsSection>
@@ -293,7 +322,9 @@ export default function SettingsScreen() {
 							/>
 						</SettingsSection>
 					</>
-				) : null}
+				) : (
+					preferencesFallback
+				)}
 				<NotificationSettingsSection />
 				<View style={styles.links}>
 					<AppText variant="caption">{serverUrl ? t().serverLabel(serverUrl) : null}</AppText>
