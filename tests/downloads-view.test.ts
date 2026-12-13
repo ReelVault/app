@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
-import { downloadsView } from "../src/common/features/downloads/downloads-view";
+import { downloadsView, savedJobIds } from "../src/common/features/downloads/downloads-view";
 
 const DOWNLOADS_URL = "http://192.168.1.10:3030/v1/downloads";
 
@@ -35,5 +35,23 @@ describe("downloads view", () => {
 
 	test("a healthy request shows the list", () => {
 		expect(downloadsView({ online: true, queryFailed: false, failure: null, copyCount: 0 })).toBe("list");
+	});
+});
+
+describe("savedJobIds", () => {
+	test("no copies means nothing is saved", () => {
+		expect(savedJobIds([]).size).toBe(0);
+	});
+
+	test("every copy's job id is saved", () => {
+		const saved = savedJobIds([{ jobId: "job-1" }, { jobId: "job-2" }]);
+
+		expect(saved.has("job-1")).toBe(true);
+		expect(saved.has("job-2")).toBe(true);
+		expect(saved.has("job-3")).toBe(false);
+	});
+
+	test("a repeated copy does not duplicate the job id", () => {
+		expect(savedJobIds([{ jobId: "job-1" }, { jobId: "job-1" }]).size).toBe(1);
 	});
 });

@@ -13,6 +13,11 @@ function isUnreachable(failure: unknown): boolean {
 	return failure instanceof NetworkError || failure instanceof TimeoutError;
 }
 
+/** Job ids that have a saved offline copy (index entry with its file), the set the downloads screen reads as "saved". */
+export function savedJobIds(copies: ReadonlyArray<{ jobId: string }>): Set<string> {
+	return new Set(copies.map((copy) => copy.jobId));
+}
+
 export function downloadsView({ online, queryFailed, failure, copyCount }: DownloadsViewInput): DownloadsView {
 	const unreachable = !online || (queryFailed && isUnreachable(failure));
 	if (unreachable) return copyCount > 0 ? "saved-copies" : "list";

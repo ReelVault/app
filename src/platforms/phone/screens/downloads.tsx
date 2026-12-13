@@ -3,18 +3,12 @@ import { useRouter } from "expo-router";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
 import Play from "lucide-react-native/icons/play";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";
-import { downloadsView } from "@/common/features/downloads/downloads-view";
-import {
-	isSavedOffline,
-	listOfflineCopies,
-	OFFLINE_COPIES_QUERY_KEY,
-	removeOfflineCopy,
-	saveJobOffline,
-} from "@/common/features/downloads/offline-files";
+import { downloadsView, savedJobIds } from "@/common/features/downloads/downloads-view";
+import { listOfflineCopies, OFFLINE_COPIES_QUERY_KEY, removeOfflineCopy, saveJobOffline } from "@/common/features/downloads/offline-files";
 import type { OfflineCopy } from "@/common/features/downloads/offline-index";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
 import { useOnline } from "@/common/features/session/use-online";
@@ -52,6 +46,15 @@ function refreshOfflineCopies(): void {
 	detach(queryClient.invalidateQueries({ queryKey: OFFLINE_COPIES_QUERY_KEY }));
 }
 
+async function removeFromPhone(jobId: string): Promise<void> {
+	try {
+		await removeOfflineCopy(jobId);
+		refreshOfflineCopies();
+	} catch {
+		showToast(t().errorGeneric(), "error");
+	}
+}
+
 function offlineCopyOf(job: { id: string; fileName?: string | null; mediaFileId: string; quality: string }): OfflineCopy {
 	return { jobId: job.id, title: job.fileName ?? job.mediaFileId, quality: job.quality };
 }
@@ -61,14 +64,14 @@ export default function DownloadsScreen() {
 	const { colors } = useTheme();
 	const online = useOnline();
 	const [localBusyJobId, setLocalBusyJobId] = useState<string | null>(null);
-	const [localVersion, setLocalVersion] = useState(0);
 	const [removeLocalJobId, setRemoveLocalJobId] = useState<string | null>(null);
-	const { query, jobs, runServerAction, isPending, removeJobId, requestRemove, confirmRemove, cancelRemove } = useDownloadsScreenCore();
+	const { query, jobs, runServerAction, busyJobId, removeJobId, requestRemove, confirmRemove, cancelRemove } = useDownloadsScreenCore();
 	const offlineCopies = useQuery({
 		queryKey: OFFLINE_COPIES_QUERY_KEY,
 		queryFn: listOfflineCopies,
 	});
 	const copies = offlineCopies.data ?? [];
+	const savedIds = useMemo(() => savedJobIds(offlineCopies.data ?? []), [offlineCopies.data]);
 	const view = downloadsView({ online, queryFailed: query.isError, failure: query.error, copyCount: copies.length });
 
 	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
@@ -78,23 +81,12 @@ export default function DownloadsScreen() {
 				try {
 					await saveJobOffline(copy);
 					showToast(t().downloadsSavedToast(), "info");
-					setLocalVersion((version) => version + 1);
 					refreshOfflineCopies();
 				} catch {
 					showToast(t().errorGeneric(), "error");
 				}
 			},
 			() => setLocalBusyJobId(null),
-		);
-	};
-
-	const removeFromPhone = (jobId: string): void => {
-		detach(
-			(async () => {
-				await removeOfflineCopy(jobId);
-				setLocalVersion((version) => version + 1);
-				refreshOfflineCopies();
-			})(),
 		);
 	};
 
@@ -141,17 +133,17 @@ export default function DownloadsScreen() {
 					emptyMessage={t().downloadsEmptyHint()}
 					skeleton={<SkeletonGrid rows={2} />}
 				>
-					<Stack gap="md" style={styles.content} key={localVersion}>
+					<Stack gap="md" style={styles.content}>
 						{jobs.map((job) => {
-							const saved = isSavedOffline(job.id);
+							const saved = offlineCopies.isLoading ? undefined : savedIds.has(job.id);
 							const actions = jobActions(job, { saved });
-							const busy = localBusyJobId === job.id || isPending;
+							const busy = localBusyJobId === job.id || busyJobId === job.id;
 							return (
 								<View key={job.id} style={[styles.card, { backgroundColor: colors.surface }]}>
 									<AppText variant="heading" numberOfLines={2}>
 										{job.fileName ?? job.mediaFileId}
 									</AppText>
-									<AppText variant="caption">{jobSummary(job, { saved })}</AppText>
+									<AppText variant="caption">{jobSummary(job, { saved, includeSize: false })}</AppText>
 									<Row gap="sm" wrap>
 										{actions.saveToPhone ? (
 											<AppButton
@@ -235,8 +227,15 @@ export default function DownloadsScreen() {
 				cancelLabel={t().confirmCancel()}
 				destructive
 				onConfirm={() => {
-					if (removeLocalJobId !== null) removeFromPhone(removeLocalJobId);
-					setRemoveLocalJobId(null);
+					if (removeLocalJobId !== null) {
+						const jobId = removeLocalJobId;
+						detach(
+							(async () => {
+								await removeFromPhone(jobId);
+								setRemoveLocalJobId(null);
+							})(),
+						);
+					}
 				}}
 				onCancel={() => setRemoveLocalJobId(null)}
 			/>
