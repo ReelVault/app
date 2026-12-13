@@ -38,7 +38,13 @@ export interface ContinueWatchingHeroMetaOptions {
 	backdropCacheKey: boolean;
 }
 
-export type HomeShelfKey = "continue" | "recentMovies" | "recentShows" | "recommended" | "popular";
+export type HomeShelfKey = "continue" | "recentMovies" | "recentShows" | "recommended" | "popular" | "trending" | "top10";
+
+/** One Top 10 entry: the server's rank beside the title it describes. */
+interface RankedHomeMetadataSource {
+	rank: number;
+	metadata: HomeMetadataSource;
+}
 
 export interface HomeShelfSources {
 	continueItems: readonly ContinueWatchingItem[];
@@ -46,11 +52,14 @@ export interface HomeShelfSources {
 	recentlyAddedShows: readonly HomeMetadataSource[];
 	recommendations: readonly HomeMetadataSource[];
 	popularItems: readonly HomeMetadataSource[];
+	trendingItems: readonly HomeMetadataSource[];
+	top10Items: readonly RankedHomeMetadataSource[];
 }
 
 export type HomeShelfDescriptor =
 	| { key: "continue"; title: string; eyebrow: string; items: readonly ContinueWatchingItem[] }
-	| { key: Exclude<HomeShelfKey, "continue">; title: string; eyebrow: string; items: readonly HomeMetadataSource[] };
+	| { key: "top10"; title: string; eyebrow: string; items: readonly RankedHomeMetadataSource[] }
+	| { key: Exclude<HomeShelfKey, "continue" | "top10">; title: string; eyebrow: string; items: readonly HomeMetadataSource[] };
 
 export interface HomeShelfDescriptorOptions {
 	order: readonly HomeShelfKey[];
@@ -153,6 +162,18 @@ export function homeShelfDescriptors(sources: HomeShelfSources, options: HomeShe
 			eyebrow: t().homePopular(),
 			items: sources.popularItems,
 		},
+		trending: {
+			key: "trending",
+			title: t().homeTrending(),
+			eyebrow: t().homeTrending(),
+			items: sources.trendingItems,
+		},
+		top10: {
+			key: "top10",
+			title: t().homeTop10(),
+			eyebrow: t().homeTop10(),
+			items: sources.top10Items,
+		},
 	};
 	return options.order.map((key) => byKey[key]).filter((descriptor) => descriptor.items.length > 0);
 }
@@ -172,5 +193,23 @@ export async function playMetadata(router: ReturnType<typeof useRouter>, metadat
 		else router.push(`/player/${mediaFileId}`);
 	} catch {
 		router.push(`/details/${metadataId}`);
+	}
+}
+
+/**
+ * Fetches one random playable title and opens its details. An episode pick carries the episode id, so its
+ * series is resolved through one projected media-file row, as the web random-pick dialog does.
+ */
+export async function openRandomPick(router: ReturnType<typeof useRouter>): Promise<void> {
+	try {
+		const pick = await reelvault.discover.getRandom();
+		if (pick.type === "movie") {
+			router.push(`/details/${pick.id}`);
+			return;
+		}
+		const file = (await reelvault.media.getAll({ episodeId: pick.id, fields: "id,metadataId", limit: 1 })).data.at(0);
+		if (file !== undefined) router.push(`/details/${file.metadataId}`);
+	} catch {
+		// No candidates or offline: stay on home instead of navigating nowhere.
 	}
 }

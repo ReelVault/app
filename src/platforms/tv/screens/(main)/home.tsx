@@ -5,7 +5,7 @@ import { type FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, Vi
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { playMetadata } from "@/common/features/home/home-model";
+import { openRandomPick, playMetadata } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -87,17 +87,18 @@ export default function TvHomeScreen() {
 	const continueWatching = useContinueWatching();
 	const popular = usePopular();
 	const [deferredReady, setDeferredReady] = useState(false);
+	const [randomBusy, setRandomBusy] = useState(false);
 	const { height: windowHeight } = useWindowDimensions();
 
 	const heroHeight = Math.round(windowHeight * HERO_HEIGHT_RATIO);
 	const heroSectionHeight = Math.max(0, windowHeight - SHELF_PEEK);
 
 	const continueItems = continueWatching.data?.data;
-	// Popular and recently-added shows sit below the fold; hold their shelves until after first paint so
+	// Popular and the below-fold discover rails sit below the fold; hold their shelves until after first paint so
 	// they never delay the hero. The shared hooks take no `enabled`, so the gate lives at this screen.
 	const popularItems = deferredReady ? popular.data?.data : undefined;
 	const visibleDiscover = useMemo(
-		() => (deferredReady ? discover.data : { ...discover.data, recentlyAddedShows: [] }),
+		() => (deferredReady ? discover.data : { ...discover.data, recentlyAddedShows: [], trending: [], top10: [] }),
 		[deferredReady, discover.data],
 	);
 	const shelves = useMemo(
@@ -185,6 +186,14 @@ export default function TvHomeScreen() {
 		[router],
 	);
 
+	// openRandomPick never rejects (it stays on home on failure), so the busy flag simply clears after it settles.
+	const runRandomPick = useCallback(async (): Promise<void> => {
+		if (randomBusy) return;
+		setRandomBusy(true);
+		await openRandomPick(router);
+		setRandomBusy(false);
+	}, [randomBusy, router]);
+
 	const playFocusedHero = useCallback(
 		(target: HomeHeroItem) => {
 			detach(playMetadata(router, target.metadataId, target.playMediaFileId));
@@ -241,6 +250,8 @@ export default function TvHomeScreen() {
 						seed={seedHero}
 						onPlay={playFocusedHero}
 						onDetails={openFocusedHeroDetails}
+						onRandomPick={() => detach(runRandomPick())}
+						randomBusy={randomBusy}
 						onActionsFocus={scrollToTop}
 					/>
 				}

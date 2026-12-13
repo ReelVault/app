@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
 import Check from "lucide-react-native/icons/check";
 import Heart from "lucide-react-native/icons/heart";
+import ListPlus from "lucide-react-native/icons/list-plus";
 import Play from "lucide-react-native/icons/play";
 import Plus from "lucide-react-native/icons/plus";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
@@ -10,6 +11,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { t } from "@/common/i18n/messages";
 import { TvActionPill } from "@/platforms/tv/screens/details/tv-action-pill";
+import { TvAddToPlaylist } from "@/platforms/tv/screens/details/tv-add-to-playlist";
 import { TvWatchedButton } from "@/platforms/tv/screens/details/tv-details-watched";
 import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -51,6 +53,7 @@ export function TvDetailsActions({
 	onPickRating,
 }: TvDetailsActionsProps): ReactNode {
 	const [ratingOpen, setRatingOpen] = useState(false);
+	const [playlistOpen, setPlaylistOpen] = useState(false);
 	const ratingChoices = [
 		{ value: 0, icon: ThumbsDown, label: t().ratingDislike() },
 		{ value: 1, icon: ThumbsUp, label: t().ratingLike() },
@@ -82,7 +85,9 @@ export function TvDetailsActions({
 					active={rating !== null}
 					onPress={() => setRatingOpen((open) => !open)}
 				/>
+				<TvActionPill label={t().playlistAddTo()} icon={ListPlus} active={playlistOpen} onPress={() => setPlaylistOpen((open) => !open)} />
 			</View>
+			{playlistOpen ? <TvAddToPlaylist metadataId={metadataId} onClose={() => setPlaylistOpen(false)} /> : null}
 			{ratingOpen ? (
 				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
 					{ratingChoices.map((choice) => (

@@ -15,18 +15,29 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
+	disabled: {
+		opacity: 0.4,
+	},
 });
 
 interface IconButtonProps {
 	label: string;
 	onPress: () => void;
+	disabled?: boolean;
 	children: ReactNode;
 }
 
-export function IconButton({ label, onPress, children }: IconButtonProps) {
+export function IconButton({ label, onPress, disabled = false, children }: IconButtonProps) {
 	const { colors } = useTheme();
 	return (
-		<AppPressable style={[styles.base, { borderColor: colors.border }]} onPress={onPress} hitSlop={8} accessibilityLabel={label}>
+		<AppPressable
+			style={[styles.base, { borderColor: colors.border }, disabled && styles.disabled]}
+			onPress={onPress}
+			disabled={disabled}
+			hitSlop={8}
+			accessibilityLabel={label}
+			accessibilityState={{ disabled }}
+		>
 			{children}
 		</AppPressable>
 	);

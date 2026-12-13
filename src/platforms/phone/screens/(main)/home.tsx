@@ -13,6 +13,7 @@ import Info from "lucide-react-native/icons/info";
 import Pin from "lucide-react-native/icons/pin";
 import Play from "lucide-react-native/icons/play";
 import Popcorn from "lucide-react-native/icons/popcorn";
+import Shuffle from "lucide-react-native/icons/shuffle";
 import Star from "lucide-react-native/icons/star";
 import X from "lucide-react-native/icons/x";
 import { type ComponentRef, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
@@ -26,6 +27,7 @@ import {
 	continueWatchingHeroMeta,
 	homeShelfDescriptors,
 	metadataHeroMeta,
+	openRandomPick,
 	playMetadata,
 } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -563,6 +565,7 @@ export default function HomeScreen() {
 	const popular = usePopular();
 	const announcementState = useAnnouncement();
 	const [cwMenuItem, setCwMenuItem] = useState<ContinueWatchingItem | null>(null);
+	const randomBusyRef = useRef(false);
 	const [headerHeight, setHeaderHeight] = useState(0);
 
 	const cwItems = useMemo(() => continueWatching.data?.data ?? [], [continueWatching.data]);
@@ -580,6 +583,14 @@ export default function HomeScreen() {
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(item.metadata.id) }));
 		},
 	});
+
+	// openRandomPick never rejects (it stays on home on failure), so the guard simply reopens after it settles.
+	const runRandomPick = useCallback(async (): Promise<void> => {
+		if (randomBusyRef.current) return;
+		randomBusyRef.current = true;
+		await openRandomPick(router);
+		randomBusyRef.current = false;
+	}, [router]);
 
 	const openDetails = useCallback(
 		(metadataId: string) => {
@@ -609,28 +620,44 @@ export default function HomeScreen() {
 				recentlyAddedShows: discover.data.recentlyAddedShows,
 				recommendations: discover.data.recommendations,
 				popularItems: popular.data?.data ?? [],
+				trendingItems: discover.data.trending,
+				top10Items: discover.data.top10.map((item) => ({ rank: item.rank, metadata: item.metadata })),
 			},
 			{
-				order: ["continue", "popular", "recommended", "recentMovies", "recentShows"],
+				order: ["continue", "popular", "recommended", "trending", "top10", "recentMovies", "recentShows"],
 				recommendationsOffset: HERO_SLIDES_MAX,
 			},
 		);
 		return (
 			<>
-				{descriptors.map((descriptor) =>
-					descriptor.key === "continue" ? (
-						<View key={descriptor.key} style={styles.section}>
-							<AppText variant="heading" style={styles.sectionHeader}>
-								{descriptor.title}
-							</AppText>
-							<CwRail
-								items={descriptor.items}
-								serverUrl={serverUrl}
-								onPlay={(item) => openPlayer(item.mediaFileId)}
-								onLongPress={setCwMenuItem}
-							/>
-						</View>
-					) : (
+				{descriptors.map((descriptor) => {
+					if (descriptor.key === "continue") {
+						return (
+							<View key={descriptor.key} style={styles.section}>
+								<AppText variant="heading" style={styles.sectionHeader}>
+									{descriptor.title}
+								</AppText>
+								<CwRail
+									items={descriptor.items}
+									serverUrl={serverUrl}
+									onPlay={(item) => openPlayer(item.mediaFileId)}
+									onLongPress={setCwMenuItem}
+								/>
+							</View>
+						);
+					}
+					if (descriptor.key === "top10") {
+						return (
+							<View key={descriptor.key} style={styles.section}>
+								<MediaRow
+									title={descriptor.title}
+									items={descriptor.items.map((item) => ({ ...toCardItem(serverUrl, item.metadata), rank: item.rank }))}
+									onPressItem={openDetails}
+								/>
+							</View>
+						);
+					}
+					return (
 						<View key={descriptor.key} style={styles.section}>
 							<MediaRow
 								title={descriptor.title}
@@ -638,8 +665,8 @@ export default function HomeScreen() {
 								onPressItem={openDetails}
 							/>
 						</View>
-					),
-				)}
+					);
+				})}
 			</>
 		);
 	};
@@ -697,6 +724,13 @@ export default function HomeScreen() {
 							/>
 							<Chip label={t().homeSubCollections()} glass blurTarget={blurTargetRef} onPress={() => router.push("/collections")} />
 							<Chip label={t().homeSubUpcoming()} glass blurTarget={blurTargetRef} onPress={() => router.push("/upcoming")} />
+							<Chip
+								label={t().homeRandomPick()}
+								glass
+								blurTarget={blurTargetRef}
+								icon={<Shuffle size={iconSize.sm} color={colors.textPrimary} />}
+								onPress={() => detach(runRandomPick())}
+							/>
 						</ScrollView>
 					</ScreenHeader>
 				</View>

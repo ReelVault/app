@@ -2,6 +2,8 @@
 
 ### Features
 
+- **Playlists** — the phone and TV app can list, create, rename and delete playlists, open one, remove or reorder its titles, and add the current title to a playlist from the details actions.
+- **Trending, Top 10 and a surprise pick** — the home screens gain a Trending shelf, a ranked Top 10 shelf and a random-pick action that opens a random title; the existing shelves keep their order and the new ones request only the card fields they render.
 - **Genre and person screens ask for posters only** — their grids request the poster as the only image kind, so the backdrops and logos of each title are not downloaded.
 - **Collections in search** — phone and TV search now list matching collections next to titles and people, and open them directly.
 - **Filter collections** — the phone and TV collections screens have a filter field that searches collections by name on the server.

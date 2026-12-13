@@ -50,8 +50,8 @@ function withImageWidth(url: string | undefined, width: number): string | undefi
 	return url?.replace(WIDTH_PARAM, `$1${width}`);
 }
 
-function buildMetadataEntry(serverUrl: string | undefined, item: HomeMetadataSource, eyebrow: string): HomeEntry {
-	const card = toCardItem(serverUrl, item);
+function buildMetadataEntry(serverUrl: string | undefined, item: HomeMetadataSource, eyebrow: string, rank?: number): HomeEntry {
+	const card = rank === undefined ? toCardItem(serverUrl, item) : { ...toCardItem(serverUrl, item), rank };
 	return {
 		card,
 		buildHero: () =>
@@ -106,8 +106,10 @@ export function buildHomeShelves(
 			recentlyAddedShows: discover?.recentlyAddedShows ?? [],
 			recommendations: discover?.recommendations ?? [],
 			popularItems,
+			trendingItems: discover?.trending ?? [],
+			top10Items: (discover?.top10 ?? []).map((item) => ({ rank: item.rank, metadata: item.metadata })),
 		},
-		{ order: ["continue", "recentMovies", "recentShows", "recommended", "popular"] },
+		{ order: ["continue", "recentMovies", "recentShows", "recommended", "trending", "top10", "popular"] },
 	);
 	return descriptors.flatMap((descriptor) => {
 		if (descriptor.key === "continue") {
@@ -116,6 +118,15 @@ export function buildHomeShelves(
 				descriptor.title,
 				"landscape",
 				descriptor.items.map((item) => buildContinueEntry(serverUrl, item, descriptor.eyebrow)),
+			);
+			return shelf === undefined ? [] : [shelf];
+		}
+		if (descriptor.key === "top10") {
+			const shelf = buildShelf(
+				descriptor.key,
+				descriptor.title,
+				"poster",
+				descriptor.items.map((item) => buildMetadataEntry(serverUrl, item.metadata, descriptor.eyebrow, item.rank)),
 			);
 			return shelf === undefined ? [] : [shelf];
 		}

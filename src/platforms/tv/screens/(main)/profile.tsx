@@ -3,6 +3,7 @@ import Bell from "lucide-react-native/icons/bell";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
 import History from "lucide-react-native/icons/history";
+import ListVideo from "lucide-react-native/icons/list-video";
 import LogOut from "lucide-react-native/icons/log-out";
 import Settings from "lucide-react-native/icons/settings";
 import Users from "lucide-react-native/icons/users";
@@ -45,6 +46,7 @@ export default function TvProfileScreen() {
 			value: update !== undefined ? t().updatesAvailableBadge(update.version) : undefined,
 		},
 		{ key: "history", label: t().settingsHistory(), icon: History, path: "/history", value: undefined },
+		{ key: "playlists", label: t().playlistsTitle(), icon: ListVideo, path: "/playlists", value: undefined },
 		{
 			key: "downloads",
 			label: t().downloadsTitle(),

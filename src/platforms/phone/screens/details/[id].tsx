@@ -13,6 +13,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AddToPlaylistSheet } from "@/platforms/phone/ui/details/add-to-playlist";
 import { CastSection } from "@/platforms/phone/ui/details/cast-section";
 import { DetailsActions } from "@/platforms/phone/ui/details/details-actions";
 import { DetailsBackdrop } from "@/platforms/phone/ui/details/details-backdrop";
@@ -61,6 +62,7 @@ export default function DetailsScreen() {
 	});
 	const [overviewExpanded, setOverviewExpanded] = useState(false);
 	const [ratePickerOpen, setRatePickerOpen] = useState(false);
+	const [addToPlaylistOpen, setAddToPlaylistOpen] = useState(false);
 	const { height: windowHeight } = useWindowDimensions();
 
 	if (data === undefined) {
@@ -120,6 +122,7 @@ export default function DetailsScreen() {
 				rating={rating}
 				onOpenRate={() => setRatePickerOpen(true)}
 				onShare={shareTitle}
+				onAddToPlaylist={() => setAddToPlaylistOpen(true)}
 				downloadTarget={playTarget.mediaFileId}
 				downloadPending={downloadMutation.isPending}
 				onDownload={(target) => downloadMutation.mutate(target)}
@@ -155,6 +158,7 @@ export default function DetailsScreen() {
 				metadataId={metadataId}
 				onOpenDetails={(nextId) => router.push(`/details/${nextId}`)}
 			/>
+			{addToPlaylistOpen ? <AddToPlaylistSheet metadataId={metadataId} onClose={() => setAddToPlaylistOpen(false)} /> : null}
 			{ratePickerOpen ? (
 				<RatePopover
 					options={ratingOptions}

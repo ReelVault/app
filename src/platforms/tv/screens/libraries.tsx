@@ -2,6 +2,7 @@ import type { LibraryType } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import FolderOpen from "lucide-react-native/icons/folder-open";
 import Layers from "lucide-react-native/icons/layers";
+import ListVideo from "lucide-react-native/icons/list-video";
 import { StyleSheet, View } from "react-native";
 import { useLibraries } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
@@ -46,6 +47,7 @@ export default function TvLibrariesScreen() {
 				<View style={styles.shortcuts}>
 					<TvButton label={t().genresTitle()} icon={Layers} onPress={() => router.push("/genres")} />
 					<TvButton label={t().collectionsTitle()} icon={FolderOpen} onPress={() => router.push("/collections")} />
+					<TvButton label={t().playlistsTitle()} icon={ListVideo} onPress={() => router.push("/playlists")} />
 				</View>
 			}
 			onSelect={(item) => router.push({ pathname: `/library/${item.id}`, params: { name: item.title } })}

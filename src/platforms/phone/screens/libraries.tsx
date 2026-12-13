@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import Film from "lucide-react-native/icons/film";
 import FolderOpen from "lucide-react-native/icons/folder-open";
 import Layers from "lucide-react-native/icons/layers";
+import ListVideo from "lucide-react-native/icons/list-video";
 import Tv from "lucide-react-native/icons/tv";
 import { StyleSheet, View } from "react-native";
 import { useLibraries } from "@/common/features/browse/hooks";
@@ -108,6 +109,12 @@ export default function LibrariesScreen() {
 						variant="ghost"
 						icon={<FolderOpen size={iconSize.md} color={colors.accent} />}
 						onPress={() => router.push("/collections")}
+					/>
+					<AppButton
+						label={t().playlistsTitle()}
+						variant="ghost"
+						icon={<ListVideo size={iconSize.md} color={colors.accent} />}
+						onPress={() => router.push("/playlists")}
 					/>
 				</Row>
 			</View>

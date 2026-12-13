@@ -62,6 +62,7 @@ export const detailsStyles = StyleSheet.create({
 	},
 	actionRow: {
 		flexDirection: "row",
+		flexWrap: "wrap",
 		justifyContent: "space-around",
 		paddingTop: spacing.sm,
 	},

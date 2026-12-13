@@ -29,10 +29,11 @@ function useSessionReady(): boolean {
 }
 
 const HOME_SHELF = { limit: 12, fields: homeShelfFields } as const;
+const TOP10_LIMIT = 10;
 
 /**
- * The three discover lists the home screen draws, each from its own resource so the hero and the first rail
- * appear as soon as recommendations answer and the recently-added rails fill in as theirs do. The screen waits
+ * The discover lists the home screen draws, each from its own resource so the hero and the first rail
+ * appear as soon as recommendations answer and the other rails fill in as theirs do. The screen waits
  * for recommendations only; a list that has not answered yet is empty.
  */
 export function useDiscover() {
@@ -56,17 +57,41 @@ export function useDiscover() {
 				queryFn: () => reelvault.discover.listRecentlyAdded({ ...HOME_SHELF, type: "tv_show" }),
 				...options,
 			},
+			{
+				queryKey: queryKeys.discoverList("trending"),
+				queryFn: () => reelvault.discover.listTrending(HOME_SHELF),
+				...options,
+			},
+			{
+				queryKey: queryKeys.discoverList("top10"),
+				queryFn: () => reelvault.discover.getTop10({ limit: TOP10_LIMIT, fields: homeShelfFields }),
+				...options,
+			},
 		],
-		combine: ([recommendations, recentlyAddedMovies, recentlyAddedShows]) => ({
+		combine: ([recommendations, recentlyAddedMovies, recentlyAddedShows, trending, top10]) => ({
 			data: {
 				recommendations: recommendations.data?.data ?? [],
 				recentlyAddedMovies: recentlyAddedMovies.data?.data ?? [],
 				recentlyAddedShows: recentlyAddedShows.data?.data ?? [],
+				trending: trending.data?.data ?? [],
+				top10: top10.data?.items ?? [],
 			},
 			isLoading: recommendations.isLoading,
 			isError: recommendations.isError,
-			isRefetching: recommendations.isRefetching || recentlyAddedMovies.isRefetching || recentlyAddedShows.isRefetching,
-			refetch: async () => await Promise.all([recommendations.refetch(), recentlyAddedMovies.refetch(), recentlyAddedShows.refetch()]),
+			isRefetching:
+				recommendations.isRefetching ||
+				recentlyAddedMovies.isRefetching ||
+				recentlyAddedShows.isRefetching ||
+				trending.isRefetching ||
+				top10.isRefetching,
+			refetch: async () =>
+				await Promise.all([
+					recommendations.refetch(),
+					recentlyAddedMovies.refetch(),
+					recentlyAddedShows.refetch(),
+					trending.refetch(),
+					top10.refetch(),
+				]),
 		}),
 	});
 }

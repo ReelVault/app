@@ -8,7 +8,7 @@ import { tvColors, tvMetrics } from "./tv-theme";
 
 export type TvCardShape = "poster" | "landscape";
 
-type TvCardItem = Pick<MediaCardModel, "id" | "title" | "posterUrl" | "backdropUrl" | "progressPercent"> & {
+type TvCardItem = Pick<MediaCardModel, "id" | "title" | "posterUrl" | "backdropUrl" | "progressPercent" | "rank"> & {
 	subtitle?: string;
 };
 
@@ -45,6 +45,15 @@ const styles = StyleSheet.create({
 	subtitle: {
 		color: tvColors.textMuted,
 	},
+	rankBadge: {
+		position: "absolute",
+		top: 8,
+		left: 8,
+		paddingHorizontal: 8,
+		paddingVertical: 3,
+		borderRadius: tvMetrics.radius,
+		backgroundColor: tvColors.accent,
+	},
 });
 
 function tvCardSize(shape: TvCardShape) {
@@ -57,6 +66,7 @@ export const TvCard = memo(function TvCard({ item, shape = "poster", onPress, on
 	const { width, height } = tvCardSize(shape);
 	const uri = shape === "landscape" ? (item.backdropUrl ?? item.posterUrl) : item.posterUrl;
 	const progress = item.progressPercent;
+	const rankLabel = item.rank === undefined ? undefined : `#${item.rank}`;
 	return (
 		<View style={{ width }}>
 			<TvFocusable scale={1} onPress={onPress} onFocus={onFocus} accessibilityLabel={item.title}>
@@ -76,6 +86,13 @@ export const TvCard = memo(function TvCard({ item, shape = "poster", onPress, on
 					{progress !== undefined && progress > 0 && (
 						<View style={styles.progressTrack}>
 							<View style={[styles.progressFill, { width: `${Math.min(100, progress)}%` }]} />
+						</View>
+					)}
+					{rankLabel !== undefined && (
+						<View style={styles.rankBadge}>
+							<TvText variant="caption" color={tvColors.onAccent}>
+								{rankLabel}
+							</TvText>
 						</View>
 					)}
 				</View>

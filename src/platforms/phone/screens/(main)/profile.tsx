@@ -8,6 +8,7 @@ import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
 import History from "lucide-react-native/icons/history";
 import Layers from "lucide-react-native/icons/layers";
+import ListVideo from "lucide-react-native/icons/list-video";
 import LogOut from "lucide-react-native/icons/log-out";
 import QrCode from "lucide-react-native/icons/qr-code";
 import Server from "lucide-react-native/icons/server";
@@ -124,6 +125,7 @@ export default function ProfileScreen() {
 			items: [
 				{ label: t().settingsHistory(), icon: <History size={iconSize.md} color={colors.textPrimary} />, path: "/history" },
 				{ label: t().collectionsTitle(), icon: <Layers size={iconSize.md} color={colors.textPrimary} />, path: "/collections" },
+				{ label: t().playlistsTitle(), icon: <ListVideo size={iconSize.md} color={colors.textPrimary} />, path: "/playlists" },
 				{ label: t().companiesTitle(), icon: <Clapperboard size={iconSize.md} color={colors.textPrimary} />, path: "/companies" },
 				{ label: t().upcomingTitle(), icon: <CalendarClock size={iconSize.md} color={colors.textPrimary} />, path: "/upcoming" },
 				{ label: t().insightsTitle(), icon: <Activity size={iconSize.md} color={colors.textPrimary} />, path: "/insights" },

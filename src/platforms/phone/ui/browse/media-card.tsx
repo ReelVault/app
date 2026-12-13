@@ -91,7 +91,7 @@ function newContentLabel(kind: MediaCardItem["newContent"]): string | null {
 export const MediaCard = memo(function MediaCard({ item, onPress, fluid = false }: MediaCardProps) {
 	const { colors } = useTheme();
 	const isCurrent = item.isCurrent === true;
-	const badgeLabel = newContentLabel(item.newContent);
+	const badgeLabel = item.rank !== undefined ? `#${item.rank}` : newContentLabel(item.newContent);
 	const [failedPosterUrl, setFailedPosterUrl] = useState<string>();
 	const failed = item.posterUrl !== undefined && failedPosterUrl === item.posterUrl;
 	const year = item.releaseDate ? item.releaseDate.slice(0, 4) : null;

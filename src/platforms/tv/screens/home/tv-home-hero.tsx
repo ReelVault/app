@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Info from "lucide-react-native/icons/info";
 import Play from "lucide-react-native/icons/play";
+import Shuffle from "lucide-react-native/icons/shuffle";
 import Star from "lucide-react-native/icons/star";
 import { StyleSheet, View } from "react-native";
 import { t } from "@/common/i18n/messages";
@@ -61,10 +62,12 @@ interface TvHomeHeroProps {
 	height: number;
 	onPlay: () => void;
 	onDetails: () => void;
+	onRandomPick: () => void;
+	randomBusy: boolean;
 	onActionsFocus: () => void;
 }
 
-function TvHomeHero({ item, height, onPlay, onDetails, onActionsFocus }: TvHomeHeroProps) {
+function TvHomeHero({ item, height, onPlay, onDetails, onRandomPick, randomBusy, onActionsFocus }: TvHomeHeroProps) {
 	const overview = item?.overview;
 	const metaLine = [item?.year, item?.typeLabel].filter((part): part is string => part !== undefined && part.length > 0).join(" • ");
 
@@ -101,6 +104,7 @@ function TvHomeHero({ item, height, onPlay, onDetails, onActionsFocus }: TvHomeH
 					<View style={{ flexDirection: "row", gap: tvMetrics.gap, marginTop: 6 }}>
 						<TvButton label={t().heroPlay()} icon={Play} primary onPress={onPlay} onFocus={onActionsFocus} />
 						<TvButton label={t().detailsButton()} icon={Info} onPress={onDetails} onFocus={onActionsFocus} />
+						<TvButton label={t().homeRandomPick()} icon={Shuffle} disabled={randomBusy} onPress={onRandomPick} onFocus={onActionsFocus} />
 					</View>
 				</View>
 			)}
@@ -113,10 +117,12 @@ interface TvHomeHeroHeaderProps {
 	seed: HomeHeroItem | undefined;
 	onPlay: (hero: HomeHeroItem) => void;
 	onDetails: (hero: HomeHeroItem) => void;
+	onRandomPick: () => void;
+	randomBusy: boolean;
 	onActionsFocus: () => void;
 }
 
-export function TvHomeHeroHeader({ height, seed, onPlay, onDetails, onActionsFocus }: TvHomeHeroHeaderProps) {
+export function TvHomeHeroHeader({ height, seed, onPlay, onDetails, onRandomPick, randomBusy, onActionsFocus }: TvHomeHeroHeaderProps) {
 	const item = useHomeHero(seed);
 
 	return (
@@ -129,6 +135,8 @@ export function TvHomeHeroHeader({ height, seed, onPlay, onDetails, onActionsFoc
 			onDetails={() => {
 				if (item !== undefined) onDetails(item);
 			}}
+			onRandomPick={onRandomPick}
+			randomBusy={randomBusy}
 			onActionsFocus={onActionsFocus}
 		/>
 	);

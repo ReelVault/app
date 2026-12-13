@@ -1,5 +1,6 @@
 import Check from "lucide-react-native/icons/check";
 import Download from "lucide-react-native/icons/download";
+import ListPlus from "lucide-react-native/icons/list-plus";
 import Play from "lucide-react-native/icons/play";
 import Plus from "lucide-react-native/icons/plus";
 import Share2 from "lucide-react-native/icons/share-2";
@@ -55,6 +56,7 @@ interface DetailsActionsProps {
 	rating: number | null;
 	onOpenRate: () => void;
 	onShare: () => void;
+	onAddToPlaylist?: () => void;
 	downloadTarget: string | undefined;
 	downloadPending: boolean;
 	onDownload: (target: string) => void;
@@ -71,6 +73,7 @@ export function DetailsActions({
 	rating,
 	onOpenRate,
 	onShare,
+	onAddToPlaylist,
 	downloadTarget,
 	downloadPending,
 	onDownload,
@@ -106,6 +109,13 @@ export function DetailsActions({
 					onPress={onOpenRate}
 				/>
 				<ActionItem label={t().detailsShareAction()} icon={<Share2 size={iconSize.lg} color={colors.textPrimary} />} onPress={onShare} />
+				{onAddToPlaylist !== undefined ? (
+					<ActionItem
+						label={t().playlistAddTo()}
+						icon={<ListPlus size={iconSize.lg} color={colors.textPrimary} />}
+						onPress={onAddToPlaylist}
+					/>
+				) : null}
 				<ActionItem
 					label={t().downloadsDownloadAction()}
 					disabled={downloadPending || downloadTarget === undefined}
