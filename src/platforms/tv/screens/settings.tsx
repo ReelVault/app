@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Check from "lucide-react-native/icons/check";
 import History from "lucide-react-native/icons/history";
@@ -8,9 +8,10 @@ import Shield from "lucide-react-native/icons/shield";
 import Users from "lucide-react-native/icons/users";
 import { type ReactNode, useState } from "react";
 import { ScrollView, View } from "react-native";
+import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
+import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
 import {
 	audioModeOptions,
 	bitrateOptions,
@@ -55,7 +56,6 @@ interface PickerState {
 }
 
 const SIDEBAR_WIDTH = 300;
-const NEXT_UP_RULES_KEY = ["next-up-rules"];
 
 function switchRow(label: string, value: boolean, onToggle: (next: boolean) => void): ReactNode {
 	return <TvListRow key={label} label={label} toggle={value} onPress={() => onToggle(!value)} />;
@@ -81,13 +81,10 @@ export default function TvSettingsScreen() {
 	const logout = useSessionStore((state) => state.logout);
 	const { data: preferences } = useProfilePreferences();
 	const update = useUpdatePreferences();
-	const nextUpQuery = useQuery({
-		queryKey: NEXT_UP_RULES_KEY,
-		queryFn: () => reelvault.me.getNextUpRules(),
-	});
+	const nextUpQuery = useNextUpRules();
 	const nextUpMutation = useMutation({
 		mutationFn: (option: MaxAgeOption) => reelvault.me.setNextUpMaxAgeDays(MAX_AGE_DAYS[option]),
-		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: NEXT_UP_RULES_KEY })),
+		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules })),
 	});
 	const [category, setCategory] = useState<CategoryKey>("playback");
 	const [picker, setPicker] = useState<PickerState | undefined>();

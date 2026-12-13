@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { iconSize } from "@/common/lib/theme";
@@ -16,18 +17,19 @@ import { AppButton } from "@/platforms/phone/ui/app-button";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 
 function invalidateNextUpQueries(): void {
-	detach(queryClient.invalidateQueries({ queryKey: ["next-up-rules"] }));
+	detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules }));
 	detach(queryClient.invalidateQueries({ queryKey: ["series-preferences"] }));
 	detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
 }
 
 export function SeriesProgress({ metadataId, metadataType }: { metadataId: string; metadataType: string }): ReactNode {
 	const { colors } = useTheme();
+	const ready = useSessionStore((state) => state.status === "ready");
 	const isSeries = metadataType === "tv_show";
 	const progressQuery = useQuery({
 		queryKey: ["series-progress", metadataId],
 		queryFn: () => reelvault.me.getSeriesProgress(metadataId),
-		enabled: isSeries,
+		enabled: ready && isSeries,
 	});
 	const progress = progressQuery.data;
 	if (!isSeries || progress === undefined || progress.total === 0) return null;
@@ -51,11 +53,12 @@ export function SeriesProgress({ metadataId, metadataType }: { metadataId: strin
 
 export function NextUpControls({ metadataId, metadataType }: { metadataId: string; metadataType: string }): ReactNode {
 	const { colors } = useTheme();
+	const ready = useSessionStore((state) => state.status === "ready");
 	const isSeries = metadataType === "tv_show";
 	const rulesQuery = useQuery({
 		queryKey: ["series-preferences", metadataId],
 		queryFn: () => reelvault.me.getSeriesPreferences(metadataId),
-		enabled: isSeries,
+		enabled: ready && isSeries,
 	});
 	const rejectMutation = useMutation({
 		mutationFn: async (rejected: boolean) => {

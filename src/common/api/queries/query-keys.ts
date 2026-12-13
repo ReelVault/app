@@ -26,4 +26,5 @@ export const queryKeys = {
 	notifications: ["notifications"] as const,
 	downloads: ["downloads", "mine"] as const,
 	playbackSessions: ["playback", "mine"] as const,
+	nextUpRules: ["next-up-rules"] as const,
 };

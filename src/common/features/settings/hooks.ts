@@ -19,6 +19,15 @@ export function useProfilePreferences() {
 	});
 }
 
+export function useNextUpRules() {
+	const ready = useSessionStore((state) => state.status === "ready");
+	return useQuery({
+		queryKey: queryKeys.nextUpRules,
+		queryFn: () => reelvault.me.getNextUpRules(),
+		enabled: ready,
+	});
+}
+
 export function useUpdatePreferences() {
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	return useMutation({
