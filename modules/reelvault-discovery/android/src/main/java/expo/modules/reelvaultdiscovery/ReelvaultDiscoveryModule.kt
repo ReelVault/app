@@ -45,8 +45,14 @@ private fun probeLocalNetwork(payload: String, port: Int, timeoutMs: Int): List<
             } catch (error: SocketTimeoutException) {
                 break
             } catch (error: IOException) {
-                break
+                // One failed receive (e.g. an ICMP error) must not end the scan: replies can still
+                // arrive before the deadline, which the loop head checks.
+                continue
             }
+            // The server answers from its listener socket, so a real reply carries the discovery
+            // port as its source port. Its source address is the server's own interface address,
+            // never a broadcast target, so only the port identifies the sender here.
+            if (packet.port != port) continue
             replies.add(String(packet.data, packet.offset, packet.length, Charsets.UTF_8))
         }
     }

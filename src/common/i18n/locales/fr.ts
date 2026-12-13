@@ -560,4 +560,5 @@ export const fr: AppMessages = {
 	quickConnectCodeRequiresRedeem: () => "Ceci est un code de connexion. Saisissez-le sur l’appareil où vous voulez vous connecter.",
 	discoveryScan: () => "Rechercher des serveurs sur ce réseau",
 	discoveryNone: () => "Aucun serveur trouvé sur ce réseau.",
+	discoveryFailed: () => "La recherche de serveurs a échoué. Vérifiez la connexion réseau et réessayez.",
 };

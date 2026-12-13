@@ -57,6 +57,7 @@ export default function ConnectScreen() {
 						{discovery.servers.map((server) => (
 							<AppButton key={server.id} label={server.url} variant="ghost" onPress={() => setUrl(server.url)} />
 						))}
+						{discovery.failed && !discovery.scanning ? <AppText variant="caption">{t().discoveryFailed()}</AppText> : null}
 						{discovery.scanned && !discovery.scanning && discovery.servers.length === 0 ? (
 							<AppText variant="caption">{t().discoveryNone()}</AppText>
 						) : null}

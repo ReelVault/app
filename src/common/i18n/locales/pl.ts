@@ -561,4 +561,5 @@ export const pl = {
 	quickConnectCodeRequiresRedeem: () => "To kod logowania. Wpisz go na urządzeniu, które chcesz zalogować.",
 	discoveryScan: () => "Szukaj serwerów w sieci",
 	discoveryNone: () => "Nie znaleziono serwerów w tej sieci.",
+	discoveryFailed: () => "Wyszukiwanie serwerów nie powiodło się. Sprawdź połączenie z siecią i spróbuj ponownie.",
 } as const;

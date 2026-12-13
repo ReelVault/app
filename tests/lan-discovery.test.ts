@@ -74,6 +74,15 @@ describe("LAN discovery probe", () => {
 		expect(await discoverLanServers(transport)).toEqual([]);
 	});
 
+	test("a transport failure rejects instead of reading as an empty scan", async () => {
+		const transport: DiscoveryTransport = {
+			available: true,
+			probe: () => Promise.reject(new Error("no route to host")),
+		};
+
+		await expect(discoverLanServers(transport)).rejects.toThrow("no route to host");
+	});
+
 	test("a native module gets the probe text, port and timeout, and its replies are parsed", async () => {
 		const calls: unknown[][] = [];
 		const nativeModule: NativeDiscoveryModule = {
@@ -112,6 +121,12 @@ describe("LAN discovery reply parsing", () => {
 			replyText({ address: "ftp://192.168.1.20" }),
 			replyText({ address: "   " }),
 		);
+
+		expect(await discoverLanServers(transport)).toEqual([]);
+	});
+
+	test("skips a reply whose optional display field is blank or not text, as the reply schema requires", async () => {
+		const { transport } = replyingWith(JSON.stringify({ ...COMPLETE_REPLY, name: "" }), JSON.stringify({ ...COMPLETE_REPLY, version: 7 }));
 
 		expect(await discoverLanServers(transport)).toEqual([]);
 	});

@@ -558,4 +558,5 @@ export const de: AppMessages = {
 	quickConnectCodeRequiresRedeem: () => "Dies ist ein Anmeldecode. Gib ihn auf dem Gerät ein, auf dem du dich anmelden möchtest.",
 	discoveryScan: () => "Server in diesem Netzwerk suchen",
 	discoveryNone: () => "In diesem Netzwerk wurden keine Server gefunden.",
+	discoveryFailed: () => "Die Serversuche ist fehlgeschlagen. Überprüfe die Netzwerkverbindung und versuche es erneut.",
 };

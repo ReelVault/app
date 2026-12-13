@@ -1,7 +1,6 @@
+import { SERVER_DISCOVERY_DEFAULT_PORT, SERVER_DISCOVERY_PROBE } from "@reelvault/sdk/common";
 import { normalizeServerUrl } from "@/common/lib/server-url";
 
-const DISCOVERY_PROBE = "REELVAULT_DISCOVER_V1";
-const DISCOVERY_PORT = 7878;
 const DEFAULT_TIMEOUT_MS = 1_500;
 
 export interface DiscoveredServer {
@@ -41,6 +40,13 @@ function nonEmptyText(value: unknown): value is string {
 	return typeof value === "string" && value.length > 0;
 }
 
+// The display fields of ServerDiscoveryReplySchema: optional, but non-empty text when present.
+const OPTIONAL_TEXT_FIELDS = ["name", "version", "apiContractVersion"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function parseDiscoveryReply(text: string): DiscoveredServer | undefined {
 	let value: unknown;
 	try {
@@ -48,11 +54,14 @@ function parseDiscoveryReply(text: string): DiscoveredServer | undefined {
 	} catch {
 		return undefined;
 	}
-	if (typeof value !== "object" || value === null) return undefined;
-	// Older servers also send name, version and apiContractVersion; nothing here needs them.
-	const id = "id" in value && nonEmptyText(value.id) ? value.id : undefined;
-	const address = "address" in value && nonEmptyText(value.address) ? value.address : undefined;
+	if (!isRecord(value)) return undefined;
+	const reply = value;
+	const id = nonEmptyText(reply.id) ? reply.id : undefined;
+	const address = nonEmptyText(reply.address) ? reply.address : undefined;
 	if (id === undefined || address === undefined) return undefined;
+	for (const field of OPTIONAL_TEXT_FIELDS) {
+		if (field in reply && !nonEmptyText(reply[field])) return undefined;
+	}
 	const url = normalizeServerUrl(address);
 	if (url === undefined) return undefined;
 	return { id, url };
@@ -76,7 +85,8 @@ export async function discoverLanServers(
 	timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): Promise<DiscoveredServer[]> {
 	if (!transport.available) return [];
-	const replies = await transport.probe({ payload: DISCOVERY_PROBE, port: DISCOVERY_PORT, timeoutMs });
+	// A transport rejection propagates: a failed scan is not an empty one.
+	const replies = await transport.probe({ payload: SERVER_DISCOVERY_PROBE, port: SERVER_DISCOVERY_DEFAULT_PORT, timeoutMs });
 	const servers: DiscoveredServer[] = [];
 	for (const reply of replies) {
 		const server = parseDiscoveryReply(reply);

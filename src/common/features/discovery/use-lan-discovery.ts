@@ -8,6 +8,7 @@ interface LanDiscovery {
 	readonly available: boolean;
 	readonly scanning: boolean;
 	readonly scanned: boolean;
+	readonly failed: boolean;
 	readonly servers: readonly DiscoveredServer[];
 	scan(): Promise<void>;
 }
@@ -24,7 +25,9 @@ export function useLanDiscovery(transport: DiscoveryTransport = lanDiscoveryTran
 	return {
 		available: transport.available,
 		scanning: query.isFetching,
-		scanned: query.isFetched,
+		// Only a completed scan counts as scanned; a failed one is reported as failed, not as empty.
+		scanned: query.isSuccess,
+		failed: query.isError,
 		servers: query.data ?? [],
 		scan: async (): Promise<void> => {
 			await query.refetch();

@@ -559,4 +559,5 @@ export const es: AppMessages = {
 	quickConnectCodeRequiresRedeem: () => "Este es un código de acceso. Introdúcelo en el dispositivo donde quieres iniciar sesión.",
 	discoveryScan: () => "Buscar servidores en esta red",
 	discoveryNone: () => "No se encontraron servidores en esta red.",
+	discoveryFailed: () => "La búsqueda de servidores falló. Comprueba la conexión de red y vuelve a intentarlo.",
 };

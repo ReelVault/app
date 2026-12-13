@@ -556,4 +556,5 @@ export const en = {
 	quickConnectCodeRequiresRedeem: () => "This is a login code. Enter it on the device where you want to sign in.",
 	discoveryScan: () => "Find servers on this network",
 	discoveryNone: () => "No servers found on this network.",
+	discoveryFailed: () => "Server search failed. Check the network connection and try again.",
 } as const;
