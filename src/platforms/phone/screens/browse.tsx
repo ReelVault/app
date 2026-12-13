@@ -1,14 +1,17 @@
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Popcorn from "lucide-react-native/icons/popcorn";
-import { StyleSheet, View } from "react-native";
+import type { ReactElement } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { type BrowseFilterOption, type BrowseType, useBrowseScreen } from "@/common/features/browse/catalog-filter-hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
 import { spacing } from "@/common/lib/theme";
+import { useTheme } from "@/common/lib/theme-context";
 import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { type ChoiceOption, ChoiceRow } from "@/platforms/phone/ui/choice-row";
 import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
 import { QueryState } from "@/platforms/phone/ui/query-state";
@@ -21,6 +24,9 @@ const styles = StyleSheet.create({
 	},
 	grid: {
 		flex: 1,
+	},
+	footer: {
+		paddingVertical: spacing.lg,
 	},
 });
 
@@ -43,8 +49,20 @@ export default function BrowseScreen() {
 		selectGenre,
 		selectDecade,
 	} = useBrowseScreen();
+	const { colors } = useTheme();
 
 	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
+
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
 
 	const typeChoices: Array<ChoiceOption<BrowseType>> = typeOptions.map((option) => toChoiceOption(option));
 	const genreChoices: Array<ChoiceOption<string>> = genreOptions.map((option) => toChoiceOption(option));
@@ -65,6 +83,7 @@ export default function BrowseScreen() {
 					onEndReached={() => {
 						loadNextPage(query);
 					}}
+					ListFooterComponent={listFooter}
 					ListEmptyComponent={
 						<QueryState
 							loading={query.isLoading}

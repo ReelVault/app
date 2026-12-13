@@ -2,8 +2,8 @@ import { FlashList } from "@shopify/flash-list";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import History from "lucide-react-native/icons/history";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { type ReactElement, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
@@ -44,6 +44,9 @@ const styles = StyleSheet.create({
 	date: {
 		textAlign: "right",
 	},
+	footer: {
+		paddingVertical: spacing.lg,
+	},
 });
 
 export default function HistoryScreen() {
@@ -56,6 +59,17 @@ export default function HistoryScreen() {
 	const [clearVisible, setClearVisible] = useState(false);
 	const items = flattenPages(query.data?.pages);
 	const title = typeof name === "string" && name.length > 0 ? name : t().settingsHistory();
+
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
 
 	return (
 		<Screen>
@@ -108,6 +122,7 @@ export default function HistoryScreen() {
 					onEndReached={() => {
 						loadNextPage(query);
 					}}
+					ListFooterComponent={listFooter}
 				/>
 			</QueryState>
 			<ConfirmDialog
