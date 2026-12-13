@@ -8,8 +8,8 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
+import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { useUpdateBackgroundCheck } from "@/platforms/phone/features/app-update/background";
-import { inAppRouteFromPushLink } from "@/platforms/phone/features/notifications/push/push-link";
 import { usePushRegistration } from "@/platforms/phone/features/notifications/push/use-push-registration";
 import { ensureNotificationChannels } from "./notifications";
 

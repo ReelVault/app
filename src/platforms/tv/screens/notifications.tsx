@@ -1,11 +1,13 @@
 import type { Notification } from "@reelvault/sdk/common";
-import { memo, useCallback, useMemo, useState } from "react";
+import { useRouter } from "expo-router";
+import { memo, type ReactElement, useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
-import { buildNotificationRows } from "@/common/features/notifications/notification-rows";
+import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { translateNotificationText } from "@/common/lib/notification-text";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
@@ -112,7 +114,13 @@ const NotificationRow = memo(function NotificationRow({
 	onPress,
 }: NotificationRowProps) {
 	return (
-		<TvFocusable ring={false} scale={1.02} accessibilityLabel={title} onFocus={() => onFocus(id)} onPress={() => onPress(id, unread)}>
+		<TvFocusable
+			ring={false}
+			scale={1.02}
+			accessibilityLabel={[title, message, unread ? t().notificationsUnreadState() : undefined].filter(Boolean).join(". ")}
+			onFocus={() => onFocus(id)}
+			onPress={() => onPress(id, unread)}
+		>
 			{({ focused }) => {
 				const foreground = focused ? tvColors.focusText : tvColors.textPrimary;
 				const secondary = focused ? tvColors.focusText : tvColors.textSecondary;
@@ -144,13 +152,15 @@ const NotificationRow = memo(function NotificationRow({
 interface NotificationDetailProps {
 	notification: Notification;
 	onMarkRead: (id: string) => void;
+	onOpen: (notification: Notification) => void;
 	onDelete: (id: string) => void;
 }
 
-function NotificationDetail({ notification, onMarkRead, onDelete }: NotificationDetailProps) {
+function NotificationDetail({ notification, onMarkRead, onOpen, onDelete }: NotificationDetailProps) {
 	const messages = t();
 	const title = translateNotificationText(notification.title, messages, notification.data);
 	const message = notification.message ? translateNotificationText(notification.message, messages, notification.data) : undefined;
+	const openRoute = inAppRouteFromPushLink(notification.link);
 	return (
 		<View style={styles.detail}>
 			<TvText variant="heading" numberOfLines={3}>
@@ -163,6 +173,7 @@ function NotificationDetail({ notification, onMarkRead, onDelete }: Notification
 			) : null}
 			<TvText variant="caption">{DATE_FORMAT.format(new Date(notification.createdAt))}</TvText>
 			<View style={styles.actions}>
+				{openRoute !== undefined ? <TvButton label={messages.notificationsOpen()} onPress={() => onOpen(notification)} /> : null}
 				{notification.readAt === null ? (
 					<TvButton label={messages.notificationsMarkRead()} primary onPress={() => onMarkRead(notification.id)} />
 				) : null}
@@ -173,6 +184,7 @@ function NotificationDetail({ notification, onMarkRead, onDelete }: Notification
 }
 
 export default function TvNotificationsScreen() {
+	const router = useRouter();
 	const messages = t();
 	const [selectedId, setSelectedId] = useState<string>();
 	const { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove } = useNotificationsScreen();
@@ -186,13 +198,34 @@ export default function TvNotificationsScreen() {
 		},
 		[markRead],
 	);
+	const listRef = useRef<FlatList<NotificationRowModel>>(null);
+	const handleToggleUnreadOnly = useCallback(() => {
+		setUnreadOnly((current) => !current);
+		listRef.current?.scrollToOffset({ offset: 0, animated: false });
+	}, [setUnreadOnly]);
+	const handleOpen = useCallback(
+		(notification: Notification) => {
+			if (notification.readAt === null) markRead(notification.id);
+			const route = inAppRouteFromPushLink(notification.link);
+			if (route !== undefined) router.push(route);
+		},
+		[markRead, router],
+	);
+
+	let listFooter: ReactElement | undefined;
+	if (query.isFetchingNextPage) {
+		listFooter = <TvText variant="caption">{messages.loadingGeneric()}</TvText>;
+	} else if (query.isError && items.length > 0) {
+		listFooter = <TvButton label={messages.retryButton()} onPress={() => loadNextPage(query)} />;
+	}
 
 	return (
 		<TvPageShell title={messages.notificationsTitle()}>
 			<View style={styles.body}>
 				<View style={styles.column}>
-					<TvListRow label={messages.notificationsUnreadOnly()} toggle={unreadOnly} onPress={() => setUnreadOnly((current) => !current)} />
+					<TvListRow label={messages.notificationsUnreadOnly()} toggle={unreadOnly} onPress={handleToggleUnreadOnly} />
 					<FlatList
+						ref={listRef}
 						removeClippedSubviews={false}
 						data={rows}
 						keyExtractor={(item) => item.id}
@@ -214,7 +247,7 @@ export default function TvNotificationsScreen() {
 								onRetry={() => detach(query.refetch())}
 							/>
 						}
-						ListFooterComponent={query.isFetchingNextPage ? <TvText variant="caption">{messages.loadingGeneric()}</TvText> : undefined}
+						ListFooterComponent={listFooter}
 						renderItem={({ item, index }) => (
 							<TvAutoFocus initial={index === 0} style={styles.cell}>
 								<NotificationRow
@@ -237,6 +270,7 @@ export default function TvNotificationsScreen() {
 						<NotificationDetail
 							notification={selected}
 							onMarkRead={markRead}
+							onOpen={handleOpen}
 							onDelete={(id) => {
 								remove(id);
 								setSelectedId(undefined);

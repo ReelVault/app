@@ -1,7 +1,7 @@
 import type { RealtimeEventMap } from "@reelvault/sdk/common";
 import { t } from "@/common/i18n/messages";
+import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { translateNotificationText } from "@/common/lib/notification-text";
-import { inAppRouteFromPushLink } from "../push/push-link";
 import { categoryForNotificationType } from "./categories";
 import { presentDeviceNotification } from "./notifications";
 

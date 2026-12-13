@@ -1,4 +1,4 @@
-import { FlashList } from "@shopify/flash-list";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useRouter } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
 import Bell from "lucide-react-native/icons/bell";
@@ -6,13 +6,14 @@ import Film from "lucide-react-native/icons/film";
 import Info from "lucide-react-native/icons/info";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import type { ReactElement } from "react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -104,6 +105,14 @@ export default function NotificationsScreen() {
 	const { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove } = useNotificationsScreen();
 	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
 	const notificationsById = useMemo(() => new Map(items.map((notification) => [notification.id, notification])), [items]);
+	const listRef = useRef<FlashListRef<NotificationRowModel>>(null);
+	const handleUnreadOnlyChange = useCallback(
+		(next: boolean) => {
+			setUnreadOnly(next);
+			listRef.current?.scrollToOffset({ offset: 0, animated: false });
+		},
+		[setUnreadOnly],
+	);
 
 	const renderItem = useCallback(
 		({ item }: { item: NotificationRowModel }): ReactElement => {
@@ -113,9 +122,13 @@ export default function NotificationsScreen() {
 					<AppPressable
 						style={({ pressed }) => [styles.content, pressed && styles.pressed]}
 						accessibilityRole="button"
-						accessibilityLabel={item.title}
+						accessibilityLabel={[item.title, item.message, item.unread ? t().notificationsUnreadState() : undefined]
+							.filter(Boolean)
+							.join(". ")}
 						onPress={() => {
 							if (item.unread) markRead(item.id);
+							const route = inAppRouteFromPushLink(notificationsById.get(item.id)?.link);
+							if (route !== undefined) router.push(route);
 						}}
 					>
 						<View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
@@ -152,14 +165,25 @@ export default function NotificationsScreen() {
 				</Row>
 			);
 		},
-		[colors, markRead, notificationsById, remove],
+		[colors, markRead, notificationsById, remove, router],
 	);
+
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
 
 	return (
 		<Screen>
 			<AppBar title={t().notificationsTitle()} onBack={() => router.back()} />
 			<Stack gap="sm" style={styles.header}>
-				<SwitchRow label={t().notificationsUnreadOnly()} value={unreadOnly} onChange={setUnreadOnly} />
+				<SwitchRow label={t().notificationsUnreadOnly()} value={unreadOnly} onChange={handleUnreadOnlyChange} />
 				<AppButton
 					label={t().notificationsMarkAllRead()}
 					variant="ghost"
@@ -178,6 +202,7 @@ export default function NotificationsScreen() {
 				skeleton={<SkeletonGrid rows={2} />}
 			>
 				<FlashList
+					ref={listRef}
 					data={rows}
 					renderItem={renderItem}
 					keyExtractor={(item) => item.id}
@@ -186,7 +211,7 @@ export default function NotificationsScreen() {
 					onEndReached={() => {
 						loadNextPage(query);
 					}}
-					ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={colors.accent} style={styles.footer} /> : null}
+					ListFooterComponent={listFooter}
 				/>
 			</QueryState>
 		</Screen>

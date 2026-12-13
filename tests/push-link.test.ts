@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { inAppRouteFromPushLink } from "@/platforms/phone/features/notifications/push/push-link";
+import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 
 const ROUTE_ROOT = join(import.meta.dir, "..", "src", "platforms", "phone", "app");
 // Routes a server notification must never open: the root, setup and connection-state
