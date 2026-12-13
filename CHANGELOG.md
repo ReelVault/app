@@ -11,6 +11,7 @@
 
 ### Performance
 
+- **The JS bundle defers module evaluation** (`inlineRequires` in the Metro config): Expo leaves it off, the React Native template enables it, so a module is evaluated at its first use instead of at import. A/B on the phone (6 runs per arm): startup median 823.5 → 776.5 ms (−47 ms, 5.7%), startup jank 12.56% → 11.91%; the home screen and the details screen were opened on-device afterwards with no errors.
 - **The update check runs once instead of twice** — the foreground refresh now refetches the shared query instead of mounting a second `useAppUpdate` instance beside the banner's, so the duplicate observer, MMKV read and phase effects are gone. Structural change, not separately A/B'd; same banner and same update flow.
 - **The first frame does not wait for the safe-area insets** — the provider starts from the native window metrics instead of withholding the tree until the inset event arrives, so the ready subtree mounts in one commit. A/B on the phone (6 runs per arm): `TotalTime` median 803 → 809 ms (noise), startup jank 12.80% → 11.70% with a tighter spread; no regression.
 - **Persisted queries write once per frame instead of once per fetch** — the MMKV cache write is coalesced into one flush (50 ms), reads see the pending value, and a lost flush can only drop a few milliseconds of a cache the next fetch rebuilds. Startup A/B on the phone (6 runs per arm): `TotalTime` median 834 → 824.5 ms and startup jank 13.40% → 12.73%, both inside the run-to-run spread; kept as no-regression hygiene.
