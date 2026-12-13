@@ -90,6 +90,22 @@ export function offlinePositionKey(jobId: string): string {
 	return `offline-player.position.${jobId}`;
 }
 
+const OFFLINE_FILE_EXTENSION = ".mp4";
+
+/**
+ * The job id an offline file name belongs to — the inverse of the three name builders
+ * above — or undefined for a name none of them produces. Lets orphan cleanup clear the
+ * playback position of the copy it removes, so a later re-save does not resurrect it.
+ */
+export function offlineJobIdFromFileName(fileName: string): string | undefined {
+	if (!fileName.endsWith(OFFLINE_FILE_EXTENSION)) return undefined;
+	const withoutExtension = fileName.slice(0, -OFFLINE_FILE_EXTENSION.length);
+	let jobId = withoutExtension;
+	if (jobId.startsWith(".tmp-")) jobId = jobId.slice(".tmp-".length);
+	else if (jobId.startsWith(".old-")) jobId = jobId.slice(".old-".length);
+	return isSafeOfflineJobId(jobId) ? jobId : undefined;
+}
+
 export function parseOfflinePosition(raw: string | undefined): number | undefined {
 	if (raw === undefined) return undefined;
 	const seconds = Number(raw);

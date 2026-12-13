@@ -3,6 +3,7 @@ import {
 	isSafeOfflineJobId,
 	type OfflineCopy,
 	offlineFileName,
+	offlineJobIdFromFileName,
 	offlinePositionKey,
 	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
@@ -86,6 +87,22 @@ describe("orphanedOfflineFileNames", () => {
 		expect(orphanedOfflineFileNames([replaced], [movie], new Set())).toEqual([]);
 		expect(orphanedOfflineFileNames([offlineFileName("job-1"), replaced], [movie], new Set())).toEqual([replaced]);
 		expect(orphanedOfflineFileNames([replaced], [], new Set())).toEqual([replaced]);
+	});
+});
+
+describe("offlineJobIdFromFileName", () => {
+	test("inverts the saved, temporary and replaced file names", () => {
+		expect(offlineJobIdFromFileName(offlineFileName("job-1"))).toBe("job-1");
+		expect(offlineJobIdFromFileName(temporaryOfflineFileName("job-1"))).toBe("job-1");
+		expect(offlineJobIdFromFileName(replacedOfflineFileName("job-1"))).toBe("job-1");
+	});
+
+	test("rejects names no offline builder produces", () => {
+		expect(offlineJobIdFromFileName("stray.txt")).toBeUndefined();
+		expect(offlineJobIdFromFileName(".mp4")).toBeUndefined();
+		expect(offlineJobIdFromFileName(".tmp-.mp4")).toBeUndefined();
+		expect(offlineJobIdFromFileName("a/b.mp4")).toBeUndefined();
+		expect(offlineJobIdFromFileName("job-1.mp4.bak")).toBeUndefined();
 	});
 });
 

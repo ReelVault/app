@@ -5,6 +5,7 @@ import { noop } from "@/common/lib/noop";
 import {
 	type OfflineCopy,
 	offlineFileName,
+	offlineJobIdFromFileName,
 	offlinePositionKey,
 	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
@@ -45,8 +46,12 @@ function deleteIfPresent(file: File): void {
 	}
 }
 
-/** Removes files no indexed copy or running download owns, e.g. from an interrupted save. */
-function cleanupOrphanedFiles(copies: readonly OfflineCopy[]): void {
+/**
+ * Removes files no indexed copy or running download owns, e.g. from an interrupted save.
+ * A removed file's playback position goes with it (indexed jobs keep theirs: their saved
+ * file may still be there), so re-saving the job starts from the beginning.
+ */
+async function cleanupOrphanedFiles(copies: readonly OfflineCopy[]): Promise<void> {
 	if (!OFFLINE_DIRECTORY.exists) return;
 	let entries: Array<File | Directory>;
 	try {
@@ -56,12 +61,22 @@ function cleanupOrphanedFiles(copies: readonly OfflineCopy[]): void {
 		return;
 	}
 	const files = entries.filter((entry): entry is File => entry instanceof File);
-	for (const name of orphanedOfflineFileNames(
+	const orphaned = orphanedOfflineFileNames(
 		files.map((file) => file.name),
 		copies,
 		inFlightJobIds,
-	)) {
+	);
+	for (const name of orphaned) {
 		deleteIfPresent(new File(OFFLINE_DIRECTORY, name));
+	}
+	const indexedJobIds = new Set(copies.map((copy) => copy.jobId));
+	const removedJobIds = new Set<string>();
+	for (const name of orphaned) {
+		const jobId = offlineJobIdFromFileName(name);
+		if (jobId !== undefined && !indexedJobIds.has(jobId)) removedJobIds.add(jobId);
+	}
+	for (const jobId of removedJobIds) {
+		await clearOfflinePosition(jobId);
 	}
 }
 
@@ -111,13 +126,16 @@ export async function listOfflineCopies(): Promise<OfflineCopy[]> {
 	await pendingIndexWrite;
 	const copies = parseOfflineIndex(await indexStore.get(OFFLINE_INDEX_KEY));
 	await restoreInterruptedReplacements(copies);
-	cleanupOrphanedFiles(copies);
+	await cleanupOrphanedFiles(copies);
 	return copies.filter((copy) => isSavedOffline(copy.jobId));
 }
 
 export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	if (!OFFLINE_DIRECTORY.exists) OFFLINE_DIRECTORY.create({ intermediates: true, idempotent: true });
 	inFlightJobIds.add(copy.jobId);
+	// The download runs on the identity active at its start; if the user switches
+	// server mid-save, the landed file must not be indexed under the new identity.
+	const serverAtStart = sessionController.serverUrl;
 	try {
 		const temporary = temporaryFileFor(copy.jobId);
 		deleteIfPresent(temporary);
@@ -146,8 +164,29 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 			throw error;
 		}
 		// Index before dropping the old copy: if the index write fails, the previous copy is
-		// still on disk instead of being deleted ahead of a recorded new one.
-		await updateOfflineIndex((copies) => withOfflineCopy(copies, copy));
+		// still on disk instead of being deleted ahead of a recorded new one. The identity
+		// is re-checked inside the serialized write: a server switched mid-download means
+		// this file belongs to the previous identity, so it is not indexed under the new one.
+		const identity = { changed: false };
+		await updateOfflineIndex((copies) => {
+			if (sessionController.serverUrl !== serverAtStart) {
+				identity.changed = true;
+				return copies;
+			}
+			return withOfflineCopy(copies, copy);
+		});
+		if (identity.changed) {
+			deleteIfPresent(target);
+			if (hadTarget) {
+				try {
+					await replaced.move(target);
+				} catch {
+					noop();
+				}
+			}
+			throw new Error("Server changed while the offline copy was downloading");
+		}
+		if (hadTarget) await clearOfflinePosition(copy.jobId);
 		deleteIfPresent(replaced);
 		return target;
 	} finally {

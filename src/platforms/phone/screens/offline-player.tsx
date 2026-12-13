@@ -213,6 +213,9 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 
 	const savePositionNow = useCallback(() => {
 		if (!isSafeOfflineJobId(id)) return;
+		// Before the first load the clock holds no position; saving its zero would
+		// erase the position restored from storage if the engine fails to start.
+		if (!restoreAppliedRef.current) return;
 		const position = clock.getPosition();
 		const duration = clock.getDuration();
 		if (duration > 0 && position >= duration) return;
@@ -269,8 +272,10 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	const handleError = useCallback((message: string) => setEngineError(message || t().offlinePlayerError()), []);
 
 	// Remount the engine and resume where it failed: reloading seeks to the saved position on load.
+	// Until the first load applies the restore, the clock has no position to capture,
+	// so the stored one survives a retry after an engine failure at startup.
 	const retryEngine = useCallback(() => {
-		savedPositionRef.current = clock.getPosition();
+		if (restoreAppliedRef.current) savedPositionRef.current = clock.getPosition();
 		restoreAppliedRef.current = false;
 		setEnded(false);
 		setEngineError(null);
