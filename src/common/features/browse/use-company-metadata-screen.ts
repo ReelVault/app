@@ -4,6 +4,7 @@ import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fiel
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useServerUrl } from "@/common/features/browse/hooks";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 
 const COMPANY_TITLES_PAGE_SIZE = 36;
@@ -28,6 +29,7 @@ function fetchCompanyTitlesPage(companyId: string, cursor: string | undefined) {
  * own grid.
  */
 export function useCompanyMetadataScreen() {
+	const ready = useSessionStore((state) => state.status === "ready");
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
@@ -38,7 +40,7 @@ export function useCompanyMetadataScreen() {
 		initialPageParam: undefined as string | undefined,
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) => fetchCompanyTitlesPage(companyId, pageParam),
 		getNextPageParam: (last) => last.nextCursor,
-		enabled: companyId.length > 0,
+		enabled: ready && companyId.length > 0,
 		staleTime: 60_000,
 	});
 

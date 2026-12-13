@@ -24,12 +24,14 @@ interface UseNotificationsPageOptions {
 }
 
 export function useNotificationsPage({ page, unreadOnly }: UseNotificationsPageOptions) {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useInfiniteQuery({
 		queryKey: [...queryKeys.notifications, "page", unreadOnly],
 		initialPageParam: page,
 		getNextPageParam: (last: NotificationPage, allPages: NotificationPage[]) =>
 			last.page < last.totalPages ? allPages.length + 1 : undefined,
 		queryFn: ({ pageParam }: { pageParam: number }) => fetchNotificationsPage(pageParam, unreadOnly),
+		enabled: ready,
 	});
 }
 

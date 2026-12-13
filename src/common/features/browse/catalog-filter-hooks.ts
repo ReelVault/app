@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
 import { useServerUrl } from "@/common/features/browse/hooks";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 
 export type BrowseType = "all" | "movie" | "tv_show";
@@ -31,11 +32,13 @@ const PAGE_SIZE = 36;
 const OPTIONS_STALE_TIME = 600_000;
 
 function useCatalogFilterOptions() {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: ["catalog", "filter-options"],
 		// The browse chips render only genres and decades; the other blocks are not used here.
 		queryFn: () => reelvault.catalog.getFilterOptions({ groups: ["genres", "decades"] }),
 		staleTime: OPTIONS_STALE_TIME,
+		enabled: ready,
 	});
 }
 
@@ -58,11 +61,13 @@ function fetchBrowsePage(filters: BrowseFilters, page: number) {
 type BrowsePage = Awaited<ReturnType<typeof fetchBrowsePage>>;
 
 function useBrowseItems(filters: BrowseFilters) {
+	const ready = useSessionStore((state) => state.status === "ready");
 	return useInfiniteQuery({
 		queryKey: ["metadata", "browse", filters],
 		initialPageParam: 1,
 		getNextPageParam: (last: BrowsePage, allPages: BrowsePage[]) => (last.page < last.totalPages ? allPages.length + 1 : undefined),
 		queryFn: ({ pageParam }: { pageParam: number }) => fetchBrowsePage(filters, pageParam),
+		enabled: ready,
 	});
 }
 

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -90,6 +91,7 @@ async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressB
 }
 
 export function usePlaybackSession(mediaFileId: string): PlaybackSessionController {
+	const ready = useSessionStore((state) => state.status === "ready");
 	const [view, setView] = useState<PlaybackViewResponse | undefined>();
 	const [session, setSession] = useState<PlaybackSession | undefined>();
 	const [error, setError] = useState<string | undefined>();
@@ -238,7 +240,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const subtitlesQuery = useQuery({
 		queryKey: queryKeys.subtitleContent(externalSubtitleId ?? ""),
 		queryFn: () => reelvault.subtitles.getContent(externalSubtitleId ?? ""),
-		enabled: externalSubtitleId !== undefined,
+		enabled: ready && externalSubtitleId !== undefined,
 	});
 	const cues = useMemo(() => parseSubtitleTrack(subtitlesQuery.data ?? ""), [subtitlesQuery.data]);
 

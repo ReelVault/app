@@ -1,3 +1,4 @@
+import type { CollectionSortMode } from "@reelvault/sdk/common";
 import { type InfiniteData, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import {
@@ -288,7 +289,7 @@ function fetchCollectionItems(
 
 type CollectionItemsPage = Awaited<ReturnType<typeof fetchCollectionItems>>;
 
-export function useCollectionItems(collectionId: string, sortMode?: string) {
+export function useCollectionItems(collectionId: string, sortMode?: CollectionSortMode) {
 	const ready = useSessionReady();
 	const { sortBy, sortOrder } = collectionSort(sortMode);
 	return useInfiniteQuery({

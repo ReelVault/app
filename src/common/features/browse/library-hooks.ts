@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
+import { useSessionStore } from "@/common/features/session/session-store";
 
 export const LIBRARY_SORTS = ["createdAt", "sortTitle"] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
@@ -33,6 +34,7 @@ interface LibraryQueryOptions {
 }
 
 export function useLibraryQuery(libraryId: string, sort: LibrarySort, options?: LibraryQueryOptions) {
+	const ready = useSessionStore((state) => state.status === "ready");
 	const genreId = options?.genreId;
 	// Phone keys carry a trailing genre slot even when unset; TV keys omit it. Both are persisted cache keys.
 	const queryKey =
@@ -44,6 +46,6 @@ export function useLibraryQuery(libraryId: string, sort: LibrarySort, options?: 
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam,
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) => fetchLibraryPage(libraryId, sort, pageParam, genreId),
-		enabled: libraryId.length > 0,
+		enabled: ready && libraryId.length > 0,
 	});
 }
