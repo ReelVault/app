@@ -6,7 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { enableFreeze } from "react-native-screens";
 import { queryClient } from "@/common/api/queries/query-client";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
@@ -66,7 +66,7 @@ export function AppRoot({ children }: AppRootProps) {
 			{ready ? (
 				<ThemeProvider>
 					<GestureHandlerRootView style={styles.flex}>
-						<SafeAreaProvider>
+						<SafeAreaProvider initialMetrics={initialWindowMetrics}>
 							<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 						</SafeAreaProvider>
 					</GestureHandlerRootView>
