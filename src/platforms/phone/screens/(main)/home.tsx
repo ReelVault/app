@@ -596,7 +596,7 @@ export default function HomeScreen() {
 		},
 	});
 
-	// openRandomPick never rejects (it stays on home on failure), so the guard simply reopens after it settles.
+	// openRandomPick never rejects (it stays on home and toasts on failure), so the guard simply reopens after it settles.
 	const runRandomPick = useCallback(async (): Promise<void> => {
 		if (randomBusyRef.current) return;
 		randomBusyRef.current = true;
