@@ -1,4 +1,3 @@
-import { openURL } from "expo-linking";
 import { useRouter } from "expo-router";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
@@ -17,6 +16,7 @@ import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { t } from "@/common/i18n/messages";
 import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
+import { openExternalUrl } from "@/common/lib/open-external";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -155,7 +155,7 @@ function FailureUpdateActions({ model }: { model: UpdateActionModel }): ReactNod
 					label={t().updatesManualDownload()}
 					variant="ghost"
 					icon={<ExternalLink size={iconSize.md} color={colors.textPrimary} />}
-					onPress={() => detach(openURL(manualApkUrl))}
+					onPress={() => detach(openExternalUrl(manualApkUrl))}
 				/>
 			) : null}
 		</>
@@ -185,7 +185,7 @@ function ReleaseUpdateActions({
 					label={t().updatesOpenRelease()}
 					variant="ghost"
 					icon={<ExternalLink size={iconSize.md} color={colors.textPrimary} />}
-					onPress={() => detach(openURL(release.releaseUrl))}
+					onPress={() => detach(openExternalUrl(release.releaseUrl))}
 				/>
 			) : null}
 		</>

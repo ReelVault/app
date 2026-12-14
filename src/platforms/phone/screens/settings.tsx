@@ -27,6 +27,7 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withBusy } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { fetchBlob } from "@/common/lib/http";
+import { shareExternal } from "@/common/lib/open-external";
 import type { ThemePreference } from "@/common/lib/theme";
 import { spacing } from "@/common/lib/theme";
 import { themeStore } from "@/common/lib/theme-store";
@@ -106,7 +107,7 @@ function ExportHistoryButton(): ReactNode {
 }
 
 async function shareCapabilities(): Promise<void> {
-	await Share.share({ title: "ReelVault playback capabilities", message: await getCapabilityReport() });
+	await shareExternal({ title: "ReelVault playback capabilities", message: await getCapabilityReport() });
 }
 
 function ShareCapabilitiesButton(): ReactNode {

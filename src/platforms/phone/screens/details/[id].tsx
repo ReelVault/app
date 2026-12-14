@@ -4,7 +4,7 @@ import Heart from "lucide-react-native/icons/heart";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import { useState } from "react";
-import { Share, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -12,6 +12,7 @@ import { castMembers, detailsHeroModel, watchableFileIds } from "@/common/featur
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { shareExternal } from "@/common/lib/open-external";
 import { showToast } from "@/common/lib/toast-store";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AddToPlaylistSheet } from "@/platforms/phone/ui/details/add-to-playlist";
@@ -100,7 +101,7 @@ export default function DetailsScreen() {
 	};
 
 	const shareTitle = (): void => {
-		detach(Share.share({ title: metadata.title, message: metadata.title }));
+		detach(shareExternal({ title: metadata.title, message: metadata.title }));
 	};
 
 	return (

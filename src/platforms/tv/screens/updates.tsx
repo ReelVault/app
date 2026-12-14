@@ -1,4 +1,3 @@
-import { openURL } from "expo-linking";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Download from "lucide-react-native/icons/download";
@@ -15,6 +14,7 @@ import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { t } from "@/common/i18n/messages";
 import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
+import { openExternalUrl } from "@/common/lib/open-external";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
@@ -139,7 +139,11 @@ function PrimaryAction({
 function ManualFallback({ release }: { release: AppRelease }): ReactNode {
 	return (
 		<>
-			<TvButton label={t().updatesManualDownload()} icon={Download} onPress={() => detach(openURL(release.apkUrl ?? release.releaseUrl))} />
+			<TvButton
+				label={t().updatesManualDownload()}
+				icon={Download}
+				onPress={() => detach(openExternalUrl(release.apkUrl ?? release.releaseUrl))}
+			/>
 			<TvText variant="caption">{release.apkUrl}</TvText>
 			<TvText variant="caption">{t().updatesTvInstallHint()}</TvText>
 		</>
@@ -177,7 +181,7 @@ function UpdateActions({
 			) : null}
 			<TvButton primary={model.availableRelease === undefined} label={t().updatesCheckAgain()} icon={RefreshCw} onPress={onRefetch} />
 			{release !== undefined ? (
-				<TvButton label={t().updatesOpenRelease()} icon={ExternalLink} onPress={() => detach(openURL(release.releaseUrl))} />
+				<TvButton label={t().updatesOpenRelease()} icon={ExternalLink} onPress={() => detach(openExternalUrl(release.releaseUrl))} />
 			) : null}
 			{availableManualRelease !== undefined ? <ManualFallback release={availableManualRelease} /> : null}
 		</View>
