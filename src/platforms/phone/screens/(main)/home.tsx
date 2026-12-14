@@ -622,7 +622,7 @@ export default function HomeScreen() {
 		detach(popular.refetch());
 	}, [continueWatching, discover, popular]);
 
-	const renderRails = (): ReactNode => {
+	const rails = useMemo((): ReactNode => {
 		const descriptors = homeShelfDescriptors(
 			{
 				continueItems: cwItems,
@@ -679,7 +679,7 @@ export default function HomeScreen() {
 				})}
 			</>
 		);
-	};
+	}, [cwItems, discover.data, popular.data, serverUrl, openPlayer, openDetails, setCwMenuItem]);
 
 	const renderBody = (): ReactNode => (
 		<View style={loading || failed || slides.length === 0 ? { paddingTop: headerHeight } : undefined}>
@@ -702,7 +702,7 @@ export default function HomeScreen() {
 				{announcementState.announcement !== undefined && !announcementState.dismissed ? (
 					<AnnouncementBanner announcement={announcementState.announcement} serverUrl={serverUrl} onDismiss={announcementState.dismiss} />
 				) : null}
-				{railsReady ? renderRails() : null}
+				{railsReady ? rails : null}
 			</QueryState>
 		</View>
 	);

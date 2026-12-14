@@ -172,9 +172,9 @@ const TvPosterCell = memo(function TvPosterCell({ item, onSelect }: TvPosterCell
 	);
 });
 
-function padToColumns<T>(items: readonly T[], columns: number): Array<T | null> {
+function padToColumns<T>(items: readonly T[], columns: number): ReadonlyArray<T | null> {
 	const remainder = items.length % columns;
-	if (columns <= 1 || remainder === 0) return [...items];
+	if (columns <= 1 || remainder === 0) return items;
 	return [...items, ...Array.from({ length: columns - remainder }, (): null => null)];
 }
 

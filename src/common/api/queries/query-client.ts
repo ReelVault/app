@@ -1,6 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { detach } from "@/common/lib/detach";
-import { queryPersister } from "./query-persister";
+import { clearPersistedQueries, queryPersister } from "./query-persister";
 
 export const queryClient = new QueryClient({
 	defaultOptions: {
@@ -16,5 +15,5 @@ export const queryClient = new QueryClient({
 
 export function resetQueryCache(): void {
 	queryClient.clear();
-	detach(queryPersister.removeQueries());
+	clearPersistedQueries();
 }

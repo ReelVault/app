@@ -22,6 +22,10 @@ await mock.module("react-native-mmkv", () => ({
 			kvEntries.delete(key);
 		},
 		getAllKeys: () => [...kvEntries.keys()],
+		clearAll: () => {
+			failWhenBroken();
+			kvEntries.clear();
+		},
 	}),
 }));
 

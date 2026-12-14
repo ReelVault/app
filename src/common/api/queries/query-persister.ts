@@ -92,6 +92,12 @@ export function hasSavedLibrary(): boolean {
 	return cachedHasSavedLibrary;
 }
 
+export function clearPersistedQueries(): void {
+	pendingWrites.clear();
+	queryCacheMmkv.clearAll();
+	invalidateSavedLibrary();
+}
+
 // Entries saved under another buster are discarded on restore. The SDK version moves the
 // buster whenever a contract change reshapes persisted data; bump SHAPE_VERSION for a
 // persisted-shape change made on the app side only.

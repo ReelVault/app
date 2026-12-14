@@ -19,9 +19,16 @@ export function formatBirthday(birthday: string | null): string | undefined {
 	return formatShortDate(birthday) || undefined;
 }
 
+const DECIMAL_FORMATTERS = new Map<MessageLocale, Intl.NumberFormat>();
+
 /** One-decimal number in the given locale (for example file sizes), so the separator follows the app language. */
 export function formatDecimalForLocale(value: number, locale: MessageLocale): string {
-	return new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+	let formatter = DECIMAL_FORMATTERS.get(locale);
+	if (formatter === undefined) {
+		formatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+		DECIMAL_FORMATTERS.set(locale, formatter);
+	}
+	return formatter.format(value);
 }
 
 export function clampPercent(percentage: number): number {

@@ -56,11 +56,12 @@ function getQueryCache(): MMKV {
 	return queryCache;
 }
 
-export const queryCacheMmkv: Pick<MMKV, "getString" | "set" | "remove" | "getAllKeys"> = {
+export const queryCacheMmkv: Pick<MMKV, "getString" | "set" | "remove" | "getAllKeys" | "clearAll"> = {
 	getString: (key) => getQueryCache().getString(key),
 	set: (key, value) => {
 		getQueryCache().set(key, value);
 	},
 	remove: (key) => getQueryCache().remove(key),
 	getAllKeys: () => getQueryCache().getAllKeys(),
+	clearAll: () => getQueryCache().clearAll(),
 };
