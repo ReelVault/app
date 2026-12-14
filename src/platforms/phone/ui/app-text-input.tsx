@@ -21,7 +21,7 @@ interface AppTextInputProps extends TextInputProps {
 	label?: string;
 }
 
-export function AppTextInput({ label, style, ...props }: AppTextInputProps) {
+export function AppTextInput({ label, accessibilityLabel, style, ...props }: AppTextInputProps) {
 	const { colors } = useTheme();
 	return (
 		<View>
@@ -31,6 +31,7 @@ export function AppTextInput({ label, style, ...props }: AppTextInputProps) {
 				</AppText>
 			) : null}
 			<TextInput
+				accessibilityLabel={accessibilityLabel ?? label}
 				style={[styles.input, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.textPrimary }, style]}
 				placeholderTextColor={colors.textMuted}
 				{...props}

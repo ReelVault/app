@@ -41,7 +41,14 @@ export function TvActionPill({
 	...props
 }: TvActionPillProps): ReactNode {
 	return (
-		<TvFocusable ring={false} scale={1.06} borderRadius={999} accessibilityLabel={label} {...props}>
+		<TvFocusable
+			ring={false}
+			scale={1.06}
+			borderRadius={999}
+			accessibilityLabel={label}
+			accessibilityState={{ selected: active }}
+			{...props}
+		>
 			{({ focused }) => {
 				const background = pillBackground(focused, primary);
 				const foreground = pillForeground(focused, primary);

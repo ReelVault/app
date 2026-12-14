@@ -1,13 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import {
 	buildCookieHeader,
+	type CookieJar,
 	deserializeJar,
 	extractSetCookies,
-	mergeSetCookie,
+	mergeParsedSetCookie,
 	parseSetCookie,
 	serializeJar,
 } from "@/common/api/cookie-jar";
 import { arrayOf, checkProperty, custom } from "./helpers/property.helper";
+
+// The parse-then-merge composition production performs inline; kept local to these tests.
+function mergeSetCookie(jar: CookieJar, header: string): CookieJar {
+	const parsed = parseSetCookie(header);
+	return parsed === undefined ? jar : mergeParsedSetCookie(jar, parsed);
+}
 
 describe("parseSetCookie", () => {
 	test("parses session cookie with attributes", () => {
@@ -47,7 +54,7 @@ describe("parseSetCookie", () => {
 	});
 });
 
-describe("mergeSetCookie", () => {
+describe("merging a Set-Cookie header into a jar", () => {
 	test("sets new cookie", () => {
 		const merged = mergeSetCookie(new Map(), "better-auth.session_token=tok; Path=/");
 		expect(merged.get("better-auth.session_token")).toBe("tok");

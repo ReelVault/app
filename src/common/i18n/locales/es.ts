@@ -69,7 +69,6 @@ export const es: AppMessages = {
 	pinIncorrect: () => "PIN incorrecto",
 	pinIncorrectAttempts: (n: number) => `PIN incorrecto. Intentos restantes: ${n}`,
 	unlockButton: () => "Desbloquear",
-	activeProfile: (name: string) => `Perfil activo: ${name}`,
 	serverLabel: (url: string) => `Servidor: ${url}`,
 	switchProfileButton: () => "Cambiar de perfil",
 	logoutButton: () => "Cerrar sesión",

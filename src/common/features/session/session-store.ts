@@ -356,18 +356,29 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 	selectProfile: async (profileId, pin) => {
 		set({ errorMessage: undefined });
 		const epoch = bumpIdentityEpoch();
+		let profileSaved = false;
 		try {
 			const response = await reelvault.profiles.switch(pin !== undefined && pin.length > 0 ? { profileId, pin } : { profileId });
 			if (!isCurrentIdentity(epoch)) return false;
 			await sessionController.setProfile(profileId, response.unlockToken);
 			if (!isCurrentIdentity(epoch)) return false;
+			profileSaved = true;
 			resetQueryCache();
 			const derived = await deriveSessionState();
 			if (!isCurrentIdentity(epoch)) return false;
 			set(derived);
 			return true;
 		} catch (error) {
-			if (isCurrentIdentity(epoch)) set({ errorMessage: describeError(error) });
+			if (!isCurrentIdentity(epoch)) return false;
+			if (profileSaved) {
+				// The jar already carries the new profile, so the store must not keep presenting the old one:
+				// re-derive against the saved cookies and let that outcome (ready on the new profile, or a
+				// non-ready status) replace the previous identity instead of leaving the two apart.
+				await get().validateActive();
+				if (!isCurrentIdentity(epoch)) return false;
+				if (get().status === "ready" && get().activeProfile?.id === profileId) return true;
+			}
+			set({ errorMessage: describeError(error) });
 			return false;
 		}
 	},

@@ -11,7 +11,7 @@ export interface TvTextFieldProps extends Omit<TextInputProps, "style"> {
 	label?: string;
 }
 
-export function TvTextField({ label, onFocus, onBlur, ...props }: TvTextFieldProps) {
+export function TvTextField({ label, accessibilityLabel, onFocus, onBlur, ...props }: TvTextFieldProps) {
 	const [focused, setFocused] = useState(false);
 	return (
 		<View style={{ gap: 8, width: "100%" }}>
@@ -21,6 +21,7 @@ export function TvTextField({ label, onFocus, onBlur, ...props }: TvTextFieldPro
 				</TvText>
 			) : null}
 			<TextInput
+				accessibilityLabel={accessibilityLabel ?? label}
 				allowFontScaling={false}
 				placeholderTextColor={tvColors.textSecondary}
 				selectionColor={tvColors.focusFill}

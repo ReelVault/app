@@ -15,15 +15,13 @@ import {
 	receivePong,
 	startHeartbeat,
 } from "@/common/features/realtime/heartbeat";
+import { initialReconnectState, type ReconnectState, reconnectClosed, reconnectOpened } from "@/common/features/realtime/reconnect";
 import { createHeaderWebSocket, type RnWebSocket } from "@/common/features/realtime/socket";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 
-const RECONNECT_BASE_DELAY_MS = 1_000;
-const RECONNECT_MAX_DELAY_MS = 30_000;
-const STABLE_CONNECTION_MS = 5_000;
 const AUTH_CLOSE_CODES = new Set([4001, 4401, 4403]);
 const METADATA_PREFIX = ["metadata"] as const;
 const REALTIME_SCHEMA_VERSION: RealtimeEnvelope["version"] = 1;
@@ -110,9 +108,7 @@ export function useRealtime(): void {
 		let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
 		let heartbeat: HeartbeatState | undefined;
 		let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-		let connectedAt = 0;
-		let hasOpened = false;
-		let reconnectAttempts = 0;
+		let reconnectState: ReconnectState = initialReconnectState;
 		let disposed = false;
 		let lastSeq: number | undefined;
 
@@ -132,9 +128,7 @@ export function useRealtime(): void {
 		}
 
 		function handleOpen(): void {
-			connectedAt = Date.now();
-			hasOpened = true;
-			reconnectAttempts = 0;
+			reconnectState = reconnectOpened(reconnectState, Date.now());
 			heartbeat = startHeartbeat(Date.now());
 			scheduleHeartbeat();
 		}
@@ -234,16 +228,13 @@ export function useRealtime(): void {
 
 		function scheduleReconnect(): void {
 			if (disposed) return;
-			if (hasOpened && Date.now() - connectedAt >= STABLE_CONNECTION_MS) reconnectAttempts = 0;
-			const delay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** reconnectAttempts, RECONNECT_MAX_DELAY_MS);
-			reconnectAttempts += 1;
-			reconnectTimer = setTimeout(connect, delay);
+			const closed = reconnectClosed(reconnectState, Date.now());
+			reconnectState = closed.state;
+			reconnectTimer = setTimeout(connect, closed.delayMs);
 		}
 
 		function connect(): void {
 			if (disposed) return;
-			connectedAt = 0;
-			hasOpened = false;
 			const url = reelvault.events.getWebSocketUrl({ profileId, since: lastSeq });
 			const cookie = sessionController.getCookieHeader();
 			const headers: Record<string, string> = cookie ? { Cookie: cookie } : {};

@@ -1,0 +1,45 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// React Native cannot be loaded under bun test (its entry is Flow-typed) and the repo has no
+// component renderer, so the accessibility mappings of the primitives are pinned at the source,
+// the same way push-link.test.ts pins the route table. Removing a mapping fails here.
+function compactSource(relativePath: string): string {
+	return readFileSync(join(import.meta.dir, "..", relativePath), "utf8").replace(/\s+/g, "");
+}
+
+describe("TV accessibility states", () => {
+	test("TvListRow exposes selected, and checked together with selected for toggles", () => {
+		const source = compactSource("src/platforms/tv/ui/tv-list-row.tsx");
+
+		expect(source).toContain("accessibilityState={toggle===undefined?{selected}:{checked:toggle,selected}}");
+	});
+
+	test("TvActionPill exposes its active flag as selected", () => {
+		const source = compactSource("src/platforms/tv/ui/tv-action-pill.tsx");
+
+		expect(source).toContain("accessibilityState={{selected:active}}");
+	});
+
+	test("the selected chip is exposed in the chip rail and the sort chips", () => {
+		expect(compactSource("src/platforms/tv/screens/browse/tv-chip-rail.tsx")).toContain(
+			"accessibilityState={{selected:item.value===value}}",
+		);
+		expect(compactSource("src/platforms/tv/ui/tv-grid-screen.tsx")).toContain("accessibilityState={{selected:option.value===value}}");
+	});
+
+	test("TvFocusable announces the logical disabled state while keeping the native control enabled under focus", () => {
+		const source = compactSource("src/platforms/tv/ui/tv-focusable.tsx");
+
+		expect(source).toContain("{...accessibilityState,disabled}");
+		expect(source).toContain("disabled={nativeDisabled}");
+	});
+});
+
+describe("text field labels", () => {
+	test("both text field primitives pass their visible label as the accessibility label", () => {
+		expect(compactSource("src/platforms/tv/ui/tv-text-field.tsx")).toContain("accessibilityLabel={accessibilityLabel??label}");
+		expect(compactSource("src/platforms/phone/ui/app-text-input.tsx")).toContain("accessibilityLabel={accessibilityLabel??label}");
+	});
+});

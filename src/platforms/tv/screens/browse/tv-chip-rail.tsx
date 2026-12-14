@@ -87,6 +87,7 @@ export function TvChipRail<T extends string>({ label, options, value, onChange }
 					<TvButton
 						label={item.label}
 						primary={item.value === value}
+						accessibilityState={{ selected: item.value === value }}
 						onPress={() => onChange(item.value)}
 						onFocus={() => handleChipFocus(index)}
 					/>

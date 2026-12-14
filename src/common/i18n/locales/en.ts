@@ -66,7 +66,6 @@ export const en = {
 	pinIncorrect: () => "Incorrect PIN",
 	pinIncorrectAttempts: (n: number) => `Incorrect PIN. Attempts left: ${n}`,
 	unlockButton: () => "Unlock",
-	activeProfile: (name: string) => `Active profile: ${name}`,
 	serverLabel: (url: string) => `Server: ${url}`,
 	switchProfileButton: () => "Switch profile",
 	logoutButton: () => "Log out",

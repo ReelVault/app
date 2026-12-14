@@ -134,7 +134,13 @@ export function TvSortChips<T extends string>({ label, options, value, onChange 
 		<View style={styles.sortRow}>
 			<TvText variant="body">{label}</TvText>
 			{options.map((option) => (
-				<TvButton key={option.value} label={option.label} primary={option.value === value} onPress={() => onChange(option.value)} />
+				<TvButton
+					key={option.value}
+					label={option.label}
+					primary={option.value === value}
+					accessibilityState={{ selected: option.value === value }}
+					onPress={() => onChange(option.value)}
+				/>
 			))}
 		</View>
 	);

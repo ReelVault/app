@@ -576,6 +576,76 @@ describe("a session revoked while an action is in flight", () => {
 	});
 });
 
+describe("selectProfile when confirmation fails after the switch saved", () => {
+	const ME = `${SERVER_A}/v1/me`;
+	const SWITCH = `${SERVER_A}/v1/me/sessions/current`;
+
+	async function readyOnProfileA(): Promise<void> {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [ME]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+		requests.length = 0;
+	}
+
+	test("a lost connection while confirming the new profile resyncs the store instead of keeping the old profile", async () => {
+		await readyOnProfileA();
+		respond = (request) => {
+			if (request.url === SWITCH) return Response.json({ unlockToken: "unlock-b" });
+			throw new TypeError("Network request failed");
+		};
+
+		const switched = await useSessionStore.getState().selectProfile("profile-b");
+
+		expect(switched).toBe(false);
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("serverUnreachable");
+		expect(state.user).toBeUndefined();
+		expect(state.activeProfile).toBeUndefined();
+		expect(state.errorMessage).toBe(t().errorNetwork());
+		expect(sessionController.currentProfileId).toBe("profile-b");
+	});
+
+	test("confirming the new profile succeeds on the resync retry after a first failure", async () => {
+		await readyOnProfileA();
+		let meAttempts = 0;
+		respond = (request) => {
+			if (request.url === SWITCH) return Response.json({ unlockToken: "unlock-b" });
+			meAttempts += 1;
+			// The first derive (with the SDK's own retry) must fail as a whole, so throw twice.
+			if (meAttempts <= 2) throw new TypeError("Network request failed");
+			return Response.json(sessionFor("user-a", "profile-b", "Bo"));
+		};
+
+		const switched = await useSessionStore.getState().selectProfile("profile-b");
+
+		expect(switched).toBe(true);
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("ready");
+		expect(state.activeProfile?.id).toBe("profile-b");
+		expect(state.errorMessage).toBeUndefined();
+		expect(sessionController.currentProfileId).toBe("profile-b");
+	});
+
+	test("a failed profile switch request keeps the old profile when nothing was saved", async () => {
+		await readyOnProfileA();
+		respond = (request) => {
+			if (request.url === SWITCH) return Response.json({ code: "auth.pin_invalid", message: "Bad PIN" }, { status: 400 });
+			return Response.json(sessionFor("user-a", "profile-a", "Ana"));
+		};
+
+		const switched = await useSessionStore.getState().selectProfile("profile-b", "0000");
+
+		expect(switched).toBe(false);
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("ready");
+		expect(state.activeProfile?.id).toBe("profile-a");
+		expect(sessionController.currentProfileId).toBeUndefined();
+		expect(requests.map((request) => request.url)).not.toContain(ME);
+	});
+});
+
 describe("connect to an address that does not answer", () => {
 	test("gives up after one probe, reports the server unreachable, and a later connect succeeds", async () => {
 		stalled = true;

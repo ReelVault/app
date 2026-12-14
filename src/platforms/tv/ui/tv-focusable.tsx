@@ -25,6 +25,7 @@ export function TvFocusable({
 	onBlur,
 	onPress,
 	accessibilityRole = "button",
+	accessibilityState,
 	...props
 }: TvFocusableProps) {
 	const [focused, setFocused] = useState(false);
@@ -38,6 +39,8 @@ export function TvFocusable({
 	// Android drops focus from a view that turns disabled, which throws the remote elsewhere while an action
 	// is pending. So a focused control stays enabled and only ignores presses until focus moves on.
 	const nativeDisabled = disabled === true && !focused;
+	// The screen reader state follows the logical disabled flag even while focus keeps the native control enabled.
+	const mergedAccessibilityState = disabled === undefined ? accessibilityState : { ...accessibilityState, disabled };
 
 	const startAnimation = useCallback(
 		(toValue: number) => {
@@ -106,6 +109,7 @@ export function TvFocusable({
 			onFocus={handleFocus}
 			onBlur={handleBlur}
 			{...props}
+			accessibilityState={mergedAccessibilityState}
 			onPress={disabled ? undefined : handlePress}
 		>
 			<Animated.View style={[{ borderRadius, ...(transform.length === 0 ? null : { transform }) }, style, focused && focusedStyle]}>

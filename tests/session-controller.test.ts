@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { InMemoryPersistentStore, type PersistentStore } from "@/common/api/persistent-store";
+import type { PersistentStore } from "@/common/api/persistent-store";
 import { SessionController } from "@/common/api/session-controller";
+import { InMemoryPersistentStore } from "./fixtures/in-memory-persistent-store";
 
 interface PendingWrite {
 	value: string;

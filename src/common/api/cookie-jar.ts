@@ -49,12 +49,6 @@ export function mergeParsedSetCookie(jar: CookieJar, parsed: ParsedSetCookie): C
 	return next;
 }
 
-export function mergeSetCookie(jar: CookieJar, header: string): CookieJar {
-	const parsed = parseSetCookie(header);
-	if (!parsed) return jar;
-	return mergeParsedSetCookie(jar, parsed);
-}
-
 export function buildCookieHeader(jar: CookieJar): string | undefined {
 	if (jar.size === 0) return undefined;
 	return Array.from(jar.entries(), ([name, value]) => `${name}=${value}`).join("; ");

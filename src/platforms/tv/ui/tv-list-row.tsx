@@ -60,7 +60,7 @@ export function TvListRow({ label, value, icon: Icon, toggle, selected = false, 
 			ring={false}
 			scale={1.02}
 			accessibilityRole={toggle === undefined ? "button" : "switch"}
-			accessibilityState={toggle === undefined ? undefined : { checked: toggle }}
+			accessibilityState={toggle === undefined ? { selected } : { checked: toggle, selected }}
 			{...props}
 		>
 			{({ focused }) => {
