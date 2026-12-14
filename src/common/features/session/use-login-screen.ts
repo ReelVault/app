@@ -1,9 +1,11 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";
+import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
+import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 import { serverHost } from "@/common/lib/server-url";
 
 interface LoginScreenOptions {
@@ -33,10 +35,13 @@ export function useLoginScreen(options: LoginScreenOptions = {}) {
 	const [serverVisible, setServerVisible] = useState(false);
 	const [serverConnecting, setServerConnecting] = useState(false);
 
+	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
+	const returnTo = safeReturnTo(returnToParam, isTvBuild ? "tv" : "phone");
+
 	useEffect(() => {
-		if (status === "ready") router.replace("/(main)/home");
-		else if (status === "profileRequired") router.replace("/auth/profiles");
-	}, [status, router]);
+		if (status === "ready") router.replace(returnTo ?? "/(main)/home");
+		else if (status === "profileRequired") router.replace(hrefWithReturnTo("/auth/profiles", returnTo));
+	}, [status, router, returnTo]);
 
 	useEffect(() => {
 		return () => clearError();

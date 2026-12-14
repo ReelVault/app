@@ -22,6 +22,7 @@ import { activateKeepAwakeSafely, deactivateKeepAwakeSafely } from "@/common/fea
 import { VideoEngine } from "@/common/features/player/video-engine";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
 import { iconSize, overlay, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -334,7 +335,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 
 	const goBack = (): void => {
 		savePositionNow();
-		router.back();
+		backOr(router, "/downloads");
 	};
 
 	const renderMessage = (text: string): ReactNode => (

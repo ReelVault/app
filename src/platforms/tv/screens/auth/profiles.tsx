@@ -1,5 +1,5 @@
 import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { FlatList, View } from "react-native";
 import { PIN_MAX_LENGTH } from "@/common/features/session/pin-policy";
@@ -10,6 +10,7 @@ import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
+import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
@@ -143,8 +144,10 @@ export default function TvProfilesScreen() {
 	const logoutConfirm = useLogoutConfirm({ closeOnLogout: false });
 	const [mode, setMode] = useState<ProfilesMode>("pick");
 	const [pinTarget, setPinTarget] = useState<Profile | undefined>();
+	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
+	const returnTo = safeReturnTo(returnToParam, "tv");
 	const { choose, error: selectionError } = useProfileSelection({
-		onSelected: () => router.replace("/(main)/home"),
+		onSelected: () => router.replace(returnTo ?? "/(main)/home"),
 		onPinRequired: (profile) => {
 			setPinTarget(profile);
 			setMode("pin");
@@ -153,8 +156,8 @@ export default function TvProfilesScreen() {
 	});
 
 	useEffect(() => {
-		if (status === "anonymous") router.replace("/auth/login");
-	}, [status, router]);
+		if (status === "anonymous") router.replace(hrefWithReturnTo("/auth/login", returnTo));
+	}, [status, router, returnTo]);
 
 	const sessionReady = status === "profileRequired" || status === "ready";
 	const { profilesQuery, profiles, policies } = useProfilesQueries(sessionReady);
@@ -211,7 +214,7 @@ export default function TvProfilesScreen() {
 						setPinTarget(undefined);
 						setMode("pick");
 					}}
-					onSelected={() => router.replace("/(main)/home")}
+					onSelected={() => router.replace(returnTo ?? "/(main)/home")}
 				/>
 			);
 		}

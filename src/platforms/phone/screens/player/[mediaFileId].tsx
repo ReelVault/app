@@ -18,6 +18,7 @@ import {
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { spacing } from "@/common/lib/theme";
@@ -206,7 +207,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				<View style={playerStyles.centerMessage}>
 					<AppText variant="error">{playback.error ?? engineError}</AppText>
 					<View style={playerStyles.endActions}>
-						<AppButton label={t().goBack()} variant="ghost" onPress={() => router.back()} />
+						<AppButton label={t().goBack()} variant="ghost" onPress={() => backOr(router, "/(main)/home")} />
 						<AppButton label={t().playerRetry()} onPress={onRetry} />
 					</View>
 				</View>
@@ -237,7 +238,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				<PlayerControls
 					chapters={chapters}
 					onSeek={applySeek}
-					onBack={() => router.back()}
+					onBack={() => backOr(router, "/(main)/home")}
 					onPickSubtitles={() => setPickerKind("subtitles")}
 					onPickAudio={() => setPickerKind("audio")}
 					subtitleCount={subtitleTracks.length}

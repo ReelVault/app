@@ -18,6 +18,7 @@ const PhoneStack = memo(function PhoneStack() {
 	return (
 		<View style={{ flex: 1 }}>
 			<AppStack
+				surface="phone"
 				extras={
 					<>
 						<OfflineBanner />

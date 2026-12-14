@@ -12,6 +12,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { fontFamily } from "@/common/lib/fonts";
+import { pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
 import { iconSize, layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -21,15 +22,20 @@ import { Avatar } from "@/platforms/phone/ui/avatar";
 const FLOAT_MARGIN = 12;
 const BADGE_SIZE = 16;
 const AVATAR_SIZE = 24;
-const HIDDEN_ROUTES = ["/", "/connect", "/session-expired", "/server-unreachable", "/auth", "/player", "/offline-player"] as const;
-
 type TabKey = "home" | "search" | "watchlist" | "profile";
 
-const TAB_ROUTES: Record<TabKey, "/home" | "/search" | "/watchlist" | "/profile"> = {
-	home: "/home",
-	search: "/search",
-	watchlist: "/watchlist",
-	profile: "/profile",
+const TAB_MANIFEST_KEYS: Record<TabKey, string> = {
+	home: "(main)/home",
+	search: "(main)/search",
+	watchlist: "(main)/watchlist",
+	profile: "(main)/profile",
+};
+
+const TAB_ROUTES: Record<TabKey, string> = {
+	home: pathnameForRouteKey(TAB_MANIFEST_KEYS.home),
+	search: pathnameForRouteKey(TAB_MANIFEST_KEYS.search),
+	watchlist: pathnameForRouteKey(TAB_MANIFEST_KEYS.watchlist),
+	profile: pathnameForRouteKey(TAB_MANIFEST_KEYS.profile),
 };
 
 const ICONS: Record<Exclude<TabKey, "profile">, LucideIcon> = { home: House, search: Search, watchlist: ListChecks };
@@ -82,15 +88,11 @@ export function TabBarVisibilityProvider({ visible, children }: { visible: boole
 	return <TabBarVisibleContext.Provider value={visible}>{children}</TabBarVisibleContext.Provider>;
 }
 
-function isHiddenRoute(pathname: string): boolean {
-	return HIDDEN_ROUTES.some((route) => (route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`)));
-}
-
-/** The tab bar stays on every screen of a signed-in session except fullscreen ones. */
+/** The tab bar stays on every screen the manifest gives the "tabs" chrome. */
 export function useTabBarShown(): boolean {
 	const status = useSessionStore((state) => state.status);
 	const pathname = usePathname();
-	return (status === "ready" || status === "serverUnreachable") && !isHiddenRoute(pathname);
+	return (status === "ready" || status === "serverUnreachable") && routeMetaForPathname("phone", pathname)?.chrome === "tabs";
 }
 
 function TabItem({

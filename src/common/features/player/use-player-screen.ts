@@ -11,6 +11,7 @@ import { usePlaybackSession } from "@/common/features/player/use-playback-sessio
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { useProfilePreferences } from "@/common/features/settings/hooks";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { showToast } from "@/common/lib/toast-store";
@@ -180,7 +181,7 @@ export function usePlayerScreen(fileId: string) {
 	const finishAndClose = useCallback(() => {
 		completePlayback();
 		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-		router.back();
+		backOr(router, "/(main)/home");
 	}, [completePlayback, queryClient, router]);
 
 	return {

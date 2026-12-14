@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect } from "react";
@@ -16,6 +16,13 @@ import { SplashHost } from "@/common/features/splash/splash-overlay";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
+import {
+	canAccessProtectedRoutes,
+	hrefWithReturnTo,
+	protectedScreenNames,
+	type RouteSurface,
+	safeReturnTo,
+} from "@/common/lib/route-manifest";
 import { ThemeProvider, useTheme } from "@/common/lib/theme-context";
 
 const styles = StyleSheet.create({
@@ -75,12 +82,17 @@ export function AppRoot({ children }: AppRootProps) {
 
 interface AppStackProps {
 	extras?: ReactNode;
+	surface: RouteSurface;
 }
 
-/** The root stack plus the runtime pieces every surface needs. */
-export function AppStack({ extras }: AppStackProps) {
+/** The root stack plus the runtime pieces every surface needs. Protected screens never mount while signed out; the guard redirects to the start screen carrying the attempted pathname as `returnTo`. */
+export function AppStack({ extras, surface }: AppStackProps) {
 	const { colors, scheme } = useTheme();
 	useAppRevalidation();
+	const status = useSessionStore((state) => state.status);
+	const pathname = usePathname();
+	const accessible = canAccessProtectedRoutes(surface, status);
+	const redirectTo = hrefWithReturnTo("/", safeReturnTo(pathname, surface));
 
 	return (
 		<>
@@ -92,7 +104,13 @@ export function AppStack({ extras }: AppStackProps) {
 					freezeOnBlur: true,
 					contentStyle: { backgroundColor: colors.background },
 				}}
-			/>
+			>
+				<Stack.Protected guard={accessible} redirectTo={redirectTo}>
+					{protectedScreenNames(surface).map((name) => (
+						<Stack.Screen key={name} name={name} />
+					))}
+				</Stack.Protected>
+			</Stack>
 			<UpdateRuntime />
 			{extras}
 		</>

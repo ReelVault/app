@@ -1,7 +1,7 @@
 import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ImagePickerAsset, launchImageLibraryAsync } from "expo-image-picker";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import LogOut from "lucide-react-native/icons/log-out";
 import Pencil from "lucide-react-native/icons/pencil";
 import Users from "lucide-react-native/icons/users";
@@ -19,6 +19,7 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { fetchBlob } from "@/common/lib/http";
+import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 import type { ThemeColors } from "@/common/lib/theme";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -439,14 +440,17 @@ export default function ProfilesScreen() {
 	const [createVisible, setCreateVisible] = useState(false);
 	const [editTarget, setEditTarget] = useState<Profile | undefined>();
 
+	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
+	const returnTo = safeReturnTo(returnToParam, "phone");
+
 	useEffect(() => {
-		if (status === "anonymous") router.replace("/auth/login");
-	}, [status, router]);
+		if (status === "anonymous") router.replace(hrefWithReturnTo("/auth/login", returnTo));
+	}, [status, router, returnTo]);
 
 	const sessionReady = status === "profileRequired" || status === "ready";
 	const { profilesQuery, profiles, policies } = useProfilesQueries(sessionReady);
 	const selectAndOpenHome = (): void => {
-		router.replace("/(main)/home");
+		router.replace(returnTo ?? "/(main)/home");
 	};
 
 	return (
