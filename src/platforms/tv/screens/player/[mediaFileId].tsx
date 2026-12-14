@@ -5,6 +5,7 @@ import { ActivityIndicator, findNodeHandle, StyleSheet, View } from "react-nativ
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { overlay } from "@/common/lib/theme";
 import { TvPlayerControls, TvSeekToast } from "@/platforms/tv/screens/player/tv-player-controls";
 import { TvPlayerPanel } from "@/platforms/tv/screens/player/tv-player-panel";
@@ -147,6 +148,6 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	const { playback, engineError, router } = player;
 	const failure = playback.error ?? engineError;
 
-	if (failure !== undefined) return <PlayerFailure message={failure} onBack={() => router.back()} onRetry={onRetry} />;
+	if (failure !== undefined) return <PlayerFailure message={failure} onBack={() => backOr(router, "/(main)/home")} onRetry={onRetry} />;
 	return <PlayerSurface player={player} controller={controller} />;
 }

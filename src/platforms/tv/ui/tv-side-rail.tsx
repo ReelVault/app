@@ -21,6 +21,7 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+import { pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
 import { BrandLogo, ClapperIcon } from "@/common/ui/brand-logo";
 import { tvColors, tvMetrics } from "./tokens";
 import { TvAvatar } from "./tv-avatar";
@@ -37,6 +38,21 @@ interface RailEntry {
 	icon: LucideIcon;
 	active: boolean;
 	onPress: () => void;
+}
+
+const RAIL_MANIFEST_KEYS: Record<RailKey, string> = {
+	search: "(main)/search",
+	home: "(main)/home",
+	libraries: "libraries",
+	collections: "collections/index",
+	playlists: "playlists/index",
+	watchlist: "(main)/watchlist",
+	settings: "settings",
+	profile: "(main)/profile",
+};
+
+function isRailRoute(routeKey: string): boolean {
+	return routeMetaForPathname("tv", pathnameForRouteKey(routeKey))?.chrome === "rail";
 }
 
 const LABEL_CHAR_WIDTH = 8.4;
@@ -332,64 +348,69 @@ export function TvSideRail() {
 	);
 	// The rail outlives every screen, so focus has to be handed back or the rail stays open over the destination.
 	const leaveRail = useCallback(() => detach(regionRef.current?.releaseFocus() ?? Promise.resolve()), []);
-	const handleSettingsPress = useCallback(() => router.push("/settings"), [router]);
-	const handleProfilePress = useCallback(() => router.replace("/(main)/profile"), [router]);
-	const handleSearchPress = useCallback(() => router.replace("/(main)/search"), [router]);
-	const handleHomePress = useCallback(() => router.replace("/(main)/home"), [router]);
-	const handleCollectionsPress = useCallback(() => router.push("/collections"), [router]);
-	const handleLibrariesPress = useCallback(() => router.push("/libraries"), [router]);
-	const handlePlaylistsPress = useCallback(() => router.push("/playlists"), [router]);
-	const handleWatchlistPress = useCallback(() => router.replace("/(main)/watchlist"), [router]);
-
-	const mainEntries = useMemo<readonly RailEntry[]>(
-		() => [
+	const handleSettingsPress = useCallback(() => router.push(pathnameForRouteKey("settings")), [router]);
+	const handleProfilePress = useCallback(() => router.replace(pathnameForRouteKey("(main)/profile")), [router]);
+	const handleSearchPress = useCallback(() => router.replace(pathnameForRouteKey("(main)/search")), [router]);
+	const handleHomePress = useCallback(() => router.replace(pathnameForRouteKey("(main)/home")), [router]);
+	const handleCollectionsPress = useCallback(() => router.push(pathnameForRouteKey("collections/index")), [router]);
+	const handleLibrariesPress = useCallback(() => router.push(pathnameForRouteKey("libraries")), [router]);
+	const handlePlaylistsPress = useCallback(() => router.push(pathnameForRouteKey("playlists/index")), [router]);
+	const handleWatchlistPress = useCallback(() => router.replace(pathnameForRouteKey("(main)/watchlist")), [router]);
+	const mainEntries = useMemo<readonly RailEntry[]>(() => {
+		const entries: RailEntry[] = [
 			{
 				key: "search",
 				label: t().tabSearch(),
 				icon: Search,
-				active: pathname === "/search",
+				active: pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.search),
 				onPress: handleSearchPress,
 			},
-			{ key: "home", label: t().tabHome(), icon: House, active: pathname === "/home", onPress: handleHomePress },
+			{
+				key: "home",
+				label: t().tabHome(),
+				icon: House,
+				active: pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.home),
+				onPress: handleHomePress,
+			},
 			{
 				key: "libraries",
 				label: t().librariesTitle(),
 				icon: Folders,
-				active: pathname === "/libraries",
+				active: pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.libraries),
 				onPress: handleLibrariesPress,
 			},
 			{
 				key: "collections",
 				label: t().collectionsTitle(),
 				icon: LibraryBig,
-				active: pathname === "/collections",
+				active: pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.collections),
 				onPress: handleCollectionsPress,
 			},
 			{
 				key: "playlists",
 				label: t().playlistsTitle(),
 				icon: ListVideo,
-				active: pathname === "/playlists",
+				active: pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.playlists),
 				onPress: handlePlaylistsPress,
 			},
 			{
 				key: "watchlist",
 				label: t().tabMyList(),
 				icon: ListChecks,
-				active: pathname === "/watchlist",
+				active: pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.watchlist),
 				onPress: handleWatchlistPress,
 			},
-		],
-		[
-			pathname,
-			handleSearchPress,
-			handleHomePress,
-			handleLibrariesPress,
-			handleCollectionsPress,
-			handlePlaylistsPress,
-			handleWatchlistPress,
-		],
-	);
+		];
+		return entries.filter((entry) => isRailRoute(RAIL_MANIFEST_KEYS[entry.key]));
+	}, [
+		pathname,
+		handleSearchPress,
+		handleHomePress,
+		handleLibrariesPress,
+		handleCollectionsPress,
+		handlePlaylistsPress,
+		handleWatchlistPress,
+	]);
 	const profileName = activeProfile?.name ?? "?";
 	const longestLabel = Math.max(
 		...[...mainEntries.map((entry) => entry.label), t().tabSettings(), profileName].map((label) => label.length),
@@ -462,7 +483,7 @@ export function TvSideRail() {
 				<RailItem
 					itemKey="settings"
 					label={t().tabSettings()}
-					active={pathname === "/settings"}
+					active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.settings)}
 					inset={ICON_INSET}
 					expandedItemWidth={expandedItemWidth}
 					expansion={expansion}
@@ -475,7 +496,7 @@ export function TvSideRail() {
 				<RailItem
 					itemKey="profile"
 					label={profileName}
-					active={pathname === "/profile"}
+					active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.profile)}
 					inset={AVATAR_INSET}
 					expandedItemWidth={expandedItemWidth}
 					expansion={expansion}

@@ -4,6 +4,7 @@ import { queryKeys } from "@/common/api/queries/query-keys";
 import { isSpuriousEnd, SEEK_STEP_SECONDS } from "@/common/features/player/player-logic";
 import type { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
 import { activateFocusId, runRemoteCommand } from "./tv-player-dispatch";
 import {
@@ -201,7 +202,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 			hideControls();
 			return true;
 		}
-		router.back();
+		backOr(router, "/(main)/home");
 		return true;
 	}, failure === undefined);
 
