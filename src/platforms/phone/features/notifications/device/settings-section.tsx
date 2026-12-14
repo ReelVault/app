@@ -57,7 +57,12 @@ export function NotificationSettingsSection(): ReactNode {
 			settings.setSetting(key, false);
 			return;
 		}
-		const granted = await requestNotificationPermission();
+		let granted = false;
+		try {
+			granted = await requestNotificationPermission();
+		} catch {
+			granted = false;
+		}
 		await refreshPermission();
 		if (granted) settings.setSetting(key, true);
 	};
