@@ -353,6 +353,8 @@ export interface TvGridScreenProps<T extends TvGridItem> {
 	loading?: boolean;
 	failed?: boolean;
 	onRetry?: () => void;
+	/** Identity of the list query: when it changes, a latched retry from the previous query drops. */
+	retryResetKey?: string;
 	emptyMessage: string;
 	/** A way out of an empty list: D-pad focus needs somewhere to sit. */
 	emptyAction?: { label: string; onPress: () => void };
@@ -376,6 +378,7 @@ export function TvGridScreen<T extends TvGridItem>({
 	loading = false,
 	failed = false,
 	onRetry,
+	retryResetKey,
 	emptyMessage,
 	emptyAction,
 	loadingMore = false,
@@ -383,7 +386,8 @@ export function TvGridScreen<T extends TvGridItem>({
 	moreFailed = false,
 	onRetryMore,
 }: TvGridScreenProps<T>) {
-	const showRetry = useRetryAfterFailure(loading, failed);
+	const showRetry = useRetryAfterFailure(loading, failed, retryResetKey);
+	const showRetryMore = useRetryAfterFailure(loadingMore, moreFailed, retryResetKey);
 	let stateMessage = emptyMessage;
 	if (failed) stateMessage = t().errorGeneric();
 	if (loading) stateMessage = t().loadingGeneric();
@@ -397,17 +401,17 @@ export function TvGridScreen<T extends TvGridItem>({
 		</View>
 	);
 	let footer: ReactElement | undefined;
-	if (loadingMore) {
-		footer = (
-			<View style={styles.footer}>
-				<TvText variant="caption">{t().loadingGeneric()}</TvText>
-			</View>
-		);
-	} else if (moreFailed && onRetryMore !== undefined) {
+	if (showRetryMore && onRetryMore !== undefined) {
 		footer = (
 			<View style={styles.footer}>
 				<TvText variant="caption">{t().errorGeneric()}</TvText>
 				<TvButton label={t().retryButton()} primary onPress={onRetryMore} />
+			</View>
+		);
+	} else if (loadingMore) {
+		footer = (
+			<View style={styles.footer}>
+				<TvText variant="caption">{t().loadingGeneric()}</TvText>
 			</View>
 		);
 	}

@@ -54,4 +54,43 @@ describe("retryVisibleAfterFailure", () => {
 		const afterSuccess = render({ loading: false, failed: false }, true);
 		expect(render({ loading: false, failed: true }, afterSuccess.failedBefore)).toEqual({ visible: true, failedBefore: true });
 	});
+
+	test("a query identity change drops the latch left by the previous query", () => {
+		const failed = render({ loading: false, failed: true }, false);
+		expect(failed.failedBefore).toBe(true);
+		// A new filter starts its first load: loading, not failed, and the old failure is not its retry.
+		expect(render({ loading: true, failed: false, resetKeyChanged: true }, failed.failedBefore)).toEqual({
+			visible: false,
+			failedBefore: false,
+		});
+	});
+
+	test("a refetch of the same query keeps the retry visible", () => {
+		const failed = render({ loading: false, failed: true }, false);
+		expect(render({ loading: true, failed: false, resetKeyChanged: false }, failed.failedBefore)).toEqual({
+			visible: true,
+			failedBefore: true,
+		});
+	});
+
+	test("a failure of the new query after an identity change latches again", () => {
+		const reset = render({ loading: true, failed: false, resetKeyChanged: true }, true);
+		expect(render({ loading: false, failed: true }, reset.failedBefore)).toEqual({ visible: true, failedBefore: true });
+	});
+
+	test("the identity change sequence ends unlatched once the new query settles", () => {
+		let failedBefore = false;
+		const visible: boolean[] = [];
+		for (const step of [
+			{ loading: false, failed: true },
+			{ loading: true, failed: false, resetKeyChanged: true },
+			{ loading: false, failed: false },
+		] as const) {
+			const result = render(step, failedBefore);
+			visible.push(result.visible);
+			failedBefore = result.failedBefore;
+		}
+		expect(visible).toEqual([true, false, false]);
+		expect(failedBefore).toBe(false);
+	});
 });

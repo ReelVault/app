@@ -17,6 +17,8 @@ export interface TvQueryStatusProps {
 	failed: boolean;
 	emptyMessage: string;
 	onRetry?: () => void;
+	/** Identity of the query: when it changes, a latched retry from the previous query drops. */
+	retryResetKey?: string;
 }
 
 function statusMessage(loading: boolean, failed: boolean, emptyMessage: string): string {
@@ -25,8 +27,8 @@ function statusMessage(loading: boolean, failed: boolean, emptyMessage: string):
 	return emptyMessage;
 }
 
-export function TvQueryStatus({ loading, failed, emptyMessage, onRetry }: TvQueryStatusProps) {
-	const showRetry = useRetryAfterFailure(loading, failed);
+export function TvQueryStatus({ loading, failed, emptyMessage, onRetry, retryResetKey }: TvQueryStatusProps) {
+	const showRetry = useRetryAfterFailure(loading, failed, retryResetKey);
 	return (
 		<View style={styles.state}>
 			<TvText variant="body">{statusMessage(loading, failed, emptyMessage)}</TvText>
