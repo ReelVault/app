@@ -225,6 +225,19 @@ Device: MiTV-AFMU0, Android 14, armeabi-v7a, 2 GB RAM, 1280x720 at density 320. 
 
 Framestats summary of the details open (21 frames): p50 42 ms, p90 113 ms, GPU p50 12 ms / p90 14 ms, slow UI thread in 9 frames, slow draw commands in 8. Both the UI thread and the fill rate sit near the 16.6 ms budget, and the image widths already match the 1280-wide screen (backdrop 1280, episode 560, cast 240), so there is no over-fetch to trim; the remaining cost is the full-screen image plus two gradients and the mount of the sections, which the earlier hero-first split already addressed.
 
+## December 2026: Kotlin offload audit (phone + TV)
+
+The question was how much JS/TS work could move to Kotlin, in the style of the local Expo modules. The audit (three parallel read-only passes over the code, the modules and the docs) answered it mostly in the negative:
+
+- **Animations: nothing left to move.** Continuous animations already run off the JS thread - Reanimated 4 worklets on the UI runtime, RN `Animated` with the native driver (TV focus ring and scale, press feedback, skeleton), gesture handler, and native screen transitions. What stays in JS is event-rate work (the 0.5 s playback clock with leaf-only renders, D-pad focus commits, the 6/10 s hero timers), not per-frame work.
+- **One heavy synchronous native call existed: the decoder probe.** It was a synchronous Expo `Function`, measured on the MiTV at 35 ms (video), 6 ms (audio) and 0 ms (HDR). It is now an `AsyncFunction` in Kotlin and Swift, with the JS capability chain awaiting it; logcat shows the probe on the module queue thread instead of the JS thread, and the capability lists are unchanged.
+- **No startup regression on TV:** six cold starts with the changes gave 635-668 ms (median ~645) against the 657 ms baseline - inside the TV noise band.
+- **Small JS wins landed alongside:** one `Intl.NumberFormat` per locale, `padToColumns` returns the input without copying when no padding is needed, the phone home rails are memoized, and the persisted query cache resets with one native `clearAll` instead of reading and removing every entry.
+- **Not worth moving:** the SRT parse and cue lookup (already 0.27 ms per 1000 cues), the subtitle overlay, card models, sorts and flattening, the playback clock, realtime JSON, the cookie jar and the discovery reply parsing. The bridge crossing costs more than the work, and shared logic would fork away from its iOS fallback.
+- **Remaining lever, not adopted:** replacing many React elements with few native views on TV (card, focusable control, details hero). Each is an M/L prototype with visual-parity risk and needs its own A/B, so none is in the tree.
+
+The modules' own pattern (an Expo Kotlin module for work JS cannot do - codec probing, UDP discovery, D-pad focus rules) is the right one; general compute and animation stay in JS/Reanimated.
+
 ## References
 
 - Expo performance and startup: <https://docs.expo.dev/guides/performance/>, <https://expo.dev/articles/app-performance-and-reliability/app-startup-time>, <https://docs.expo.dev/eas/observe/reference/metrics>
