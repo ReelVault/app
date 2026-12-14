@@ -1,0 +1,34 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+
+const REPO_ROOT = `${import.meta.dir}/..`;
+const FILES = ["tests/cookie-jar.test.ts", "tests/announcement-dismissal.test.ts"];
+
+function runGuard(extraArgs: string[]): { status: number | null; output: string } {
+	const result = spawnSync("bun", ["scripts/test-memory-guard.ts", ...FILES, ...extraArgs], {
+		cwd: REPO_ROOT,
+		encoding: "utf8",
+	});
+	return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+describe("test-memory-guard argument parsing", () => {
+	test("a flag with a separate value keeps the per-file runs", () => {
+		const { status, output } = runGuard(["--timeout", "5000"]);
+
+		expect(status).toBe(0);
+		// One summary per file proves the files ran in separate processes; a single
+		// "across 2 files" summary would mean the guard silently degraded to one process.
+		expect(output.match(/across 1 file/g)).toHaveLength(2);
+		expect(output).not.toContain("across 2 files");
+	}, 30_000);
+
+	test("the short test-name-pattern flag with a separate value keeps the per-file runs", () => {
+		// Matches at least one test in each file; a pattern matching nothing in a file exits 1.
+		const { status, output } = runGuard(["-t", "cookie|announcement"]);
+
+		expect(status).toBe(0);
+		expect(output.match(/across 1 file/g)).toHaveLength(2);
+		expect(output).not.toContain("across 2 files");
+	}, 30_000);
+});

@@ -15,8 +15,10 @@
  * File arguments, directories and glob patterns are expanded to a file list
  * and run one process per file; flags travel with each per-file run, so e.g.
  * `--randomize` shuffles within a file instead of breaking isolation across
- * files. Arguments that cannot be expanded (unknown paths, separate flag
- * values) keep the historical single-process passthrough.
+ * files. Flags that take a value consume the next argument as their value
+ * (`--timeout 5000` stays per-file exactly like `--timeout=5000`); only
+ * arguments that cannot be expanded (unknown paths, a value flag without its
+ * value) keep the historical single-process passthrough.
  */
 
 import { statSync } from "node:fs";
@@ -25,8 +27,54 @@ import { Glob } from "bun";
 const DEFAULT_MEMORY_MAX = "8G";
 const memoryMax = process.env.TEST_MEMORY_MAX ?? DEFAULT_MEMORY_MAX;
 const args = process.argv.slice(2);
-const flags = args.filter((arg) => arg.startsWith("-"));
-const paths = args.filter((arg) => !arg.startsWith("-"));
+// `bun test` flags that consume the following argument as their value when no
+// `=` is used. Pairing them keeps the value out of the path list, so
+// `--timeout 5000` isolates per file instead of silently degrading to one
+// process whose paths no longer expand. The optional-value flags (`--bail`,
+// `--parallel`, `--changed`) are absent on purpose: Bun does not consume a
+// separate value for them, so `--bail <file>` must keep <file> a path.
+const VALUE_FLAGS: ReadonlySet<string> = new Set([
+	"--timeout",
+	"-t",
+	"--test-name-pattern",
+	"--seed",
+	"--retry",
+	"--rerun-each",
+	"--reporter",
+	"--reporter-outfile",
+	"--coverage-dir",
+	"--max-concurrency",
+	"--parallel-delay",
+	"--path-ignore-patterns",
+	"--shard",
+	"--timings",
+]);
+const flags: string[] = [];
+const paths: string[] = [];
+let missingFlagValue = false;
+for (let index = 0; index < args.length; index += 1) {
+	const arg = args.at(index) ?? "";
+	if (arg === "--") {
+		flags.push(arg);
+		paths.push(...args.slice(index + 1));
+		break;
+	}
+	if (VALUE_FLAGS.has(arg)) {
+		const value = args.at(index + 1);
+		if (value === undefined || value.startsWith("-")) {
+			// Let bun itself report the missing value once, in a single process.
+			missingFlagValue = true;
+			flags.push(arg);
+		} else {
+			flags.push(arg, value);
+			index += 1;
+		}
+	} else if (arg.startsWith("-")) {
+		flags.push(arg);
+	} else {
+		paths.push(arg);
+	}
+}
 // Flags that describe the runner itself instead of a test run stay single-process.
 const PASSTHROUGH_FLAGS: ReadonlySet<string> = new Set(["--help", "-h", "--version", "--watch"]);
 
@@ -53,7 +101,7 @@ function expandPath(arg: string): string[] | undefined {
 }
 
 let perFile: string[] | undefined;
-if (flags.some((flag) => PASSTHROUGH_FLAGS.has(flag))) {
+if (missingFlagValue || flags.some((flag) => PASSTHROUGH_FLAGS.has(flag))) {
 	perFile = undefined;
 } else if (paths.length === 0) {
 	perFile = [...new Glob(testGlobUnder("tests")).scanSync()].toSorted();

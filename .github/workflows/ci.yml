@@ -45,7 +45,6 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-node_modules-
 
       - name: Cache TypeScript build info
-        if: matrix.name == 'Types'
         uses: actions/cache@v6
         with:
           path: tsconfig.tsbuildinfo

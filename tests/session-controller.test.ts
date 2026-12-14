@@ -928,6 +928,48 @@ describe("SessionController", () => {
 		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokB");
 	});
 
+	test("a failed rotation write is rewritten by the next successful persist", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+
+		store.failWrites = true;
+		await expect(controller.applySetCookie("better-auth.session_token=tokA2; Path=/")).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		// The rotation stays in memory; an index-only write must still catch the disk up.
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA2");
+
+		await controller.setUserLabel("home");
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA2");
+	});
+
+	test("a failed no-rollback clearSession is rewritten by the next successful persist", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		await controller.applySetCookie("current_profile_id=p1; Path=/");
+
+		store.failWrites = true;
+		await expect(controller.clearSession({ rollbackOnFailure: false })).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.getCookieHeader()).toBeUndefined();
+
+		await controller.setUserLabel("home");
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.getCookieHeader()).toBeUndefined();
+	});
+
 	test("a queued write from before a switch does not serialize the new server when the switch write fails", async () => {
 		const store = new DeferredStore();
 		const controller = new SessionController(store);

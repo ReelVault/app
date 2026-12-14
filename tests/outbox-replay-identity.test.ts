@@ -11,6 +11,9 @@ interface RecordedRequest {
 
 const requests: RecordedRequest[] = [];
 let respond: (request: RecordedRequest) => Response = () => Response.json({ code: "not.found" }, { status: 404 });
+// Deliberately slow secure-store writes: listeners are only notified after the write lands,
+// so the identity already changed in memory while subscribers have not heard about it yet.
+let secureStoreWriteDelayMs = 0;
 
 function urlOf(input: RequestInfo | URL): string {
 	if (typeof input === "string") return input;
@@ -35,9 +38,13 @@ globalThis.fetch = Object.assign(
 await mock.module("expo-secure-store", () => ({
 	WHEN_UNLOCKED_THIS_DEVICE_ONLY: "whenUnlockedThisDeviceOnly",
 	getItemAsync: (key: string) => Promise.resolve(keychain.get(key) ?? null),
-	setItemAsync: (key: string, value: string) => {
+	setItemAsync: async (key: string, value: string) => {
+		if (secureStoreWriteDelayMs > 0) {
+			await new Promise<void>((resolve) => {
+				setTimeout(resolve, secureStoreWriteDelayMs);
+			});
+		}
 		keychain.set(key, value);
-		return Promise.resolve();
 	},
 	deleteItemAsync: (key: string) => {
 		keychain.delete(key);
@@ -61,7 +68,7 @@ await mock.module("react-native-mmkv", () => ({
 const { detach } = await import("@/common/lib/detach");
 const { playbackProgressOperationKey } = await import("@/common/api/mutation-outbox");
 const { enqueueOperation, flushMutationOutbox } = await import("@/common/api/outbox-runtime");
-const { sessionController } = await import("@/common/api/runtime");
+const { sessionController, setUnauthorizedHandler } = await import("@/common/api/runtime");
 
 const SERVER = "http://192.168.1.10:3030";
 
@@ -119,5 +126,51 @@ describe("outbox replay identity", () => {
 		expect(replayed).toEqual({ flushed: 1, remaining: 0 });
 		expect(requests).toHaveLength(1);
 		expect(requests[0]?.cookie).toContain("current_profile_id=profile-1");
+	}, 10_000);
+
+	test("a 401 during replay keeps the operations queued when the revocation write is slow", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		await enqueueOperation({
+			key: "rating:meta-9",
+			kind: "rating",
+			payload: { metadataId: "meta-9", rating: 4 },
+		});
+
+		// Mirror the session store's revocation: the jar clears synchronously, listeners hear
+		// about it only once the (slow) write lands — after the 401 error is classified.
+		setUnauthorizedHandler((requestUrl) => {
+			if (requestUrl.startsWith("http") && !sessionController.isSameOrigin(requestUrl)) return;
+			detach(sessionController.clearSession({ rollbackOnFailure: false }));
+		});
+		secureStoreWriteDelayMs = 50;
+		respond = () => Response.json({ code: "auth.session_expired" }, { status: 401 });
+
+		try {
+			const result = await flushMutationOutbox();
+			// The expired session is not a definitive refusal of these operations: both stay
+			// queued for the owner they belong to instead of the first one being dropped.
+			expect(result).toEqual({ flushed: 0, remaining: 2 });
+			expect(requests).toHaveLength(1);
+		} finally {
+			secureStoreWriteDelayMs = 0;
+			setUnauthorizedHandler(undefined);
+		}
+
+		// After signing back in under the same profile both operations replay.
+		await sessionController.setSessionToken("tok-fresh");
+		await sessionController.setProfile("profile-1");
+		requests.length = 0;
+		respond = () => Response.json({ id: "entry-1" });
+
+		const replayed = await flushMutationOutbox();
+		expect(replayed).toEqual({ flushed: 2, remaining: 0 });
+		expect(requests).toHaveLength(2);
 	}, 10_000);
 });

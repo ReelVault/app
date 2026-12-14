@@ -118,7 +118,9 @@ function invalidateForOperation(operation: QueuedOperation): void {
 /**
  * Replays the queued mutations of the active identity. A definitive server refusal
  * drops its operation (replaying it cannot succeed); a transient failure keeps the
- * queue intact for the next reconnect.
+ * queue intact for the next reconnect. An identity change before the error is
+ * classified also keeps it — the operation belongs to the previous owner, and a
+ * 401 revocation clears that owner's jar before its listeners are notified.
  */
 export function flushMutationOutbox(): Promise<{ flushed: number; remaining: number }> {
 	const owner = currentOutboxOwner();
@@ -140,7 +142,7 @@ export function flushMutationOutbox(): Promise<{ flushed: number; remaining: num
 				try {
 					await executeOperation(operation, client, controller.signal);
 				} catch (error: unknown) {
-					if (controller.signal.aborted) throw error;
+					if (controller.signal.aborted || !isOwnerCurrent()) throw error;
 					if (!isTransientMutationError(error)) {
 						console.warn("Dropping queued mutation the server refused", error);
 						return;

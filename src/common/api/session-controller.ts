@@ -205,6 +205,11 @@ export class SessionController {
 	private indexDirty = false;
 	private readonly dirtyJarIds = new Set<string>();
 	private readonly removedJarIds = new Set<string>();
+	// Which persist() call last owned the index / a jar: a failed write hands its flags back
+	// only when no later queued write owns the same entry and will land after it.
+	private persistSequence = 0;
+	private latestIndexWriteSequence = 0;
+	private readonly latestJarWriteSequence = new Map<string, number>();
 	// The Set-Cookie delta each server last rotated in. A rollback must not lose a rotation that
 	// landed while the rolled-back write was queued, but it must also undo the rolled-back action:
 	// storing only the delta (not the whole jar the rotation was applied to) lets restore merge the
@@ -634,6 +639,27 @@ export class SessionController {
 	}
 
 	/**
+	 * Nothing a failed write owned reached disk, so hand its flags back: the next successful
+	 * persist then rewrites disk == memory even for rotations and no-rollback clears, whose
+	 * in-memory state stays. A later queued write that already captured the same entry owns
+	 * it instead and lands after the failed one.
+	 */
+	private restoreUnwrittenFlags(
+		writeIndexAtCall: boolean,
+		jarIdsAtCall: readonly string[],
+		removedJarIdsAtCall: readonly string[],
+		sequenceAtCall: number,
+	): void {
+		if (writeIndexAtCall && this.latestIndexWriteSequence === sequenceAtCall) this.markIndexDirty();
+		for (const serverId of jarIdsAtCall) {
+			if (this.latestJarWriteSequence.get(serverId) === sequenceAtCall) this.markJarDirty(serverId);
+		}
+		for (const serverId of removedJarIdsAtCall) {
+			if (this.latestJarWriteSequence.get(serverId) === sequenceAtCall) this.markJarRemoved(serverId);
+		}
+	}
+
+	/**
 	 * Writes are serialized on a promise chain and the snapshot is built when a write runs,
 	 * so parallel rotations cannot land an older snapshot on disk after a newer one.
 	 * Only the dirty index and dirty jars are written: a cookie rotation rewrites
@@ -652,6 +678,9 @@ export class SessionController {
 		const writeIndexAtCall = this.indexDirty;
 		const jarIdsAtCall = [...this.dirtyJarIds];
 		const removedJarIdsAtCall = [...this.removedJarIds];
+		const sequenceAtCall = ++this.persistSequence;
+		if (writeIndexAtCall) this.latestIndexWriteSequence = sequenceAtCall;
+		for (const serverId of [...jarIdsAtCall, ...removedJarIdsAtCall]) this.latestJarWriteSequence.set(serverId, sequenceAtCall);
 		const indexPayloadAtCall = writeIndexAtCall ? serializeServersIndex(this.servers, this.activeId) : undefined;
 		const jarPayloadsAtCall = new Map(
 			jarIdsAtCall.map((serverId) => {
@@ -663,32 +692,37 @@ export class SessionController {
 		this.dirtyJarIds.clear();
 		this.removedJarIds.clear();
 		const write = (async (): Promise<void> => {
-			await this.persistTail;
-			this.current = this.servers.find((server) => server.id === this.activeId);
-			if (this.current) this.jar = deserializeJar(this.current.cookieJar);
-			this.invalidateOriginAndCookieHeader();
-			const rolledBack = generationAtCall !== this.restoreGeneration;
-			const jarWrites: Array<Promise<void>> = [];
-			for (const serverId of jarIdsAtCall) {
-				const server = this.servers.find((entry) => entry.id === serverId);
-				if (server === undefined) continue;
-				const payload = rolledBack
-					? serializeServerJar(server.cookieJar)
-					: (jarPayloadsAtCall.get(serverId) ?? serializeServerJar(server.cookieJar));
-				jarWrites.push(this.store.set(serverJarKey(serverId), payload));
+			try {
+				await this.persistTail;
+				this.current = this.servers.find((server) => server.id === this.activeId);
+				if (this.current) this.jar = deserializeJar(this.current.cookieJar);
+				this.invalidateOriginAndCookieHeader();
+				const rolledBack = generationAtCall !== this.restoreGeneration;
+				const jarWrites: Array<Promise<void>> = [];
+				for (const serverId of jarIdsAtCall) {
+					const server = this.servers.find((entry) => entry.id === serverId);
+					if (server === undefined) continue;
+					const payload = rolledBack
+						? serializeServerJar(server.cookieJar)
+						: (jarPayloadsAtCall.get(serverId) ?? serializeServerJar(server.cookieJar));
+					jarWrites.push(this.store.set(serverJarKey(serverId), payload));
+				}
+				for (const serverId of removedJarIdsAtCall) jarWrites.push(this.store.remove(serverJarKey(serverId)));
+				await Promise.all(jarWrites);
+				// The index lands only after the jars it lists: an interrupted write must
+				// never leave an index pointing at jars that did not make it to disk.
+				if (writeIndexAtCall) {
+					const payload = rolledBack
+						? serializeServersIndex(this.servers, this.activeId)
+						: (indexPayloadAtCall ?? serializeServersIndex(this.servers, this.activeId));
+					await this.store.set(STORAGE_KEYS.serversIndex, payload);
+				}
+				// A failed write is notified by the caller that owns the rollback or the in-memory catch-up.
+				this.notifyListeners();
+			} catch (error) {
+				this.restoreUnwrittenFlags(writeIndexAtCall, jarIdsAtCall, removedJarIdsAtCall, sequenceAtCall);
+				throw error;
 			}
-			for (const serverId of removedJarIdsAtCall) jarWrites.push(this.store.remove(serverJarKey(serverId)));
-			await Promise.all(jarWrites);
-			// The index lands only after the jars it lists: an interrupted write must
-			// never leave an index pointing at jars that did not make it to disk.
-			if (writeIndexAtCall) {
-				const payload = rolledBack
-					? serializeServersIndex(this.servers, this.activeId)
-					: (indexPayloadAtCall ?? serializeServersIndex(this.servers, this.activeId));
-				await this.store.set(STORAGE_KEYS.serversIndex, payload);
-			}
-			// A failed write is notified by the caller that owns the rollback or the in-memory catch-up.
-			this.notifyListeners();
 		})();
 		this.persistTail = (async (): Promise<void> => {
 			try {
