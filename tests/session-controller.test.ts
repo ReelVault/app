@@ -531,6 +531,89 @@ describe("SessionController", () => {
 		expect(await store.get("servers.v2")).toBeUndefined();
 	});
 
+	test("an index with a missing jar falls back to the legacy blob instead of deleting it", async () => {
+		const store = new InMemoryPersistentStore();
+		// Interrupted migration disk state: the index landed but one jar did not,
+		// while the legacy source still holds the real cookies.
+		await store.set(
+			"servers.index",
+			JSON.stringify({
+				version: 1,
+				activeId: "http://a:1",
+				servers: [
+					{ id: "http://a:1", serverUrl: "http://a:1", lastUsedAt: "2026-01-01T00:00:00.000Z" },
+					{ id: "http://b:2", serverUrl: "http://b:2", lastUsedAt: "2026-02-01T00:00:00.000Z" },
+				],
+			}),
+		);
+		await store.set("server.http://a:1.jar", JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-stale" } }));
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [
+					{
+						id: "http://a:1",
+						serverUrl: "http://a:1",
+						cookieJar: { "better-auth.session_token": "tokA" },
+						lastUsedAt: "2026-01-01T00:00:00.000Z",
+					},
+					{
+						id: "http://b:2",
+						serverUrl: "http://b:2",
+						cookieJar: { current_profile_id: "pB" },
+						lastUsedAt: "2026-02-01T00:00:00.000Z",
+					},
+				],
+				activeId: "http://b:2",
+			}),
+		);
+
+		const controller = new SessionController(store);
+		await controller.hydrate();
+
+		// The legacy blob was the source of truth, not the partial index.
+		expect(controller.serverUrl).toBe("http://b:2");
+		expect(controller.getCookieHeader()).toBe("current_profile_id=pB");
+		await controller.switchServer("http://a:1");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		// The completed migration rewrote every jar and only then dropped the legacy blob.
+		expect(await store.get("server.http://b:2.jar")).toBeDefined();
+		expect(await store.get("servers.v2")).toBeUndefined();
+	});
+
+	test("persist writes the server jars before the index that lists them", async () => {
+		const store = new RecordingStore();
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [
+					{
+						id: "http://a:1",
+						serverUrl: "http://a:1",
+						cookieJar: { "better-auth.session_token": "tokA" },
+						lastUsedAt: "2026-01-01T00:00:00.000Z",
+					},
+					{
+						id: "http://b:2",
+						serverUrl: "http://b:2",
+						cookieJar: { current_profile_id: "pB" },
+						lastUsedAt: "2026-02-01T00:00:00.000Z",
+					},
+				],
+				activeId: "http://b:2",
+			}),
+		);
+		store.setKeys.length = 0;
+
+		const controller = new SessionController(store);
+		await controller.hydrate();
+
+		const indexAt = store.setKeys.indexOf("servers.index");
+		expect(indexAt).toBeGreaterThan(store.setKeys.indexOf("server.http://a:1.jar"));
+		expect(indexAt).toBeGreaterThan(store.setKeys.indexOf("server.http://b:2.jar"));
+		expect(store.setKeys.at(-1)).toBe("servers.index");
+	});
+
 	test("legacy v1 session is dropped once and the cleanup stays idempotent", async () => {
 		const store = new InMemoryPersistentStore();
 		await store.set(

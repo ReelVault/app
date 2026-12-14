@@ -3,7 +3,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 import { attemptWithOutbox, isTransientMutationError, type QueuedOperationDraft } from "./mutation-outbox";
-import { enqueueOperation } from "./outbox-runtime";
+import { currentOutboxOwner, enqueueOperation } from "./outbox-runtime";
 import { queryClient } from "./queries/query-client";
 
 export interface AppMutationOptions<TData, TVariables, TContext>
@@ -39,16 +39,20 @@ export function useAppMutation<TData, TVariables, TContext>(
 		...rest,
 		networkMode: rest.networkMode ?? "always",
 		retry: retry ?? ((failureCount, error) => failureCount < 1 && isTransientMutationError(error)),
-		mutationFn: (variables) =>
-			attemptWithOutbox(
+		mutationFn: (variables) => {
+			// Stamp the owner before the attempt: a switch during the (possibly long)
+			// request must not queue this identity's operation under the new one.
+			const owner = currentOutboxOwner();
+			return attemptWithOutbox(
 				() => mutationFn(variables),
 				outbox === undefined
 					? undefined
 					: async () => {
-							await enqueueOperation(outbox(variables));
+							await enqueueOperation(outbox(variables), owner);
 							showToast(t().errorNetwork(), "error");
 						},
-			),
+			);
+		},
 		onError: async (error, variables, context) => {
 			await onError?.(error, variables, context);
 			if (notifyOnError !== false) showToast(t().errorGeneric(), "error");

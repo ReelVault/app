@@ -75,6 +75,7 @@ await mock.module("expo-localization", () => ({
 }));
 
 const { reelvault, sessionController } = await import("@/common/api/runtime");
+const { currentQueryClient, getQueryClientForIdentity, queryClient } = await import("@/common/api/queries/query-client");
 const { deriveStatus } = await import("@/common/features/session/session-facts");
 const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/common/features/session/session-store");
 const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/common/features/session/quick-connect-payload");
@@ -633,6 +634,44 @@ describe("a session revoked while an action is in flight", () => {
 		expect(useSessionStore.getState().status).toBe("anonymous");
 		expect(sessionController.getCookieHeader()).toBeUndefined();
 		expect(sessionController.currentProfileId).toBeUndefined();
+	});
+
+	test("revoking an expired session recreates its identity client and a same-profile re-login reuses it", async () => {
+		const ME = `${SERVER_A}/v1/me`;
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [ME]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+		expect(useSessionStore.getState().status).toBe("ready");
+
+		const identity = { serverId: useSessionStore.getState().serverId, profileId: "profile-a" };
+		const probeKey = ["r43-001-probe"] as const;
+		const beforeRevoke = currentQueryClient();
+		queryClient.setQueryData(probeKey, "before");
+
+		useSessionStore.getState().revokeSession("sessionExpired");
+		expect(useSessionStore.getState().status).toBe("sessionExpired");
+
+		// The expired state keeps the profile, so the registry must already point at that
+		// identity's fresh client instead of the anonymous one.
+		const afterRevoke = currentQueryClient();
+		expect(afterRevoke).toBe(getQueryClientForIdentity(identity));
+		expect(afterRevoke).not.toBe(beforeRevoke);
+		expect(afterRevoke.getQueryData(probeKey)).toBeUndefined();
+
+		respond = answering({
+			[`${SERVER_A}/v1/auth/login`]: { token: "tok-new" },
+			[ME]: sessionFor("user-a", "profile-a", "Ana"),
+		});
+		await useSessionStore.getState().login("ana@example.test", "secret");
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+
+		// Writes through the imperative proxy land in the same client the provider holds
+		// after the expiry flip, not in a second registry-only client.
+		expect(currentQueryClient()).toBe(afterRevoke);
+		queryClient.setQueryData(probeKey, "after");
+		expect(afterRevoke.getQueryData(probeKey)).toBe("after");
 	});
 });
 

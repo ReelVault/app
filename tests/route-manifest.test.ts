@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { deriveScreen, deriveStatus, type SessionFacts } from "@/common/features/session/session-facts";
 import {
+	canAccessProtectedRoutes,
 	hrefWithReturnTo,
 	pathnameForRouteKey,
 	protectedScreenNames,
@@ -62,6 +64,25 @@ describe("route manifest", () => {
 		expect(safeReturnTo("/details/1?next=/admin", "phone")).toBeUndefined();
 		expect(safeReturnTo(undefined, "phone")).toBeUndefined();
 		expect(safeReturnTo(["/details/1"], "phone")).toBeUndefined();
+	});
+
+	test("degraded availability admits protected routes on both surfaces, so a warm cache reaches main without a redirect loop", () => {
+		const facts: SessionFacts = { hydrated: true, identity: "ready", availability: "offline", expiry: "valid", setupRequired: false };
+		const status = deriveStatus(facts);
+		expect(status).toBe("serverUnreachable");
+		// The start redirect sends a warm cache to main; the guard admitting the same
+		// status on both surfaces is what keeps that from bouncing back to "/".
+		expect(canAccessProtectedRoutes(status)).toBe(true);
+		expect(deriveScreen(facts, true)).toBe("main");
+		expect(deriveScreen(facts, false)).toBe("server-unreachable");
+	});
+
+	test("only ready and serverUnreachable admit protected routes", () => {
+		expect(canAccessProtectedRoutes("ready")).toBe(true);
+		expect(canAccessProtectedRoutes("serverUnreachable")).toBe(true);
+		for (const status of ["boot", "onboarding", "setupRequired", "anonymous", "profileRequired", "sessionExpired"]) {
+			expect(canAccessProtectedRoutes(status)).toBe(false);
+		}
 	});
 
 	test("hrefWithReturnTo encodes the target", () => {

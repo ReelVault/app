@@ -37,18 +37,6 @@ class IdentityQueryClientRegistry {
 		this.clients.set(this.current, { identity: ANONYMOUS_QUERY_IDENTITY, client: createIdentityQueryClient() });
 	}
 
-	get size(): number {
-		return this.clients.size;
-	}
-
-	has(identity: { serverId?: string | undefined; profileId?: string | undefined }): boolean {
-		return this.clients.has(identityKey(identity));
-	}
-
-	currentIdentity(): QueryIdentity {
-		return this.clients.get(this.current)?.identity ?? ANONYMOUS_QUERY_IDENTITY;
-	}
-
 	currentClient(): QueryClient {
 		return this.entryFor(this.current).client;
 	}

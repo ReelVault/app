@@ -13,19 +13,22 @@ import { queryClient } from "./queries/query-client";
 import { queryKeys } from "./queries/query-keys";
 import { reelvault, sessionController } from "./runtime";
 
-export const mutationOutbox = new MutationOutbox(new LocalKvPersistentStore());
+const mutationOutbox = new MutationOutbox(new LocalKvPersistentStore());
 
 /** The server and profile an operation belongs to; a switch must not replay another identity's writes. */
 export function currentOutboxOwner(): string {
 	return `${sessionController.serverUrl ?? ""}#${sessionController.currentProfileId ?? ""}`;
 }
 
-export function enqueueOperation(draft: QueuedOperationDraft): Promise<QueuedOperation> {
-	return mutationOutbox.enqueue(withOwner(draft, currentOutboxOwner()));
+export function enqueueOperation(draft: QueuedOperationDraft, owner: string = currentOutboxOwner()): Promise<QueuedOperation> {
+	return mutationOutbox.enqueue(withOwner(draft, owner));
 }
 
-export function queuePlaybackProgress(payload: PlaybackProgressOperationPayload): Promise<QueuedOperation> {
-	return mutationOutbox.enqueueProgress(payload, currentOutboxOwner());
+export function queuePlaybackProgress(
+	payload: PlaybackProgressOperationPayload,
+	owner: string = currentOutboxOwner(),
+): Promise<QueuedOperation> {
+	return mutationOutbox.enqueueProgress(payload, owner);
 }
 
 async function executeOperation(operation: QueuedOperation): Promise<void> {
@@ -113,18 +116,25 @@ function invalidateForOperation(operation: QueuedOperation): void {
  */
 export function flushMutationOutbox(): Promise<{ flushed: number; remaining: number }> {
 	const owner = currentOutboxOwner();
-	return mutationOutbox.flush(async (operation) => {
-		try {
-			await executeOperation(operation);
-		} catch (error: unknown) {
-			if (!isTransientMutationError(error)) {
-				console.warn("Dropping queued mutation the server refused", error);
-				return;
+	return mutationOutbox.flush(
+		async (operation) => {
+			try {
+				await executeOperation(operation);
+			} catch (error: unknown) {
+				if (!isTransientMutationError(error)) {
+					console.warn("Dropping queued mutation the server refused", error);
+					return;
+				}
+				throw error;
 			}
-			throw error;
-		}
-		invalidateForOperation(operation);
-	}, owner);
+			invalidateForOperation(operation);
+		},
+		owner,
+		// Re-check the active identity before every operation: a profile or server
+		// switch mid-replay must leave the rest queued instead of writing the
+		// snapshot owner's operations under the new identity.
+		() => currentOutboxOwner() === owner,
+	);
 }
 
 /** Flushes on subscription (app start) and whenever connectivity returns; returns the unsubscribe. */

@@ -100,13 +100,3 @@ export function deriveScreen(facts: SessionFacts, hasSavedLibrary: boolean): Ses
 	if (isDegraded(facts.availability) && !hasSavedLibrary) return "server-unreachable";
 	return facts.identity === "profileRequired" ? "profiles" : "main";
 }
-
-export function selectMutationsEnabled(facts: SessionFacts): boolean {
-	return (
-		facts.hydrated &&
-		facts.expiry === "valid" &&
-		!facts.setupRequired &&
-		!isDegraded(facts.availability) &&
-		(facts.identity === "ready" || facts.identity === "profileRequired")
-	);
-}

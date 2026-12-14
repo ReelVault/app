@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, usePathname } from "expo-router";
 import { preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
@@ -95,10 +95,12 @@ export function AppRoot({ children }: AppRootProps) {
 	const serverId = useSessionStore((state) => state.serverId);
 	const ready = hydrated;
 	useRealtime();
-	const queryClient = useMemo(
-		() => activateQueryIdentity(normalizeIdentity({ serverId, profileId: activeProfileId })),
-		[serverId, activeProfileId],
-	);
+	// Activate on every render rather than memoizing on the identity selectors: revoking
+	// an expired session drops and recreates the identity's client without changing
+	// serverId or activeProfileId, so a memoized provider would keep the dropped client
+	// while the registry moves to the fresh one. Activation is idempotent, so the
+	// provider client stays stable while the identity does not change.
+	const queryClient = activateQueryIdentity(normalizeIdentity({ serverId, profileId: activeProfileId }));
 
 	// TV is always dark and its kit reads tvColors directly, so it mounts no ThemeProvider.
 	const shell = (
@@ -138,7 +140,7 @@ export function AppStack({ extras, surface }: AppStackProps) {
 	useAppRevalidation();
 	const status = useSessionStore((state) => state.status);
 	const pathname = usePathname();
-	const accessible = canAccessProtectedRoutes(surface, status);
+	const accessible = canAccessProtectedRoutes(status);
 	const redirectTo = hrefWithReturnTo("/", safeReturnTo(pathname, surface));
 
 	return (

@@ -140,13 +140,13 @@ export function protectedScreenNames(surface: RouteSurface): string[] {
 }
 
 /**
- * Whether protected screens may mount for a session status. Phone keeps its
- * cached main surface readable while the server is unreachable; TV does not
- * (its rail already only shows for "ready").
+ * Whether protected screens may mount for a session status. Both surfaces keep
+ * them mounted at "serverUnreachable": with a warm cache `deriveScreen` sends
+ * the start redirect to main, and this guard must agree or the two redirects
+ * loop. A cold cache resolves to the server-unreachable screen instead.
  */
-export function canAccessProtectedRoutes(surface: RouteSurface, status: string): boolean {
-	if (status === "ready") return true;
-	return surface === "phone" && status === "serverUnreachable";
+export function canAccessProtectedRoutes(status: string): boolean {
+	return status === "ready" || status === "serverUnreachable";
 }
 
 /** A `returnTo` target is only honoured when it points at a protected in-app route. */

@@ -272,25 +272,28 @@ export class SessionController {
 
 	/**
 	 * Loads the split index plus one jar per server. A corrupt jar restores
-	 * as an empty jar for that server only; legacy keys left behind by an
-	 * interrupted migration are cleaned up once the index exists.
+	 * as an empty jar for that server only. The legacy blob is removed only
+	 * once every jar in the index is present: a missing jar next to a legacy
+	 * blob means the migration was interrupted before the jars landed, so
+	 * the caller falls back to migrating from the legacy source instead.
 	 */
 	private async hydrateFromIndex(): Promise<boolean> {
 		const index = migrateServersIndex(parseJson(await this.store.get(STORAGE_KEYS.serversIndex)));
 		if (index === undefined) return false;
-		this.servers = await Promise.all(
-			index.servers.map(async (summary) => ({
-				...summary,
-				cookieJar: parseServerJar(parseJson(await this.store.get(serverJarKey(summary.id)))),
-			})),
-		);
+		const rawJars = await Promise.all(index.servers.map((summary) => this.store.get(serverJarKey(summary.id))));
+		const legacy = await this.store.get(STORAGE_KEYS.serversLegacyV2);
+		if (legacy !== undefined && rawJars.some((raw) => raw === undefined)) return false;
+		this.servers = index.servers.map((summary, position) => ({
+			...summary,
+			cookieJar: parseServerJar(parseJson(rawJars[position])),
+		}));
 		this.activeId = index.activeId;
-		if ((await this.store.get(STORAGE_KEYS.serversLegacyV2)) !== undefined) await this.store.remove(STORAGE_KEYS.serversLegacyV2);
 		if (index.version !== SERVERS_INDEX_VERSION) {
 			this.markIndexDirty();
 			for (const server of this.servers) this.markJarDirty(server.id);
 			await this.persist();
 		}
+		if (legacy !== undefined) await this.store.remove(STORAGE_KEYS.serversLegacyV2);
 		return true;
 	}
 
@@ -342,16 +345,6 @@ export class SessionController {
 
 	serverUrlForId(serverId: string): string | undefined {
 		return this.servers.find((server) => server.id === serverId)?.serverUrl;
-	}
-
-	profileIdForServer(serverId: string): string | undefined {
-		if (this.current?.id === serverId) return this.jar.get(PROFILE_COOKIE);
-		const target = this.servers.find((server) => server.id === serverId);
-		return target === undefined ? undefined : deserializeJar(target.cookieJar).get(PROFILE_COOKIE);
-	}
-
-	identityForServer(serverId: string): QueryIdentity {
-		return normalizeIdentity({ serverId, profileId: this.profileIdForServer(serverId) });
 	}
 
 	cookieHeaderForServer(serverId: string): string | undefined {
@@ -669,23 +662,25 @@ export class SessionController {
 			if (this.current) this.jar = deserializeJar(this.current.cookieJar);
 			this.invalidateOriginAndCookieHeader();
 			const rolledBack = generationAtCall !== this.restoreGeneration;
-			const writes: Array<Promise<void>> = [];
-			if (writeIndexAtCall) {
-				const payload = rolledBack
-					? serializeServersIndex(this.servers, this.activeId)
-					: (indexPayloadAtCall ?? serializeServersIndex(this.servers, this.activeId));
-				writes.push(this.store.set(STORAGE_KEYS.serversIndex, payload));
-			}
+			const jarWrites: Array<Promise<void>> = [];
 			for (const serverId of jarIdsAtCall) {
 				const server = this.servers.find((entry) => entry.id === serverId);
 				if (server === undefined) continue;
 				const payload = rolledBack
 					? serializeServerJar(server.cookieJar)
 					: (jarPayloadsAtCall.get(serverId) ?? serializeServerJar(server.cookieJar));
-				writes.push(this.store.set(serverJarKey(serverId), payload));
+				jarWrites.push(this.store.set(serverJarKey(serverId), payload));
 			}
-			for (const serverId of removedJarIdsAtCall) writes.push(this.store.remove(serverJarKey(serverId)));
-			await Promise.all(writes);
+			for (const serverId of removedJarIdsAtCall) jarWrites.push(this.store.remove(serverJarKey(serverId)));
+			await Promise.all(jarWrites);
+			// The index lands only after the jars it lists: an interrupted write must
+			// never leave an index pointing at jars that did not make it to disk.
+			if (writeIndexAtCall) {
+				const payload = rolledBack
+					? serializeServersIndex(this.servers, this.activeId)
+					: (indexPayloadAtCall ?? serializeServersIndex(this.servers, this.activeId));
+				await this.store.set(STORAGE_KEYS.serversIndex, payload);
+			}
 			// A failed write is notified by the caller that owns the rollback or the in-memory catch-up.
 			this.notifyListeners();
 		})();

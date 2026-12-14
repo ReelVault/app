@@ -2,21 +2,19 @@ import { NetworkError, ReelVaultError, ReelVaultValidationError, TimeoutError } 
 import { safeUuid } from "@/common/lib/uuid";
 import type { PersistentStore } from "./persistent-store";
 
-export type OutboxOperationKind = "watchlist" | "rating" | "watched" | "playback-progress" | "continue-watching";
-
-export interface WatchlistOperationPayload {
+interface WatchlistOperationPayload {
 	metadataId: string;
 	/** The desired end state, so a replay is idempotent. */
 	inDefaultList: boolean;
 }
 
-export interface RatingOperationPayload {
+interface RatingOperationPayload {
 	metadataId: string;
 	/** The desired rating; null clears it. */
 	rating: number | null;
 }
 
-export interface WatchedOperationPayload {
+interface WatchedOperationPayload {
 	ids: string[];
 	watched: boolean;
 }
@@ -30,7 +28,7 @@ export interface PlaybackProgressOperationPayload {
 
 export type ContinueWatchingAction = "watched" | "reset" | "dismiss" | "restore";
 
-export interface ContinueWatchingOperationPayload {
+interface ContinueWatchingOperationPayload {
 	action: ContinueWatchingAction;
 	metadataId: string;
 	mediaFileId: string;
@@ -257,13 +255,13 @@ function withIdAndTime(input: QueuedOperationInput, id: string, queuedAt: number
 
 /**
  * The persistent queue of idempotent mutations that could not reach the server.
- * One entry per key (last write wins), replayed in queued order by `flush`.
+ * One entry per owner and key (last write wins), replayed in queued order by `flush`.
  */
 export class MutationOutbox {
 	private operations: QueuedOperation[] | undefined;
 	private loadPromise: Promise<QueuedOperation[]> | undefined;
 	private writeChain: Promise<void> = Promise.resolve();
-	private flushInFlight: Promise<FlushResult> | undefined;
+	private readonly flushFlights = new Map<string, Promise<FlushResult>>();
 	private readonly now: () => number;
 	private readonly createId: () => string;
 
@@ -310,12 +308,14 @@ export class MutationOutbox {
 	async enqueue(input: QueuedOperationInput): Promise<QueuedOperation> {
 		const operation = withIdAndTime(input, this.createId(), this.now());
 		await this.mutate((operations) => {
-			const existing = operations.find((entry) => entry.key === operation.key);
+			// Coalescing is per (owner, key): the same title under another profile is a
+			// separate queued intention and must not replace or merge into this one.
+			const existing = operations.find((entry) => entry.owner === operation.owner && entry.key === operation.key);
 			const merged =
 				existing?.kind === "playback-progress" && operation.kind === "playback-progress"
 					? { ...operation, payload: mergePlaybackProgress(existing.payload, operation.payload) }
 					: operation;
-			return [...operations.filter((entry) => entry.key !== operation.key), merged];
+			return [...operations.filter((entry) => !(entry.owner === operation.owner && entry.key === operation.key)), merged];
 		});
 		return operation;
 	}
@@ -335,33 +335,45 @@ export class MutationOutbox {
 
 	/**
 	 * Replays the owner's queued operations in order. A failed operation stops the
-	 * flush and stays queued; a concurrent call joins the same flight, and an entry
-	 * replaced by a newer write while it was in flight is kept for the next flush.
+	 * flush and stays queued; a concurrent call for the same owner joins that
+	 * owner's flight, while another owner's call starts its own. When
+	 * `isOwnerStillCurrent` reports the active identity has moved on, the flush
+	 * stops before the next operation so nothing replays under a new identity.
+	 * An entry replaced by a newer write while it was in flight is kept for the
+	 * next flush.
 	 */
-	flush(handler: (operation: QueuedOperation) => Promise<void>, owner: string): Promise<FlushResult> {
-		this.flushInFlight ??= (async () => {
+	flush(handler: (operation: QueuedOperation) => Promise<void>, owner: string, isOwnerStillCurrent?: () => boolean): Promise<FlushResult> {
+		const existing = this.flushFlights.get(owner);
+		if (existing !== undefined) return existing;
+		const flight = (async (): Promise<FlushResult> => {
 			try {
-				return await this.runFlush(handler, owner);
+				return await this.runFlush(handler, owner, isOwnerStillCurrent);
 			} finally {
-				this.flushInFlight = undefined;
+				this.flushFlights.delete(owner);
 			}
 		})();
-		return this.flushInFlight;
+		this.flushFlights.set(owner, flight);
+		return flight;
 	}
 
-	private async runFlush(handler: (operation: QueuedOperation) => Promise<void>, owner: string): Promise<FlushResult> {
+	private async runFlush(
+		handler: (operation: QueuedOperation) => Promise<void>,
+		owner: string,
+		isOwnerStillCurrent?: () => boolean,
+	): Promise<FlushResult> {
 		let flushed = 0;
 		const snapshot = (await this.peek()).filter((operation) => operation.owner === owner);
 		for (const operation of snapshot) {
 			const current = (await this.peek()).find((entry) => entry.id === operation.id);
 			if (current === undefined) continue;
+			if (isOwnerStillCurrent !== undefined && !isOwnerStillCurrent()) break;
 			try {
 				await handler(current);
 			} catch {
 				break;
 			}
-			// A newer write for the same key landed while this one was in flight; it stays queued.
-			const latest = (await this.peek()).find((entry) => entry.key === current.key);
+			// A newer write for the same owner and key landed while this one was in flight; it stays queued.
+			const latest = (await this.peek()).find((entry) => entry.owner === current.owner && entry.key === current.key);
 			if (latest?.id === current.id) {
 				await this.removeIfUnchanged(current.id);
 				flushed += 1;

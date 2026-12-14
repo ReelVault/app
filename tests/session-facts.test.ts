@@ -10,7 +10,6 @@ import {
 	isDegraded,
 	reduceAvailability,
 	type SessionFacts,
-	selectMutationsEnabled,
 } from "@/common/features/session/session-facts";
 
 function facts(partial: Partial<SessionFacts> = {}): SessionFacts {
@@ -139,17 +138,6 @@ describe("deriveScreen", () => {
 
 	test("boot before hydration", () => {
 		expect(deriveScreen(facts({ hydrated: false }), true)).toBe("boot");
-	});
-});
-
-describe("selectMutationsEnabled", () => {
-	test("only a valid, reachable, signed-in session may mutate", () => {
-		expect(selectMutationsEnabled(facts())).toBe(true);
-		expect(selectMutationsEnabled(facts({ availability: "offline" }))).toBe(false);
-		expect(selectMutationsEnabled(facts({ availability: "serverError" }))).toBe(false);
-		expect(selectMutationsEnabled(facts({ expiry: "expired" }))).toBe(false);
-		expect(selectMutationsEnabled(facts({ identity: "anonymous" }))).toBe(false);
-		expect(selectMutationsEnabled(facts({ hydrated: false }))).toBe(false);
 	});
 });
 

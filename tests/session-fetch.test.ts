@@ -183,6 +183,29 @@ describe("createSessionFetcher", () => {
 		expect(controller.getCookieHeader()).toBe("current_profile_id=p9");
 	});
 
+	test("the default fetcher resolves globalThis.fetch at call time, not at creation", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.addServer("http://server:3030");
+		const fetchWithSession = createSessionFetcher({ controller });
+		const originalFetch = globalThis.fetch;
+		const seen: string[] = [];
+		globalThis.fetch = Object.assign(
+			(input: RequestInfo | URL) => {
+				if (typeof input === "string") seen.push(input);
+				else if (input instanceof URL) seen.push(input.href);
+				else seen.push(input.url);
+				return Promise.resolve(makeResponse([]));
+			},
+			{ preconnect: () => undefined },
+		);
+		try {
+			await fetchWithSession("http://server:3030/v1/me", { method: "GET" });
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+		expect(seen).toEqual(["http://server:3030/v1/me"]);
+	});
+
 	test("keeps caller headers", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
 		await controller.addServer("http://server:3030");

@@ -2,7 +2,7 @@ import type { PlaybackSession, PlaybackViewResponse } from "@reelvault/sdk/commo
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { isTransientMutationError, type PlaybackProgressOperationPayload } from "@/common/api/mutation-outbox";
-import { queuePlaybackProgress } from "@/common/api/outbox-runtime";
+import { currentOutboxOwner, queuePlaybackProgress } from "@/common/api/outbox-runtime";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -91,6 +91,9 @@ function reportedDuration(fullSeconds: number, engineSeconds: number): number | 
 }
 
 async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
+	// Snapshot the owner before the attempt, like useAppMutation: a switch while the
+	// request is in flight must not queue this profile's progress under the new one.
+	const owner = currentOutboxOwner();
 	try {
 		await reelvault.me.updatePlaybackProgress(mediaFileId, body);
 	} catch (error: unknown) {
@@ -101,7 +104,7 @@ async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressB
 			if (body.audioStreamIndex !== undefined && body.audioStreamIndex !== null) payload.audioStreamIndex = body.audioStreamIndex;
 			if (body.subtitleId !== undefined) payload.subtitleId = body.subtitleId;
 			try {
-				await queuePlaybackProgress(payload);
+				await queuePlaybackProgress(payload, owner);
 			} catch {
 				noop();
 			}

@@ -624,6 +624,10 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 			}
 			if (!isCurrentIdentity(epoch)) return;
 			dropQueryIdentity(identity);
+			// The jar identity and the state identity can diverge (the state may present a
+			// derived profile the jar has no cookie for); the cache is keyed by the state
+			// identity, so that client must be dropped too or a re-login revives it.
+			dropQueryIdentity(identityOfState(get()));
 			apply({
 				identity: "anonymous",
 				expiry: "valid",
@@ -668,6 +672,14 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				})(),
 			);
 			dropQueryIdentity(identity);
+			// As in logout, also drop the state-presented identity: the cache is keyed by
+			// it, and the jar identity may not carry the derived profile.
+			dropQueryIdentity(identityOfState(get()));
+			// The drop runs after the apply above, so without this the registry stays on the
+			// anonymous client while the state still presents the dropped identity (an expired
+			// session keeps its profile): re-activating makes the fresh client current before a
+			// re-login with the same profile reuses it.
+			activateQueryIdentity(identityOfState(get()));
 			if (status === "sessionExpired" && serverId !== undefined) {
 				detach(deviceNotificationBridge().releasePushRegistration(serverId, { final: true }));
 			}

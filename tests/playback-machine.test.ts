@@ -3,7 +3,6 @@ import { MAX_PLAYBACK_SESSION_REVIVALS, type PlaybackState, transitionPlayback }
 
 const preparing: PlaybackState = { phase: "preparing", revivals: 0, decodeRecoveryAttempted: false };
 const ready: PlaybackState = { phase: "ready", paused: false, revivals: 0, decodeRecoveryAttempted: false };
-const switching: PlaybackState = { phase: "switching", paused: true, revivals: 1, decodeRecoveryAttempted: false, positionSeconds: 120 };
 const recoveringLost: PlaybackState = {
 	phase: "recovering",
 	reason: "session-lost",
@@ -25,7 +24,7 @@ describe("loadingView", () => {
 	test("VIEW_LOADED prepares a session", () => {
 		const { state, commands } = transitionPlayback({ phase: "loadingView" }, { type: "VIEW_LOADED" });
 		expect(state).toEqual({ phase: "preparing", revivals: 0, decodeRecoveryAttempted: false });
-		expect(commands).toEqual([{ type: "openSession" }]);
+		expect(commands).toEqual([]);
 	});
 
 	test("VIEW_FAILED fails without commands", () => {
@@ -42,12 +41,7 @@ describe("loadingView", () => {
 
 	test("session and playback events are ignored before the view loads", () => {
 		const loading: PlaybackState = { phase: "loadingView" };
-		for (const event of [
-			{ type: "SESSION_CREATED" },
-			{ type: "SEEK_REQUESTED", targetSeconds: 10 },
-			{ type: "SESSION_LOST", positionSeconds: 10 },
-			{ type: "ENDED" },
-		] as const) {
+		for (const event of [{ type: "SESSION_CREATED" }, { type: "SESSION_LOST", positionSeconds: 10 }, { type: "ENDED" }] as const) {
 			const { state, commands } = transitionPlayback(loading, event);
 			expect(state).toBe(loading);
 			expect(commands).toEqual([]);
@@ -56,10 +50,10 @@ describe("loadingView", () => {
 });
 
 describe("preparing", () => {
-	test("SESSION_CREATED becomes ready playing and starts keep-alive", () => {
+	test("SESSION_CREATED becomes ready playing", () => {
 		const { state, commands } = transitionPlayback(preparing, { type: "SESSION_CREATED" });
 		expect(state).toEqual({ phase: "ready", paused: false, revivals: 0, decodeRecoveryAttempted: false });
-		expect(commands).toEqual([{ type: "keepAlive" }]);
+		expect(commands).toEqual([]);
 	});
 
 	test("SESSION_CREATE_FAILED fails", () => {
@@ -74,10 +68,8 @@ describe("preparing", () => {
 		expect(commands).toEqual([{ type: "release" }]);
 	});
 
-	test("switch, seek and pause before the first session are absorbed", () => {
+	test("pause and stale failures before the first session are absorbed", () => {
 		for (const event of [
-			{ type: "SWITCH_REQUESTED", positionSeconds: 10 },
-			{ type: "SEEK_REQUESTED", targetSeconds: 10 },
 			{ type: "SET_PAUSED", paused: true },
 			{ type: "SESSION_LOST", positionSeconds: 10 },
 			{ type: "DECODE_FAILED", canRecover: true, positionSeconds: 10 },
@@ -99,18 +91,6 @@ describe("ready", () => {
 		});
 	});
 
-	test("SEEK_REQUESTED emits a seek and stays ready", () => {
-		const { state, commands } = transitionPlayback(ready, { type: "SEEK_REQUESTED", targetSeconds: 42 });
-		expect(state).toBe(ready);
-		expect(commands).toEqual([{ type: "seek", targetSeconds: 42 }]);
-	});
-
-	test("SWITCH_REQUESTED releases and reopens, keeping position and pause", () => {
-		const { state, commands } = transitionPlayback(ready, { type: "SWITCH_REQUESTED", positionSeconds: 120 });
-		expect(state).toEqual({ phase: "switching", paused: false, revivals: 0, decodeRecoveryAttempted: false, positionSeconds: 120 });
-		expect(commands).toEqual([{ type: "release" }, { type: "openSession" }]);
-	});
-
 	test("SESSION_LOST below the revival cap recovers with a fresh session", () => {
 		const { state, commands } = transitionPlayback(ready, { type: "SESSION_LOST", positionSeconds: 120 });
 		expect(state).toEqual({
@@ -121,7 +101,7 @@ describe("ready", () => {
 			decodeRecoveryAttempted: false,
 			positionSeconds: 120,
 		});
-		expect(commands).toEqual([{ type: "openSession" }]);
+		expect(commands).toEqual([]);
 	});
 
 	test("SESSION_LOST at the revival cap fails instead of looping", () => {
@@ -131,7 +111,7 @@ describe("ready", () => {
 		expect(commands).toEqual([]);
 	});
 
-	test("DECODE_FAILED that can recover retries decode into a fresh session", () => {
+	test("DECODE_FAILED that can recover asks the hook to retry decode", () => {
 		const { state, commands } = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: true, positionSeconds: 120 });
 		expect(state).toEqual({
 			phase: "recovering",
@@ -141,7 +121,7 @@ describe("ready", () => {
 			decodeRecoveryAttempted: true,
 			positionSeconds: 120,
 		});
-		expect(commands).toEqual([{ type: "retryDecode" }, { type: "openSession" }]);
+		expect(commands).toEqual([{ type: "retryDecode" }]);
 	});
 
 	test("DECODE_FAILED that cannot recover is ignored", () => {
@@ -172,70 +152,17 @@ describe("ready", () => {
 	});
 });
 
-describe("switching", () => {
-	test("SESSION_CREATED resumes the kept position past one second", () => {
-		const { state, commands } = transitionPlayback(switching, { type: "SESSION_CREATED" });
-		expect(state).toEqual({ phase: "ready", paused: true, revivals: 1, decodeRecoveryAttempted: false });
-		expect(commands).toEqual([{ type: "keepAlive" }, { type: "seek", targetSeconds: 120 }]);
-	});
-
-	test("SESSION_CREATED at the start needs no resume seek", () => {
-		const { commands } = transitionPlayback({ ...switching, positionSeconds: 1 }, { type: "SESSION_CREATED" });
-		expect(commands).toEqual([{ type: "keepAlive" }]);
-	});
-
-	test("SESSION_CREATE_FAILED fails", () => {
-		const { state, commands } = transitionPlayback(switching, { type: "SESSION_CREATE_FAILED" });
-		expect(state).toEqual({ phase: "failed" });
-		expect(commands).toEqual([]);
-	});
-
-	test("a new switch or seek retargets the pending resume position", () => {
-		expect(transitionPlayback(switching, { type: "SWITCH_REQUESTED", positionSeconds: 30 }).state).toEqual({
-			...switching,
-			positionSeconds: 30,
-		});
-		expect(transitionPlayback(switching, { type: "SEEK_REQUESTED", targetSeconds: 45 }).state).toEqual({
-			...switching,
-			positionSeconds: 45,
-		});
-	});
-
-	test("SET_PAUSED is remembered for the recreated session", () => {
-		expect(transitionPlayback(switching, { type: "SET_PAUSED", paused: false }).state).toEqual({ ...switching, paused: false });
-	});
-
-	test("ENDED and stale failures are ignored while switching", () => {
-		for (const event of [
-			{ type: "ENDED" },
-			{ type: "SESSION_LOST", positionSeconds: 10 },
-			{ type: "DECODE_FAILED", canRecover: true, positionSeconds: 10 },
-		] as const) {
-			const { state, commands } = transitionPlayback(switching, event);
-			expect(state).toBe(switching);
-			expect(commands).toEqual([]);
-		}
-	});
-
-	test("TEARDOWN ends and releases", () => {
-		expect(transitionPlayback(switching, { type: "TEARDOWN" })).toEqual({
-			state: { phase: "ended" },
-			commands: [{ type: "release" }],
-		});
-	});
-});
-
 describe("recovering", () => {
-	test("SESSION_CREATED after session loss resumes position and keep-alive", () => {
+	test("SESSION_CREATED after session loss becomes ready, keeping revivals and pause", () => {
 		const { state, commands } = transitionPlayback(recoveringLost, { type: "SESSION_CREATED" });
 		expect(state).toEqual({ phase: "ready", paused: false, revivals: 1, decodeRecoveryAttempted: false });
-		expect(commands).toEqual([{ type: "keepAlive" }, { type: "seek", targetSeconds: 120 }]);
+		expect(commands).toEqual([]);
 	});
 
 	test("SESSION_CREATED after decode recovery keeps the attempted flag", () => {
 		const { state, commands } = transitionPlayback(recoveringDecode, { type: "SESSION_CREATED" });
 		expect(state).toEqual({ phase: "ready", paused: true, revivals: 0, decodeRecoveryAttempted: true });
-		expect(commands).toEqual([{ type: "keepAlive" }, { type: "seek", targetSeconds: 120 }]);
+		expect(commands).toEqual([]);
 	});
 
 	test("SESSION_CREATE_FAILED fails", () => {
@@ -258,15 +185,7 @@ describe("recovering", () => {
 		}
 	});
 
-	test("seek and switch retarget the resume position, pause is remembered", () => {
-		expect(transitionPlayback(recoveringLost, { type: "SEEK_REQUESTED", targetSeconds: 9 }).state).toEqual({
-			...recoveringLost,
-			positionSeconds: 9,
-		});
-		expect(transitionPlayback(recoveringLost, { type: "SWITCH_REQUESTED", positionSeconds: 11 }).state).toEqual({
-			...recoveringLost,
-			positionSeconds: 11,
-		});
+	test("pause is remembered for the recreated session", () => {
 		expect(transitionPlayback(recoveringLost, { type: "SET_PAUSED", paused: true }).state).toEqual({
 			...recoveringLost,
 			paused: true,
@@ -287,7 +206,6 @@ describe("terminal phases", () => {
 			for (const event of [
 				{ type: "VIEW_LOADED" },
 				{ type: "SESSION_CREATED" },
-				{ type: "SEEK_REQUESTED", targetSeconds: 10 },
 				{ type: "SESSION_LOST", positionSeconds: 10 },
 				{ type: "TEARDOWN" },
 			] as const) {
@@ -305,7 +223,7 @@ describe("revival and decode-recovery sequences", () => {
 		for (let revival = 1; revival <= MAX_PLAYBACK_SESSION_REVIVALS; revival += 1) {
 			const lost = transitionPlayback(state, { type: "SESSION_LOST", positionSeconds: 120 });
 			expect(lost.state).toMatchObject({ phase: "recovering", reason: "session-lost", revivals: revival });
-			expect(lost.commands).toEqual([{ type: "openSession" }]);
+			expect(lost.commands).toEqual([]);
 			state = transitionPlayback(lost.state, { type: "SESSION_CREATED" }).state;
 			expect(state).toMatchObject({ phase: "ready", revivals: revival });
 		}
@@ -316,7 +234,7 @@ describe("revival and decode-recovery sequences", () => {
 
 	test("decode recovery happens once; the recreated session absorbs later failures", () => {
 		const failed = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: true, positionSeconds: 120 });
-		expect(failed.commands).toEqual([{ type: "retryDecode" }, { type: "openSession" }]);
+		expect(failed.commands).toEqual([{ type: "retryDecode" }]);
 		const recreated = transitionPlayback(failed.state, { type: "SESSION_CREATED" });
 		expect(recreated.state).toEqual({ phase: "ready", paused: false, revivals: 0, decodeRecoveryAttempted: true });
 		const again = transitionPlayback(recreated.state, { type: "DECODE_FAILED", canRecover: true, positionSeconds: 130 });

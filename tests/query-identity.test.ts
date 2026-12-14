@@ -1,4 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { identityKey, type QueryIdentity } from "@/common/api/identity";
 import {
 	activateQueryIdentity,
@@ -136,14 +138,16 @@ describe("per-identity QueryClient LRU", () => {
 
 	test("the LRU keeps at most three identities and evicts the least recent", () => {
 		const clientA = activateQueryIdentity(IDENTITY_A);
-		activateQueryIdentity(IDENTITY_B);
+		const clientB = activateQueryIdentity(IDENTITY_B);
 		activateQueryIdentity(IDENTITY_A2);
 		// Touching A makes B the least recent, so the fourth identity evicts B.
 		expect(activateQueryIdentity(IDENTITY_A)).toBe(clientA);
 		activateQueryIdentity({ serverId: SERVER_B, profileId: "profile-b2" });
 
-		expect(queryClientRegistry.size).toBe(3);
-		expect(queryClientRegistry.has(IDENTITY_B)).toBe(false);
+		// Evicted B comes back as a fresh, empty client; A kept its instance.
+		const recreatedB = getQueryClientForIdentity(IDENTITY_B);
+		expect(recreatedB).not.toBe(clientB);
+		expect(recreatedB.getQueryData(createQueryKeys(IDENTITY_B).libraries)).toBeUndefined();
 		expect(activateQueryIdentity(IDENTITY_A)).toBe(clientA);
 	});
 
@@ -163,15 +167,17 @@ describe("per-identity QueryClient LRU", () => {
 	});
 
 	test("removing a server drops only that server's identities", () => {
-		activateQueryIdentity(IDENTITY_A).setQueryData(createQueryKeys(IDENTITY_A).libraries, { data: ["a"] });
-		activateQueryIdentity(IDENTITY_A2).setQueryData(createQueryKeys(IDENTITY_A2).libraries, { data: ["a2"] });
+		const clientA = activateQueryIdentity(IDENTITY_A);
+		clientA.setQueryData(createQueryKeys(IDENTITY_A).libraries, { data: ["a"] });
+		const clientA2 = activateQueryIdentity(IDENTITY_A2);
+		clientA2.setQueryData(createQueryKeys(IDENTITY_A2).libraries, { data: ["a2"] });
 		const clientB = activateQueryIdentity(IDENTITY_B);
 		clientB.setQueryData(createQueryKeys(IDENTITY_B).libraries, { data: ["b"] });
 
 		dropQueryServer(SERVER_A);
 
-		expect(queryClientRegistry.has(IDENTITY_A)).toBe(false);
-		expect(queryClientRegistry.has(IDENTITY_A2)).toBe(false);
+		expect(getQueryClientForIdentity(IDENTITY_A)).not.toBe(clientA);
+		expect(getQueryClientForIdentity(IDENTITY_A2)).not.toBe(clientA2);
 		expect(clientB.getQueryData(createQueryKeys(IDENTITY_B).libraries)).toEqual({ data: ["b"] });
 		expect(identityKey(currentQueryClient() === clientB ? IDENTITY_B : IDENTITY_A)).toBe(identityKey(IDENTITY_B));
 	});
@@ -214,6 +220,18 @@ describe("realtime invalidation", () => {
 	});
 });
 
+describe("provider client after session expiry", () => {
+	// No component renderer exists in this repo (see accessibility-primitives.test.ts), so
+	// AppRoot's client activation is pinned at the source: revocation drops the identity
+	// client while serverId and activeProfileId stay put, so a memoized provider client
+	// would keep the dropped instance; activating per render keeps it aligned.
+	test("AppRoot activates its provider client per render instead of memoizing it", () => {
+		const source = readFileSync(join(import.meta.dir, "..", "src/common/ui/app-root.tsx"), "utf8").replace(/\s+/g, "");
+		expect(source).toContain("constqueryClient=activateQueryIdentity(normalizeIdentity({serverId,profileId:activeProfileId}));");
+		expect(source).not.toContain("useMemo");
+	});
+});
+
 describe("per-identity SDK client binding", () => {
 	test("a resource captured under one identity keeps that server and its cookie after a switch", async () => {
 		const idA = await signIn(SERVER_A, "tok-a", "profile-a");
@@ -250,8 +268,8 @@ describe("per-identity SDK client binding", () => {
 		await sessionController.switchServer(idA);
 
 		expect(sessionController.identity).toEqual({ serverId: idA, profileId: "profile-a" });
-		expect(sessionController.identityForServer(idB)).toEqual({ serverId: idB, profileId: "profile-b" });
 		expect(sessionController.cookieHeaderForServer(idB)).toContain("better-auth.session_token=tok-b");
+		expect(sessionController.cookieHeaderForServer(idB)).toContain("current_profile_id=profile-b");
 		expect(sessionController.isSameOriginForServer(`${SERVER_B}/v1/me`, idB)).toBe(true);
 		expect(sessionController.isSameOriginForServer(`${SERVER_B}/v1/me`, idA)).toBe(false);
 	});

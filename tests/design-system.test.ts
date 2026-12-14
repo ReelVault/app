@@ -7,7 +7,7 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "en" }],
 }));
 
-const { SETTINGS_ROW_KEYS, switchSettingsFor } = await import("@/common/features/settings/settings-descriptor");
+const { stepperSettingsFor, switchSettingsFor } = await import("@/common/features/settings/settings-descriptor");
 const { spacing, typography } = await import("@/platforms/phone/ui/tokens");
 const { tvColors, tvFont, tvMetrics } = await import("@/platforms/tv/ui/tokens");
 
@@ -99,7 +99,12 @@ describe("design import boundaries", () => {
 
 describe("settings descriptor parity", () => {
 	test("descriptor keys are unique and cover both platforms' shared rows", () => {
-		expect(new Set(SETTINGS_ROW_KEYS).size).toBe(SETTINGS_ROW_KEYS.length);
+		const sections = ["playback", "subtitles", "profile"] as const;
+		const rowKeys = [
+			...sections.flatMap((section) => switchSettingsFor(section).map((row) => row.key)),
+			...sections.flatMap((section) => stepperSettingsFor(section).map((row) => row.key)),
+		];
+		expect(new Set(rowKeys).size).toBe(rowKeys.length);
 		expect(switchSettingsFor("playback").map((row) => row.key)).toEqual(["autoplay", "autoSkipIntro", "autoSkipCredits", "autoSkipRecap"]);
 		expect(switchSettingsFor("subtitles").map((row) => row.key)).toEqual([
 			"subtitlesEnabled",

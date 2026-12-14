@@ -53,6 +53,16 @@ describe("MutationOutbox persistence", () => {
 		if (queued[0]?.kind === "watchlist") expect(queued[0].payload.inDefaultList).toBe(false);
 	});
 
+	test("the same key under different owners queues one entry per owner", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		await outbox.enqueue(watchlistOp(false, "http://server#other-profile"));
+
+		const queued = await outbox.peek();
+		expect(queued).toHaveLength(2);
+		expect(queued.map((operation) => operation.owner).toSorted()).toEqual([OWNER, "http://server#other-profile"].toSorted());
+	});
+
 	test("corrupt stored content reads as an empty outbox", () => {
 		expect(parseOutbox("{not json")).toEqual([]);
 		expect(parseOutbox('{"op":1}')).toEqual([]);
@@ -156,6 +166,63 @@ describe("MutationOutbox flush", () => {
 		expect(await outbox.peek()).toHaveLength(1);
 	});
 
+	test("concurrent flushes for different owners do not join one flight", async () => {
+		const other = "http://server#other-profile";
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		await outbox.enqueue(watchlistOp(false, other));
+		let releaseGate: (() => void) | undefined;
+		const gate = new Promise<void>((resolve) => {
+			releaseGate = resolve;
+		});
+		const delivered: string[] = [];
+
+		const flightA = outbox.flush(async (operation) => {
+			delivered.push(operation.owner);
+			await gate;
+		}, OWNER);
+		const flightB = outbox.flush((operation) => {
+			delivered.push(operation.owner);
+			return Promise.resolve();
+		}, other);
+
+		// B completes while A is still blocked: it did not join A's flight.
+		expect(await flightB).toEqual({ flushed: 1, remaining: 0 });
+		releaseGate?.();
+		expect(await flightA).toEqual({ flushed: 1, remaining: 0 });
+		expect(delivered.toSorted()).toEqual([OWNER, other].toSorted());
+		expect(await outbox.peek()).toEqual([]);
+	});
+
+	test("a flush stops before the next operation when the owner is no longer current", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		await outbox.enqueue({
+			key: "rating:meta-1",
+			owner: OWNER,
+			kind: "rating",
+			payload: { metadataId: "meta-1", rating: 2 },
+		});
+		let stillCurrent = true;
+		let calls = 0;
+
+		const result = await outbox.flush(
+			() => {
+				calls += 1;
+				stillCurrent = false;
+				return Promise.resolve();
+			},
+			OWNER,
+			() => stillCurrent,
+		);
+
+		expect(result).toEqual({ flushed: 1, remaining: 1 });
+		expect(calls).toBe(1);
+		const queued = await outbox.peek();
+		expect(queued).toHaveLength(1);
+		expect(queued[0]?.kind).toBe("rating");
+	});
+
 	test("a write landing during its own replay is kept for the next flush", async () => {
 		const outbox = createOutbox();
 		await outbox.enqueue(watchlistOp(true));
@@ -196,6 +263,21 @@ describe("playback progress coalescing", () => {
 		]);
 		const fileOne = progress.find((operation) => operation.key === playbackProgressOperationKey("file-1"));
 		if (fileOne?.kind === "playback-progress") expect(fileOne.payload.position).toBe(450);
+	});
+
+	test("progress writes under different owners never merge", async () => {
+		const other = "http://server#other-profile";
+		const outbox = createOutbox();
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 300 }, OWNER);
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 120 }, other);
+
+		const queued = await outbox.peek();
+		expect(queued).toHaveLength(2);
+		const byOwner = new Map(queued.map((operation) => [operation.owner, operation]));
+		const own = byOwner.get(OWNER);
+		const foreign = byOwner.get(other);
+		if (own?.kind === "playback-progress") expect(own.payload.position).toBe(300);
+		if (foreign?.kind === "playback-progress") expect(foreign.payload.position).toBe(120);
 	});
 });
 

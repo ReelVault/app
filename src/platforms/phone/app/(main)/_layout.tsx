@@ -13,7 +13,7 @@ export default function MainLayout() {
 	const pathname = usePathname();
 	const router = useRouter();
 	const { colors } = useTheme();
-	const accessible = canAccessProtectedRoutes("phone", status);
+	const accessible = canAccessProtectedRoutes(status);
 
 	useEffect(() => {
 		if (!hydrated) return;

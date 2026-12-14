@@ -11,7 +11,10 @@ export interface SessionFetcherOptions {
 }
 
 export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
-	const fetcher = options.fetcher ?? fetch.bind(globalThis);
+	// Resolve the global fetch at call time, not creation time: the runtime
+	// singleton is created at module init, so binding there would freeze
+	// whichever fetch was installed by the first importing test file.
+	const fetcher: Fetcher = options.fetcher ?? ((url, init) => globalThis.fetch(url, init));
 	const boundServerId = options.serverId;
 	return async (url, init) => {
 		const sameOrigin =

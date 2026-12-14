@@ -15,7 +15,7 @@ import { t } from "@/common/i18n/messages";
 
 export type SettingsSectionKey = "playback" | "subtitles" | "profile";
 
-export type SwitchPreferenceKey =
+type SwitchPreferenceKey =
 	| "autoplay"
 	| "autoSkipIntro"
 	| "autoSkipCredits"
@@ -26,9 +26,7 @@ export type SwitchPreferenceKey =
 	| "preferHearingImpaired"
 	| "hideRatingOverlay";
 
-export type StepperPreferenceKey = "continueWatchingMinutes" | "resumeRewindSeconds";
-
-export type SettingsRowKey = SwitchPreferenceKey | StepperPreferenceKey;
+type StepperPreferenceKey = "continueWatchingMinutes" | "resumeRewindSeconds";
 
 type BooleanPreferences = Record<SwitchPreferenceKey, boolean>;
 type NumberPreferences = Record<StepperPreferenceKey, number>;
@@ -91,7 +89,7 @@ function stepperSetting(
 	};
 }
 
-export const SWITCH_SETTINGS: readonly SwitchSettingDescriptor[] = [
+const SWITCH_SETTINGS: readonly SwitchSettingDescriptor[] = [
 	switchSetting("autoplay", "playback", () => t().prefsAutoplay()),
 	switchSetting("autoSkipIntro", "playback", () => t().prefsSkipIntro()),
 	switchSetting("autoSkipCredits", "playback", () => t().prefsSkipCredits()),
@@ -103,7 +101,7 @@ export const SWITCH_SETTINGS: readonly SwitchSettingDescriptor[] = [
 	switchSetting("hideRatingOverlay", "profile", () => t().prefsHideRating()),
 ];
 
-export const STEPPER_SETTINGS: readonly StepperSettingDescriptor[] = [
+const STEPPER_SETTINGS: readonly StepperSettingDescriptor[] = [
 	stepperSetting(
 		"continueWatchingMinutes",
 		"playback",
@@ -127,8 +125,3 @@ export function switchSettingsFor(section: SettingsSectionKey): readonly SwitchS
 export function stepperSettingsFor(section: SettingsSectionKey): readonly StepperSettingDescriptor[] {
 	return STEPPER_SETTINGS.filter((row) => row.section === section);
 }
-
-export const SETTINGS_ROW_KEYS: readonly SettingsRowKey[] = [
-	...SWITCH_SETTINGS.map((row) => row.key),
-	...STEPPER_SETTINGS.map((row) => row.key),
-];
