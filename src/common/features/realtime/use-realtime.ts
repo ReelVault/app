@@ -1,10 +1,11 @@
 import type { DownloadsListResponse, RealtimeEnvelope, RealtimeEventMap, RealtimeResyncFrame } from "@reelvault/sdk/common";
+import type { InfiniteData } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { queryClient, resetQueryCache } from "@/common/api/queries/query-client";
+import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
-import { applyDownloadProgress } from "@/common/features/downloads/download-logic";
+import { applyDownloadProgressToPages } from "@/common/features/downloads/download-logic";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import {
 	advanceHeartbeat,
@@ -172,15 +173,7 @@ export function useRealtime(): void {
 		}
 
 		function handleSessionRevoked(): void {
-			detach(sessionController.clearSession());
-			resetQueryCache();
-			useSessionStore.setState({
-				status: "anonymous",
-				user: undefined,
-				activeProfile: undefined,
-				profiles: [],
-				totpRequired: false,
-			});
+			useSessionStore.getState().revokeSession("anonymous");
 		}
 
 		function handleResync(frame: RealtimeResyncFrame): void {
@@ -196,7 +189,9 @@ export function useRealtime(): void {
 			}
 			const data = event.data;
 			if (event.type === "download:progress" && isDownloadProgressEvent(data)) {
-				queryClient.setQueryData(queryKeys.downloads, (cached: DownloadsListResponse | undefined) => applyDownloadProgress(cached, data));
+				queryClient.setQueryData(queryKeys.downloads, (cached: InfiniteData<DownloadsListResponse, number> | undefined) =>
+					applyDownloadProgressToPages(cached, data),
+				);
 			}
 			for (const key of queryKeysForEvent(event.type, event.data)) {
 				detach(queryClient.invalidateQueries({ queryKey: [...key] }));

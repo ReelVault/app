@@ -171,7 +171,7 @@ describe("SessionController", () => {
 		expect(controller.isSameOrigin("http://b:2/v1/me")).toBe(false);
 	});
 
-	test("migrates legacy v1 session", async () => {
+	test("a legacy v1 session is not carried over", async () => {
 		const store = new InMemoryPersistentStore();
 		await store.set(
 			"reelvault.session.v1",
@@ -179,9 +179,9 @@ describe("SessionController", () => {
 		);
 		const controller = new SessionController(store);
 		await controller.hydrate();
-		expect(controller.serverUrl).toBe("http://legacy:3030");
-		expect(controller.getCookieHeader()).toBe("better-auth.session_token=old");
-		expect(await store.get("reelvault.session.v1")).toBeUndefined();
+		expect(controller.serverUrl).toBeUndefined();
+		expect(controller.getCookieHeader()).toBeUndefined();
+		expect(controller.listServers()).toHaveLength(0);
 	});
 
 	test("cached cookie header follows cookie rotation", async () => {

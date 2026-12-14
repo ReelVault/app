@@ -12,7 +12,6 @@ import {
 import type { PersistentStore } from "./persistent-store";
 
 const SERVERS_KEY = "servers.v2";
-const LEGACY_SESSION_KEY = "reelvault.session.v1";
 const SESSION_COOKIE_PLAIN = "better-auth.session_token";
 const SESSION_COOKIE_SECURE = "__Secure-better-auth.session_token";
 const SESSION_COOKIE_SUFFIX = "better-auth.session_token";
@@ -112,8 +111,6 @@ export class SessionController {
 			} catch {
 				this.servers = [];
 			}
-		} else {
-			await this.migrateLegacySession();
 		}
 		const active = this.servers.find((server) => server.id === this.activeId) ?? this.servers.at(0);
 		if (active === undefined) {
@@ -127,38 +124,6 @@ export class SessionController {
 		this.activeId = active.id;
 		this.jar = deserializeJar(active.cookieJar);
 		this.invalidateOriginAndCookieHeader();
-	}
-
-	private async migrateLegacySession(): Promise<void> {
-		const legacyRaw = await this.store.get(LEGACY_SESSION_KEY);
-		if (legacyRaw === undefined) return;
-		try {
-			const legacy: unknown = JSON.parse(legacyRaw);
-			if (typeof legacy === "object" && legacy !== null && "serverUrl" in legacy && "cookieJar" in legacy) {
-				const legacyUrl: unknown = legacy.serverUrl;
-				const legacyJar: unknown = legacy.cookieJar;
-				if (typeof legacyUrl === "string" && typeof legacyJar === "object" && legacyJar !== null) {
-					const jarRecord: Record<string, string> = {};
-					for (const [name, value] of Object.entries(legacyJar)) {
-						if (typeof value === "string") jarRecord[name] = value;
-					}
-					this.servers = [
-						{
-							id: originOf(legacyUrl) ?? legacyUrl,
-							serverUrl: legacyUrl,
-							userLabel: undefined,
-							cookieJar: jarRecord,
-							lastUsedAt: new Date().toISOString(),
-						},
-					];
-					this.activeId = this.servers[0].id;
-					await this.persist();
-				}
-			}
-		} catch {
-			return;
-		}
-		await this.store.remove(LEGACY_SESSION_KEY);
 	}
 
 	listServers(): ServerSummary[] {
