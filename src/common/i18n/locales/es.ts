@@ -558,7 +558,6 @@ export const es: AppMessages = {
 	sessionConfirmFailed: () => "No se pudo confirmar la sesión",
 	totpInvalidCode: () => "Código de verificación no válido",
 	serverSwitchFailed: () => "No se pudo cambiar de servidor",
-	errorUnknown: () => "Error desconocido",
 	errorPasswordIncorrect: () => "Contraseña incorrecta.",
 	profileNameTaken: () => "Ya existe un perfil con este nombre.",
 	quickConnectCodeRequiresAuthorize: () =>

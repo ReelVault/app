@@ -557,7 +557,6 @@ export const de: AppMessages = {
 	sessionConfirmFailed: () => "Die Sitzung konnte nicht bestätigt werden",
 	totpInvalidCode: () => "Ungültiger Bestätigungscode",
 	serverSwitchFailed: () => "Der Server konnte nicht gewechselt werden",
-	errorUnknown: () => "Unbekannter Fehler",
 	errorPasswordIncorrect: () => "Falsches Passwort.",
 	profileNameTaken: () => "Ein Profil mit diesem Namen existiert bereits.",
 	quickConnectCodeRequiresAuthorize: () =>

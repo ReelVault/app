@@ -10,8 +10,8 @@ import Volume2 from "lucide-react-native/icons/volume-2";
 import VolumeX from "lucide-react-native/icons/volume-x";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { formatTime } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
-import { formatClock } from "@/common/lib/duration";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { noop } from "@/common/lib/noop";
 import { iconSize, radius, spacing } from "@/common/lib/theme";
@@ -200,14 +200,14 @@ function Transport({ paused, position, duration, send, onPendingPosition, onPend
 						value={position}
 						max={duration}
 						onSeekCommit={seekTo}
-						accessibilityLabel={`${formatClock(position)} / ${formatClock(duration)}`}
+						accessibilityLabel={`${formatTime(position)} / ${formatTime(duration)}`}
 						onAccessibilityIncrement={() => seekTo(position + SEEK_STEP_SECONDS)}
 						onAccessibilityDecrement={() => seekTo(position - SEEK_STEP_SECONDS)}
 					/>
 				) : null}
 				<Row style={styles.times}>
-					<AppText variant="caption">{formatClock(position)}</AppText>
-					<AppText variant="caption">{duration === null ? "--:--" : formatClock(duration)}</AppText>
+					<AppText variant="caption">{formatTime(position)}</AppText>
+					<AppText variant="caption">{duration === null ? "--:--" : formatTime(duration)}</AppText>
 				</Row>
 			</Stack>
 			<Row gap="xl" align="center" justify="center">

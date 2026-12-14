@@ -556,7 +556,6 @@ export const en = {
 	sessionConfirmFailed: () => "Could not confirm the session",
 	totpInvalidCode: () => "Invalid verification code",
 	serverSwitchFailed: () => "Could not switch server",
-	errorUnknown: () => "Unknown error",
 	errorPasswordIncorrect: () => "Incorrect password.",
 	profileNameTaken: () => "A profile with this name already exists.",
 	quickConnectCodeRequiresAuthorize: () => "This code approves a sign-in on another device. Approve it on a phone that is signed in.",

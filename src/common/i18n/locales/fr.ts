@@ -560,7 +560,6 @@ export const fr: AppMessages = {
 	sessionConfirmFailed: () => "Impossible de confirmer la session",
 	totpInvalidCode: () => "Code de vérification invalide",
 	serverSwitchFailed: () => "Impossible de changer de serveur",
-	errorUnknown: () => "Erreur inconnue",
 	errorPasswordIncorrect: () => "Mot de passe incorrect.",
 	profileNameTaken: () => "Un profil portant ce nom existe déjà.",
 	quickConnectCodeRequiresAuthorize: () => "Ce code approuve une connexion sur un autre appareil. Approuvez-le sur un téléphone connecté.",

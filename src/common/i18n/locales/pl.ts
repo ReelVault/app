@@ -561,7 +561,6 @@ export const pl = {
 	sessionConfirmFailed: () => "Nie udało się potwierdzić sesji",
 	totpInvalidCode: () => "Nieprawidłowy kod weryfikacji",
 	serverSwitchFailed: () => "Nie udało się przełączyć serwera",
-	errorUnknown: () => "Nieznany błąd",
 	errorPasswordIncorrect: () => "Hasło jest nieprawidłowe.",
 	profileNameTaken: () => "Profil o tej nazwie już istnieje.",
 	quickConnectCodeRequiresAuthorize: () => "Ten kod zatwierdza logowanie na innym urządzeniu. Zatwierdź go na zalogowanym telefonie.",

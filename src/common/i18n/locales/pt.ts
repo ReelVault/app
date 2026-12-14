@@ -557,7 +557,6 @@ export const pt: AppMessages = {
 	sessionConfirmFailed: () => "Não foi possível confirmar a sessão",
 	totpInvalidCode: () => "Código de verificação inválido",
 	serverSwitchFailed: () => "Não foi possível trocar de servidor",
-	errorUnknown: () => "Erro desconhecido",
 	errorPasswordIncorrect: () => "Senha incorreta.",
 	profileNameTaken: () => "Já existe um perfil com este nome.",
 	quickConnectCodeRequiresAuthorize: () => "Este código aprova um login em outro dispositivo. Aprove-o em um celular conectado.",
