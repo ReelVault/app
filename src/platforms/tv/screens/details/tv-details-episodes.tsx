@@ -6,10 +6,10 @@ import {
 	type DetailsUserProgress,
 	episodeProgress,
 	firstPlayableFile,
-	formatRuntime,
 	runtimeMinutesFromSeconds,
 } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
+import { formatMinutes } from "@/common/lib/duration";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -79,7 +79,8 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 	onFocus: () => void;
 }): ReactNode {
 	const defaultFile = firstPlayableFile(episode.mediaFiles);
-	const runtimeLabel = formatRuntime(runtimeMinutesFromSeconds(defaultFile?.duration ?? null));
+	const runtimeMinutes = runtimeMinutesFromSeconds(defaultFile?.duration ?? null);
+	const runtimeLabel = runtimeMinutes === null ? "" : formatMinutes(runtimeMinutes);
 	const label = t().detailsEpisodeLabel(episode.episodeNumber, episode.title);
 	const imageUrl = episode.imageId !== null ? resolveImageUrl(serverUrl, episode.imageId, { width: 560 }) : undefined;
 	return (

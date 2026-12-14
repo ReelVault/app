@@ -14,6 +14,7 @@ import type {
 	DetailsSeasonFields,
 	MetadataDetailsFields,
 } from "@/common/api/queries/fields";
+import { formatMinutes } from "@/common/lib/duration";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 
 export type DetailsMetadata = SelectFields<MetadataByIdResponse, MetadataDetailsFields>;
@@ -50,13 +51,6 @@ export function resumePercent(progress: DetailsUserProgress, mediaFileId: string
 	const entry = progress.fileProgress?.[mediaFileId]?.progress ?? progress.progress;
 	if (entry === null || entry.mediaFileId !== mediaFileId || entry.duration <= 0) return 0;
 	return Math.min(100, (entry.position / entry.duration) * 100);
-}
-
-export function formatRuntime(minutes: number | null): string {
-	if (minutes === null) return "";
-	const hours = Math.floor(minutes / 60);
-	const rest = minutes % 60;
-	return hours > 0 ? `${hours}h ${rest}m` : `${rest}m`;
 }
 
 export function runtimeMinutesFromSeconds(durationSeconds: number | null): number | null {
@@ -153,7 +147,7 @@ export function detailsHeroModel(
 	// A series has no top-level files: its duration and play fallback come from the first episode.
 	const heroFiles = metadata.type === "tv_show" ? (seasons.at(0)?.episodes.at(0)?.mediaFiles ?? []) : files;
 	const durationMinutes = runtimeMinutesFromSeconds(heroFiles.at(0)?.duration ?? null);
-	const durationLabel = formatRuntime(durationMinutes);
+	const durationLabel = durationMinutes === null ? "" : formatMinutes(durationMinutes);
 	const typeOrRuntime = metadata.type === "tv_show" ? (options.seriesLabel ?? "") : durationLabel;
 	return {
 		backdropUrl,
