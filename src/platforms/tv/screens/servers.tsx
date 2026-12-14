@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import Plus from "lucide-react-native/icons/plus";
 import { ScrollView, View } from "react-native";
 import type { ServerSummary } from "@/common/api/session-controller";
-import { type Reachability, useServersScreen } from "@/common/features/session/use-servers-screen";
+import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
 import { serverHost } from "@/common/lib/server-url";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
@@ -36,10 +36,13 @@ interface ServerRowProps {
 }
 
 function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: ServerRowProps) {
+	const rowLabel = [server.userLabel ?? serverHost(server.serverUrl), active ? t().serversActive() : undefined, reachabilityLabel(state)]
+		.filter((part): part is string => part !== undefined)
+		.join(", ");
 	return (
 		<View style={{ flexDirection: "row", alignItems: "center", gap: tvMetrics.gap }}>
 			<View style={{ flex: 1 }}>
-				<TvFocusable ring={false} scale={1.02} onPress={onPick}>
+				<TvFocusable ring={false} scale={1.02} accessibilityLabel={rowLabel} onPress={onPick}>
 					{({ focused }) => {
 						const primary = focused ? tvColors.focusText : tvColors.textPrimary;
 						const secondary = focused ? tvColors.focusText : tvColors.textSecondary;
