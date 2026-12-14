@@ -1,5 +1,7 @@
 import { useRouter } from "expo-router";
+import Activity from "lucide-react-native/icons/activity";
 import Bell from "lucide-react-native/icons/bell";
+import Clapperboard from "lucide-react-native/icons/clapperboard";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
 import History from "lucide-react-native/icons/history";
@@ -47,6 +49,8 @@ export default function TvProfileScreen() {
 		},
 		{ key: "history", label: t().settingsHistory(), icon: History, path: "/history", value: undefined },
 		{ key: "playlists", label: t().playlistsTitle(), icon: ListVideo, path: "/playlists", value: undefined },
+		{ key: "companies", label: t().companiesTitle(), icon: Clapperboard, path: "/companies", value: undefined },
+		{ key: "insights", label: t().insightsTitle(), icon: Activity, path: "/insights", value: undefined },
 		{
 			key: "downloads",
 			label: t().downloadsTitle(),

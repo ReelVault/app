@@ -30,9 +30,9 @@ const ROUTE_ROOTS: Record<"phone" | "tv", string> = {
 // Route differences between surfaces come from the manifest: a route key
 // present on only one surface is the deliberate surface-only marker.
 const ALLOWED_ROUTE_DIFFERENCES: ReadonlySet<string> = new Set(
-	[...Object.keys(ROUTE_MANIFEST.phone), ...Object.keys(ROUTE_MANIFEST.tv)].filter(
-		(key) => !(key in ROUTE_MANIFEST.phone && key in ROUTE_MANIFEST.tv),
-	),
+	[...Object.keys(ROUTE_MANIFEST.phone), ...Object.keys(ROUTE_MANIFEST.tv)]
+		.filter((key) => !(key in ROUTE_MANIFEST.phone && key in ROUTE_MANIFEST.tv))
+		.map((key) => `${key}.tsx`),
 );
 
 const IMPORT_PATTERN = /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["']([^"']+)["']/g;

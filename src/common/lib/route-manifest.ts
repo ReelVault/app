@@ -73,6 +73,8 @@ function manifestFor(surface: RouteSurface): Record<string, RouteMeta> {
 	const primary: RouteChrome = surface === "phone" ? "tabs" : "rail";
 	const manifest: Record<string, RouteMeta> = {};
 	for (const [key, meta] of Object.entries(BASE_MANIFEST)) {
+		// A TV is a playback target: the remote-control screen for another session is phone-only.
+		if (surface === "tv" && key === "remote") continue;
 		manifest[key] = { ...meta, chrome: meta.chrome === "primary" ? primary : "fullscreen" };
 	}
 	return manifest;
