@@ -9,17 +9,19 @@ import { APP_PLATFORM } from "@/common/features/app-update/platform";
 import { fetchLatestRelease, isUpdateAvailable, toAppRelease } from "@/common/features/app-update/release";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
-import { notifyUpdateAvailable } from "@/platforms/phone/features/notifications/device/notifications";
-import { useDeviceNotificationSettings } from "@/platforms/phone/features/notifications/device/settings";
+import { getNotificationPermissionStatus, notifyUpdateAvailable } from "@/platforms/phone/features/notifications/device/notifications";
+import { ensureNotificationSettingsLoaded, useDeviceNotificationSettings } from "@/platforms/phone/features/notifications/device/settings";
 
 const localStore = new LocalKvPersistentStore();
 
 async function checkForUpdateInBackground(): Promise<BackgroundTaskResult> {
 	try {
-		const release = toAppRelease(await fetchLatestRelease(), APP_PLATFORM);
-		if (release === null || !isUpdateAvailable(release, installedAppVersion())) return BackgroundTaskResult.Success;
+		await ensureNotificationSettingsLoaded();
 		const settings = useDeviceNotificationSettings.getState();
 		if (!(settings.backgroundChecks && settings.updates)) return BackgroundTaskResult.Success;
+		if ((await getNotificationPermissionStatus()) !== "granted") return BackgroundTaskResult.Success;
+		const release = toAppRelease(await fetchLatestRelease(), APP_PLATFORM);
+		if (release === null || !isUpdateAvailable(release, installedAppVersion())) return BackgroundTaskResult.Success;
 		if ((await localStore.get(DISMISSED_UPDATE_KEY)) === release.version) return BackgroundTaskResult.Success;
 		await notifyUpdateAvailable(release.version);
 		return BackgroundTaskResult.Success;
