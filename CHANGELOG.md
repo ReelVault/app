@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **TV lists offer a retry when more items fail to load** — a failed next page keeps the loaded grid and shows a retry button instead of ending the list silently.
+- **A failed watchlist toggle says so** instead of failing silently.
+- **Notification categories can be turned off before notifications are granted** — the switches are no longer disabled while the permission is missing.
 - **Subtitles show up again** — tracks built into the video file never appeared, on the phone or on TV; the app now loads their text from the server, and image-based tracks, which have no text, are no longer offered.
 - **You can leave the server list** — opened from the "no connection" or "session expired" screen, going back did nothing on the phone and closed the app on TV; it now returns to the start screen, where the offline downloads are.
 - **The offline notice stays out of the way** — it was a wide bar that stayed on screen and covered content and subtitles; it is now a small note at the top that fades after a few seconds and never appears over the player.
