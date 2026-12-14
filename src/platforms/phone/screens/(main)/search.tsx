@@ -143,6 +143,7 @@ function SearchResultSections({
 	serverUrl,
 	hasNextPage,
 	isFetchingNextPage,
+	isError,
 	fetchNextPage,
 	onOpened,
 }: {
@@ -151,12 +152,14 @@ function SearchResultSections({
 	serverUrl: string | undefined;
 	hasNextPage: boolean | undefined;
 	isFetchingNextPage: boolean;
+	isError: boolean;
 	fetchNextPage: () => Promise<unknown>;
 	onOpened: () => void;
 }): ReactNode {
 	const router = useRouter();
 	const { titles, people, genres } = groupResults(results);
 	const openResult = (result: SearchResult): void => openSearchResult(router, result, onOpened);
+	const loadMoreLabel = isError && results.length > 0 && !isFetchingNextPage ? t().retryButton() : t().searchLoadMore();
 	return (
 		<>
 			<TitleResults
@@ -179,7 +182,7 @@ function SearchResultSections({
 			<ChipSection title={t().searchGenres()} results={genres} onOpen={openResult} />
 			{hasNextPage ? (
 				<AppButton
-					label={t().searchLoadMore()}
+					label={loadMoreLabel}
 					variant="ghost"
 					loading={isFetchingNextPage}
 					onPress={() => detach(fetchNextPage())}
@@ -238,7 +241,7 @@ export default function SearchScreen() {
 				{hasQuery ? (
 					<QueryState
 						loading={isLoading}
-						failed={isError}
+						failed={isError && results.length === 0 && collectionItems.length === 0}
 						onRetry={() => detach(refetch())}
 						empty={total === 0 && collectionItems.length === 0}
 						icon={SearchX}
@@ -257,6 +260,7 @@ export default function SearchScreen() {
 							serverUrl={serverUrl}
 							hasNextPage={hasNextPage}
 							isFetchingNextPage={isFetchingNextPage}
+							isError={isError}
 							fetchNextPage={fetchNextPage}
 							onOpened={() => searchHistory.add(debounced)}
 						/>
