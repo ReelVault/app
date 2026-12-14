@@ -576,6 +576,41 @@ describe("push registration", () => {
 		expect(state.saved).toBeUndefined();
 	});
 
+	test("a server switch while fetching the token aborts the registration without publishing status", async () => {
+		const { state, ports } = fakePorts();
+		const originalFetchToken = ports.fetchToken;
+		const registrar = createPushRegistrar({
+			...ports,
+			fetchToken: () => {
+				state.activeServerId = OTHER_SERVER;
+				return originalFetchToken();
+			},
+		});
+
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toEqual([]);
+		expect(state.saved).toBeUndefined();
+		expect(state.statuses).toEqual([]);
+	});
+
+	test("a server switch while registering the device does not save or publish the stale registration", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar({
+			...ports,
+			registerDevice: (request) => {
+				state.activeServerId = OTHER_SERVER;
+				return ports.registerDevice(request);
+			},
+		});
+
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toHaveLength(1);
+		expect(state.saved).toBeUndefined();
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
+	});
+
 	test("a sync after a release supersedes the released target, so restoring it registers nothing extra", async () => {
 		const { state, ports } = fakePorts();
 		const registrar = createPushRegistrar(ports);

@@ -24,9 +24,9 @@ This app connects to **your own** [ReelVault server](https://github.com/ReelVaul
 1. [Set up a ReelVault server](https://github.com/ReelVault/reelvault#install) and [allow other devices to connect](https://github.com/ReelVault/reelvault#watch-anywhere).
 2. Open the [latest release](https://github.com/ReelVault/app/releases/latest) and download one file:
 
-   | Your device | File |
-   |---|---|
-   | Phone or tablet | `ReelVault-<version>.apk` |
+   | Your device            | File                         |
+   | ---------------------- | ---------------------------- |
+   | Phone or tablet        | `ReelVault-<version>.apk`    |
    | Android TV / Google TV | `ReelVault-TV-<version>.apk` |
 
 3. Open the file. Android asks you to allow installing from this source. Allow it, then install.
@@ -75,16 +75,16 @@ After that, `bun run start` starts the dev server.
 <details>
 <summary><b>Scripts</b></summary>
 
-| Command | What it does |
-|---|---|
-| `bun run start` | Start the Expo dev server |
-| `bun run android` | Build, install and start the dev client on Android |
-| `bun run ios` | Build and open the app on iOS (macOS only) |
-| `bun run typecheck` | Type-check |
-| `bun run lint` / `bun run lint:ox` | Biome / oxlint |
-| `bun test` | Unit tests |
-| `bun run build:android` | Standalone release APK (needs a keystore) |
-| `bun run build:android:dev-client` | Debug APK that needs Metro |
+| Command                            | What it does                                       |
+| ---------------------------------- | -------------------------------------------------- |
+| `bun run start`                    | Start the Expo dev server                          |
+| `bun run android`                  | Build, install and start the dev client on Android |
+| `bun run ios`                      | Build and open the app on iOS (macOS only)         |
+| `bun run typecheck`                | Type-check                                         |
+| `bun run lint` / `bun run lint:ox` | Biome / oxlint                                     |
+| `bun test`                         | Unit tests                                         |
+| `bun run build:android`            | Standalone release APK (needs a keystore)          |
+| `bun run build:android:dev-client` | Debug APK that needs Metro                         |
 
 </details>
 
@@ -107,14 +107,14 @@ For a test build without a keystore, use `bun run build:android:dev-client`. Tha
 
 ### Where things are
 
-| Folder | What is inside |
-|---|---|
-| `src/common/api/` | Server connection and session, built on the SDK |
-| `src/common/features/` | Hooks and stores per feature: player, downloads, session and so on |
-| `src/common/ui/`, `design/`, `i18n/`, `lib/` | Shared components, design tokens, translations and helpers |
-| `src/platforms/phone/` | Phone routes (`app/`), screens and components |
-| `src/platforms/tv/` | The same for Android TV |
-| `tests/` | Unit tests, named after the module they cover |
+| Folder                                       | What is inside                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| `src/common/api/`                            | Server connection and session, built on the SDK                    |
+| `src/common/features/`                       | Hooks and stores per feature: player, downloads, session and so on |
+| `src/common/ui/`, `design/`, `i18n/`, `lib/` | Shared components, design tokens, translations and helpers         |
+| `src/platforms/phone/`                       | Phone routes (`app/`), screens and components                      |
+| `src/platforms/tv/`                          | The same for Android TV                                            |
+| `tests/`                                     | Unit tests, named after the module they cover                      |
 
 Phone and TV never import each other, and `common/` imports neither. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Code standards: [AGENTS.md](AGENTS.md).
 

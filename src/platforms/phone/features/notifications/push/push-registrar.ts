@@ -99,6 +99,25 @@ async function attempt(task: () => Promise<unknown>): Promise<boolean> {
 	}
 }
 
+async function resolveToken(ports: PushRegistrationPorts): Promise<string | PushStatus> {
+	let granted: boolean;
+	try {
+		granted = await ports.requestPermission();
+	} catch {
+		return { kind: "error" };
+	}
+	if (!granted) return { kind: "permissionDenied" };
+	let tokenResult: PushTokenResult;
+	try {
+		tokenResult = await ports.fetchToken();
+	} catch {
+		return { kind: "error" };
+	}
+	if (tokenResult.kind === "unsupported") return { kind: "unsupported" };
+	if (tokenResult.kind === "error") return { kind: "error" };
+	return tokenResult.token;
+}
+
 function sameRemoval(left: PendingPushRemoval, right: PendingPushRemoval): boolean {
 	return left.serverId === right.serverId && left.deviceId === right.deviceId;
 }
@@ -173,6 +192,14 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 		await ports.clearRegistration();
 	}
 
+	async function saveDeviceRegistration(next: PushTarget, token: string, registration: PushDeviceRegistration): Promise<void> {
+		const previous = await ports.loadRegistration();
+		if (previous !== undefined && previous.deviceId !== registration.device.id) {
+			await removeDevice({ serverId: previous.serverId, deviceId: previous.deviceId });
+		}
+		await ports.saveRegistration({ serverId: next.serverId, profileId: next.profileId, token, deviceId: registration.device.id });
+	}
+
 	async function registerFor(next: PushTarget): Promise<void> {
 		try {
 			await flushRemovals(next.serverId);
@@ -181,33 +208,12 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 				publish({ kind: "unsupported" });
 				return;
 			}
-			let granted: boolean;
-			try {
-				granted = await ports.requestPermission();
-			} catch {
-				publish({ kind: "error" });
+			const token = await resolveToken(ports);
+			if (typeof token !== "string") {
+				publish(token);
 				return;
 			}
-			if (!granted) {
-				publish({ kind: "permissionDenied" });
-				return;
-			}
-			let tokenResult: PushTokenResult;
-			try {
-				tokenResult = await ports.fetchToken();
-			} catch {
-				publish({ kind: "error" });
-				return;
-			}
-			if (tokenResult.kind === "unsupported") {
-				publish({ kind: "unsupported" });
-				return;
-			}
-			if (tokenResult.kind === "error") {
-				publish({ kind: "error" });
-				return;
-			}
-			const token = tokenResult.token;
+			if (ports.activeServerId() !== next.serverId) return;
 			const key = registrationKey(next, token);
 			if (settled?.key === key && (settled.quietAt === undefined || clockNow() - settled.quietAt < QUIET_REGISTRATION_RETRY_MS)) {
 				if (settled.refusalCode !== undefined) publish({ kind: "refused", code: settled.refusalCode });
@@ -233,12 +239,9 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 				}
 				return;
 			}
+			if (ports.activeServerId() !== next.serverId) return;
 
-			const previous = await ports.loadRegistration();
-			if (previous !== undefined && previous.deviceId !== registration.device.id) {
-				await removeDevice({ serverId: previous.serverId, deviceId: previous.deviceId });
-			}
-			await ports.saveRegistration({ serverId: next.serverId, profileId: next.profileId, token, deviceId: registration.device.id });
+			await saveDeviceRegistration(next, token, registration);
 			settled = { key, quietAt: undefined, refusalCode: undefined, deviceId: registration.device.id };
 			publish({ kind: "registered", serverId: next.serverId, profileId: next.profileId, deviceId: registration.device.id });
 		} catch {

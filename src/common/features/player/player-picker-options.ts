@@ -21,7 +21,7 @@ export function audioPickerOptions(playback: PlaybackController, onDone: () => v
 		const baseLabel = stream.title ?? stream.language ?? t().playerAudioTrackNo(listIndex + 1);
 		return {
 			key: String(stream.index),
-			label: stream.isVisualImpaired === true ? `${baseLabel} • AD` : baseLabel,
+			label: stream.isVisualImpaired ? `${baseLabel} • AD` : baseLabel,
 			selected: playback.session?.audioStreamIndex === stream.index,
 			onSelect: () => {
 				if (typeof stream.index === "number") playback.changeAudioStream(stream.index);
@@ -38,7 +38,7 @@ export function subtitlePickerOptions(playback: PlaybackController, onDone: () =
 		const tags = [
 			track.isForced ? t().playerForcedTag() : null,
 			track.isHearingImpaired ? "SDH" : null,
-			track.machineTranslated === true ? "MT" : null,
+			track.machineTranslated ? "MT" : null,
 		];
 		const parts = [track.language, track.label, ...tags].filter((part) => part !== null);
 		return {

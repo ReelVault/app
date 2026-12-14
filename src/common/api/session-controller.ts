@@ -358,6 +358,12 @@ export class SessionController {
 		return target === undefined ? undefined : buildCookieHeader(deserializeJar(target.cookieJar));
 	}
 
+	profileIdForServer(serverId: string): string | undefined {
+		if (this.current?.id === serverId) return this.jar.get(PROFILE_COOKIE);
+		const target = this.servers.find((server) => server.id === serverId);
+		return target === undefined ? undefined : deserializeJar(target.cookieJar).get(PROFILE_COOKIE);
+	}
+
 	isSameOriginForServer(url: string, serverId: string): boolean {
 		const serverUrl = this.serverUrlForId(serverId);
 		if (serverUrl === undefined) return false;

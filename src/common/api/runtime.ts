@@ -17,16 +17,19 @@ type ClientVariant = "standard" | "boot";
 
 interface IdentityClients {
 	serverUrl: string;
+	profileId: string | undefined;
 	standard: ReelVaultClient;
 	boot: ReelVaultClient;
 }
 
 const clientsByServerId = new Map<string, IdentityClients>();
 
-function createIdentityClients(serverId: string, serverUrl: string): IdentityClients {
-	const fetcher = createSessionFetcher({ controller: sessionController, serverId });
+function createIdentityClients(serverId: string, serverUrl: string, profileId: string | undefined): IdentityClients {
+	const isCurrent = (): boolean => sessionController.profileIdForServer(serverId) === profileId;
+	const fetcher = createSessionFetcher({ controller: sessionController, serverId, isCurrent });
 	return {
 		serverUrl,
+		profileId,
 		standard: createReelVaultClient({
 			fetcher,
 			getServerUrl: serverUrl,
@@ -48,17 +51,18 @@ function createIdentityClients(serverId: string, serverUrl: string): IdentityCli
 }
 
 /**
- * The SDK client bound to one server: the base URL is frozen at creation and
- * the fetcher reads only that server's cookie jar, so a request captured
- * under one identity (including SDK retries) can never land on the server
- * switched to meanwhile.
+ * The SDK client bound to one server and profile: the base URL and profile
+ * mirror are frozen at creation, the fetcher reads only that server's cookie
+ * jar, and retries are refused once the server's active profile moved on, so
+ * a request captured under one identity can never be resent under another.
  */
 export function clientForServerId(serverId: string): ReelVaultClient | undefined {
 	const serverUrl = sessionController.serverUrlForId(serverId);
 	if (serverUrl === undefined) return undefined;
+	const profileId = sessionController.profileIdForServer(serverId);
 	const cached = clientsByServerId.get(serverId);
-	if (cached?.serverUrl === serverUrl) return cached.standard;
-	const created = createIdentityClients(serverId, serverUrl);
+	if (cached?.serverUrl === serverUrl && cached.profileId === profileId) return cached.standard;
+	const created = createIdentityClients(serverId, serverUrl, profileId);
 	clientsByServerId.set(serverId, created);
 	return created.standard;
 }
@@ -93,6 +97,7 @@ export function createOutboxClient(serverId: string, serverUrl: string, isCurren
 // Only reachable before any server is configured, when no query is enabled.
 const fallbackClients: IdentityClients = {
 	serverUrl: "",
+	profileId: undefined,
 	standard: createReelVaultClient({
 		fetcher: sessionFetcher,
 		getServerUrl: () => sessionController.serverUrl ?? "",

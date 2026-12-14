@@ -21,7 +21,7 @@ import {
 	type PlaybackTransition,
 	transitionPlayback,
 } from "./playback-machine";
-import { pickHttpStatus, releasePlaybackSession, subtitleContentId } from "./player-logic";
+import { pickHttpStatus, releasePlaybackSession, retryOnConflict, subtitleContentId } from "./player-logic";
 import { createSeekCommandQueue } from "./seek-queue";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
@@ -214,11 +214,10 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		};
 		const playbackEnded = (): boolean => playbackStateRef.current.phase === "ended";
 		const isUnmounting = (): boolean => unmountingRef.current;
-		const createWithRetry = async (): Promise<PlaybackSession> => {
-			let lastError: unknown = null;
-			for (let attempt = 0; attempt <= CREATE_RETRY_DELAYS_MS.length; attempt += 1) {
-				try {
-					return await reelvault.playbackSessions.create(
+		const createWithRetry = (): Promise<PlaybackSession | undefined> =>
+			retryOnConflict({
+				attempt: async () =>
+					reelvault.playbackSessions.create(
 						{
 							mediaFileId,
 							...(await getNativeCapabilities(mediaFileId)),
@@ -226,18 +225,16 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 							subtitlesEnabled: subtitlesEnabledForCreate,
 						},
 						{ idempotencyKey: safeUuid() },
-					);
-				} catch (createError: unknown) {
-					lastError = createError;
-					if (!isConflict(createError) || attempt === CREATE_RETRY_DELAYS_MS.length) throw createError;
-					await sleep(CREATE_RETRY_DELAYS_MS[attempt]);
-				}
-			}
-			throw lastError;
-		};
+					),
+				isConflict,
+				isCancelled: () => flags.cancelled,
+				delaysMs: CREATE_RETRY_DELAYS_MS,
+				wait: sleep,
+			});
 		const startSession = async (): Promise<void> => {
 			try {
 				const created = await createWithRetry();
+				if (created === undefined) return;
 				if (flags.cancelled) {
 					release(created.sessionId);
 					return;

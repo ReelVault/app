@@ -9,6 +9,7 @@ import {
 	isNearEnd,
 	isSpuriousEnd,
 	releasePlaybackSession,
+	retryOnConflict,
 	shouldShowNextEpisode,
 	shownDurationFor,
 	subtitleContentId,
@@ -47,6 +48,116 @@ describe("releasePlaybackSession", () => {
 
 		await expect(releasePlaybackSession(() => Promise.resolve(undefined))).resolves.toBeUndefined();
 		expect(warn).not.toHaveBeenCalled();
+	});
+});
+
+describe("retryOnConflict", () => {
+	test("retries a conflict after each backoff delay until the attempt succeeds", async () => {
+		const waits: number[] = [];
+		let attempts = 0;
+
+		const result = await retryOnConflict({
+			attempt: () => {
+				attempts += 1;
+				if (attempts < 3) return Promise.reject(new Error("conflict"));
+				return Promise.resolve("created");
+			},
+			isConflict: () => true,
+			isCancelled: () => false,
+			delaysMs: [300, 600],
+			wait: (ms) => {
+				waits.push(ms);
+				return Promise.resolve();
+			},
+		});
+
+		expect(result).toBe("created");
+		expect(attempts).toBe(3);
+		expect(waits).toEqual([300, 600]);
+	});
+
+	test("stops during a conflict backoff without starting the next attempt when cancelled", async () => {
+		let cancelled = false;
+		let attempts = 0;
+		const waits: number[] = [];
+
+		const result = await retryOnConflict({
+			attempt: () => {
+				attempts += 1;
+				return Promise.reject(new Error("conflict"));
+			},
+			isConflict: () => true,
+			isCancelled: () => cancelled,
+			delaysMs: [300, 600],
+			wait: (ms) => {
+				waits.push(ms);
+				cancelled = true;
+				return Promise.resolve();
+			},
+		});
+
+		expect(result).toBeUndefined();
+		expect(attempts).toBe(1);
+		expect(waits).toEqual([300]);
+	});
+
+	test("never starts an attempt when already cancelled before the loop", async () => {
+		let attempts = 0;
+
+		const result = await retryOnConflict({
+			attempt: () => {
+				attempts += 1;
+				return Promise.resolve("created");
+			},
+			isConflict: () => true,
+			isCancelled: () => true,
+			delaysMs: [300],
+			wait: () => Promise.resolve(),
+		});
+
+		expect(result).toBeUndefined();
+		expect(attempts).toBe(0);
+	});
+
+	test("rethrows a non-conflict error immediately without waiting", async () => {
+		let waits = 0;
+
+		await expect(
+			retryOnConflict({
+				attempt: () => Promise.reject(new Error("boom")),
+				isConflict: () => false,
+				isCancelled: () => false,
+				delaysMs: [300],
+				wait: () => {
+					waits += 1;
+					return Promise.resolve();
+				},
+			}),
+		).rejects.toThrow("boom");
+		expect(waits).toBe(0);
+	});
+
+	test("throws the last conflict after exhausting every delay and attempt", async () => {
+		let attempts = 0;
+		const waits: number[] = [];
+
+		await expect(
+			retryOnConflict({
+				attempt: () => {
+					attempts += 1;
+					return Promise.reject(new Error(`conflict-${attempts}`));
+				},
+				isConflict: () => true,
+				isCancelled: () => false,
+				delaysMs: [300, 600],
+				wait: (ms) => {
+					waits.push(ms);
+					return Promise.resolve();
+				},
+			}),
+		).rejects.toThrow("conflict-3");
+		expect(attempts).toBe(3);
+		expect(waits).toEqual([300, 600]);
 	});
 });
 

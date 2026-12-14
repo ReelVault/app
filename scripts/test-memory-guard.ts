@@ -42,6 +42,7 @@ const VALUE_FLAGS: ReadonlySet<string> = new Set([
 	"--rerun-each",
 	"--reporter",
 	"--reporter-outfile",
+	"--coverage-reporter",
 	"--coverage-dir",
 	"--max-concurrency",
 	"--parallel-delay",

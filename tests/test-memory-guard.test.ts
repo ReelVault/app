@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 
-const REPO_ROOT = `${import.meta.dir}/..`;
+const REPO_ROOT = join(import.meta.dir, "..");
+const GUARD_SCRIPT = join(REPO_ROOT, "scripts", "test-memory-guard.ts");
 const FILES = ["tests/cookie-jar.test.ts", "tests/announcement-dismissal.test.ts"];
 
 function runGuard(extraArgs: string[]): { status: number | null; output: string } {
-	const result = spawnSync("bun", ["scripts/test-memory-guard.ts", ...FILES, ...extraArgs], {
+	const result = spawnSync("bun", [GUARD_SCRIPT, ...FILES, ...extraArgs], {
 		cwd: REPO_ROOT,
 		encoding: "utf8",
 	});
@@ -26,6 +28,14 @@ describe("test-memory-guard argument parsing", () => {
 	test("the short test-name-pattern flag with a separate value keeps the per-file runs", () => {
 		// Matches at least one test in each file; a pattern matching nothing in a file exits 1.
 		const { status, output } = runGuard(["-t", "cookie|announcement"]);
+
+		expect(status).toBe(0);
+		expect(output.match(/across 1 file/g)).toHaveLength(2);
+		expect(output).not.toContain("across 2 files");
+	}, 30_000);
+
+	test("the coverage reporter flag with a separate value keeps the per-file runs", () => {
+		const { status, output } = runGuard(["--coverage-reporter", "lcov"]);
 
 		expect(status).toBe(0);
 		expect(output.match(/across 1 file/g)).toHaveLength(2);

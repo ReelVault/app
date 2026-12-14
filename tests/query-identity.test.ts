@@ -262,6 +262,46 @@ describe("per-identity SDK client binding", () => {
 		expect(clientForServerId(idA)).not.toBe(clientA);
 	});
 
+	test("a standard client retry after a profile switch is refused instead of resending under the new profile", async () => {
+		await signIn(SERVER_A, "tok-a", "profile-a");
+		const me = reelvault.me;
+		let calls = 0;
+		const switchingFetch = Object.assign(
+			async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+				requests.push({ url: urlOf(input), cookie: new Headers(init?.headers).get("cookie") });
+				calls += 1;
+				if (calls === 1) {
+					await sessionController.setProfile("profile-2");
+					return Response.json({ code: "server.unavailable", message: "try later" }, { status: 503 });
+				}
+				return Response.json({ user: { id: "user-a" }, profile: { id: "profile-2" } });
+			},
+			{ preconnect: () => undefined },
+		);
+		globalThis.fetch = switchingFetch;
+		try {
+			let caught: unknown;
+			try {
+				await me.updatePlaybackProgress("file-1", { position: 120 });
+			} catch (error) {
+				caught = error;
+			}
+			expect(caught).toMatchObject({
+				name: "NetworkError",
+				cause: { message: expect.stringContaining("no longer current") },
+			});
+			expect(requests).toEqual([
+				{ url: `${SERVER_A}/v1/me/playback-progress/file-1`, cookie: "better-auth.session_token=tok-a; current_profile_id=profile-a" },
+			]);
+
+			requests.length = 0;
+			await reelvault.me.get();
+			expect(requests).toEqual([{ url: `${SERVER_A}/v1/me`, cookie: "better-auth.session_token=tok-a; current_profile_id=profile-2" }]);
+		} finally {
+			globalThis.fetch = fetchMock;
+		}
+	}, 10_000);
+
 	test("sessionController identity and per-server cookies follow the stored jars", async () => {
 		const idA = await signIn(SERVER_A, "tok-a", "profile-a");
 		const idB = await signIn(SERVER_B, "tok-b", "profile-b");

@@ -18,6 +18,39 @@ export function pickHttpStatus(error: unknown): number | null {
 	return null;
 }
 
+export interface ConflictRetryOptions<T> {
+	attempt: () => Promise<T>;
+	isConflict: (error: unknown) => boolean;
+	isCancelled: () => boolean;
+	delaysMs: readonly number[];
+	wait: (ms: number) => Promise<void>;
+}
+
+/**
+ * Retries an operation only on conflict, backing off between attempts. Returns
+ * undefined as soon as the caller reports it is gone, so a cancelled operation
+ * never starts another attempt.
+ */
+export async function retryOnConflict<T>({
+	attempt,
+	isConflict,
+	isCancelled,
+	delaysMs,
+	wait,
+}: ConflictRetryOptions<T>): Promise<T | undefined> {
+	if (isCancelled()) return undefined;
+	for (const delay of delaysMs) {
+		try {
+			return await attempt();
+		} catch (error: unknown) {
+			if (!isConflict(error)) throw error;
+			await wait(delay);
+			if (isCancelled()) return undefined;
+		}
+	}
+	return attempt();
+}
+
 export async function releasePlaybackSession(release: () => Promise<unknown>): Promise<void> {
 	try {
 		await release();
