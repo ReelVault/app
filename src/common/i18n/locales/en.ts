@@ -516,6 +516,19 @@ export const en = {
 	settingsNotificationsEnableHint: () => "Get notified about new versions and important events.",
 	settingsNotificationsBlocked: () => "Notifications are blocked by the system.",
 	settingsNotificationsOpenSettings: () => "Open system settings",
+	settingsPushStatusLabel: () => "Push registration",
+	settingsPushStatusRegistered: () => "This device is registered for push notifications.",
+	settingsPushStatusRegistering: () => "Registering this device for push notifications…",
+	settingsPushStatusPermissionDenied: () =>
+		"Push notifications can't arrive: permission is denied. Allow notifications in system settings, then retry.",
+	settingsPushStatusUnsupported: () => "Push notifications can't arrive on this device: this build has no push service set up.",
+	settingsPushStatusRefusedDisabled: () =>
+		"The server refused this device because push notifications are turned off on the server. Turn them on on the server, then retry.",
+	settingsPushStatusRefusedLimit: () =>
+		"The server refused this device because the account already has the maximum number of push devices. Remove an old device on the server, then retry.",
+	settingsPushStatusRefused: (code: string) => `The server refused to register this device (${code}). Please retry later.`,
+	settingsPushStatusError: () => "Registration failed, so push notifications won't arrive. Check the connection and retry.",
+	settingsPushRetry: () => "Retry registration",
 	libraryTypeLocalVideos: () => "Local videos",
 	profileSwitchLocked: () => "To leave a restricted profile, choose a PIN-protected profile.",
 	connectInvalidAddress: () => "Enter a valid server address, e.g. http://192.168.1.10:3030",

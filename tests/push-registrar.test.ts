@@ -12,9 +12,11 @@ import {
 	parsePendingRemovals,
 	parsePushRegistration,
 	releasePushRegistration,
+	retryPushRegistration,
 	serializePendingRemovals,
 	serializePushRegistration,
 } from "@/platforms/phone/features/notifications/push/push-registrar";
+import type { PushStatus } from "@/platforms/phone/features/notifications/push/push-status";
 
 const SERVER = "http://192.168.1.10:3030";
 const OTHER_SERVER = "http://192.168.1.11:3030";
@@ -25,6 +27,8 @@ interface FakeState {
 	platform: PushPlatform | undefined;
 	appVersion: string | undefined;
 	token: string | undefined;
+	tokenFailure: "unsupported" | "error" | undefined;
+	statuses: PushStatus[];
 	permissionGranted: boolean;
 	activeServerId: string | undefined;
 	saved: PushRegistration | undefined;
@@ -63,6 +67,8 @@ function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; port
 		platform: "android",
 		appVersion: "0.3.0",
 		token: "token-1",
+		tokenFailure: undefined,
+		statuses: [],
 		permissionGranted: true,
 		activeServerId: SERVER,
 		saved: undefined,
@@ -99,7 +105,13 @@ function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; port
 			return Promise.resolve();
 		},
 		requestPermission: () => Promise.resolve(state.permissionGranted),
-		fetchToken: () => Promise.resolve(state.token),
+		fetchToken: () => {
+			if (state.tokenFailure !== undefined) return Promise.resolve({ kind: state.tokenFailure });
+			return Promise.resolve(state.token === undefined ? { kind: "unsupported" as const } : { kind: "token" as const, token: state.token });
+		},
+		publishStatus: (status) => {
+			state.statuses.push(status);
+		},
 		registerDevice: (request) => {
 			state.registerRequests.push(request);
 			const failure = state.registerFailures.shift();
@@ -208,6 +220,123 @@ describe("push registration", () => {
 			expect(state.registerRequests).toHaveLength(2);
 			expect(state.saved?.deviceId).toBe("device-1");
 		}
+	});
+
+	test("publishes registering then registered on success, and registered again on a settled sync", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+
+		await registrar.sync(TARGET);
+		await registrar.sync(TARGET);
+
+		expect(state.statuses).toEqual([
+			{ kind: "registering" },
+			{ kind: "registered", serverId: SERVER, profileId: "profile-a", deviceId: "device-1" },
+			{ kind: "registered", serverId: SERVER, profileId: "profile-a", deviceId: "device-1" },
+		]);
+	});
+
+	test("publishes permissionDenied and registers nothing when permission is denied", async () => {
+		const { state, ports } = fakePorts({ permissionGranted: false });
+
+		await createPushRegistrar(ports).sync(TARGET);
+
+		expect(state.statuses).toEqual([{ kind: "permissionDenied" }]);
+		expect(state.registerRequests).toEqual([]);
+	});
+
+	test("publishes unsupported when there is no platform", async () => {
+		const { state, ports } = fakePorts({ platform: undefined });
+
+		await createPushRegistrar(ports).sync(TARGET);
+
+		expect(state.statuses).toEqual([{ kind: "unsupported" }]);
+		expect(state.registerRequests).toEqual([]);
+	});
+
+	test("publishes unsupported when the Expo project id is missing, so no token can be fetched", async () => {
+		const { state, ports } = fakePorts({ tokenFailure: "unsupported" });
+
+		await createPushRegistrar(ports).sync(TARGET);
+
+		expect(state.statuses).toEqual([{ kind: "unsupported" }]);
+		expect(state.registerRequests).toEqual([]);
+	});
+
+	test("publishes error when fetching the token fails", async () => {
+		const { state, ports } = fakePorts({ tokenFailure: "error" });
+
+		await createPushRegistrar(ports).sync(TARGET);
+
+		expect(state.statuses).toEqual([{ kind: "error" }]);
+		expect(state.registerRequests).toEqual([]);
+	});
+
+	test("publishes refused with the server code for a quiet refusal, without a new attempt inside the window", async () => {
+		const { state, ports } = fakePorts({ registerFailures: [codedError("notifications.push_disabled")] });
+		const registrar = createPushRegistrar(ports);
+
+		await registrar.sync(TARGET);
+		await registrar.sync(TARGET);
+
+		expect(state.statuses).toEqual([
+			{ kind: "registering" },
+			{ kind: "refused", code: "notifications.push_disabled" },
+			{ kind: "refused", code: "notifications.push_disabled" },
+		]);
+		expect(state.registerRequests).toHaveLength(1);
+	});
+
+	test("publishes refused for a coded failure and error for an uncoded failure", async () => {
+		const coded = fakePorts({ registerFailures: [codedError("notifications.invalid_token")] });
+		await createPushRegistrar(coded.ports).sync(TARGET);
+		expect(coded.state.statuses).toEqual([{ kind: "registering" }, { kind: "refused", code: "notifications.invalid_token" }]);
+
+		const uncoded = fakePorts({ registerFailures: [new Error("offline")] });
+		await createPushRegistrar(uncoded.ports).sync(TARGET);
+		expect(uncoded.state.statuses).toEqual([{ kind: "registering" }, { kind: "error" }]);
+	});
+
+	test("retry re-runs registration inside the quiet window and publishes the outcome", async () => {
+		const { state, ports } = fakePorts({ registerFailures: [codedError("notifications.push_device_limit")] });
+		const registrar = createPushRegistrar(ports);
+
+		await registrar.sync(TARGET);
+		await registrar.retry();
+
+		expect(state.registerRequests).toHaveLength(2);
+		expect(state.saved?.deviceId).toBe("device-1");
+		expect(state.statuses.at(-1)).toEqual({
+			kind: "registered",
+			serverId: SERVER,
+			profileId: "profile-a",
+			deviceId: "device-1",
+		});
+	});
+
+	test("retryPushRegistration re-runs the attached registrar, as the settings retry action does", async () => {
+		const { state, ports } = fakePorts({ registerFailures: [codedError("notifications.push_disabled")] });
+		const registrar = createPushRegistrar(ports);
+		const detach = attachPushRegistrar(registrar);
+		try {
+			await registrar.sync(TARGET);
+			await retryPushRegistration();
+		} finally {
+			detach();
+		}
+
+		expect(state.registerRequests).toHaveLength(2);
+		expect(state.statuses.at(-1)?.kind).toBe("registered");
+	});
+
+	test("release publishes idle, so a released device is not shown as registered", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		await registrar.release(SERVER);
+
+		expect(state.statuses.at(-1)).toEqual({ kind: "idle" });
 	});
 
 	test("a token that only appears later registers on the next sync", async () => {
@@ -410,6 +539,7 @@ describe("releasing the registration", () => {
 		const registrar = {
 			sync: () => Promise.resolve(),
 			refresh: () => Promise.resolve(),
+			retry: () => Promise.resolve(),
 			release: () => new Promise<void>(noop),
 		};
 		const detach = attachPushRegistrar(registrar);

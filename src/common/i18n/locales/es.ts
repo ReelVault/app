@@ -518,6 +518,22 @@ export const es: AppMessages = {
 	settingsNotificationsEnableHint: () => "Recibe avisos de nuevas versiones y eventos importantes.",
 	settingsNotificationsBlocked: () => "El sistema bloquea las notificaciones.",
 	settingsNotificationsOpenSettings: () => "Abrir ajustes del sistema",
+	settingsPushStatusLabel: () => "Registro push",
+	settingsPushStatusRegistered: () => "Este dispositivo está registrado para recibir notificaciones push.",
+	settingsPushStatusRegistering: () => "Registrando este dispositivo para notificaciones push…",
+	settingsPushStatusPermissionDenied: () =>
+		"Las notificaciones push no pueden llegar: el permiso está denegado. Permite las notificaciones en los ajustes del sistema y vuelve a intentarlo.",
+	settingsPushStatusUnsupported: () =>
+		"Las notificaciones push no pueden llegar a este dispositivo: esta compilación no tiene configurado el servicio push.",
+	settingsPushStatusRefusedDisabled: () =>
+		"El servidor rechazó este dispositivo porque las notificaciones push están desactivadas en el servidor. Actívalas en el servidor y vuelve a intentarlo.",
+	settingsPushStatusRefusedLimit: () =>
+		"El servidor rechazó este dispositivo porque la cuenta ya tiene el máximo número de dispositivos push. Elimina un dispositivo antiguo en el servidor y vuelve a intentarlo.",
+	settingsPushStatusRefused: (code: string) =>
+		`El servidor rechazó el registro de este dispositivo (${code}). Inténtalo de nuevo más tarde.`,
+	settingsPushStatusError: () =>
+		"El registro falló, por lo que no llegarán notificaciones push. Comprueba la conexión y vuelve a intentarlo.",
+	settingsPushRetry: () => "Reintentar registro",
 	libraryTypeLocalVideos: () => "Vídeos locales",
 	profileSwitchLocked: () => "Para salir de un perfil restringido, elige un perfil protegido con PIN.",
 	connectInvalidAddress: () => "Introduce una dirección de servidor válida, p. ej. http://192.168.1.10:3030",

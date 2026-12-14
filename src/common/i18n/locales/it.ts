@@ -517,6 +517,22 @@ export const it: AppMessages = {
 	settingsNotificationsEnableHint: () => "Ricevi avvisi su nuove versioni ed eventi importanti.",
 	settingsNotificationsBlocked: () => "Le notifiche sono bloccate dal sistema.",
 	settingsNotificationsOpenSettings: () => "Apri impostazioni di sistema",
+	settingsPushStatusLabel: () => "Registrazione push",
+	settingsPushStatusRegistered: () => "Questo dispositivo è registrato per le notifiche push.",
+	settingsPushStatusRegistering: () => "Registrazione di questo dispositivo per le notifiche push…",
+	settingsPushStatusPermissionDenied: () =>
+		"Le notifiche push non possono arrivare: il permesso è stato negato. Consenti le notifiche nelle impostazioni di sistema e riprova.",
+	settingsPushStatusUnsupported: () =>
+		"Le notifiche push non possono arrivare su questo dispositivo: questa build non ha un servizio push configurato.",
+	settingsPushStatusRefusedDisabled: () =>
+		"Il server ha rifiutato questo dispositivo perché le notifiche push sono disattivate sul server. Attivale sul server e riprova.",
+	settingsPushStatusRefusedLimit: () =>
+		"Il server ha rifiutato questo dispositivo perché l'account ha già il numero massimo di dispositivi push. Rimuovi un vecchio dispositivo sul server e riprova.",
+	settingsPushStatusRefused: (code: string) =>
+		`Il server ha rifiutato la registrazione di questo dispositivo (${code}). Riprova più tardi.`,
+	settingsPushStatusError: () =>
+		"La registrazione è fallita, quindi le notifiche push non arriveranno. Controlla la connessione e riprova.",
+	settingsPushRetry: () => "Riprova la registrazione",
 	libraryTypeLocalVideos: () => "Video locali",
 	profileSwitchLocked: () => "Per uscire da un profilo con restrizioni, scegli un profilo protetto da PIN.",
 	connectInvalidAddress: () => "Inserisci un indirizzo server valido, ad es. http://192.168.1.10:3030",

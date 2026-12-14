@@ -8,6 +8,7 @@ import { requestNotificationPermission } from "@/platforms/phone/features/notifi
 import {
 	type PushPlatform,
 	type PushRegistrationPorts,
+	type PushTokenResult,
 	parsePendingRemovals,
 	parsePushRegistration,
 	serializePendingRemovals,
@@ -40,14 +41,14 @@ function expoProjectId(): string | undefined {
 	return projectIdFromExtra(extra);
 }
 
-async function fetchExpoToken(): Promise<string | undefined> {
+async function fetchExpoToken(): Promise<PushTokenResult> {
 	const projectId = expoProjectId();
-	if (projectId === undefined) return undefined;
+	if (projectId === undefined) return { kind: "unsupported" };
 	try {
 		const token = await getExpoPushTokenAsync({ projectId });
-		return token.data;
+		return { kind: "token", token: token.data };
 	} catch {
-		return undefined;
+		return { kind: "error" };
 	}
 }
 

@@ -809,6 +809,7 @@ describe("push registration release", () => {
 		detachRegistrar = attachPushRegistrar({
 			sync: () => Promise.resolve(),
 			refresh: () => Promise.resolve(),
+			retry: () => Promise.resolve(),
 			release: (serverId) => {
 				released.push({ serverId, requestsBefore: requests.length });
 				const gate = stalledRelease;
