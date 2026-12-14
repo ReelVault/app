@@ -128,6 +128,27 @@ export default function TvSettingsScreen() {
 		/>
 	);
 
+	let nextUpRows: ReactNode[] = [];
+	if (nextUpQuery.data !== undefined) {
+		nextUpRows = [
+			optionRow(
+				t().nextUpMaxAgeLabel(),
+				maxAgeValueFor(nextUpQuery.data.maxAgeDays),
+				nextUpOptionsFor(nextUpQuery.data.maxAgeDays),
+				(next) => nextUpMutation.mutate(next),
+			),
+		];
+	} else if (nextUpQuery.isError) {
+		nextUpRows = [
+			<View key="next-up-error" style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+				<TvText variant="caption" color={tvColors.danger}>
+					{t().errorGeneric()}
+				</TvText>
+				<TvButton label={t().retryButton()} onPress={() => detach(nextUpQuery.refetch())} />
+			</View>,
+		];
+	}
+
 	const preferenceRows = (key: Exclude<CategoryKey, "account">, prefs: Preferences): ReactNode[] => {
 		switch (key) {
 			case "playback":
@@ -150,16 +171,7 @@ export default function TvSettingsScreen() {
 						(value) => `${value} s`,
 						(next) => update.mutate({ resumeRewindSeconds: next }),
 					),
-					...(nextUpQuery.data === undefined
-						? []
-						: [
-								optionRow(
-									t().nextUpMaxAgeLabel(),
-									maxAgeValueFor(nextUpQuery.data.maxAgeDays),
-									nextUpOptionsFor(nextUpQuery.data.maxAgeDays),
-									(next) => nextUpMutation.mutate(next),
-								),
-							]),
+					...nextUpRows,
 				];
 			case "subtitles":
 				return [

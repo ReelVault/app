@@ -7,6 +7,7 @@ import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { getCapabilityReport } from "@/common/features/player/native-decoders";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
 import {
 	audioModeOptions,
@@ -37,6 +38,7 @@ import { NotificationSettingsSection } from "@/platforms/phone/features/notifica
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { Avatar } from "@/platforms/phone/ui/avatar";
+import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { PageBody } from "@/platforms/phone/ui/page-body";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { OptionsRow, SettingsSection, StepperRow, SwitchRow } from "@/platforms/phone/ui/settings-controls";
@@ -48,16 +50,32 @@ const styles = StyleSheet.create({
 	links: {
 		gap: spacing.md,
 	},
+	nextUpError: {
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.md,
+	},
 });
 
 function NextUpMaxAgeRow({
 	maxAgeDays,
+	loadFailed,
+	onRetry,
 	onChange,
 }: {
 	maxAgeDays: number | null | undefined;
+	loadFailed: boolean;
+	onRetry: () => void;
 	onChange: (value: string) => void;
 }): ReactNode {
-	if (maxAgeDays === undefined) return null;
+	if (maxAgeDays === undefined) {
+		if (!loadFailed) return null;
+		return (
+			<Stack gap="sm" style={styles.nextUpError}>
+				<AppText variant="error">{t().errorGeneric()}</AppText>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={onRetry} />
+			</Stack>
+		);
+	}
 	return (
 		<OptionsRow
 			label={t().nextUpMaxAgeLabel()}
@@ -102,7 +120,7 @@ export default function SettingsScreen() {
 	const user = useSessionStore((state) => state.user);
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
-	const logout = useSessionStore((state) => state.logout);
+	const logoutConfirm = useLogoutConfirm();
 	const {
 		data: preferences,
 		isPending: preferencesPending,
@@ -208,7 +226,12 @@ export default function SettingsScreen() {
 								format={(value) => `${value} s`}
 								onChange={(next) => update.mutate({ resumeRewindSeconds: next })}
 							/>
-							<NextUpMaxAgeRow maxAgeDays={nextUpQuery.data?.maxAgeDays} onChange={(option) => nextUpMutation.mutate(option)} />
+							<NextUpMaxAgeRow
+								maxAgeDays={nextUpQuery.data?.maxAgeDays}
+								loadFailed={nextUpQuery.isError}
+								onRetry={() => detach(nextUpQuery.refetch())}
+								onChange={(option) => nextUpMutation.mutate(option)}
+							/>
 						</SettingsSection>
 						<SettingsSection title={t().settingsDataSection()}>
 							<ExportHistoryButton />
@@ -332,9 +355,20 @@ export default function SettingsScreen() {
 					<AppButton label={t().settingsSecurity()} variant="ghost" onPress={() => router.push("/security")} />
 					<AppButton label={t().settingsHistory()} variant="ghost" onPress={() => router.push("/history")} />
 					<AppButton label={t().switchProfileButton()} variant="ghost" onPress={() => router.push("/auth/profiles")} />
-					<AppButton label={t().logoutButton()} variant="danger" onPress={() => detach(logout())} />
+					<AppButton label={t().logoutButton()} variant="danger" loading={logoutConfirm.loggingOut} onPress={logoutConfirm.request} />
 				</View>
 			</PageBody>
+			<ConfirmDialog
+				visible={logoutConfirm.visible}
+				title={t().logoutConfirmTitle()}
+				message={t().logoutConfirmMessage()}
+				confirmLabel={t().logoutButton()}
+				cancelLabel={t().confirmCancel()}
+				destructive
+				loading={logoutConfirm.loggingOut}
+				onConfirm={logoutConfirm.confirm}
+				onCancel={logoutConfirm.cancel}
+			/>
 		</Screen>
 	);
 }
