@@ -7,12 +7,16 @@ export const DOWNLOAD_POLL_INTERVAL_MS = 30_000;
 const BYTE_UNIT_LABELS = ["B", "KB", "MB", "GB", "TB"] as const;
 const BYTES_PER_UNIT = 1024;
 
+export type DownloadSurface = "phone" | "tv";
+
 interface JobSummaryOptions {
+	surface: DownloadSurface;
 	saved?: boolean;
 	includeSize?: boolean;
 }
 
 export interface JobActionsOptions {
+	surface: DownloadSurface;
 	saved?: boolean;
 }
 
@@ -42,18 +46,17 @@ export function applyDownloadProgress(
 	};
 }
 
-// Omitting `saved` is the TV surface: no offline copies, and completed jobs stream instead.
-// Phone passes whether an offline copy exists, so unsaved completed jobs offer saving, not streaming.
-export function jobActions(job: { status: string }, options: JobActionsOptions = {}): JobActions {
-	const saved = options.saved;
+export function jobActions(job: { status: string }, options: JobActionsOptions): JobActions {
+	const { surface, saved } = options;
+	const onPhone = surface === "phone";
 	const completed = job.status === "completed";
 	const inProgress = isJobInProgress(job);
 	return {
 		inProgress,
-		saveToPhone: saved === false && completed,
-		playOffline: saved === true,
-		removeLocal: saved === true,
-		play: saved === undefined && completed,
+		saveToPhone: onPhone && saved === false && completed,
+		playOffline: onPhone && saved === true,
+		removeLocal: onPhone && saved === true,
+		play: !onPhone && completed,
 		retry: job.status === "failed",
 		cancel: inProgress,
 		removeFromServer: true,
@@ -80,13 +83,12 @@ function formatBytes(bytes: number): string {
 	return `${scaled} ${BYTE_UNIT_LABELS[unit]}`;
 }
 
-export function jobSummary(job: DownloadJob, options: JobSummaryOptions = {}): string {
+export function jobSummary(job: DownloadJob, options: JobSummaryOptions): string {
 	const parts = [job.quality, statusLabel(job.status)];
 	if (isJobInProgress(job)) parts.push(`${Math.round(job.progressPercent)}%`);
-	// Phone summaries omitted the size; TV summaries included it when known.
-	const savedOmitted = options.saved === undefined;
-	const includeSize = options.includeSize ?? savedOmitted;
+	// Phone summaries omit the size; TV summaries include it when known.
+	const includeSize = options.includeSize ?? options.surface === "tv";
 	if (includeSize && job.sizeBytes != null) parts.push(formatBytes(job.sizeBytes));
-	if (options.saved) parts.push(t().downloadsSaved());
+	if (options.saved === true) parts.push(t().downloadsSaved());
 	return parts.join(" · ");
 }

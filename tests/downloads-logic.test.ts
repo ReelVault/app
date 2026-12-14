@@ -5,7 +5,7 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { DOWNLOAD_POLL_INTERVAL_MS, applyDownloadProgress, isJobInProgress, jobSummary, statusLabel } = await import(
+const { DOWNLOAD_POLL_INTERVAL_MS, applyDownloadProgress, isJobInProgress, jobActions, jobSummary, statusLabel } = await import(
 	"../src/common/features/downloads/download-logic"
 );
 
@@ -128,40 +128,120 @@ describe("statusLabel", () => {
 	});
 });
 
+describe("jobActions", () => {
+	test("phone still loading copies offers neither saving nor offline playback nor streaming", () => {
+		expect(jobActions({ status: "completed" }, { surface: "phone", saved: undefined })).toMatchObject({
+			saveToPhone: false,
+			playOffline: false,
+			removeLocal: false,
+			play: false,
+		});
+	});
+
+	test("phone without a copy offers saving a completed job, not streaming it", () => {
+		expect(jobActions({ status: "completed" }, { surface: "phone", saved: false })).toMatchObject({
+			saveToPhone: true,
+			playOffline: false,
+			removeLocal: false,
+			play: false,
+		});
+	});
+
+	test("phone without a copy offers no saving for a job still in progress", () => {
+		expect(jobActions({ status: "pending" }, { surface: "phone", saved: false })).toMatchObject({
+			inProgress: true,
+			saveToPhone: false,
+			playOffline: false,
+			removeLocal: false,
+			play: false,
+			cancel: true,
+		});
+	});
+
+	test("phone with a copy offers offline playback and removal, not saving or streaming", () => {
+		expect(jobActions({ status: "completed" }, { surface: "phone", saved: true })).toMatchObject({
+			saveToPhone: false,
+			playOffline: true,
+			removeLocal: true,
+			play: false,
+		});
+	});
+
+	test("phone with a copy of a failed job still offers retry on the server", () => {
+		expect(jobActions({ status: "failed" }, { surface: "phone", saved: true })).toMatchObject({
+			saveToPhone: false,
+			play: false,
+			retry: true,
+			removeFromServer: true,
+		});
+	});
+
+	test("tv offers streaming a completed job and no offline actions", () => {
+		expect(jobActions({ status: "completed" }, { surface: "tv" })).toMatchObject({
+			saveToPhone: false,
+			playOffline: false,
+			removeLocal: false,
+			play: true,
+		});
+	});
+
+	test("tv offers no streaming for a job still in progress", () => {
+		expect(jobActions({ status: "processing" }, { surface: "tv" })).toMatchObject({
+			inProgress: true,
+			play: false,
+			cancel: true,
+		});
+	});
+
+	test("tv offers retry for a failed job and never the phone actions even when saved is passed", () => {
+		expect(jobActions({ status: "failed" }, { surface: "tv", saved: true })).toMatchObject({
+			saveToPhone: false,
+			playOffline: false,
+			removeLocal: false,
+			play: false,
+			retry: true,
+		});
+	});
+});
+
 describe("jobSummary", () => {
 	test("a completed job with a known size shows the size, like the TV summary", () => {
-		expect(jobSummary(job({ sizeBytes: 1_500_000 }))).toBe("1080p · Gotowe · 1,4 MB");
+		expect(jobSummary(job({ sizeBytes: 1_500_000 }), { surface: "tv" })).toBe("1080p · Gotowe · 1,4 MB");
 	});
 
 	test("a completed job without a known size shows no size", () => {
-		expect(jobSummary(job())).toBe("1080p · Gotowe");
+		expect(jobSummary(job(), { surface: "tv" })).toBe("1080p · Gotowe");
 	});
 
 	test("a job in progress shows the rounded progress before the size", () => {
 		const processing = job({ status: "processing", progressPercent: 42.4, sizeBytes: 2_097_152 });
 
-		expect(jobSummary(processing)).toBe("1080p · Przygotowywanie · 42% · 2,0 MB");
+		expect(jobSummary(processing, { surface: "tv" })).toBe("1080p · Przygotowywanie · 42% · 2,0 MB");
 	});
 
 	test("a finished job never shows progress", () => {
-		expect(jobSummary(job({ status: "failed", progressPercent: 80 }))).toBe("1080p · Błąd");
+		expect(jobSummary(job({ status: "failed", progressPercent: 80 }), { surface: "tv" })).toBe("1080p · Błąd");
 	});
 
 	test("a saved job shows that it is on the phone and no size, like the phone summary", () => {
-		expect(jobSummary(job({ sizeBytes: 1_500_000 }), { saved: true })).toBe("1080p · Gotowe · na telefonie");
+		expect(jobSummary(job({ sizeBytes: 1_500_000 }), { surface: "phone", saved: true })).toBe("1080p · Gotowe · na telefonie");
 	});
 
 	test("an unsaved job shows neither the saved note nor the size, like the phone summary", () => {
-		expect(jobSummary(job({ sizeBytes: 1_500_000 }), { saved: false })).toBe("1080p · Gotowe");
+		expect(jobSummary(job({ sizeBytes: 1_500_000 }), { surface: "phone", saved: false })).toBe("1080p · Gotowe");
+	});
+
+	test("a phone job still loading copies shows neither the saved note nor the size", () => {
+		expect(jobSummary(job({ sizeBytes: 1_500_000 }), { surface: "phone", saved: undefined })).toBe("1080p · Gotowe");
 	});
 
 	test("the size can be shown alongside the saved note when asked for", () => {
 		const sized = job({ sizeBytes: 1_500_000 });
 
-		expect(jobSummary(sized, { saved: true, includeSize: true })).toBe("1080p · Gotowe · 1,4 MB · na telefonie");
+		expect(jobSummary(sized, { surface: "phone", saved: true, includeSize: true })).toBe("1080p · Gotowe · 1,4 MB · na telefonie");
 	});
 
 	test("a small size reads in bytes", () => {
-		expect(jobSummary(job({ sizeBytes: 512 }))).toBe("1080p · Gotowe · 512 B");
+		expect(jobSummary(job({ sizeBytes: 512 }), { surface: "tv" })).toBe("1080p · Gotowe · 512 B");
 	});
 });

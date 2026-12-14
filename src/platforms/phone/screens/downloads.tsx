@@ -148,14 +148,14 @@ export default function DownloadsScreen() {
 					<Stack gap="md" style={styles.content}>
 						{jobs.map((job) => {
 							const saved = offlineCopies.isLoading ? undefined : savedIds.has(job.id);
-							const actions = jobActions(job, { saved });
+							const actions = jobActions(job, { surface: "phone", saved });
 							const busy = localBusyJobId === job.id || busyJobId === job.id;
 							return (
 								<View key={job.id} style={[styles.card, { backgroundColor: colors.surface }]}>
 									<AppText variant="heading" numberOfLines={2}>
 										{job.fileName ?? job.mediaFileId}
 									</AppText>
-									<AppText variant="caption">{jobSummary(job, { saved, includeSize: false })}</AppText>
+									<AppText variant="caption">{jobSummary(job, { surface: "phone", saved })}</AppText>
 									<Row gap="sm" wrap>
 										{actions.saveToPhone ? (
 											<AppButton

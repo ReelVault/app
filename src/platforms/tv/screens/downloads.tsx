@@ -35,13 +35,13 @@ interface JobCardProps {
 }
 
 function JobCard({ job, busy, onPlay, onRetry, onCancel, onRemove }: JobCardProps) {
-	const actions = jobActions(job);
+	const actions = jobActions(job, { surface: "tv" });
 	return (
 		<View style={{ gap: 10, padding: 20, borderRadius: tvMetrics.radiusLg, backgroundColor: tvColors.surface }}>
 			<TvText variant="label" numberOfLines={2}>
 				{job.fileName ?? job.mediaFileId}
 			</TvText>
-			<TvText variant="caption">{jobSummary(job)}</TvText>
+			<TvText variant="caption">{jobSummary(job, { surface: "tv" })}</TvText>
 			{actions.inProgress ? <ProgressBar percent={job.progressPercent} /> : null}
 			<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
 				{actions.play ? <TvButton primary label={t().detailsPlay()} icon={Play} disabled={busy} onPress={onPlay} /> : null}
