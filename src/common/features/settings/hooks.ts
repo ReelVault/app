@@ -7,6 +7,7 @@ import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { themeStore } from "@/common/lib/theme-store";
 import { showToast } from "@/common/lib/toast-store";
 
 const HISTORY_PAGE_SIZE = 30;
@@ -43,6 +44,7 @@ export function useUpdatePreferences() {
 		mutationFn: (delta: UpdateProfilePreferences) => reelvault.profiles.updatePreferences(activeProfileId ?? "", delta),
 		onSuccess: (preferences) => {
 			queryClient.setQueryData([...queryKeys.me, "preferences", activeProfileId ?? ""], preferences);
+			if (activeProfileId !== undefined) themeStore.getState().setPreference(preferences.theme, activeProfileId);
 		},
 	});
 }
