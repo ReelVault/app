@@ -13,8 +13,9 @@ export default function TvCollectionScreen() {
 	const serverUrl = useServerUrl();
 	const collectionQuery = useCollection(collectionId);
 	const collection = collectionQuery.data;
-	const itemsQuery = useCollectionItems(collection?.id ?? "", collection?.sortMode);
 	const preview = useCollectionPreview(collectionId);
+	const sortMode = collection?.sortMode ?? preview?.sortMode;
+	const itemsQuery = useCollectionItems(preview !== undefined || collection !== undefined ? collectionId : "", sortMode);
 	const metadataCount = preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total;
 	const items = flattenPages(itemsQuery.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 	const title = name ?? collection?.name ?? t().collectionsTitle();
