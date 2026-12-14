@@ -6,6 +6,7 @@ import { AppRoot, AppStack } from "@/common/ui/app-root";
 import { OfflineBanner } from "@/common/ui/offline-banner";
 import { TvFocusRegion } from "@/platforms/tv/ui/tv-focus-region";
 import { TvSideRail } from "@/platforms/tv/ui/tv-side-rail";
+import { TvToastHost } from "@/platforms/tv/ui/tv-toast";
 
 const FULLSCREEN_ROUTES = ["/player", "/offline-player"] as const;
 
@@ -35,7 +36,14 @@ export default function TvLayout() {
 		<AppRoot>
 			<View style={{ flex: 1 }}>
 				<ContentRegion>
-					<AppStack extras={<OfflineBanner />} />
+					<AppStack
+						extras={
+							<>
+								<OfflineBanner />
+								<TvToastHost />
+							</>
+						}
+					/>
 				</ContentRegion>
 				<PersistentRail />
 			</View>
