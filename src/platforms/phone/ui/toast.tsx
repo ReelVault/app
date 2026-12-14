@@ -10,6 +10,7 @@ import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { useToastStore } from "@/common/lib/toast-store";
 import { AppText } from "@/common/ui/app-text";
+import { offlineBannerStackTop, useOfflineBannerVisible } from "@/common/ui/offline-banner";
 import { rowStyle } from "@/common/ui/row-style";
 
 const styles = StyleSheet.create({
@@ -38,6 +39,7 @@ export function ToastHost(): ReactNode {
 	const insets = useSafeAreaInsets();
 	const toast = useToastStore((state) => state.toast);
 	const dismiss = useToastStore((state) => state.dismiss);
+	const bannerVisible = useOfflineBannerVisible();
 
 	useEffect(() => {
 		if (!toast) return noop;
@@ -50,7 +52,7 @@ export function ToastHost(): ReactNode {
 	const tint = colors[TINT_KEYS[toast.variant]];
 
 	return (
-		<View pointerEvents="none" style={[styles.host, { top: insets.top + 8 }]}>
+		<View pointerEvents="none" style={[styles.host, { top: insets.top + (bannerVisible ? offlineBannerStackTop : 8) }]}>
 			<Animated.View
 				entering={FadeInDown.duration(180)}
 				exiting={FadeOutUp.duration(160)}

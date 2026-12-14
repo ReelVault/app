@@ -34,6 +34,7 @@ const styles = StyleSheet.create({
 	},
 	label: {
 		fontSize: typography.label,
+		lineHeight: typography.label + spacing.xs,
 		fontFamily: fontFamily.label,
 	},
 });
@@ -68,11 +69,18 @@ function OfflineNotice(): ReactNode {
 	);
 }
 
-export function OfflineBanner(): ReactNode | null {
+export function useOfflineBannerVisible(): boolean {
 	const pathname = usePathname();
 	const online = useOnline();
 	const serverUnreachable = useSessionStore((state) => state.status === "serverUnreachable");
 	const visible = offlineBannerVisible({ online, serverUnreachable, savedLibrary: serverUnreachable && hasSavedLibrary() });
-	if (!visible || PLAYER_ROUTES.some((route) => pathname.startsWith(route))) return null;
+	return visible && !PLAYER_ROUTES.some((route) => pathname.startsWith(route));
+}
+
+/** Where a toast sits while the banner shows: banner top + pill height + the same gap below it. */
+export const offlineBannerStackTop = spacing.sm + (2 * spacing.xs + (typography.label + spacing.xs)) + spacing.sm;
+
+export function OfflineBanner(): ReactNode | null {
+	if (!useOfflineBannerVisible()) return null;
 	return <OfflineNotice />;
 }
