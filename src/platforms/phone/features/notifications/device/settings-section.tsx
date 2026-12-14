@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { t } from "@/common/i18n/messages";
 import { openNotificationSettingsAsync } from "@/common/lib/android-settings";
@@ -9,22 +9,39 @@ import { SettingsSection, SwitchRow } from "@/platforms/phone/ui/settings-contro
 import { getNotificationPermissionStatus, type NotificationPermissionStatus, requestNotificationPermission } from "./notifications";
 import { type DeviceNotificationSettingKey, useDeviceNotificationSettings } from "./settings";
 
+async function loadPermissionStatus(): Promise<NotificationPermissionStatus> {
+	try {
+		return await getNotificationPermissionStatus();
+	} catch {
+		return "denied";
+	}
+}
+
+function subscribeHydration(onStoreChange: () => void): () => void {
+	return useDeviceNotificationSettings.persist.onFinishHydration(onStoreChange);
+}
+
+function isHydrated(): boolean {
+	return useDeviceNotificationSettings.persist.hasHydrated();
+}
+
 export function NotificationSettingsSection(): ReactNode {
 	const settings = useDeviceNotificationSettings();
-	const [permission, setPermission] = useState<NotificationPermissionStatus>("undetermined");
+	const [permission, setPermission] = useState<NotificationPermissionStatus | undefined>();
+	const hydrated = useSyncExternalStore(subscribeHydration, isHydrated, isHydrated);
 	const isAndroid = Platform.OS === "android";
 
 	useEffect(() => {
 		detach(
 			(async () => {
-				setPermission(await getNotificationPermissionStatus());
+				setPermission(await loadPermissionStatus());
 			})(),
 		);
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state !== "active") return;
 			detach(
 				(async () => {
-					setPermission(await getNotificationPermissionStatus());
+					setPermission(await loadPermissionStatus());
 				})(),
 			);
 		});
@@ -32,7 +49,7 @@ export function NotificationSettingsSection(): ReactNode {
 	}, []);
 
 	const refreshPermission = async (): Promise<void> => {
-		setPermission(await getNotificationPermissionStatus());
+		setPermission(await loadPermissionStatus());
 	};
 
 	const enable = async (key: DeviceNotificationSettingKey, next: boolean): Promise<void> => {
@@ -56,7 +73,7 @@ export function NotificationSettingsSection(): ReactNode {
 
 	return (
 		<SettingsSection title={t().settingsNotificationsSection()}>
-			{permission !== "granted" ? (
+			{permission !== undefined && permission !== "granted" ? (
 				<AppText variant="caption">
 					{permission === "denied" ? t().settingsNotificationsBlocked() : t().settingsNotificationsEnableHint()}
 				</AppText>
@@ -69,26 +86,38 @@ export function NotificationSettingsSection(): ReactNode {
 				/>
 			) : null}
 			{permission === "undetermined" ? <AppButton label={t().settingsNotificationsEnable()} onPress={request} /> : null}
-			{isAndroid ? (
-				<SwitchRow
-					label={t().settingsNotificationsUpdates()}
-					value={settings.updates}
-					onChange={(next) => detach(enable("updates", next))}
-				/>
-			) : null}
-			<SwitchRow label={t().settingsNotificationsLibrary()} value={settings.library} onChange={(next) => detach(enable("library", next))} />
-			<SwitchRow label={t().settingsNotificationsSystem()} value={settings.system} onChange={(next) => detach(enable("system", next))} />
-			<SwitchRow
-				label={t().settingsNotificationsSecurity()}
-				value={settings.security}
-				onChange={(next) => detach(enable("security", next))}
-			/>
-			{isAndroid ? (
-				<SwitchRow
-					label={t().settingsNotificationsBackground()}
-					value={settings.backgroundChecks}
-					onChange={(next) => detach(enable("backgroundChecks", next))}
-				/>
+			{hydrated ? (
+				<>
+					{isAndroid ? (
+						<SwitchRow
+							label={t().settingsNotificationsUpdates()}
+							value={settings.updates}
+							onChange={(next) => detach(enable("updates", next))}
+						/>
+					) : null}
+					<SwitchRow
+						label={t().settingsNotificationsLibrary()}
+						value={settings.library}
+						onChange={(next) => detach(enable("library", next))}
+					/>
+					<SwitchRow
+						label={t().settingsNotificationsSystem()}
+						value={settings.system}
+						onChange={(next) => detach(enable("system", next))}
+					/>
+					<SwitchRow
+						label={t().settingsNotificationsSecurity()}
+						value={settings.security}
+						onChange={(next) => detach(enable("security", next))}
+					/>
+					{isAndroid ? (
+						<SwitchRow
+							label={t().settingsNotificationsBackground()}
+							value={settings.backgroundChecks}
+							onChange={(next) => detach(enable("backgroundChecks", next))}
+						/>
+					) : null}
+				</>
 			) : null}
 		</SettingsSection>
 	);
