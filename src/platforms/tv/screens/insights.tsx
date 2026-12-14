@@ -65,7 +65,17 @@ function GenreBar({ genre }: { genre: GenreDistribution }) {
 function WrappedSummary() {
 	const wrapped = useWrappedInsights();
 	const data = visibleWrapped(wrapped.data);
-	if (data === undefined) return null;
+	if (data === undefined) {
+		if (!wrapped.isError) return null;
+		return (
+			<View style={{ gap: 12, alignItems: "flex-start" }}>
+				<TvText variant="caption" color={tvColors.danger}>
+					{t().errorGeneric()}
+				</TvText>
+				<TvButton label={t().retryButton()} onPress={() => detach(wrapped.refetch())} />
+			</View>
+		);
+	}
 	return (
 		<View style={{ gap: 6 }}>
 			<TvText variant="label" color={tvColors.accent}>
@@ -83,7 +93,7 @@ export default function TvInsightsScreen() {
 	const insights = query.data;
 
 	const renderStats = () => {
-		if (query.isError) {
+		if (query.isError && insights === undefined) {
 			return (
 				<View style={{ gap: 12, alignItems: "flex-start" }}>
 					<TvText variant="body">{t().errorGeneric()}</TvText>

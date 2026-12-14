@@ -29,6 +29,7 @@ import { Row } from "@/common/ui/row";
 import { rowStyle } from "@/common/ui/row-style";
 import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { ChoiceRow } from "@/platforms/phone/ui/choice-row";
 import { QueryState } from "@/platforms/phone/ui/query-state";
@@ -109,7 +110,15 @@ function WrappedCard(): ReactNode {
 	const { colors } = useTheme();
 	const wrapped = useWrappedInsights();
 	const data = visibleWrapped(wrapped.data);
-	if (data === undefined) return null;
+	if (data === undefined) {
+		if (!wrapped.isError) return null;
+		return (
+			<Stack gap="sm" style={[styles.wrapped, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+				<AppText variant="error">{t().errorGeneric()}</AppText>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(wrapped.refetch())} />
+			</Stack>
+		);
+	}
 	return (
 		<Stack gap="sm" style={[styles.wrapped, { backgroundColor: colors.surface, borderColor: colors.border }]}>
 			<AppText variant="label" color={colors.accent}>
@@ -141,11 +150,6 @@ export default function InsightsScreen() {
 		const genres = visibleGenres(insights.genresDistribution);
 		return (
 			<>
-				<ChoiceRow
-					options={INSIGHTS_RANGES.map((option) => ({ key: option, label: rangeLabel(option) }))}
-					selected={range}
-					onSelect={setRange}
-				/>
 				<Row gap="md" wrap>
 					{stats.map((stat) => (
 						<StatCard key={stat.label} label={stat.label} value={stat.value} color={colors.textMuted} background={colors.surface} />
@@ -220,9 +224,14 @@ export default function InsightsScreen() {
 			<AppBar title={t().insightsTitle()} onBack={() => router.back()} />
 			<View style={styles.content}>
 				<WrappedCard />
+				<ChoiceRow
+					options={INSIGHTS_RANGES.map((option) => ({ key: option, label: rangeLabel(option) }))}
+					selected={range}
+					onSelect={setRange}
+				/>
 				<QueryState
 					loading={query.isLoading}
-					failed={query.isError}
+					failed={query.isError && insights === undefined}
 					onRetry={() => detach(query.refetch())}
 					icon={Activity}
 					skeleton={<SkeletonGrid rows={2} />}
