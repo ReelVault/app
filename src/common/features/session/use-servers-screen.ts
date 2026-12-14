@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { BackHandler } from "react-native";
 import { createProbeClient, sessionController } from "@/common/api/runtime";
 import type { ServerSummary } from "@/common/api/session-controller";
@@ -57,35 +57,44 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 		else router.replace("/");
 	};
 
-	useEffect(() => {
-		const check = async (): Promise<void> => {
+	useFocusEffect(
+		useCallback(() => {
+			let cancelled = false;
 			const entries = sessionController.listServers();
-			setReachability((previous) => {
-				const next = { ...previous };
-				for (const server of entries) next[server.id] = "checking";
-				return next;
-			});
-			await Promise.all(
-				entries.map(async (server) => {
-					const probe = createProbeClient(server.serverUrl);
-					const reachable = await probe.health.check().then(
-						() => true,
-						() => false,
-					);
-					setReachability((previous) => ({ ...previous, [server.id]: reachable ? "online" : "offline" }));
-				}),
-			);
-		};
-		detach(check());
-	}, []);
+			setServers(entries);
+			const check = async (): Promise<void> => {
+				setReachability((previous) => {
+					const next = { ...previous };
+					for (const server of entries) next[server.id] = "checking";
+					return next;
+				});
+				await Promise.all(
+					entries.map(async (server) => {
+						const probe = createProbeClient(server.serverUrl);
+						const reachable = await probe.health.check().then(
+							() => true,
+							() => false,
+						);
+						if (!cancelled) setReachability((previous) => ({ ...previous, [server.id]: reachable ? "online" : "offline" }));
+					}),
+				);
+			};
+			detach(check());
+			return () => {
+				cancelled = true;
+			};
+		}, []),
+	);
 
 	const pick = (server: ServerSummary): void => {
 		if (switchingId !== undefined) return;
+		if (server.id === sessionController.activeServer()?.id) return;
 		setSwitchingId(server.id);
 		detach(
 			withCleanup(
 				async () => {
 					await switchServer(server.id);
+					setServers(sessionController.listServers());
 					announceSwitch(server);
 				},
 				() => setSwitchingId(undefined),
@@ -94,6 +103,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 	};
 
 	const requestRemoval = (server: ServerSummary): void => {
+		if (switchingId !== undefined) return;
 		setRemovalTarget(server);
 	};
 

@@ -109,7 +109,7 @@ export default function ServersScreen() {
 									{t().serversActive()}
 								</AppText>
 							) : null}
-							<AppPressable style={styles.remove} hitSlop={8} onPress={() => requestRemoval(server)}>
+							<AppPressable style={styles.remove} hitSlop={8} disabled={switchingId !== undefined} onPress={() => requestRemoval(server)}>
 								<Trash2 size={iconSize.md} color={colors.textMuted} />
 							</AppPressable>
 						</AppPressable>
