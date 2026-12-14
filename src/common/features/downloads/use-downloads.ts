@@ -1,8 +1,9 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { flattenPages } from "@/common/features/browse/infinite-list";
 import { DOWNLOAD_POLL_INTERVAL_MS, isJobInProgress } from "@/common/features/downloads/download-logic";
 import { useAcknowledgeDownloadNotifications } from "@/common/features/notifications/hooks";
 import { t } from "@/common/i18n/messages";
@@ -11,11 +12,22 @@ import { showToast } from "@/common/lib/toast-store";
 
 type DownloadJobAction = "cancel" | "retry" | "remove";
 
+const DOWNLOADS_PAGE_SIZE = 20;
+
+function fetchDownloadsPage(page: number) {
+	return reelvault.downloads.list({ page, limit: DOWNLOADS_PAGE_SIZE });
+}
+
+type DownloadsPage = Awaited<ReturnType<typeof fetchDownloadsPage>>;
+
 function useDownloadsQuery() {
-	return useQuery({
+	return useInfiniteQuery({
 		queryKey: queryKeys.downloads,
-		queryFn: () => reelvault.downloads.list({}),
-		refetchInterval: (state) => (state.state.data?.data.some(isJobInProgress) ? DOWNLOAD_POLL_INTERVAL_MS : false),
+		initialPageParam: 1,
+		getNextPageParam: (last: DownloadsPage) => (last.hasMore ? last.page + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchDownloadsPage(pageParam),
+		refetchInterval: (state) =>
+			state.state.data?.pages.some((page) => page.data.some(isJobInProgress)) ? DOWNLOAD_POLL_INTERVAL_MS : false,
 	});
 }
 
@@ -51,7 +63,7 @@ export function useDownloadsScreenCore() {
 	const cancelRemove = (): void => setRemoveJobId(null);
 	return {
 		query,
-		jobs: query.data?.data ?? [],
+		jobs: flattenPages(query.data?.pages),
 		runServerAction: run,
 		busyJobId,
 		isPending,

@@ -80,7 +80,7 @@ async function cleanupOrphanedFiles(copies: readonly OfflineCopy[]): Promise<voi
 	}
 }
 
-export function isSavedOffline(jobId: string): boolean {
+function isSavedOffline(jobId: string): boolean {
 	return offlineFileFor(jobId).exists;
 }
 

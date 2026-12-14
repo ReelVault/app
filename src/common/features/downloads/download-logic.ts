@@ -1,4 +1,5 @@
 import type { DownloadJob, DownloadStatus, DownloadsListResponse } from "@reelvault/sdk/common";
+import type { InfiniteData } from "@tanstack/react-query";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { formatDecimalForLocale } from "@/common/lib/format";
 
@@ -7,7 +8,7 @@ export const DOWNLOAD_POLL_INTERVAL_MS = 30_000;
 const BYTE_UNIT_LABELS = ["B", "KB", "MB", "GB", "TB"] as const;
 const BYTES_PER_UNIT = 1024;
 
-export type DownloadSurface = "phone" | "tv";
+type DownloadSurface = "phone" | "tv";
 
 interface JobSummaryOptions {
 	surface: DownloadSurface;
@@ -43,6 +44,21 @@ export function applyDownloadProgress(
 	return {
 		...cached,
 		data: cached.data.map((job) => (job.id === update.jobId ? { ...job, progressPercent: update.percent, status: update.state } : job)),
+	};
+}
+
+/** Patches the one loaded page holding the job; other pages keep their identity. */
+export function applyDownloadProgressToPages(
+	cached: InfiniteData<DownloadsListResponse, number> | undefined,
+	update: { jobId: string; percent: number; state: DownloadStatus },
+): InfiniteData<DownloadsListResponse, number> | undefined {
+	if (cached === undefined) return undefined;
+	return {
+		...cached,
+		pages: cached.pages.map((page) => {
+			if (!page.data.some((job) => job.id === update.jobId)) return page;
+			return applyDownloadProgress(page, update) ?? page;
+		}),
 	};
 }
 

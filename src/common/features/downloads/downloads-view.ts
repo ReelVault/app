@@ -1,6 +1,6 @@
 import { NetworkError, TimeoutError } from "@reelvault/sdk/client";
 
-type DownloadsView = "saved-copies" | "saved-loading" | "error" | "list";
+type DownloadsView = "saved-copies" | "saved-error" | "saved-loading" | "error" | "list";
 
 interface DownloadsViewInput {
 	online: boolean;
@@ -8,6 +8,8 @@ interface DownloadsViewInput {
 	failure: unknown;
 	copyCount: number;
 	copiesLoading: boolean;
+	copiesFailed: boolean;
+	jobCount: number;
 }
 
 function isUnreachable(failure: unknown): boolean {
@@ -19,9 +21,27 @@ export function savedJobIds(copies: ReadonlyArray<{ jobId: string }>): Set<strin
 	return new Set(copies.map((copy) => copy.jobId));
 }
 
-export function downloadsView({ online, queryFailed, failure, copyCount, copiesLoading }: DownloadsViewInput): DownloadsView {
+/** Saved copies whose job has no row among the loaded server jobs (removed on the server, or not loaded yet). */
+export function copiesWithoutServerRows<Copy extends { jobId: string }>(
+	copies: readonly Copy[],
+	jobs: ReadonlyArray<{ id: string }>,
+): Copy[] {
+	const jobIds = new Set(jobs.map((job) => job.id));
+	return copies.filter((copy) => !jobIds.has(copy.jobId));
+}
+
+export function downloadsView({
+	online,
+	queryFailed,
+	failure,
+	copyCount,
+	copiesLoading,
+	copiesFailed,
+	jobCount,
+}: DownloadsViewInput): DownloadsView {
 	const unreachable = !online || (queryFailed && isUnreachable(failure));
 	if (unreachable && copiesLoading) return "saved-loading";
+	if (unreachable && copiesFailed) return "saved-error";
 	if (unreachable) return copyCount > 0 ? "saved-copies" : "list";
-	return queryFailed ? "error" : "list";
+	return queryFailed && jobCount === 0 ? "error" : "list";
 }

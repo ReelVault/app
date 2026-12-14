@@ -6,8 +6,9 @@ import Play from "lucide-react-native/icons/play";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
+import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";
-import { downloadsView, savedJobIds } from "@/common/features/downloads/downloads-view";
+import { copiesWithoutServerRows, downloadsView, savedJobIds } from "@/common/features/downloads/downloads-view";
 import { listOfflineCopies, OFFLINE_COPIES_QUERY_KEY, removeOfflineCopy, saveJobOffline } from "@/common/features/downloads/offline-files";
 import type { OfflineCopy } from "@/common/features/downloads/offline-index";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
@@ -59,6 +60,28 @@ function offlineCopyOf(job: { id: string; fileName?: string | null; mediaFileId:
 	return { jobId: job.id, title: job.fileName ?? job.mediaFileId, quality: job.quality };
 }
 
+function OfflineCopyCard({ copy, onPlay, onRemove }: { copy: OfflineCopy; onPlay: () => void; onRemove: () => void }) {
+	const { colors } = useTheme();
+	return (
+		<View style={[styles.card, { backgroundColor: colors.surface }]}>
+			<AppText variant="heading" numberOfLines={2}>
+				{copy.title}
+			</AppText>
+			<AppText variant="caption">{copy.quality}</AppText>
+			<Row gap="sm" wrap>
+				<AppButton
+					label={t().offlinePlay()}
+					variant="primary"
+					icon={<Play size={iconSize.md} color={colors.onAccent} />}
+					style={styles.action}
+					onPress={onPlay}
+				/>
+				<AppButton label={t().downloadsRemoveLocal()} variant="ghost" style={styles.action} onPress={onRemove} />
+			</Row>
+		</View>
+	);
+}
+
 export default function DownloadsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
@@ -72,13 +95,17 @@ export default function DownloadsScreen() {
 	});
 	const copies = offlineCopies.data ?? [];
 	const savedIds = useMemo(() => savedJobIds(offlineCopies.data ?? []), [offlineCopies.data]);
+	const orphanCopies = copiesWithoutServerRows(copies, jobs);
 	const view = downloadsView({
 		online,
 		queryFailed: query.isError,
 		failure: query.error,
 		copyCount: copies.length,
 		copiesLoading: offlineCopies.isLoading,
+		copiesFailed: offlineCopies.isError,
+		jobCount: jobs.length,
 	});
+	const playCopy = (jobId: string): void => router.push({ pathname: "/offline-player", params: { jobId } });
 
 	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
 		setLocalBusyJobId(copy.jobId);
@@ -110,28 +137,19 @@ export default function DownloadsScreen() {
 					<AppButton label={t().retryButton()} variant="tonal" onPress={() => detach(query.refetch())} />
 					<AppText variant="heading">{t().downloadsOfflineTitle()}</AppText>
 					{copies.map((copy) => (
-						<View key={copy.jobId} style={[styles.card, { backgroundColor: colors.surface }]}>
-							<AppText variant="heading" numberOfLines={2}>
-								{copy.title}
-							</AppText>
-							<AppText variant="caption">{copy.quality}</AppText>
-							<Row gap="sm" wrap>
-								<AppButton
-									label={t().offlinePlay()}
-									variant="primary"
-									icon={<Play size={iconSize.md} color={colors.onAccent} />}
-									style={styles.action}
-									onPress={() => router.push({ pathname: "/offline-player", params: { jobId: copy.jobId } })}
-								/>
-								<AppButton
-									label={t().downloadsRemoveLocal()}
-									variant="ghost"
-									style={styles.action}
-									onPress={() => setRemoveLocalJobId(copy.jobId)}
-								/>
-							</Row>
-						</View>
+						<OfflineCopyCard
+							key={copy.jobId}
+							copy={copy}
+							onPlay={() => playCopy(copy.jobId)}
+							onRemove={() => setRemoveLocalJobId(copy.jobId)}
+						/>
 					))}
+				</Stack>
+			) : null}
+			{view === "saved-error" ? (
+				<Stack gap="md" style={styles.content}>
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="tonal" onPress={refreshOfflineCopies} />
 				</Stack>
 			) : null}
 			{view === "error" || view === "list" ? (
@@ -139,13 +157,19 @@ export default function DownloadsScreen() {
 					loading={query.isLoading}
 					failed={view === "error"}
 					onRetry={() => detach(query.refetch())}
-					empty={jobs.length === 0}
+					empty={jobs.length === 0 && orphanCopies.length === 0}
 					icon={CloudDownload}
 					emptyTitle={t().downloadsEmpty()}
 					emptyMessage={t().downloadsEmptyHint()}
 					skeleton={<SkeletonGrid rows={2} />}
 				>
 					<Stack gap="md" style={styles.content}>
+						{offlineCopies.isError ? (
+							<>
+								<AppText variant="caption">{t().errorGeneric()}</AppText>
+								<AppButton label={t().retryButton()} variant="ghost" onPress={refreshOfflineCopies} />
+							</>
+						) : null}
 						{jobs.map((job) => {
 							const saved = offlineCopies.isLoading || offlineCopies.isError ? undefined : savedIds.has(job.id);
 							const actions = jobActions(job, { surface: "phone", saved });
@@ -218,6 +242,28 @@ export default function DownloadsScreen() {
 								</View>
 							);
 						})}
+						{orphanCopies.length > 0 ? (
+							<>
+								<AppText variant="heading">{t().downloadsOfflineTitle()}</AppText>
+								{orphanCopies.map((copy) => (
+									<OfflineCopyCard
+										key={copy.jobId}
+										copy={copy}
+										onPlay={() => playCopy(copy.jobId)}
+										onRemove={() => setRemoveLocalJobId(copy.jobId)}
+									/>
+								))}
+							</>
+						) : null}
+						{query.hasNextPage ? (
+							<AppButton
+								label={query.isError && jobs.length > 0 && !query.isFetchingNextPage ? t().retryButton() : t().searchLoadMore()}
+								variant="ghost"
+								loading={query.isFetchingNextPage}
+								disabled={query.isFetchingNextPage}
+								onPress={() => loadNextPage(query)}
+							/>
+						) : null}
 					</Stack>
 				</QueryState>
 			) : null}

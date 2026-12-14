@@ -2,6 +2,7 @@ import type { DownloadsListResponse } from "@reelvault/sdk";
 import { useRouter } from "expo-router";
 import Play from "lucide-react-native/icons/play";
 import { ScrollView, View } from "react-native";
+import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
 import { t } from "@/common/i18n/messages";
@@ -59,7 +60,7 @@ export default function TvDownloadsScreen() {
 
 	const renderList = () => {
 		if (query.isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
-		if (query.isError) {
+		if (query.isError && jobs.length === 0) {
 			return (
 				<View style={{ gap: 12, alignItems: "flex-start" }}>
 					<TvText variant="body">{t().errorGeneric()}</TvText>
@@ -75,17 +76,25 @@ export default function TvDownloadsScreen() {
 				</View>
 			);
 		}
-		return jobs.map((job) => (
-			<JobCard
-				key={job.id}
-				job={job}
-				busy={busyJobId === job.id}
-				onPlay={() => router.push(`/player/${job.mediaFileId}`)}
-				onRetry={() => runServerAction(job.id, "retry")}
-				onCancel={() => runServerAction(job.id, "cancel")}
-				onRemove={() => requestRemove(job.id)}
-			/>
-		));
+		return (
+			<>
+				{jobs.map((job) => (
+					<JobCard
+						key={job.id}
+						job={job}
+						busy={busyJobId === job.id}
+						onPlay={() => router.push(`/player/${job.mediaFileId}`)}
+						onRetry={() => runServerAction(job.id, "retry")}
+						onCancel={() => runServerAction(job.id, "cancel")}
+						onRemove={() => requestRemove(job.id)}
+					/>
+				))}
+				{query.isFetchingNextPage ? <TvText variant="body">{t().loadingGeneric()}</TvText> : null}
+				{query.hasNextPage && !query.isFetchingNextPage ? (
+					<TvButton label={query.isError ? t().retryButton() : t().searchLoadMore()} onPress={() => loadNextPage(query)} />
+				) : null}
+			</>
+		);
 	};
 
 	return (

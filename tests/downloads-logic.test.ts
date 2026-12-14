@@ -5,9 +5,15 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { DOWNLOAD_POLL_INTERVAL_MS, applyDownloadProgress, isJobInProgress, jobActions, jobSummary, statusLabel } = await import(
-	"../src/common/features/downloads/download-logic"
-);
+const {
+	DOWNLOAD_POLL_INTERVAL_MS,
+	applyDownloadProgress,
+	applyDownloadProgressToPages,
+	isJobInProgress,
+	jobActions,
+	jobSummary,
+	statusLabel,
+} = await import("../src/common/features/downloads/download-logic");
 
 function job(overrides: Partial<DownloadJob> = {}): DownloadJob {
 	return {
@@ -94,6 +100,34 @@ describe("applyDownloadProgress", () => {
 
 	test("returns undefined when there is no cached list", () => {
 		expect(applyDownloadProgress(undefined, { jobId: "job-1", percent: 42, state: "processing" })).toBeUndefined();
+	});
+});
+
+describe("applyDownloadProgressToPages", () => {
+	test("patches only the page holding the job and keeps the other pages identical", () => {
+		const first = listResponse([listItem({ id: "job-1", status: "processing", progressPercent: 10 })]);
+		const second = listResponse([listItem({ id: "job-2", status: "processing", progressPercent: 20 })]);
+		const cached = { pages: [first, second], pageParams: [1, 2] };
+
+		const result = applyDownloadProgressToPages(cached, { jobId: "job-2", percent: 77, state: "processing" });
+
+		expect(result?.pages[0]).toBe(first);
+		expect(result?.pages[1]?.data[0]?.progressPercent).toBe(77);
+		expect(result?.pages[1]?.data[0]?.status).toBe("processing");
+		expect(result?.pageParams).toEqual([1, 2]);
+	});
+
+	test("leaves every page identical when no loaded job matches", () => {
+		const first = listResponse([listItem({ id: "job-1" })]);
+		const cached = { pages: [first], pageParams: [1] };
+
+		const result = applyDownloadProgressToPages(cached, { jobId: "job-unknown", percent: 1, state: "pending" });
+
+		expect(result?.pages[0]).toBe(first);
+	});
+
+	test("returns undefined when there is no cached pages data", () => {
+		expect(applyDownloadProgressToPages(undefined, { jobId: "job-1", percent: 42, state: "processing" })).toBeUndefined();
 	});
 });
 
