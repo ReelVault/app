@@ -190,6 +190,8 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 
 	useTvRemoteKeys(handleRemoteKey, releaseSeek);
 
+	// On the failure screen there are no controls to hide, so the first back must leave the player.
+	const failure = playback.error ?? engineError;
 	useTvBackPress(() => {
 		if (picker !== null) {
 			closePicker();
@@ -201,7 +203,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		}
 		router.back();
 		return true;
-	});
+	}, failure === undefined);
 
 	const episode = playback.view?.episode ?? null;
 	const episodeLabel = episode?.episodeNumber === undefined ? null : t().detailsEpisodeLabel(episode.episodeNumber, episode.title ?? null);
