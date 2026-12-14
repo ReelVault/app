@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { localKvStateStorage } from "@/common/api/local-kv";
+import { STORAGE_KEYS } from "@/common/api/storage-keys";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { addSearchQuery, removeSearchQuery } from "./search-history";
+import { addSearchQuery, migrateSearchHistoryState, removeSearchQuery } from "./search-history";
 
 interface SearchHistoryState {
 	/** Recent queries per profile id, newest first. Kept on this device only. */
@@ -28,9 +29,11 @@ const useSearchHistoryStore = create<SearchHistoryState>()(
 				}),
 		}),
 		{
-			name: "search-history",
+			name: STORAGE_KEYS.searchHistory,
 			storage: createJSONStorage(() => localKvStateStorage),
 			partialize: ({ byProfile }) => ({ byProfile }),
+			version: 1,
+			migrate: migrateSearchHistoryState,
 		},
 	),
 );
