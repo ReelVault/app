@@ -136,6 +136,8 @@ export function useBrowseScreen() {
 		router,
 		serverUrl,
 		query,
+		optionsIsError: catalogOptions.isError,
+		refetchOptions: catalogOptions.refetch,
 		typeOptions,
 		genreOptions,
 		decadeOptions,

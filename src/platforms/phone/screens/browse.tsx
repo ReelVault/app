@@ -9,6 +9,7 @@ import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
 import { spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { AppText } from "@/common/ui/app-text";
 import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
@@ -39,6 +40,8 @@ export default function BrowseScreen() {
 		router,
 		serverUrl,
 		query,
+		optionsIsError,
+		refetchOptions,
 		typeOptions,
 		genreOptions,
 		decadeOptions,
@@ -75,6 +78,12 @@ export default function BrowseScreen() {
 				<ChoiceRow<BrowseType> label={t().browseType()} options={typeChoices} selected={typeValue} onSelect={selectType} />
 				<ChoiceRow<string> label={t().browseGenre()} options={genreChoices} selected={genreValue} onSelect={selectGenre} />
 				<ChoiceRow<string> label={t().browseDecade()} options={decadeChoices} selected={decadeValue} onSelect={selectDecade} />
+				{optionsIsError ? (
+					<Stack gap="sm">
+						<AppText variant="error">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchOptions())} />
+					</Stack>
+				) : null}
 			</Stack>
 			<View style={styles.grid}>
 				<PosterGrid
