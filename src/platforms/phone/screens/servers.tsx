@@ -4,7 +4,7 @@ import Trash2 from "lucide-react-native/icons/trash-2";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { type Reachability, useServersScreen } from "@/common/features/session/use-servers-screen";
+import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
 import { serverHost } from "@/common/lib/server-url";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
@@ -93,8 +93,17 @@ export default function ServersScreen() {
 				) : null}
 				{servers.map((server) => {
 					const state = reachability[server.id] ?? "checking";
+					const isActive = server.serverUrl === activeServerUrl;
+					const rowLabel = [serverHost(server.serverUrl), isActive ? t().serversActive() : undefined, reachabilityLabel(state)]
+						.filter((part): part is string => part !== undefined)
+						.join(", ");
 					return (
-						<AppPressable key={server.id} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} onPress={() => pick(server)}>
+						<AppPressable
+							key={server.id}
+							style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+							accessibilityLabel={rowLabel}
+							onPress={() => pick(server)}
+						>
 							<View style={[styles.dot, { backgroundColor: dotColor(state, colors) }]} />
 							<View style={styles.info}>
 								<AppText variant="label" numberOfLines={1}>
@@ -104,12 +113,18 @@ export default function ServersScreen() {
 									{server.userLabel ?? server.serverUrl}
 								</AppText>
 							</View>
-							{server.serverUrl === activeServerUrl ? (
+							{isActive ? (
 								<AppText variant="label" color={colors.accent}>
 									{t().serversActive()}
 								</AppText>
 							) : null}
-							<AppPressable style={styles.remove} hitSlop={8} disabled={switchingId !== undefined} onPress={() => requestRemoval(server)}>
+							<AppPressable
+								style={styles.remove}
+								hitSlop={8}
+								accessibilityLabel={t().serversRemove()}
+								disabled={switchingId !== undefined}
+								onPress={() => requestRemoval(server)}
+							>
 								<Trash2 size={iconSize.md} color={colors.textMuted} />
 							</AppPressable>
 						</AppPressable>
