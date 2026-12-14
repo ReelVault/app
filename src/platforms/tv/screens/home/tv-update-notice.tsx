@@ -3,7 +3,7 @@ import Download from "lucide-react-native/icons/download";
 import PackageCheck from "lucide-react-native/icons/package-check";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { type AppRelease, isUpdateAvailable } from "@/common/features/app-update/release";
+import type { AppRelease } from "@/common/features/app-update/release";
 import { updateProgressPercent } from "@/common/features/app-update/update-phase";
 import type { UpdatePhase } from "@/common/features/app-update/update-store";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
@@ -15,13 +15,15 @@ import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 function noticeLabel(phase: UpdatePhase, available: AppRelease, ready: boolean): string {
 	if (ready) return t().updatesInstallReady(available.version);
 	if (phase.status === "downloading") return t().updatesDownloading(Math.round(updateProgressPercent(phase)));
+	if (phase.status === "verifying") return t().updatesVerifyingShort();
+	if (phase.status === "installing") return t().updatesInstallingShort();
 	return t().updatesAvailableBadge(available.version);
 }
 
 export function TvUpdateNotice(): ReactNode {
 	const router = useRouter();
-	const { release, phase, installedVersion } = useAppUpdate();
-	const available = release !== undefined && isUpdateAvailable(release, installedVersion) ? release : undefined;
+	const { update, phase } = useAppUpdate();
+	const available = update;
 	if (available === undefined) return null;
 	const ready = phase.status === "ready" && phase.release.version === available.version;
 	const label = noticeLabel(phase, available, ready);
