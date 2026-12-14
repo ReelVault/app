@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { drainSeekQueue, type SeekQueueState } from "../src/common/features/player/seek-queue";
+import { createSeekCommandQueue, drainSeekQueue, type SeekQueueState } from "../src/common/features/player/seek-queue";
 import { noop } from "../src/common/lib/noop";
 
 interface Deferred {
@@ -65,5 +65,56 @@ describe("drainSeekQueue", () => {
 
 		expect(state.pending).toBeNull();
 		expect(state.inFlight).toBe(false);
+	});
+});
+
+describe("createSeekCommandQueue", () => {
+	test("enqueued seeks run one at a time, in order, each with its own target", async () => {
+		const queue = createSeekCommandQueue();
+		const gate = createDeferred();
+		const order: string[] = [];
+
+		const first = queue.enqueueSeek(10, async (target) => {
+			order.push(`start:${target}`);
+			await gate.promise;
+			order.push(`end:${target}`);
+			return target + 1;
+		});
+		const second = queue.enqueueSeek(20, (target) => {
+			order.push(`start:${target}`);
+			return Promise.resolve(target + 1);
+		});
+
+		await Promise.resolve();
+		expect(order).toEqual(["start:10"]);
+
+		gate.resolve();
+		await expect(first).resolves.toBe(11);
+		await expect(second).resolves.toBe(21);
+		expect(order).toEqual(["start:10", "end:10", "start:20"]);
+	});
+
+	test("a rejected seek settles only its own caller and does not stall the queue", async () => {
+		const queue = createSeekCommandQueue();
+		const ran: number[] = [];
+
+		const first = queue.enqueueSeek(10, (target) => {
+			ran.push(target);
+			return Promise.reject(new Error("seek failed"));
+		});
+		const second = queue.enqueueSeek(20, (target) => {
+			ran.push(target);
+			return Promise.resolve(target);
+		});
+
+		await expect(first).rejects.toThrow("seek failed");
+		await expect(second).resolves.toBe(20);
+		expect(ran).toEqual([10, 20]);
+	});
+
+	test("a seek enqueued while idle still runs", async () => {
+		const queue = createSeekCommandQueue();
+		await expect(queue.enqueueSeek(5, (target) => Promise.resolve(target * 2))).resolves.toBe(10);
+		await expect(queue.enqueueSeek(7, (target) => Promise.resolve(target * 2))).resolves.toBe(14);
 	});
 });
