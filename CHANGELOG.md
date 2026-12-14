@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **Update links and sharing say when they fail** — the manual-download and release buttons on the updates screen, sharing a title, and sharing the playback-capabilities report now show an error instead of doing nothing when the device cannot open or share them.
+- **Playback errors speak your language** — when the video engine itself fails, the online, TV and offline players now show the app's own failure message instead of the raw engine text in English.
+- **The surprise pick says when it fails** — tapping it offline, or when the randomly picked episode has no file to open, now shows an error instead of looking like a dead button.
 - **Sign-in screens speak your language** — login, registration, two-factor verification and profile selection now show the app's own message for every failure instead of the server's English text.
 - **The player tap layer has a name for screen readers** — tapping the video to show or hide the controls announces itself instead of an unnamed button, in both phone players.
 - **An announcement link that cannot open says so** — tapping a server announcement whose link fails to open now shows an error instead of doing nothing.
@@ -27,6 +30,7 @@
 
 ### TV fixes
 
+- **[tv] Toasts show on TV** — confirmations and errors from actions (clearing watch history, playlist edits, adding to a playlist, settings changes) now appear at the top of the screen for a few seconds instead of never being shown.
 - **[tv] Clearing watch history confirms itself** — a successful clear shows a confirmation and a failed one shows an error, like on the phone, instead of the list simply emptying or a dimmed line under the title.
 - **[tv] Initial focus skips cards that cannot be opened** — when a grid opens with items the remote cannot land on (such as episodes in Upcoming), focus starts on the first openable title instead of relying on a fallback.
 - **[tv] Upcoming episodes are not focusable** — episode cards still show when they air, but the remote skips them like on the phone; only movies open, so pressing OK on an episode no longer does nothing.
