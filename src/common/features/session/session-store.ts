@@ -1,8 +1,17 @@
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
 import type { AuthProfile, AuthUser, Profile } from "@reelvault/sdk/common";
 import { create } from "zustand";
-import { resetQueryCache } from "@/common/api/queries/query-client";
-import { bootClient, createProbeClient, reelvault, sessionController, setUnauthorizedHandler } from "@/common/api/runtime";
+import { normalizeIdentity, type QueryIdentity } from "@/common/api/identity";
+import { activateQueryIdentity, dropQueryIdentity, dropQueryServer } from "@/common/api/queries/query-client";
+import { setQueryIdentityProvider } from "@/common/api/queries/query-keys";
+import {
+	bootClient,
+	createProbeClient,
+	dropServerClient,
+	reelvault,
+	sessionController,
+	setUnauthorizedHandler,
+} from "@/common/api/runtime";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import {
 	decideQuickConnectScan,
@@ -43,6 +52,7 @@ export interface SessionState {
 	availability: Availability;
 	expiry: SessionExpiry;
 	setupRequired: boolean;
+	serverId: string | undefined;
 	serverUrl: string | undefined;
 	user: AuthUser | undefined;
 	profiles: Profile[];
@@ -148,11 +158,22 @@ async function restorePushAfterFailedSave(epoch: number): Promise<void> {
 
 let hydrateInFlight: Promise<void> | undefined;
 
+function identityOfState(state: Pick<SessionState, "serverId" | "activeProfile">): QueryIdentity {
+	return normalizeIdentity({ serverId: state.serverId, profileId: state.activeProfile?.id });
+}
+
 export const useSessionStore = create<SessionState>()((set, get) => {
 	const apply = (partial: Partial<SessionState>): void => {
-		const next = { ...get(), ...partial };
-		set({ ...partial, status: deriveStatus(next) });
+		const serverId = sessionController.activeServer()?.id;
+		const next = { ...get(), ...partial, serverId };
+		set({ ...partial, serverId, status: deriveStatus(next) });
+		// The cache follows the store's identity in the same set: keys, the
+		// provider client and imperative calls all move to the new identity
+		// together, with the previous identity's client kept for a switch back.
+		activateQueryIdentity(identityOfState(next));
 	};
+
+	setQueryIdentityProvider(() => identityOfState(useSessionStore.getState()));
 
 	return {
 		status: "boot",
@@ -161,6 +182,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 		availability: "unknown",
 		expiry: "valid",
 		setupRequired: false,
+		serverId: undefined,
 		serverUrl: undefined,
 		user: undefined,
 		profiles: [],
@@ -460,7 +482,6 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				if (!isCurrentIdentity(epoch)) return false;
 				await sessionController.setProfile(profileId, response.unlockToken);
 				if (!isCurrentIdentity(epoch)) return false;
-				resetQueryCache();
 				const derived = await deriveSessionState();
 				if (!isCurrentIdentity(epoch)) return false;
 				apply({
@@ -499,7 +520,6 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				apply({ errorMessage: t().serverSwitchFailed() });
 				return;
 			}
-			resetQueryCache();
 			apply({
 				serverUrl: sessionController.serverUrl,
 				identity: storedIdentity(),
@@ -526,9 +546,10 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				if (removesActive) await restorePushAfterFailedSave(epoch);
 				throw error;
 			}
+			dropQueryServer(serverId);
+			dropServerClient(serverId);
 			if (!removesActive) return;
 			if (!isCurrentIdentity(epoch)) return;
-			resetQueryCache();
 			const remaining = sessionController.activeServer();
 			if (remaining === undefined) {
 				apply({
@@ -559,6 +580,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 		},
 
 		logout: async () => {
+			const identity = sessionController.identity;
 			const epoch = bumpIdentityEpoch();
 			await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
 			if (!isCurrentIdentity(epoch)) return;
@@ -575,7 +597,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				throw error;
 			}
 			if (!isCurrentIdentity(epoch)) return;
-			resetQueryCache();
+			dropQueryIdentity(identity);
 			apply({
 				identity: "anonymous",
 				expiry: "valid",
@@ -590,6 +612,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 		},
 
 		revokeSession: (status) => {
+			const identity = sessionController.identity;
 			// Bumped first, so an action started before the revocation cannot write its result over the ended session.
 			bumpIdentityEpoch();
 			const serverId = sessionController.activeServer()?.id;
@@ -618,7 +641,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					}
 				})(),
 			);
-			resetQueryCache();
+			dropQueryIdentity(identity);
 			if (status === "sessionExpired" && serverId !== undefined) {
 				detach(deviceNotificationBridge().releasePushRegistration(serverId));
 			}

@@ -3,7 +3,8 @@ import type { Fetcher } from "./session-fetch";
 
 export interface CreateClientOptions {
 	fetcher: Fetcher;
-	getServerUrl: () => string;
+	/** Fixed per-identity URL, or a getter for the pre-session fallback client. */
+	getServerUrl: string | (() => string);
 	credentials: RequestCredentials;
 	onUnauthorized?: ((requestUrl: string) => void) | undefined;
 	timeout?: number | undefined;

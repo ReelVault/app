@@ -2,12 +2,13 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, usePathname } from "expo-router";
 import { preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { enableFreeze } from "react-native-screens";
-import { queryClient } from "@/common/api/queries/query-client";
+import { normalizeIdentity } from "@/common/api/identity";
+import { activateQueryIdentity } from "@/common/api/queries/query-client";
 import { refetchAppUpdate } from "@/common/features/app-update/use-app-update";
 import { useRealtime } from "@/common/features/realtime/use-realtime";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -91,8 +92,13 @@ export function AppRoot({ children }: AppRootProps) {
 	const hydrated = useSessionStore((state) => state.hydrated);
 	const sessionReady = useSessionStore((state) => state.status === "ready");
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
+	const serverId = useSessionStore((state) => state.serverId);
 	const ready = hydrated;
 	useRealtime();
+	const queryClient = useMemo(
+		() => activateQueryIdentity(normalizeIdentity({ serverId, profileId: activeProfileId })),
+		[serverId, activeProfileId],
+	);
 
 	// TV is always dark and its kit reads tvColors directly, so it mounts no ThemeProvider.
 	const shell = (

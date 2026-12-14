@@ -9,6 +9,7 @@ import {
 	parseSetCookie,
 	serializeJar,
 } from "./cookie-jar";
+import { normalizeIdentity, type QueryIdentity } from "./identity";
 import type { PersistentStore } from "./persistent-store";
 import { SERVER_JAR_VERSION, SERVERS_INDEX_VERSION, STORAGE_KEYS, serverJarKey } from "./storage-keys";
 
@@ -309,6 +310,38 @@ export class SessionController {
 
 	get currentProfileId(): string | undefined {
 		return this.jar.get(PROFILE_COOKIE);
+	}
+
+	/** The identity a request bound to the active server belongs to. */
+	get identity(): QueryIdentity {
+		return normalizeIdentity({ serverId: this.activeId, profileId: this.currentProfileId });
+	}
+
+	serverUrlForId(serverId: string): string | undefined {
+		return this.servers.find((server) => server.id === serverId)?.serverUrl;
+	}
+
+	profileIdForServer(serverId: string): string | undefined {
+		if (this.current?.id === serverId) return this.jar.get(PROFILE_COOKIE);
+		const target = this.servers.find((server) => server.id === serverId);
+		return target === undefined ? undefined : deserializeJar(target.cookieJar).get(PROFILE_COOKIE);
+	}
+
+	identityForServer(serverId: string): QueryIdentity {
+		return normalizeIdentity({ serverId, profileId: this.profileIdForServer(serverId) });
+	}
+
+	cookieHeaderForServer(serverId: string): string | undefined {
+		if (this.current?.id === serverId) return this.getCookieHeader();
+		const target = this.servers.find((server) => server.id === serverId);
+		return target === undefined ? undefined : buildCookieHeader(deserializeJar(target.cookieJar));
+	}
+
+	isSameOriginForServer(url: string, serverId: string): boolean {
+		const serverUrl = this.serverUrlForId(serverId);
+		if (serverUrl === undefined) return false;
+		const baseOrigin = originOf(serverUrl);
+		return baseOrigin !== undefined && originOf(url) === baseOrigin;
 	}
 
 	getCookieHeader(): string | undefined {

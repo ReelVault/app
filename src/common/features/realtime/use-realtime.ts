@@ -2,9 +2,10 @@ import type { DownloadsListResponse, RealtimeEnvelope, RealtimeEventMap, Realtim
 import type { InfiniteData } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { queryClient } from "@/common/api/queries/query-client";
-import { queryKeys } from "@/common/api/queries/query-keys";
-import { reelvault, sessionController } from "@/common/api/runtime";
+import { normalizeIdentity } from "@/common/api/identity";
+import { getQueryClientForIdentity } from "@/common/api/queries/query-client";
+import { createQueryKeys } from "@/common/api/queries/query-keys";
+import { clientForServerId, reelvault, sessionController } from "@/common/api/runtime";
 import { applyDownloadProgressToPages } from "@/common/features/downloads/download-logic";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import {
@@ -15,6 +16,7 @@ import {
 	receivePong,
 	startHeartbeat,
 } from "@/common/features/realtime/heartbeat";
+import { queryKeysForRealtimeEvent } from "@/common/features/realtime/realtime-invalidations";
 import { createHeaderWebSocket, type RnWebSocket } from "@/common/features/realtime/socket";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { isTvBuild } from "@/common/lib/build-variant";
@@ -25,7 +27,6 @@ const RECONNECT_BASE_DELAY_MS = 1_000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 const STABLE_CONNECTION_MS = 5_000;
 const AUTH_CLOSE_CODES = new Set([4001, 4401, 4403]);
-const METADATA_PREFIX = ["metadata"] as const;
 const REALTIME_SCHEMA_VERSION: RealtimeEnvelope["version"] = 1;
 
 function isResyncFrame(value: unknown): value is RealtimeResyncFrame {
@@ -57,10 +58,6 @@ function isRealtimeEnvelope(value: unknown): value is RealtimeEnvelope {
 	);
 }
 
-function isDownloadCompletedNotification(data: unknown): boolean {
-	return typeof data === "object" && data !== null && "type" in data && data.type === "download_completed";
-}
-
 const DOWNLOAD_STATUSES: ReadonlySet<string> = new Set(["pending", "processing", "completed", "failed", "cancelled"]);
 
 function isDownloadProgressEvent(data: unknown): data is RealtimeEventMap["download:progress"] {
@@ -77,34 +74,19 @@ function isDownloadProgressEvent(data: unknown): data is RealtimeEventMap["downl
 	);
 }
 
-function queryKeysForEvent(type: string, data: unknown): ReadonlyArray<readonly string[]> {
-	switch (type) {
-		case "notification:created":
-			return isDownloadCompletedNotification(data) ? [queryKeys.notifications, queryKeys.downloads] : [queryKeys.notifications];
-		case "download:updated":
-			return [queryKeys.downloads];
-		case "library:scan:completed":
-			return [queryKeys.discover, queryKeys.libraries, METADATA_PREFIX];
-		case "playback:session:ended":
-		case "playback:session:terminated":
-			return [queryKeys.continueWatching, queryKeys.playbackSessions];
-		case "playback:session:started":
-		case "playback:session:progress":
-		case "playback:session:seeked":
-			return [queryKeys.playbackSessions];
-		case "settings:changed":
-			return [queryKeys.me];
-		default:
-			return [];
-	}
-}
-
 export function useRealtime(): void {
 	const status = useSessionStore((state) => state.status);
 	const profileId = useSessionStore((state) => state.activeProfile?.id);
+	const serverId = useSessionStore((state) => state.serverId);
 
 	useEffect(() => {
 		if (status !== "ready") return noop;
+
+		// Bound for the socket's lifetime: invalidations and socket URL stay
+		// with this identity even if a switch tears the effect down right after.
+		const identity = normalizeIdentity({ serverId, profileId });
+		const client = getQueryClientForIdentity(identity);
+		const keys = createQueryKeys(identity);
 
 		let socket: RnWebSocket | null = null;
 		let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
@@ -178,7 +160,7 @@ export function useRealtime(): void {
 
 		function handleResync(frame: RealtimeResyncFrame): void {
 			lastSeq = frame.seq;
-			if (frame.type === "resync.reset") detach(queryClient.invalidateQueries());
+			if (frame.type === "resync.reset") detach(client.invalidateQueries());
 		}
 
 		function handleEvent(event: RealtimeEnvelope): void {
@@ -189,12 +171,12 @@ export function useRealtime(): void {
 			}
 			const data = event.data;
 			if (event.type === "download:progress" && isDownloadProgressEvent(data)) {
-				queryClient.setQueryData(queryKeys.downloads, (cached: InfiniteData<DownloadsListResponse, number> | undefined) =>
+				client.setQueryData(keys.downloads, (cached: InfiniteData<DownloadsListResponse, number> | undefined) =>
 					applyDownloadProgressToPages(cached, data),
 				);
 			}
-			for (const key of queryKeysForEvent(event.type, event.data)) {
-				detach(queryClient.invalidateQueries({ queryKey: [...key] }));
+			for (const key of queryKeysForRealtimeEvent({ type: event.type, data: event.data }, identity, keys)) {
+				detach(client.invalidateQueries({ queryKey: [...key] }));
 			}
 			if (!isTvBuild && event.type === "notification:created" && AppState.currentState !== "active") {
 				detach(deviceNotificationBridge().handleServerNotification(event.data));
@@ -244,8 +226,10 @@ export function useRealtime(): void {
 			if (disposed) return;
 			connectedAt = 0;
 			hasOpened = false;
-			const url = reelvault.events.getWebSocketUrl({ profileId, since: lastSeq });
-			const cookie = sessionController.getCookieHeader();
+			const boundClient = identity.serverId.length > 0 ? clientForServerId(identity.serverId) : undefined;
+			const url = (boundClient ?? reelvault).events.getWebSocketUrl({ profileId, since: lastSeq });
+			const cookie =
+				identity.serverId.length > 0 ? sessionController.cookieHeaderForServer(identity.serverId) : sessionController.getCookieHeader();
 			const headers: Record<string, string> = cookie ? { Cookie: cookie } : {};
 			socket = createHeaderWebSocket(url, headers);
 			socket.addEventListener("open", handleOpen);
@@ -265,5 +249,5 @@ export function useRealtime(): void {
 			}
 			socket = null;
 		};
-	}, [status, profileId]);
+	}, [status, profileId, serverId]);
 }

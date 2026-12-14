@@ -17,7 +17,7 @@ import {
 	metadataDetailsFields,
 } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
-import { queryKeys } from "@/common/api/queries/query-keys";
+import { IDENTITY_PREFIX_LENGTH, queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
@@ -240,13 +240,15 @@ export function useCollections(name?: string) {
 
 type CollectionPreview = Pick<CollectionsPage["data"][number], "metadataCount" | "posterImages" | "sortMode">;
 
-const COLLECTIONS_BY_NAME_SEGMENT = queryKeys.collectionsByName("")[1];
+const COLLECTIONS_SEGMENT_INDEX = IDENTITY_PREFIX_LENGTH;
+const COLLECTIONS_BY_NAME_SEGMENT_INDEX = IDENTITY_PREFIX_LENGTH + 1;
+const COLLECTIONS_BY_NAME_SEGMENT = queryKeys.collectionsByName("")[COLLECTIONS_BY_NAME_SEGMENT_INDEX];
 
 function isCollectionsListQueryKey(queryKey: readonly unknown[]): boolean {
 	// The collections prefix also matches the by-id, items and search queries; only the list queries hold rows.
 	return (
-		queryKey[0] === queryKeys.collections[0] &&
-		(queryKey.length === queryKeys.collections.length || queryKey[1] === COLLECTIONS_BY_NAME_SEGMENT)
+		queryKey[COLLECTIONS_SEGMENT_INDEX] === queryKeys.collections[COLLECTIONS_SEGMENT_INDEX] &&
+		(queryKey.length === queryKeys.collections.length || queryKey[COLLECTIONS_BY_NAME_SEGMENT_INDEX] === COLLECTIONS_BY_NAME_SEGMENT)
 	);
 }
 
@@ -273,28 +275,30 @@ function sameCollectionPreview(a: CollectionPreview | undefined, b: CollectionPr
  * fills the preview in; the snapshot stays cached between cache events.
  */
 export function useCollectionPreview(collectionId: string): CollectionPreview | undefined {
-	const cachedPreview = useRef<{ collectionId: string; preview: CollectionPreview | undefined } | undefined>(undefined);
+	const identity = useSessionStore((state) => `${state.serverId ?? ""}#${state.activeProfile?.id ?? ""}`);
+	const cachedPreview = useRef<{ collectionId: string; identity: string; preview: CollectionPreview | undefined } | null>(null);
 	const refreshPreview = useCallback((): CollectionPreview | undefined => {
 		const current = cachedPreview.current;
 		const next = readCollectionPreview(collectionId);
-		if (current?.collectionId === collectionId && sameCollectionPreview(current.preview, next)) return current.preview;
-		cachedPreview.current = { collectionId, preview: next };
+		if (current?.collectionId === collectionId && current.identity === identity && sameCollectionPreview(current.preview, next))
+			return current.preview;
+		cachedPreview.current = { collectionId, identity, preview: next };
 		return next;
-	}, [collectionId]);
+	}, [collectionId, identity]);
 	const getSnapshot = useCallback((): CollectionPreview | undefined => {
 		const current = cachedPreview.current;
-		return current?.collectionId === collectionId ? current.preview : refreshPreview();
-	}, [collectionId, refreshPreview]);
+		return current?.collectionId === collectionId && current.identity === identity ? current.preview : refreshPreview();
+	}, [collectionId, identity, refreshPreview]);
 	const subscribe = useCallback(
 		(onStoreChange: () => void) =>
 			queryClient.getQueryCache().subscribe(() => {
 				const current = cachedPreview.current;
-				const primed = current?.collectionId === collectionId;
+				const primed = current?.collectionId === collectionId && current.identity === identity;
 				const before = primed ? current.preview : undefined;
 				const after = refreshPreview();
 				if (!(primed && sameCollectionPreview(before, after))) onStoreChange();
 			}),
-		[collectionId, refreshPreview],
+		[collectionId, identity, refreshPreview],
 	);
 	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
