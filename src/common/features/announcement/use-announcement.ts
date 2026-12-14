@@ -20,6 +20,7 @@ export function useAnnouncement(): {
 } {
 	const ready = useSessionStore((state) => state.status === "ready");
 	const [dismissedRevision, setDismissedRevision] = useState<string | undefined>();
+	const [dismissedLoaded, setDismissedLoaded] = useState(false);
 	const published = useQuery({
 		queryKey: ["announcement"],
 		queryFn: () => reelvault.announcement.get(),
@@ -35,6 +36,8 @@ export function useAnnouncement(): {
 				if (active) setDismissedRevision(stored);
 			} catch {
 				noop();
+			} finally {
+				if (active) setDismissedLoaded(true);
 			}
 		};
 		detach(loadDismissed());
@@ -44,7 +47,7 @@ export function useAnnouncement(): {
 	}, []);
 
 	const selected = published.data;
-	const announcement = selected?.active === true ? selected : undefined;
+	const announcement = dismissedLoaded && selected?.active === true ? selected : undefined;
 	const dismissed = announcement !== undefined && isAnnouncementDismissed(dismissedRevision, announcement);
 
 	const dismiss = useCallback(() => {
