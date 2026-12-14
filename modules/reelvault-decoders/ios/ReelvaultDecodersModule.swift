@@ -8,9 +8,9 @@ public class ReelvaultDecodersModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ReelvaultDecoders")
 
-    Function("videoCodecs") { detectVideoCodecs() }
-    Function("audioCodecs") { detectAudioCodecs() }
-    Function("hdrTransfers") { detectHdrTransfers() }
+    AsyncFunction("videoCodecs") { detectVideoCodecs() }
+    AsyncFunction("audioCodecs") { detectAudioCodecs() }
+    AsyncFunction("hdrTransfers") { detectHdrTransfers() }
     Function("report") { buildReport() }
   }
 }

@@ -13,7 +13,7 @@ import {
 } from "./native-capabilities";
 
 const nativeModule = requireOptionalNativeModule<NativeDecodersModule>("ReelvaultDecoders");
-let cached: NativeCapabilities | undefined;
+let cached: Promise<NativeCapabilities> | undefined;
 // Per file and per app run on purpose: one title the device cannot decode must not demote every other
 // title, and a transient failure must not permanently demote the device's decoders.
 const compatibilityStates = new Map<string, CompatibilityState>();
@@ -24,9 +24,10 @@ function stateFor(mediaFileId: string): CompatibilityState {
 }
 
 /** The device's real decoders, probed once per app run; the display's HDR state is re-read every call. */
-export function getNativeCapabilities(mediaFileId: string): NativeCapabilities {
+export async function getNativeCapabilities(mediaFileId: string): Promise<NativeCapabilities> {
 	cached ??= readNativeCapabilities(nativeModule);
-	const current = { ...cached, hdrTransfers: readHdrTransfers(nativeModule, cached.videoCodecs) };
+	const probed = await cached;
+	const current = { ...probed, hdrTransfers: await readHdrTransfers(nativeModule, probed.videoCodecs) };
 
 	return degradeCapabilities(current, stateFor(mediaFileId));
 }
@@ -45,6 +46,6 @@ export function escalateCompatibility(mediaFileId: string, scope: FailureScope):
 }
 
 /** Full capability report as text, for the settings "share report" action. */
-export function getCapabilityReport(): string {
-	return formatCapabilityReport(getNativeCapabilities(""), INITIAL_COMPATIBILITY, nativeModule);
+export async function getCapabilityReport(): Promise<string> {
+	return formatCapabilityReport(await getNativeCapabilities(""), INITIAL_COMPATIBILITY, nativeModule);
 }

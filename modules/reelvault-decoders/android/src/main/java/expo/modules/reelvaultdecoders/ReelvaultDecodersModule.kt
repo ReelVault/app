@@ -11,6 +11,7 @@ import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
+import android.util.Log
 import android.view.Display
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -26,11 +27,18 @@ class ReelvaultDecodersModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("ReelvaultDecoders")
 
-        Function("videoCodecs") { detectVideoCodecs() }
-        Function("audioCodecs") { detectAudioCodecs() }
-        Function("hdrTransfers") { detectHdrTransfers(appContext.reactContext) }
+        AsyncFunction("videoCodecs") { timed("videoCodecs") { detectVideoCodecs() } }
+        AsyncFunction("audioCodecs") { timed("audioCodecs") { detectAudioCodecs() } }
+        AsyncFunction("hdrTransfers") { timed("hdrTransfers") { detectHdrTransfers(appContext.reactContext) } }
         Function("report") { buildReport(appContext.reactContext) }
     }
+}
+
+private inline fun timed(label: String, block: () -> List<String>): List<String> {
+    val started = System.nanoTime()
+    val result = block()
+    Log.d("ReelvaultDecoders", "$label probe ${(System.nanoTime() - started) / 1_000_000} ms")
+    return result
 }
 
 private val allDecoders: List<MediaCodecInfo> by lazy {

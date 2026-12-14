@@ -184,7 +184,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 					return await reelvault.playbackSessions.create(
 						{
 							mediaFileId,
-							...getNativeCapabilities(mediaFileId),
+							...(await getNativeCapabilities(mediaFileId)),
 							audioStreamIndex: audioStreamIndex ?? null,
 							subtitlesEnabled: subtitlesEnabledForCreate,
 						},

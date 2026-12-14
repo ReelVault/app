@@ -7,9 +7,9 @@ export interface NativeCapabilities {
 
 /** What a platform probe can report. Every call is independent so one failing probe never discards the others. */
 export interface NativeDecodersModule {
-	videoCodecs: () => string[];
-	audioCodecs: () => string[];
-	hdrTransfers?: () => string[];
+	videoCodecs: () => Promise<string[]>;
+	audioCodecs: () => Promise<string[]>;
+	hdrTransfers?: () => Promise<string[]>;
 	report?: () => string;
 }
 
@@ -63,10 +63,10 @@ function sanitize(reported: unknown, allowed: ReadonlySet<string>): string[] {
 	return [...keys];
 }
 
-function probe(read: (() => string[]) | undefined, allowed: ReadonlySet<string>): string[] {
+async function probe(read: (() => Promise<string[]>) | undefined, allowed: ReadonlySet<string>): Promise<string[]> {
 	if (read === undefined) return [];
 	try {
-		return sanitize(read(), allowed);
+		return sanitize(await read(), allowed);
 	} catch {
 		return [];
 	}
@@ -76,23 +76,23 @@ function probe(read: (() => string[]) | undefined, allowed: ReadonlySet<string>)
  * HDR passthrough is only meaningful on top of a decoder that handles 10-bit HEVC (the HDR10/HLG carrier).
  * Display state changes at runtime (HDMI hot-plug, TV mode switch), so callers re-read this per session.
  */
-export function readHdrTransfers(module: NativeDecodersModule | null, videoCodecs: readonly string[]): string[] {
+export async function readHdrTransfers(module: NativeDecodersModule | null, videoCodecs: readonly string[]): Promise<string[]> {
 	if (module === null || !videoCodecs.includes("h265-10bit")) return [];
 
-	return probe(module.hdrTransfers, HDR_TRANSFER_KEYS);
+	return await probe(module.hdrTransfers, HDR_TRANSFER_KEYS);
 }
 
 /** Codecs and HDR transfers the device can render, as the server's canonical keys. Never throws. */
-export function readNativeCapabilities(module: NativeDecodersModule | null): NativeCapabilities {
+export async function readNativeCapabilities(module: NativeDecodersModule | null): Promise<NativeCapabilities> {
 	if (module === null) return FALLBACK_CAPABILITIES;
 
-	const videoCodecs = probe(module.videoCodecs, VIDEO_CODEC_KEYS);
-	const audioCodecs = probe(module.audioCodecs, AUDIO_CODEC_KEYS);
+	const videoCodecs = await probe(module.videoCodecs, VIDEO_CODEC_KEYS);
+	const audioCodecs = await probe(module.audioCodecs, AUDIO_CODEC_KEYS);
 	// h264 is the server's own transcode target: a probe without it is broken, not a codec-poor device.
 	const probeWorked = videoCodecs.includes("h264") && audioCodecs.length > 0;
 	if (!probeWorked) return FALLBACK_CAPABILITIES;
 
-	return { videoCodecs, audioCodecs, hdrTransfers: readHdrTransfers(module, videoCodecs) };
+	return { videoCodecs, audioCodecs, hdrTransfers: await readHdrTransfers(module, videoCodecs) };
 }
 
 /**

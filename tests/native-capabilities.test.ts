@@ -11,82 +11,78 @@ import {
 } from "../src/common/features/player/native-capabilities";
 
 const probe = (video: string[], audio: string[], hdr?: string[]) => ({
-	videoCodecs: () => video,
-	audioCodecs: () => audio,
-	...(hdr === undefined ? {} : { hdrTransfers: () => hdr }),
+	videoCodecs: async () => video,
+	audioCodecs: async () => audio,
+	...(hdr === undefined ? {} : { hdrTransfers: async () => hdr }),
 });
 
 describe("readNativeCapabilities", () => {
-	test("uses what the device probe reports", () => {
-		const capabilities = readNativeCapabilities(probe(["h264", "h265"], ["aac", "ac3"]));
+	test("uses what the device probe reports", async () => {
+		const capabilities = await readNativeCapabilities(probe(["h264", "h265"], ["aac", "ac3"]));
 
 		expect(capabilities).toEqual({ videoCodecs: ["h264", "h265"], audioCodecs: ["aac", "ac3"], hdrTransfers: [] });
 	});
 
-	test("falls back to the conservative list when the module is missing", () => {
-		expect(readNativeCapabilities(null)).toBe(FALLBACK_CAPABILITIES);
+	test("falls back to the conservative list when the module is missing", async () => {
+		expect(await readNativeCapabilities(null)).toBe(FALLBACK_CAPABILITIES);
 		expect(FALLBACK_CAPABILITIES.videoCodecs).toEqual(["h264"]);
 	});
 
-	test("falls back when the probe throws or reports no usable decoders", () => {
+	test("falls back when the probe throws or reports no usable decoders", async () => {
 		const throwing = {
-			videoCodecs: () => {
-				throw new Error("no codec list");
-			},
-			audioCodecs: () => ["aac"],
+			videoCodecs: () => Promise.reject(new Error("no codec list")),
+			audioCodecs: async () => ["aac"],
 		};
 
-		expect(readNativeCapabilities(throwing)).toBe(FALLBACK_CAPABILITIES);
-		expect(readNativeCapabilities(probe([], []))).toBe(FALLBACK_CAPABILITIES);
-		expect(readNativeCapabilities(probe(["h265"], ["aac"]))).toBe(FALLBACK_CAPABILITIES);
+		expect(await readNativeCapabilities(throwing)).toBe(FALLBACK_CAPABILITIES);
+		expect(await readNativeCapabilities(probe([], []))).toBe(FALLBACK_CAPABILITIES);
+		expect(await readNativeCapabilities(probe(["h265"], ["aac"]))).toBe(FALLBACK_CAPABILITIES);
 	});
 
-	test("does not claim 10-bit HEVC when the device only reports 8-bit", () => {
-		expect(readNativeCapabilities(probe(["h264", "h265"], ["aac"])).videoCodecs).not.toContain("h265-10bit");
+	test("does not claim 10-bit HEVC when the device only reports 8-bit", async () => {
+		expect((await readNativeCapabilities(probe(["h264", "h265"], ["aac"]))).videoCodecs).not.toContain("h265-10bit");
 	});
 
-	test("normalizes case, drops duplicates and keys the server does not know", () => {
-		const capabilities = readNativeCapabilities(probe(["H264", "h264", "bogus", "VP8"], ["AAC", "xyz", "aac"]));
+	test("normalizes case, drops duplicates and keys the server does not know", async () => {
+		const capabilities = await readNativeCapabilities(probe(["H264", "h264", "bogus", "VP8"], ["AAC", "xyz", "aac"]));
 
 		expect(capabilities.videoCodecs).toEqual(["h264", "vp8"]);
 		expect(capabilities.audioCodecs).toEqual(["aac"]);
 	});
 
-	test("passes HDR transfers through only on top of a 10-bit HEVC decoder", () => {
+	test("passes HDR transfers through only on top of a 10-bit HEVC decoder", async () => {
 		const hdr = ["smpte2084", "arib-std-b67"];
 
-		expect(readNativeCapabilities(probe(["h264", "h265", "h265-10bit"], ["aac"], hdr)).hdrTransfers).toEqual(hdr);
-		expect(readNativeCapabilities(probe(["h264", "h265"], ["aac"], hdr)).hdrTransfers).toEqual([]);
+		expect((await readNativeCapabilities(probe(["h264", "h265", "h265-10bit"], ["aac"], hdr))).hdrTransfers).toEqual(hdr);
+		expect((await readNativeCapabilities(probe(["h264", "h265"], ["aac"], hdr))).hdrTransfers).toEqual([]);
 	});
 
-	test("ignores unknown HDR transfers and an HDR probe that throws", () => {
+	test("ignores unknown HDR transfers and an HDR probe that throws", async () => {
 		const video = ["h264", "h265", "h265-10bit"];
 		const throwingHdr = {
 			...probe(video, ["aac"]),
-			hdrTransfers: () => {
-				throw new Error("no display");
-			},
+			hdrTransfers: () => Promise.reject(new Error("no display")),
 		};
 
-		expect(readNativeCapabilities(probe(video, ["aac"], ["smpte2084", "dolby"])).hdrTransfers).toEqual(["smpte2084"]);
-		expect(readNativeCapabilities(throwingHdr)).toEqual({ videoCodecs: video, audioCodecs: ["aac"], hdrTransfers: [] });
+		expect((await readNativeCapabilities(probe(video, ["aac"], ["smpte2084", "dolby"]))).hdrTransfers).toEqual(["smpte2084"]);
+		expect(await readNativeCapabilities(throwingHdr)).toEqual({ videoCodecs: video, audioCodecs: ["aac"], hdrTransfers: [] });
 	});
 
-	test("an older native build without the HDR probe still reports its codecs", () => {
-		const capabilities = readNativeCapabilities(probe(["h264", "h265-10bit"], ["aac"]));
+	test("an older native build without the HDR probe still reports its codecs", async () => {
+		const capabilities = await readNativeCapabilities(probe(["h264", "h265-10bit"], ["aac"]));
 
 		expect(capabilities.hdrTransfers).toEqual([]);
 		expect(capabilities.videoCodecs).toContain("h265-10bit");
 	});
 
-	test("re-reads HDR on its own so a display that changes state is picked up", () => {
+	test("re-reads HDR on its own so a display that changes state is picked up", async () => {
 		let hdr = [] as string[];
-		const module = { ...probe(["h264", "h265-10bit"], ["aac"]), hdrTransfers: () => hdr };
+		const module = { ...probe(["h264", "h265-10bit"], ["aac"]), hdrTransfers: async () => hdr };
 
-		expect(readHdrTransfers(module, ["h264", "h265-10bit"])).toEqual([]);
+		expect(await readHdrTransfers(module, ["h264", "h265-10bit"])).toEqual([]);
 		hdr = ["smpte2084"];
-		expect(readHdrTransfers(module, ["h264", "h265-10bit"])).toEqual(["smpte2084"]);
-		expect(readHdrTransfers(null, ["h265-10bit"])).toEqual([]);
+		expect(await readHdrTransfers(module, ["h264", "h265-10bit"])).toEqual(["smpte2084"]);
+		expect(await readHdrTransfers(null, ["h265-10bit"])).toEqual([]);
 	});
 });
 
