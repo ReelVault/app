@@ -1,5 +1,5 @@
 import Check from "lucide-react-native/icons/check";
-import { memo, type ReactNode, useCallback } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -89,14 +89,24 @@ function optionKey(option: TvPlayerPanelOption): string {
 }
 
 export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps): ReactNode {
+	const listRef = useRef<FlatList<TvPlayerPanelOption>>(null);
+	const scrolledToRef = useRef<string | null>(null);
 	const renderItem = useCallback<ListRenderItem<TvPlayerPanelOption>>(
 		({ item }) => <PanelRow label={item.label} selected={item.selected} focused={focusedId === optionFocusId(item.key)} />,
 		[focusedId],
 	);
+	useEffect(() => {
+		if (focusedId === null || focusedId === scrolledToRef.current) return;
+		const index = options.findIndex((option) => optionFocusId(option.key) === focusedId);
+		if (index < 0) return;
+		scrolledToRef.current = focusedId;
+		listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+	}, [focusedId, options]);
 	return (
 		<View style={styles.panel}>
 			<TvText variant="heading">{title}</TvText>
 			<FlatList
+				ref={listRef}
 				removeClippedSubviews={false}
 				data={options}
 				keyExtractor={optionKey}
@@ -104,6 +114,9 @@ export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps)
 				maxToRenderPerBatch={4}
 				windowSize={3}
 				updateCellsBatchingPeriod={50}
+				onScrollToIndexFailed={({ averageItemLength, index }) => {
+					listRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
+				}}
 				contentContainerStyle={styles.list}
 				renderItem={renderItem}
 			/>
