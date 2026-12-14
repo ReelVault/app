@@ -1,4 +1,4 @@
-export type PendingChannel = "position" | "paused";
+type PendingChannel = "position" | "paused";
 
 export interface PendingTimers<Handle> {
 	setTimeout: (callback: () => void, delayMs: number) => Handle;
