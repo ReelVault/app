@@ -9,7 +9,7 @@ import {
 	kindRequiredByServerCode,
 	type QuickConnectScanDecision,
 } from "@/common/features/session/quick-connect-payload";
-import { translateKnownServerError } from "@/common/i18n/error-text";
+import { translateError, translateKnownServerError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
@@ -69,18 +69,7 @@ function serverCodeOf(error: unknown): string | undefined {
 }
 
 function describeError(error: unknown): string {
-	if (error instanceof ReelVaultError) {
-		const known = translateKnownServerError(error);
-		if (known !== undefined) return known;
-		const details = error.data;
-		if (typeof details === "object" && details !== null && "message" in details && typeof details.message === "string") {
-			return details.message;
-		}
-		return error.message;
-	}
-	if (error instanceof NetworkError || error instanceof TimeoutError) return t().errorNetwork();
-	if (error instanceof Error) return error.message;
-	return t().errorUnknown();
+	return translateError(error);
 }
 
 function approvalFailure(error: unknown): QuickConnectApproval {

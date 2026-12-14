@@ -553,6 +553,16 @@ describe("login with the server unreachable", () => {
 
 		expect(useSessionStore.getState().errorMessage).toBe("Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.");
 	});
+
+	test("a login the server rejects with an unknown code shows the generic message, never the server's own text", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		respond = () => Response.json({ code: "auth.something_new", message: "Something exploded" }, { status: 401 });
+
+		await useSessionStore.getState().login("ana@example.test", "secret");
+
+		expect(useSessionStore.getState().errorMessage).toBe("Coś poszło nie tak");
+	});
 });
 
 describe("verifyTotp", () => {
@@ -681,7 +691,7 @@ describe("quick connect code fallback", () => {
 		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
 	});
 
-	test("other redeem failures keep the server's own message and never authorize", async () => {
+	test("other redeem failures show the generic message and never authorize", async () => {
 		await signIn(SERVER_A, "tok-a");
 		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
 		respond = routes({ [REDEEM]: () => Response.json({ code: "quick_connect.code_expired", message: "Code expired" }, { status: 400 }) });
@@ -689,7 +699,7 @@ describe("quick connect code fallback", () => {
 		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
 
 		expect(redeemed).toBe(false);
-		expect(useSessionStore.getState().errorMessage).toBe("Code expired");
+		expect(useSessionStore.getState().errorMessage).toBe(t().errorGeneric());
 		expect(requests.map((request) => request.url)).not.toContain(AUTHORIZE);
 	});
 
