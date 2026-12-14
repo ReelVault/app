@@ -1,5 +1,10 @@
 import { type MediaCardLike, toCardItem as toMediaCardItem } from "@/common/lib/media-images";
 
+/** Index of the first item the remote can land on; -1 when every item is disabled. */
+export function firstEnabledIndex(items: readonly TvGridItem[]): number {
+	return items.findIndex((item) => item.disabled !== true);
+}
+
 export interface TvGridItem {
 	id: string;
 	title: string;

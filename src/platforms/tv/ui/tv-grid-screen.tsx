@@ -6,7 +6,7 @@ import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
-import type { TvGridItem } from "./tv-grid-item";
+import { firstEnabledIndex, type TvGridItem } from "./tv-grid-item";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
@@ -195,13 +195,14 @@ export function TvPosterGrid<T extends TvGridItem>({
 	focusFirstItem = true,
 }: TvGridListProps<T>) {
 	const paddedItems = useMemo(() => padToColumns(items, columns), [items, columns]);
+	const firstEnabled = useMemo(() => firstEnabledIndex(items), [items]);
 	const renderItem = useCallback<ListRenderItem<T | null>>(
 		({ item, index }) => {
 			if (item === null) return <View style={[styles.posterCell, { width: tvMetrics.posterWidth }]} />;
 			const cell = <TvPosterCell item={item} onSelect={onSelect} />;
-			return index === 0 && focusFirstItem ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
+			return index === firstEnabled && focusFirstItem ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
 		},
-		[onSelect, focusFirstItem],
+		[onSelect, focusFirstItem, firstEnabled],
 	);
 	return (
 		<FlatList
@@ -305,12 +306,13 @@ function TvTileGrid<T extends TvGridItem>({
 	const { width } = useWindowDimensions();
 	const available = width - tvMetrics.contentX - tvMetrics.safeX;
 	const tileWidth = Math.floor((available - TILE_GAP * (columns - 1)) / columns);
+	const firstEnabled = useMemo(() => firstEnabledIndex(items), [items]);
 	const renderItem = useCallback<ListRenderItem<T>>(
 		({ item, index }) => {
 			const cell = <TvTileCell item={item} width={tileWidth} onSelect={onSelect} />;
-			return index === 0 && focusFirstItem ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
+			return index === firstEnabled && focusFirstItem ? <TvAutoFocus initial>{cell}</TvAutoFocus> : cell;
 		},
-		[tileWidth, onSelect, focusFirstItem],
+		[tileWidth, onSelect, focusFirstItem, firstEnabled],
 	);
 	return (
 		<FlatList
