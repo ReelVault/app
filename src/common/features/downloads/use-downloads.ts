@@ -37,7 +37,7 @@ function useDownloadServerAction() {
 		mutationFn: async ({ jobId, action }: { jobId: string; action: DownloadJobAction }) => {
 			if (action === "cancel") await reelvault.downloads.cancel(jobId);
 			if (action === "retry") await reelvault.downloads.retry(jobId);
-			if (action === "remove") await reelvault.downloads.remove(jobId);
+			if (action === "remove") await reelvault.downloads.delete(jobId);
 		},
 		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.downloads })),
 		onError: () => showToast(t().errorGeneric(), "error"),

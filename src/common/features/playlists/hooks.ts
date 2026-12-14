@@ -63,7 +63,7 @@ export function useCreatePlaylist() {
 
 export function useRenamePlaylist() {
 	return useMutation({
-		mutationFn: ({ playlistId, name }: { playlistId: string; name: string }) => reelvault.playlists.rename(playlistId, { name }),
+		mutationFn: ({ playlistId, name }: { playlistId: string; name: string }) => reelvault.playlists.update(playlistId, { name }),
 		onSuccess: (_playlist, { playlistId }) => invalidatePlaylists(playlistId),
 	});
 }
@@ -89,7 +89,7 @@ export function useAddPlaylistItem() {
 
 export function useRemovePlaylistItem() {
 	return useMutation({
-		mutationFn: ({ playlistId, itemId }: { playlistId: string; itemId: string }) => reelvault.playlists.removeItem(playlistId, itemId),
+		mutationFn: ({ playlistId, itemId }: { playlistId: string; itemId: string }) => reelvault.playlists.deleteItem(playlistId, itemId),
 		onSuccess: (_void, { playlistId }) => invalidatePlaylists(playlistId),
 	});
 }

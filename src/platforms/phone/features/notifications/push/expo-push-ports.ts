@@ -68,7 +68,7 @@ export function createExpoPushPorts(): PushRegistrationPorts {
 		requestPermission: requestNotificationPermission,
 		fetchToken: fetchExpoToken,
 		registerDevice: (request) => reelvault.notifications.registerDevice(request),
-		unregisterDevice: (deviceId) => reelvault.notifications.unregisterDevice(deviceId),
+		unregisterDevice: (deviceId) => reelvault.notifications.deleteDevice(deviceId),
 		subscribeToTokenChanges: (listener) => {
 			const subscription = addPushTokenListener(() => listener());
 			return () => subscription.remove();

@@ -33,7 +33,7 @@ async function executeOperation(operation: QueuedOperation): Promise<void> {
 		case "watchlist": {
 			const { metadataId, inDefaultList } = operation.payload;
 			if (inDefaultList) await reelvault.playlists.addToDefaultList(metadataId);
-			else await reelvault.playlists.removeFromDefaultList(metadataId);
+			else await reelvault.playlists.deleteFromDefaultList(metadataId);
 			return;
 		}
 		case "rating": {
@@ -43,10 +43,8 @@ async function executeOperation(operation: QueuedOperation): Promise<void> {
 			return;
 		}
 		case "watched":
-			await reelvault.me.setWatchStateBulk({
-				ids: operation.payload.ids,
-				watched: operation.payload.watched,
-			});
+			if (operation.payload.watched) await reelvault.me.bulkCreateWatchedHistory(operation.payload.ids);
+			else await reelvault.me.bulkDeleteWatchedHistory(operation.payload.ids);
 			return;
 		case "playback-progress": {
 			const { mediaFileId, audioStreamIndex, subtitleId } = operation.payload;

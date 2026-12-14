@@ -70,7 +70,7 @@ export default function DetailsScreen() {
 	const { data, isLoading, isError, refetch } = details;
 	const downloadMutation = useMutation({
 		mutationFn: async (mediaFileId: string) => {
-			await reelvault.downloads.prepare({ mediaFileId, quality: "720p-mobile" });
+			await reelvault.downloads.create({ mediaFileId, quality: "720p-mobile" });
 		},
 		onSuccess: () => {
 			showToast(t().downloadsQueued(), "info");

@@ -71,7 +71,7 @@ export function useRevokeSession() {
 type HistoryPage = Awaited<ReturnType<typeof fetchHistoryPage>>;
 
 function fetchHistoryPage(page: number) {
-	return reelvault.me.getWatchedHistory({
+	return reelvault.me.listWatchedHistory({
 		page,
 		limit: HISTORY_PAGE_SIZE,
 		fields: watchedHistoryFields,

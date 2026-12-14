@@ -420,7 +420,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 			const epoch = identityEpoch;
 			let adoptEpoch: number | undefined;
 			try {
-				const response = await reelvault.auth.quickConnectRedeem(code);
+				const response = await reelvault.auth.redeemQuickConnect(code);
 				if (!isCurrentIdentity(epoch)) return false;
 				const adoption = get().adoptToken(response.token);
 				// adoptToken bumps the epoch synchronously before its first await, so this is its epoch.
@@ -438,7 +438,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 
 		approveQuickConnect: async (code) => {
 			try {
-				const result = await reelvault.auth.quickConnectAuthorize(code);
+				const result = await reelvault.auth.authorizeQuickConnect(code);
 				return result.success ? { status: "approved" } : { status: "failed" };
 			} catch (error) {
 				if (kindRequiredByServerCode(serverCodeOf(error)) !== "redeem") return approvalFailure(error);

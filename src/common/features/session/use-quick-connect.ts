@@ -102,7 +102,7 @@ export function useQuickConnect() {
 		async function poll(): Promise<void> {
 			if (state.cancelled || settled.current || status === "ready" || status === "profileRequired" || isExpired()) return;
 			try {
-				const check = await reelvault.auth.quickConnectCheck(secret);
+				const check = await reelvault.auth.checkQuickConnect(secret);
 				state.consecutiveErrors = 0;
 				if (isCancelled() || isSettled() || !check.authenticated || !check.token) {
 					schedule(nextQuickConnectDelay(state.consecutiveErrors));
@@ -126,7 +126,7 @@ export function useQuickConnect() {
 		settled.current = false;
 		setLocalError(undefined);
 		try {
-			const initiate = await withBusy(setInitiating, () => reelvault.auth.quickConnectInitiate());
+			const initiate = await withBusy(setInitiating, () => reelvault.auth.initiateQuickConnect());
 			setInitiated(initiate);
 			setExpiresAt(Date.now() + initiate.expiresIn * MS_PER_SECOND);
 			setSecondsLeft(initiate.expiresIn);

@@ -15,7 +15,7 @@ const NO_POLICY = "";
 export function useProfilesQueries(sessionReady: boolean) {
 	const profilesQuery = useQuery({
 		queryKey: queryKeys.profiles,
-		queryFn: () => reelvault.profiles.getAll(),
+		queryFn: () => reelvault.profiles.list(),
 		enabled: sessionReady,
 	});
 	const policiesQuery = useQuery({
@@ -75,7 +75,7 @@ export function useProfileSelection(options: {
 		await withCleanup(
 			async () => {
 				try {
-					const { hasPin } = await reelvault.profiles.getById(profile.id, { fields: "hasPin" });
+					const { hasPin } = await reelvault.profiles.get(profile.id, { fields: "hasPin" });
 					if (hasPin) {
 						onPinRequired(profile);
 						return;

@@ -159,7 +159,7 @@ export default function TvSettingsScreen() {
 	const update = useUpdatePreferences();
 	const nextUpQuery = useNextUpRules();
 	const nextUpMutation = useMutation({
-		mutationFn: (value: string) => reelvault.me.setNextUpMaxAgeDays(maxAgeDaysForValue(value)),
+		mutationFn: (value: string) => reelvault.me.updateNextUpMaxAgeDays(maxAgeDaysForValue(value)),
 		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules })),
 	});
 	const [category, setCategory] = useState<CategoryKey>("playback");

@@ -10,14 +10,14 @@ export function usePerson(personId: string) {
 	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: ["people", personId],
-		queryFn: () => reelvault.people.getById(personId),
+		queryFn: () => reelvault.people.get(personId),
 		enabled: ready && personId.length > 0,
 		staleTime: PERSON_STALE_TIME,
 	});
 }
 
 function fetchCredits(personId: string, page: number) {
-	return reelvault.metadata.getAll({
+	return reelvault.metadata.list({
 		personIds: personId,
 		fields: metadataCardFields,
 		include: cardImagesInclude,

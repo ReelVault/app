@@ -10,7 +10,7 @@ import { t } from "@/common/i18n/messages";
 const COMPANY_TITLES_PAGE_SIZE = 36;
 
 function fetchCompanyTitlesPage(companyId: string, cursor: string | undefined) {
-	return reelvault.metadata.getAll({
+	return reelvault.metadata.list({
 		companyIds: companyId,
 		fields: metadataCardFields,
 		include: cardImagesInclude,

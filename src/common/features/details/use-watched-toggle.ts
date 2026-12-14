@@ -15,7 +15,8 @@ export function useWatchedToggle(metadataId: string, fileIds: string[], isWatche
 	const progressKey = [...queryKeys.details(metadataId), "progress"];
 	const watchMutation = useAppMutation<void, boolean, { previousProgress: DetailsProgressData | undefined }>({
 		mutationFn: async (watched: boolean) => {
-			await reelvault.me.setWatchStateBulk({ ids: fileIds, watched });
+			if (watched) await reelvault.me.bulkCreateWatchedHistory(fileIds);
+			else await reelvault.me.bulkDeleteWatchedHistory(fileIds);
 		},
 		outbox: (watched) => ({
 			key: watchedOperationKey(fileIds),

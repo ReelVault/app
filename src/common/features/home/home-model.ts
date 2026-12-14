@@ -194,7 +194,7 @@ export async function playMetadata(router: ReturnType<typeof useRouter>, metadat
 		// SmartPlay wins over the default file, mirroring the details hero's play target.
 		const mediaFileId =
 			suggestions.suggestion?.mediaFileId ??
-			firstPlayableFile((await reelvault.media.getAll({ metadataId, fields: "id,isDefault", limit: 500 })).data)?.id;
+			firstPlayableFile((await reelvault.media.list({ metadataId, fields: "id,isDefault", limit: 500 })).data)?.id;
 		if (mediaFileId === undefined) router.push(`/details/${metadataId}`);
 		else router.push(`/player/${mediaFileId}`);
 	} catch {
@@ -213,7 +213,7 @@ export async function openRandomPick(router: ReturnType<typeof useRouter>): Prom
 			router.push(`/details/${pick.id}`);
 			return;
 		}
-		const file = (await reelvault.media.getAll({ episodeId: pick.id, fields: "id,metadataId", limit: 1 })).data.at(0);
+		const file = (await reelvault.media.list({ episodeId: pick.id, fields: "id,metadataId", limit: 1 })).data.at(0);
 		if (file !== undefined) router.push(`/details/${file.metadataId}`);
 		else showToast(t().errorGeneric(), "error");
 	} catch {

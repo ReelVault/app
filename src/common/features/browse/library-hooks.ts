@@ -9,7 +9,7 @@ export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 const PAGE_SIZE = 36;
 
 function fetchLibraryPage(libraryId: string, sort: LibrarySort, cursor: string | undefined, genreId?: string) {
-	return reelvault.metadata.getAll({
+	return reelvault.metadata.list({
 		libraryIds: libraryId,
 		...(genreId !== undefined ? { genreIds: genreId } : {}),
 		fields: metadataCardFields,
