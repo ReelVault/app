@@ -171,7 +171,7 @@ describe("SessionController", () => {
 		expect(controller.isSameOrigin("http://b:2/v1/me")).toBe(false);
 	});
 
-	test("a legacy v1 session is not carried over", async () => {
+	test("a legacy v1 session is not carried over and its entry is dropped", async () => {
 		const store = new InMemoryPersistentStore();
 		await store.set(
 			"reelvault.session.v1",
@@ -182,6 +182,34 @@ describe("SessionController", () => {
 		expect(controller.serverUrl).toBeUndefined();
 		expect(controller.getCookieHeader()).toBeUndefined();
 		expect(controller.listServers()).toHaveLength(0);
+		expect(await store.get("reelvault.session.v1")).toBeUndefined();
+	});
+
+	test("the legacy v1 cleanup is best-effort and never blocks hydration", async () => {
+		class FailingRemoveStore extends InMemoryPersistentStore {
+			override remove(_key: string): Promise<void> {
+				return Promise.reject(new Error("secure store locked"));
+			}
+		}
+		const controller = new SessionController(new FailingRemoveStore());
+		await controller.hydrate();
+		expect(controller.snapshot).toBeUndefined();
+		expect(controller.listServers()).toHaveLength(0);
+	});
+
+	test("the legacy v1 entry is left alone when servers.v2 exists", async () => {
+		const store = new InMemoryPersistentStore();
+		const first = new SessionController(store);
+		await first.hydrate();
+		await first.addServer("http://a:1");
+		await store.set(
+			"reelvault.session.v1",
+			JSON.stringify({ serverUrl: "http://legacy:3030", cookieJar: { "better-auth.session_token": "old" } }),
+		);
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.serverUrl).toBe("http://a:1");
+		expect(await store.get("reelvault.session.v1")).toBeDefined();
 	});
 
 	test("cached cookie header follows cookie rotation", async () => {

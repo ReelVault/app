@@ -12,6 +12,9 @@ import {
 import type { PersistentStore } from "./persistent-store";
 
 const SERVERS_KEY = "servers.v2";
+// One-time cleanup of the pre-v2 session entry (with its old cookies) left on devices that last ran
+// a version before servers.v2. Migration support only — remove this key and its cleanup in the next release.
+const LEGACY_SESSION_KEY = "reelvault.session.v1";
 const SESSION_COOKIE_PLAIN = "better-auth.session_token";
 const SESSION_COOKIE_SECURE = "__Secure-better-auth.session_token";
 const SESSION_COOKIE_SUFFIX = "better-auth.session_token";
@@ -110,6 +113,13 @@ export class SessionController {
 				}
 			} catch {
 				this.servers = [];
+			}
+		} else {
+			// Best-effort: a failed cleanup must not block startup, and the entry is never read.
+			try {
+				await this.store.remove(LEGACY_SESSION_KEY);
+			} catch {
+				noop();
 			}
 		}
 		const active = this.servers.find((server) => server.id === this.activeId) ?? this.servers.at(0);
