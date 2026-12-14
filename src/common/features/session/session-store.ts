@@ -9,6 +9,18 @@ import {
 	kindRequiredByServerCode,
 	type QuickConnectScanDecision,
 } from "@/common/features/session/quick-connect-payload";
+import {
+	type Availability,
+	availabilityForError,
+	classifyAuthError,
+	deriveStatus,
+	identityFromSnapshot,
+	isDegraded,
+	reduceAvailability,
+	type SessionExpiry,
+	type SessionIdentity,
+	type SessionStatus,
+} from "@/common/features/session/session-facts";
 import { translateError, translateKnownServerError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -17,21 +29,20 @@ import { normalizeServerUrl } from "@/common/lib/server-url";
 
 type QuickConnectApproval = { status: "approved" } | { status: "signed-in" } | { status: "failed" } | { status: "notice"; text: string };
 
-type SessionStatus =
-	| "boot"
-	| "onboarding"
-	| "setupRequired"
-	| "anonymous"
-	| "profileRequired"
-	| "ready"
-	| "serverUnreachable"
-	| "sessionExpired";
+interface SessionOutcome {
+	user: AuthUser | undefined;
+	activeProfile: AuthProfile | undefined;
+	identity: "ready" | "profileRequired";
+}
 
-type SessionOutcome = Pick<SessionState, "user" | "activeProfile" | "status">;
-
-interface SessionState {
+export interface SessionState {
+	/** Derived from the facts below; kept for the many consumers that gate on one value. */
 	status: SessionStatus;
 	hydrated: boolean;
+	identity: SessionIdentity;
+	availability: Availability;
+	expiry: SessionExpiry;
+	setupRequired: boolean;
 	serverUrl: string | undefined;
 	user: AuthUser | undefined;
 	profiles: Profile[];
@@ -41,6 +52,7 @@ interface SessionState {
 
 	hydrate: () => Promise<void>;
 	validateActive: () => Promise<void>;
+	setNetInfoOnline: (online: boolean) => void;
 	connect: (rawUrl: string) => Promise<boolean>;
 	login: (email: string, password: string) => Promise<void>;
 	register: (username: string, email: string, password: string) => Promise<void>;
@@ -57,14 +69,6 @@ interface SessionState {
 	clearError: () => void;
 }
 
-function isProfileRequiredError(error: unknown): boolean {
-	return error instanceof ReelVaultError && error.status === 401 && error.code === "auth.profile_required";
-}
-
-function isUnauthorizedError(error: unknown): boolean {
-	return error instanceof ReelVaultError && error.status === 401 && !isProfileRequiredError(error);
-}
-
 function serverCodeOf(error: unknown): string | undefined {
 	return error instanceof ReelVaultError ? error.code : undefined;
 }
@@ -79,34 +83,32 @@ function approvalFailure(error: unknown): QuickConnectApproval {
 	return text === undefined ? { status: "failed" } : { status: "notice", text };
 }
 
-async function deriveSessionState(): Promise<SessionOutcome> {
-	const session = await bootClient.me.get();
+async function deriveSessionState(signal?: AbortSignal): Promise<SessionOutcome> {
+	const session = await bootClient.me.get(signal === undefined ? undefined : { signal });
 	const activeProfile = session.profile ?? undefined;
 	return {
 		user: session.user ?? undefined,
 		activeProfile,
-		status: activeProfile ? "ready" : "profileRequired",
-	};
-}
-
-function toAnonymousState() {
-	return {
-		status: "anonymous" as const,
-		user: undefined,
-		activeProfile: undefined,
-		profiles: [],
-		totpRequired: false,
+		identity: activeProfile ? "ready" : "profileRequired",
 	};
 }
 
 const PROFILE_REQUIRED: SessionOutcome = {
 	user: undefined,
 	activeProfile: undefined,
-	status: "profileRequired",
+	identity: "profileRequired",
 };
 
 function deriveOutcomeOrProfileRequired(): Promise<SessionOutcome | null> {
-	return deriveSessionState().catch((error: unknown) => (isProfileRequiredError(error) ? PROFILE_REQUIRED : null));
+	return deriveSessionState().catch((error: unknown) => (classifyAuthError(error) === "profile-required" ? PROFILE_REQUIRED : null));
+}
+
+function storedIdentity(): SessionIdentity {
+	return identityFromSnapshot({
+		hasServer: sessionController.activeServer() !== undefined,
+		hasSessionCookie: sessionController.getCookieHeader() !== undefined,
+		profileId: sessionController.currentProfileId,
+	});
 }
 
 /**
@@ -117,7 +119,15 @@ function deriveOutcomeOrProfileRequired(): Promise<SessionOutcome | null> {
  */
 let identityEpoch = 0;
 
+let validationController: AbortController | undefined;
+
+function abortValidation(): void {
+	validationController?.abort();
+	validationController = undefined;
+}
+
 function bumpIdentityEpoch() {
+	abortValidation();
 	identityEpoch += 1;
 	return identityEpoch;
 }
@@ -128,341 +138,497 @@ function isCurrentIdentity(epoch: number): boolean {
 
 let hydrateInFlight: Promise<void> | undefined;
 
-export const useSessionStore = create<SessionState>()((set, get) => ({
-	status: "boot",
-	hydrated: false,
-	serverUrl: undefined,
-	user: undefined,
-	profiles: [],
-	activeProfile: undefined,
-	totpRequired: false,
-	errorMessage: undefined,
+export const useSessionStore = create<SessionState>()((set, get) => {
+	const apply = (partial: Partial<SessionState>): void => {
+		const next = { ...get(), ...partial };
+		set({ ...partial, status: deriveStatus(next) });
+	};
 
-	hydrate: () => {
-		if (get().hydrated) return Promise.resolve();
-		hydrateInFlight ??= (async () => {
-			const epoch = bumpIdentityEpoch();
-			setUnauthorizedHandler((requestUrl) => {
-				// A 401 still in flight from a server we already switched away from must not end the new session.
-				if (requestUrl.startsWith("http") && !sessionController.isSameOrigin(requestUrl)) return;
-				const status = useSessionStore.getState().status;
-				if (status !== "ready" && status !== "profileRequired") return;
-				const serverId = sessionController.activeServer()?.id;
-				if (serverId === undefined || sessionController.getCookieHeader() === undefined) return;
-				useSessionStore.getState().revokeSession("sessionExpired");
-			});
+	return {
+		status: "boot",
+		hydrated: false,
+		identity: "onboarding",
+		availability: "unknown",
+		expiry: "valid",
+		setupRequired: false,
+		serverUrl: undefined,
+		user: undefined,
+		profiles: [],
+		activeProfile: undefined,
+		totpRequired: false,
+		errorMessage: undefined,
+
+		hydrate: () => {
+			if (get().hydrated) return Promise.resolve();
+			hydrateInFlight ??= (async () => {
+				const epoch = bumpIdentityEpoch();
+				setUnauthorizedHandler((requestUrl) => {
+					// A 401 still in flight from a server we already switched away from must not end the new session.
+					if (requestUrl.startsWith("http") && !sessionController.isSameOrigin(requestUrl)) return;
+					const state = useSessionStore.getState();
+					if (state.expiry !== "valid") return;
+					if (state.identity !== "ready" && state.identity !== "profileRequired") return;
+					const serverId = sessionController.activeServer()?.id;
+					if (serverId === undefined || sessionController.getCookieHeader() === undefined) return;
+					useSessionStore.getState().revokeSession("sessionExpired");
+				});
+				try {
+					// Storage only: the router mounts on this, the network probe runs behind it.
+					await sessionController.hydrate();
+					if (!isCurrentIdentity(epoch)) return;
+					const identity = storedIdentity();
+					apply({ serverUrl: sessionController.serverUrl, identity, expiry: "valid", setupRequired: false, availability: "unknown" });
+					if (identity === "onboarding") return;
+					detach(get().validateActive());
+				} catch {
+					if (isCurrentIdentity(epoch)) {
+						apply({
+							serverUrl: sessionController.serverUrl,
+							identity: sessionController.activeServer() === undefined ? "onboarding" : "anonymous",
+							expiry: "valid",
+							setupRequired: false,
+						});
+					}
+				} finally {
+					apply({ hydrated: true });
+					hydrateInFlight = undefined;
+				}
+			})();
+			return hydrateInFlight;
+		},
+
+		validateActive: async () => {
+			const epoch = identityEpoch;
+			const controller = new AbortController();
+			validationController?.abort();
+			validationController = controller;
+			apply({ errorMessage: undefined });
 			try {
-				await sessionController.hydrate();
-				if (!isCurrentIdentity(epoch)) return;
-				set({ serverUrl: sessionController.serverUrl });
-				if (sessionController.activeServer() === undefined) {
-					set({ status: "onboarding" });
+				const derived = await deriveSessionState(controller.signal);
+				if (!isCurrentIdentity(epoch) || controller.signal.aborted) return;
+				apply({
+					user: derived.user,
+					activeProfile: derived.activeProfile,
+					identity: derived.identity,
+					expiry: "valid",
+					availability: "reachable",
+					setupRequired: false,
+				});
+			} catch (error) {
+				if (!isCurrentIdentity(epoch) || controller.signal.aborted) return;
+				const kind = classifyAuthError(error);
+				if (kind === "profile-required") {
+					apply({
+						identity: "profileRequired",
+						expiry: "valid",
+						availability: "reachable",
+						setupRequired: false,
+						user: undefined,
+						activeProfile: undefined,
+					});
 					return;
 				}
-				await get().validateActive();
-			} catch {
-				if (isCurrentIdentity(epoch)) {
-					set({ status: sessionController.activeServer() === undefined ? "onboarding" : "anonymous" });
+				if (kind === "expired") {
+					apply({ expiry: "expired", availability: "reachable" });
+					return;
 				}
-			} finally {
-				set({ hydrated: true });
-				hydrateInFlight = undefined;
+				apply({ availability: availabilityForError(error) });
 			}
-		})();
-		return hydrateInFlight;
-	},
+		},
 
-	validateActive: async () => {
-		const epoch = identityEpoch;
-		set({ errorMessage: undefined });
-		try {
-			const derived = await deriveSessionState();
-			if (!isCurrentIdentity(epoch)) return;
-			set(derived);
-		} catch (error) {
-			if (!isCurrentIdentity(epoch)) return;
-			if (isProfileRequiredError(error)) {
-				set(PROFILE_REQUIRED);
-				return;
+		setNetInfoOnline: (online) => {
+			const previous = get().availability;
+			const availability = reduceAvailability(previous, { type: "netinfo", online });
+			if (availability === previous) return;
+			apply({ availability });
+			const state = get();
+			if (
+				previous === "offline" &&
+				availability === "unknown" &&
+				state.expiry === "valid" &&
+				(state.identity === "ready" || state.identity === "profileRequired")
+			) {
+				detach(get().validateActive());
 			}
-			if (isUnauthorizedError(error)) {
-				set(toAnonymousState());
-				return;
-			}
-			set({ status: "serverUnreachable", user: undefined, activeProfile: undefined });
-		}
-	},
+		},
 
-	connect: async (rawUrl) => {
-		const url = normalizeServerUrl(rawUrl);
-		if (url === undefined) {
-			set({ errorMessage: t().connectInvalidAddress() });
+		connect: async (rawUrl) => {
+			const url = normalizeServerUrl(rawUrl);
+			if (url === undefined) {
+				apply({ errorMessage: t().connectInvalidAddress() });
+				return false;
+			}
+			apply({ errorMessage: undefined });
+			const epoch = bumpIdentityEpoch();
+			try {
+				const probe = createProbeClient(url);
+				const setup = await probe.setup.get();
+				if (!isCurrentIdentity(epoch)) return false;
+				await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+				if (!isCurrentIdentity(epoch)) return false;
+				await sessionController.addServer(url);
+				if (!isCurrentIdentity(epoch)) return false;
+				apply({
+					serverUrl: url,
+					identity: "anonymous",
+					setupRequired: setup.required,
+					expiry: "valid",
+					availability: "reachable",
+					user: undefined,
+					activeProfile: undefined,
+					profiles: [],
+				});
+				return true;
+			} catch (error) {
+				if (isCurrentIdentity(epoch)) apply({ errorMessage: t().connectUnreachable(), availability: availabilityForError(error) });
+				return false;
+			}
+		},
+
+		login: async (email, password) => {
+			apply({ errorMessage: undefined });
+			const epoch = bumpIdentityEpoch();
+			try {
+				const response = await reelvault.auth.login({ email, password });
+				if (!isCurrentIdentity(epoch)) return;
+				if (response.twoFactorRedirect) {
+					apply({ totpRequired: true });
+					return;
+				}
+				await sessionController.ensureSessionToken(response.token);
+				if (!isCurrentIdentity(epoch)) return;
+				await sessionController.setUserLabel(email);
+				const derived = await deriveOutcomeOrProfileRequired();
+				if (!isCurrentIdentity(epoch)) return;
+				if (derived !== null) {
+					apply({
+						user: derived.user,
+						activeProfile: derived.activeProfile,
+						identity: derived.identity,
+						expiry: "valid",
+						availability: "reachable",
+						setupRequired: false,
+						totpRequired: false,
+					});
+				} else apply({ errorMessage: t().sessionConfirmFailed() });
+			} catch (error) {
+				if (isCurrentIdentity(epoch)) apply({ errorMessage: describeError(error) });
+			}
+		},
+
+		register: async (username, email, password) => {
+			apply({ errorMessage: undefined });
+			const epoch = bumpIdentityEpoch();
+			try {
+				const response = await reelvault.auth.register({ username, email, password });
+				if (!isCurrentIdentity(epoch)) return;
+				if (response.token !== null) await sessionController.ensureSessionToken(response.token);
+				if (!isCurrentIdentity(epoch)) return;
+				await sessionController.setUserLabel(username);
+				const derived = await deriveOutcomeOrProfileRequired();
+				if (!isCurrentIdentity(epoch)) return;
+				if (derived !== null) {
+					apply({
+						user: derived.user,
+						activeProfile: derived.activeProfile,
+						identity: derived.identity,
+						expiry: "valid",
+						availability: "reachable",
+						setupRequired: false,
+					});
+				} else apply({ errorMessage: t().sessionConfirmFailed() });
+			} catch (error) {
+				if (isCurrentIdentity(epoch)) apply({ errorMessage: describeError(error) });
+			}
+		},
+
+		verifyTotp: async (code) => {
+			apply({ errorMessage: undefined });
+			const epoch = bumpIdentityEpoch();
+			try {
+				const result = await reelvault.auth.verifyTwoFactor({ method: "totp", code });
+				if (!isCurrentIdentity(epoch)) return;
+				if (result.token === null) {
+					apply({ errorMessage: t().totpInvalidCode() });
+					return;
+				}
+				await sessionController.ensureSessionToken(result.token);
+				if (!isCurrentIdentity(epoch)) return;
+				const derived = await deriveOutcomeOrProfileRequired();
+				if (!isCurrentIdentity(epoch)) return;
+				if (derived !== null) {
+					apply({
+						user: derived.user,
+						activeProfile: derived.activeProfile,
+						identity: derived.identity,
+						expiry: "valid",
+						availability: "reachable",
+						setupRequired: false,
+						totpRequired: false,
+					});
+				} else apply({ errorMessage: t().sessionConfirmFailed() });
+			} catch (error) {
+				if (isCurrentIdentity(epoch)) apply({ errorMessage: describeError(error) });
+			}
+		},
+
+		adoptToken: async (token) => {
+			const epoch = bumpIdentityEpoch();
+			await sessionController.ensureSessionToken(token);
+			if (!isCurrentIdentity(epoch)) return false;
+			const derived = await deriveOutcomeOrProfileRequired();
+			if (!isCurrentIdentity(epoch)) return false;
+			if (derived !== null) {
+				apply({
+					user: derived.user,
+					activeProfile: derived.activeProfile,
+					identity: derived.identity,
+					expiry: "valid",
+					availability: "reachable",
+					setupRequired: false,
+					errorMessage: undefined,
+				});
+				return true;
+			}
+			apply({ errorMessage: t().sessionConfirmFailed() });
 			return false;
-		}
-		set({ errorMessage: undefined });
-		const epoch = bumpIdentityEpoch();
-		try {
-			const probe = createProbeClient(url);
-			const setup = await probe.setup.get();
-			if (!isCurrentIdentity(epoch)) return false;
+		},
+
+		redeemQuickConnect: async (code) => {
+			apply({ errorMessage: undefined });
+			const epoch = identityEpoch;
+			let adoptEpoch: number | undefined;
+			try {
+				const response = await reelvault.auth.quickConnectRedeem(code);
+				if (!isCurrentIdentity(epoch)) return false;
+				const adoption = get().adoptToken(response.token);
+				// adoptToken bumps the epoch synchronously before its first await, so this is its epoch.
+				adoptEpoch = identityEpoch;
+				const adopted = await adoption;
+				return adopted && selectSignedIn(get());
+			} catch (error) {
+				const stale = adoptEpoch === undefined ? !isCurrentIdentity(epoch) : identityEpoch !== adoptEpoch;
+				if (stale) return false;
+				const needsSignIn = kindRequiredByServerCode(serverCodeOf(error)) === "pair" && !selectSignedIn(get());
+				apply({ errorMessage: needsSignIn ? t().quickConnectNeedsSignIn() : describeError(error) });
+				return false;
+			}
+		},
+
+		approveQuickConnect: async (code) => {
+			try {
+				const result = await reelvault.auth.quickConnectAuthorize(code);
+				return result.success ? { status: "approved" } : { status: "failed" };
+			} catch (error) {
+				if (kindRequiredByServerCode(serverCodeOf(error)) !== "redeem") return approvalFailure(error);
+				const decision = decideQuickConnectScan({
+					payload: { kind: "redeem", code },
+					signedIn: selectSignedIn(get()),
+					currentServer: get().serverUrl,
+				});
+				if (decision !== "redeem") return { status: "notice", text: quickConnectNotice(decision) ?? describeError(error) };
+				return (await get().redeemQuickConnect(code)) ? { status: "signed-in" } : { status: "failed" };
+			}
+		},
+
+		selectProfile: async (profileId, pin) => {
+			apply({ errorMessage: undefined });
+			const epoch = bumpIdentityEpoch();
+			try {
+				const response = await reelvault.profiles.switch(pin !== undefined && pin.length > 0 ? { profileId, pin } : { profileId });
+				if (!isCurrentIdentity(epoch)) return false;
+				await sessionController.setProfile(profileId, response.unlockToken);
+				if (!isCurrentIdentity(epoch)) return false;
+				resetQueryCache();
+				const derived = await deriveSessionState();
+				if (!isCurrentIdentity(epoch)) return false;
+				apply({
+					user: derived.user,
+					activeProfile: derived.activeProfile,
+					identity: derived.identity,
+					expiry: "valid",
+					availability: "reachable",
+					setupRequired: false,
+				});
+				return true;
+			} catch (error) {
+				if (isCurrentIdentity(epoch)) apply({ errorMessage: describeError(error) });
+				return false;
+			}
+		},
+
+		switchServer: async (serverId) => {
+			apply({ errorMessage: undefined });
+			if (!sessionController.listServers().some((server) => server.id === serverId)) {
+				apply({ errorMessage: t().serverSwitchFailed() });
+				return;
+			}
+			const epoch = bumpIdentityEpoch();
 			await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
-			if (!isCurrentIdentity(epoch)) return false;
-			await sessionController.addServer(url);
-			if (!isCurrentIdentity(epoch)) return false;
-			set({
-				serverUrl: url,
-				status: setup.required ? "setupRequired" : "anonymous",
+			if (!isCurrentIdentity(epoch)) return;
+			const switched = await sessionController.switchServer(serverId);
+			if (!isCurrentIdentity(epoch)) return;
+			if (!switched) {
+				apply({ errorMessage: t().serverSwitchFailed() });
+				return;
+			}
+			resetQueryCache();
+			apply({
+				serverUrl: sessionController.serverUrl,
+				identity: storedIdentity(),
+				expiry: "valid",
+				availability: "unknown",
+				setupRequired: false,
 				user: undefined,
 				activeProfile: undefined,
 				profiles: [],
+				errorMessage: undefined,
 			});
-			return true;
-		} catch {
-			if (isCurrentIdentity(epoch)) set({ errorMessage: t().connectUnreachable() });
-			return false;
-		}
-	},
-
-	login: async (email, password) => {
-		set({ errorMessage: undefined });
-		const epoch = bumpIdentityEpoch();
-		try {
-			const response = await reelvault.auth.login({ email, password });
-			if (!isCurrentIdentity(epoch)) return;
-			if (response.twoFactorRedirect) {
-				set({ totpRequired: true });
-				return;
-			}
-			await sessionController.ensureSessionToken(response.token);
-			if (!isCurrentIdentity(epoch)) return;
-			await sessionController.setUserLabel(email);
-			const derived = await deriveOutcomeOrProfileRequired();
-			if (!isCurrentIdentity(epoch)) return;
-			if (derived !== null) set({ ...derived, totpRequired: false });
-			else set({ errorMessage: t().sessionConfirmFailed() });
-		} catch (error) {
-			if (isCurrentIdentity(epoch)) set({ errorMessage: describeError(error) });
-		}
-	},
-
-	register: async (username, email, password) => {
-		set({ errorMessage: undefined });
-		const epoch = bumpIdentityEpoch();
-		try {
-			const response = await reelvault.auth.register({ username, email, password });
-			if (!isCurrentIdentity(epoch)) return;
-			if (response.token !== null) await sessionController.ensureSessionToken(response.token);
-			if (!isCurrentIdentity(epoch)) return;
-			await sessionController.setUserLabel(username);
-			const derived = await deriveOutcomeOrProfileRequired();
-			if (!isCurrentIdentity(epoch)) return;
-			if (derived !== null) set(derived);
-			else set({ errorMessage: t().sessionConfirmFailed() });
-		} catch (error) {
-			if (isCurrentIdentity(epoch)) set({ errorMessage: describeError(error) });
-		}
-	},
-
-	verifyTotp: async (code) => {
-		set({ errorMessage: undefined });
-		const epoch = bumpIdentityEpoch();
-		try {
-			const result = await reelvault.auth.verifyTwoFactor({ method: "totp", code });
-			if (!isCurrentIdentity(epoch)) return;
-			if (result.token === null) {
-				set({ errorMessage: t().totpInvalidCode() });
-				return;
-			}
-			await sessionController.ensureSessionToken(result.token);
-			if (!isCurrentIdentity(epoch)) return;
-			const derived = await deriveOutcomeOrProfileRequired();
-			if (!isCurrentIdentity(epoch)) return;
-			if (derived !== null) set({ ...derived, totpRequired: false });
-			else set({ errorMessage: t().sessionConfirmFailed() });
-		} catch (error) {
-			if (isCurrentIdentity(epoch)) set({ errorMessage: describeError(error) });
-		}
-	},
-
-	adoptToken: async (token) => {
-		const epoch = bumpIdentityEpoch();
-		await sessionController.ensureSessionToken(token);
-		if (!isCurrentIdentity(epoch)) return false;
-		const derived = await deriveOutcomeOrProfileRequired();
-		if (!isCurrentIdentity(epoch)) return false;
-		if (derived !== null) {
-			set({ ...derived, errorMessage: undefined });
-			return true;
-		}
-		set({ errorMessage: t().sessionConfirmFailed() });
-		return false;
-	},
-
-	redeemQuickConnect: async (code) => {
-		set({ errorMessage: undefined });
-		const epoch = identityEpoch;
-		let adoptEpoch: number | undefined;
-		try {
-			const response = await reelvault.auth.quickConnectRedeem(code);
-			if (!isCurrentIdentity(epoch)) return false;
-			const adoption = get().adoptToken(response.token);
-			// adoptToken bumps the epoch synchronously before its first await, so this is its epoch.
-			adoptEpoch = identityEpoch;
-			const adopted = await adoption;
-			return adopted && selectSignedIn(get());
-		} catch (error) {
-			const stale = adoptEpoch === undefined ? !isCurrentIdentity(epoch) : identityEpoch !== adoptEpoch;
-			if (stale) return false;
-			const needsSignIn = kindRequiredByServerCode(serverCodeOf(error)) === "pair" && !selectSignedIn(get());
-			set({ errorMessage: needsSignIn ? t().quickConnectNeedsSignIn() : describeError(error) });
-			return false;
-		}
-	},
-
-	approveQuickConnect: async (code) => {
-		try {
-			const result = await reelvault.auth.quickConnectAuthorize(code);
-			return result.success ? { status: "approved" } : { status: "failed" };
-		} catch (error) {
-			if (kindRequiredByServerCode(serverCodeOf(error)) !== "redeem") return approvalFailure(error);
-			const decision = decideQuickConnectScan({
-				payload: { kind: "redeem", code },
-				signedIn: selectSignedIn(get()),
-				currentServer: get().serverUrl,
-			});
-			if (decision !== "redeem") return { status: "notice", text: quickConnectNotice(decision) ?? describeError(error) };
-			return (await get().redeemQuickConnect(code)) ? { status: "signed-in" } : { status: "failed" };
-		}
-	},
-
-	selectProfile: async (profileId, pin) => {
-		set({ errorMessage: undefined });
-		const epoch = bumpIdentityEpoch();
-		try {
-			const response = await reelvault.profiles.switch(pin !== undefined && pin.length > 0 ? { profileId, pin } : { profileId });
-			if (!isCurrentIdentity(epoch)) return false;
-			await sessionController.setProfile(profileId, response.unlockToken);
-			if (!isCurrentIdentity(epoch)) return false;
-			resetQueryCache();
-			const derived = await deriveSessionState();
-			if (!isCurrentIdentity(epoch)) return false;
-			set(derived);
-			return true;
-		} catch (error) {
-			if (isCurrentIdentity(epoch)) set({ errorMessage: describeError(error) });
-			return false;
-		}
-	},
-
-	switchServer: async (serverId) => {
-		set({ errorMessage: undefined });
-		if (!sessionController.listServers().some((server) => server.id === serverId)) {
-			set({ errorMessage: t().serverSwitchFailed() });
-			return;
-		}
-		const epoch = bumpIdentityEpoch();
-		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
-		if (!isCurrentIdentity(epoch)) return;
-		const switched = await sessionController.switchServer(serverId);
-		if (!isCurrentIdentity(epoch)) return;
-		if (!switched) {
-			set({ errorMessage: t().serverSwitchFailed() });
-			return;
-		}
-		resetQueryCache();
-		set({ serverUrl: sessionController.serverUrl, user: undefined, activeProfile: undefined, profiles: [], errorMessage: undefined });
-		await get().validateActive();
-	},
-
-	removeServer: async (serverId) => {
-		set({ errorMessage: undefined });
-		const removesActive = sessionController.activeServer()?.id === serverId;
-		const epoch = removesActive ? bumpIdentityEpoch() : identityEpoch;
-		if (removesActive) await deviceNotificationBridge().releasePushRegistration(serverId);
-		if (removesActive && !isCurrentIdentity(epoch)) return;
-		await sessionController.removeServer(serverId);
-		if (!removesActive) return;
-		if (!isCurrentIdentity(epoch)) return;
-		resetQueryCache();
-		const remaining = sessionController.activeServer();
-		if (remaining === undefined) {
-			set({ status: "onboarding", serverUrl: undefined, user: undefined, activeProfile: undefined, profiles: [], totpRequired: false });
-			return;
-		}
-		set({
-			status: "anonymous",
-			serverUrl: remaining.serverUrl,
-			user: undefined,
-			activeProfile: undefined,
-			profiles: [],
-			totpRequired: false,
-		});
-		await get().validateActive();
-	},
-
-	logout: async () => {
-		const epoch = bumpIdentityEpoch();
-		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
-		if (!isCurrentIdentity(epoch)) return;
-		try {
-			await reelvault.auth.logout();
-		} catch {
-			noop();
-		}
-		if (!isCurrentIdentity(epoch)) return;
-		await sessionController.clearSession();
-		if (!isCurrentIdentity(epoch)) return;
-		resetQueryCache();
-		set({ status: "anonymous", user: undefined, activeProfile: undefined, profiles: [], totpRequired: false, errorMessage: undefined });
-	},
-
-	revokeSession: (status) => {
-		// Bumped first, so an action started before the revocation cannot write its result over the ended session.
-		bumpIdentityEpoch();
-		const serverId = sessionController.activeServer()?.id;
-		if (status === "sessionExpired") {
-			set({ status, totpRequired: false });
-		} else {
-			set({ status, user: undefined, activeProfile: undefined, profiles: [], totpRequired: false });
-		}
-		detach(sessionController.clearSession());
-		resetQueryCache();
-		if (status === "sessionExpired" && serverId !== undefined) {
-			detach(deviceNotificationBridge().releasePushRegistration(serverId));
-		}
-	},
-
-	refresh: async () => {
-		if (get().status === "serverUnreachable") {
 			await get().validateActive();
-			return;
-		}
-		if (get().status !== "ready") return;
-		const epoch = identityEpoch;
-		try {
-			const derived = await deriveSessionState();
+		},
+
+		removeServer: async (serverId) => {
+			apply({ errorMessage: undefined });
+			const removesActive = sessionController.activeServer()?.id === serverId;
+			const epoch = removesActive ? bumpIdentityEpoch() : identityEpoch;
+			if (removesActive) await deviceNotificationBridge().releasePushRegistration(serverId);
+			if (removesActive && !isCurrentIdentity(epoch)) return;
+			await sessionController.removeServer(serverId);
+			if (!removesActive) return;
 			if (!isCurrentIdentity(epoch)) return;
-			if (get().status === "ready") set(derived);
-		} catch (error) {
-			if (!isCurrentIdentity(epoch)) return;
-			if (get().status !== "ready") return;
-			if (isProfileRequiredError(error)) {
-				set(PROFILE_REQUIRED);
+			resetQueryCache();
+			const remaining = sessionController.activeServer();
+			if (remaining === undefined) {
+				apply({
+					identity: "onboarding",
+					availability: "unknown",
+					expiry: "valid",
+					setupRequired: false,
+					serverUrl: undefined,
+					user: undefined,
+					activeProfile: undefined,
+					profiles: [],
+					totpRequired: false,
+				});
 				return;
 			}
-			if (isUnauthorizedError(error)) {
-				set(toAnonymousState());
+			apply({
+				identity: storedIdentity(),
+				expiry: "valid",
+				availability: "unknown",
+				setupRequired: false,
+				serverUrl: remaining.serverUrl,
+				user: undefined,
+				activeProfile: undefined,
+				profiles: [],
+				totpRequired: false,
+			});
+			await get().validateActive();
+		},
+
+		logout: async () => {
+			const epoch = bumpIdentityEpoch();
+			await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+			if (!isCurrentIdentity(epoch)) return;
+			try {
+				await reelvault.auth.logout();
+			} catch {
+				noop();
 			}
-		}
-	},
+			if (!isCurrentIdentity(epoch)) return;
+			await sessionController.clearSession();
+			if (!isCurrentIdentity(epoch)) return;
+			resetQueryCache();
+			apply({
+				identity: "anonymous",
+				expiry: "valid",
+				setupRequired: false,
+				availability: "unknown",
+				user: undefined,
+				activeProfile: undefined,
+				profiles: [],
+				totpRequired: false,
+				errorMessage: undefined,
+			});
+		},
 
-	clearError: () => {
-		set({ errorMessage: undefined });
-	},
-}));
+		revokeSession: (status) => {
+			// Bumped first, so an action started before the revocation cannot write its result over the ended session.
+			bumpIdentityEpoch();
+			const serverId = sessionController.activeServer()?.id;
+			if (status === "sessionExpired") {
+				apply({ expiry: "expired", availability: "reachable", totpRequired: false });
+			} else {
+				apply({
+					identity: "anonymous",
+					expiry: "valid",
+					setupRequired: false,
+					user: undefined,
+					activeProfile: undefined,
+					profiles: [],
+					totpRequired: false,
+				});
+			}
+			detach(sessionController.clearSession());
+			resetQueryCache();
+			if (status === "sessionExpired" && serverId !== undefined) {
+				detach(deviceNotificationBridge().releasePushRegistration(serverId));
+			}
+		},
 
-export function selectSignedIn(state: Pick<SessionState, "status">): boolean {
-	return state.status === "ready" || state.status === "profileRequired";
+		refresh: async () => {
+			const state = get();
+			if (isDegraded(state.availability)) {
+				await get().validateActive();
+				return;
+			}
+			if (state.identity !== "ready" || state.expiry !== "valid") return;
+			const epoch = identityEpoch;
+			try {
+				const derived = await deriveSessionState();
+				if (!isCurrentIdentity(epoch)) return;
+				const current = get();
+				if (current.identity !== "ready" || current.expiry !== "valid") return;
+				apply({
+					user: derived.user,
+					activeProfile: derived.activeProfile,
+					identity: derived.identity,
+					expiry: "valid",
+					availability: "reachable",
+					setupRequired: false,
+				});
+			} catch (error) {
+				if (!isCurrentIdentity(epoch)) return;
+				const current = get();
+				if (current.identity !== "ready" || current.expiry !== "valid") return;
+				const kind = classifyAuthError(error);
+				if (kind === "profile-required") {
+					apply({
+						identity: "profileRequired",
+						expiry: "valid",
+						availability: "reachable",
+						setupRequired: false,
+						user: undefined,
+						activeProfile: undefined,
+					});
+					return;
+				}
+				if (kind === "expired") {
+					apply({ expiry: "expired", availability: "reachable" });
+					return;
+				}
+				apply({ availability: availabilityForError(error) });
+			}
+		},
+
+		clearError: () => {
+			apply({ errorMessage: undefined });
+		},
+	};
+});
+
+export function selectSignedIn(state: Pick<SessionState, "identity" | "expiry">): boolean {
+	return state.expiry === "valid" && (state.identity === "ready" || state.identity === "profileRequired");
 }
 
 export function quickConnectNotice(decision: QuickConnectScanDecision): string | undefined {

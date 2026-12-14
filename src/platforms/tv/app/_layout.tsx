@@ -16,9 +16,10 @@ function isFullscreenRoute(pathname: string): boolean {
 
 /** The rail stays on every screen of a signed-in session except fullscreen playback. */
 function PersistentRail() {
-	const status = useSessionStore((state) => state.status);
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
 	const pathname = usePathname();
-	if (status !== "ready" || isFullscreenRoute(pathname)) return null;
+	if (identity !== "ready" || expiry !== "valid" || isFullscreenRoute(pathname)) return null;
 	return <TvSideRail />;
 }
 

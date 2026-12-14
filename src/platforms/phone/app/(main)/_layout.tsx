@@ -5,14 +5,17 @@ import { useTheme } from "@/common/lib/theme-context";
 
 /** Keeps each tab's state alive; the visible bar is `PhoneTabBar` in the root layout, so it also shows on detail screens. */
 export default function MainLayout() {
-	const status = useSessionStore((state) => state.status);
+	const hydrated = useSessionStore((state) => state.hydrated);
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
 	const router = useRouter();
 	const { colors } = useTheme();
 
 	useEffect(() => {
-		if (status === "boot") return;
-		if (status !== "ready" && status !== "serverUnreachable") router.replace("/");
-	}, [status, router]);
+		if (!hydrated) return;
+		// Degraded availability stays in the main tabs: cached queries render, mutations gate themselves off.
+		if (identity !== "ready" || expiry !== "valid") router.replace("/");
+	}, [hydrated, identity, expiry, router]);
 
 	return (
 		<Tabs

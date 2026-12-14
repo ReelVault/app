@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+import type { SessionState } from "@/common/features/session/session-store";
 
 const keychain = new Map<string, string>();
 const kvEntries = new Map<string, string>();
@@ -72,6 +73,7 @@ await mock.module("expo-localization", () => ({
 }));
 
 const { reelvault, sessionController } = await import("@/common/api/runtime");
+const { deriveStatus } = await import("@/common/features/session/session-facts");
 const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/common/features/session/session-store");
 const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/common/features/session/quick-connect-payload");
 const { attachPushRegistrar, releasePushRegistration } = await import("@/platforms/phone/features/notifications/push/push-registrar");
@@ -151,6 +153,24 @@ async function signIn(serverUrl: string, token: string): Promise<string> {
 	return id;
 }
 
+/** Sets facts and the status derived from them, the way the store's own actions do. */
+function setSession(patch: Partial<SessionState>): void {
+	const identity = patch.identity ?? "anonymous";
+	const expiry = patch.expiry ?? "valid";
+	const availability = patch.availability ?? "reachable";
+	const setupRequired = patch.setupRequired ?? false;
+	const hydrated = patch.hydrated ?? true;
+	useSessionStore.setState({
+		...patch,
+		identity,
+		expiry,
+		availability,
+		setupRequired,
+		hydrated,
+		status: deriveStatus({ hydrated, identity, availability, expiry, setupRequired }),
+	});
+}
+
 async function resetAll(): Promise<void> {
 	for (const server of sessionController.listServers()) {
 		await sessionController.removeServer(server.id);
@@ -162,6 +182,10 @@ async function resetAll(): Promise<void> {
 	useSessionStore.setState({
 		status: "boot",
 		hydrated: false,
+		identity: "onboarding",
+		availability: "unknown",
+		expiry: "valid",
+		setupRequired: false,
 		serverUrl: undefined,
 		user: undefined,
 		profiles: [],
@@ -230,22 +254,57 @@ describe("removeServer", () => {
 });
 
 describe("launch with the server unreachable", () => {
-	test("hydrate keeps the saved server in serverUnreachable and refresh recovers once it answers", async () => {
+	test("hydrate mounts from storage alone, the background probe marks availability unreachable, and refresh recovers once it answers", async () => {
 		await signIn(SERVER_A, "tok-a");
 		respond = () => {
 			throw new TypeError("Network request failed");
 		};
 
 		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
 
-		expect(useSessionStore.getState().status).toBe("serverUnreachable");
-		expect(useSessionStore.getState().serverUrl).toBe(SERVER_A);
+		const state = useSessionStore.getState();
+		expect(state.hydrated).toBe(true);
+		expect(state.serverUrl).toBe(SERVER_A);
+		// No profile cookie was stored, so storage alone proves profileRequired; a failed probe must not downgrade it.
+		expect(state.identity).toBe("profileRequired");
+		expect(state.availability).toBe("unreachable");
+		expect(state.expiry).toBe("valid");
 
 		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
 		await useSessionStore.getState().refresh();
 
 		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().availability).toBe("reachable");
 		expect(useSessionStore.getState().activeProfile?.id).toBe("profile-a");
+	});
+});
+
+describe("launch with a rejected session", () => {
+	test("a cold-start 401 marks the session expired, with the server reachable", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = () => Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 });
+
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+
+		const state = useSessionStore.getState();
+		expect(state.expiry).toBe("expired");
+		expect(state.status).toBe("sessionExpired");
+		expect(state.availability).toBe("reachable");
+	});
+
+	test("a cold-start 500 is a server error, not an expiry", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = () => Response.json({ code: "server.boom", message: "Boom" }, { status: 500 });
+
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+
+		const state = useSessionStore.getState();
+		expect(state.availability).toBe("serverError");
+		expect(state.expiry).toBe("valid");
+		expect(state.status).not.toBe("sessionExpired");
 	});
 });
 
@@ -365,7 +424,7 @@ describe("a session derive from the previous server", () => {
 
 	test("a redeem whose adoption finishes after a switch does not report the new server as its result", async () => {
 		const idB = await readyOnServerA();
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A, user: undefined, activeProfile: undefined });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A, user: undefined, activeProfile: undefined });
 		const pending = deferredResponse();
 		const REDEEM_A = `${SERVER_A}/v1/auth/quick-connect/redeem`;
 		respond = (request) => {
@@ -388,7 +447,7 @@ describe("a session derive from the previous server", () => {
 
 	test("a redeem whose adoption fails after a switch sets no error on the new server", async () => {
 		const idB = await readyOnServerA();
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A, user: undefined, activeProfile: undefined });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A, user: undefined, activeProfile: undefined });
 		const adoption = deferredVoid();
 		const originalEnsure = sessionController.ensureSessionToken;
 		let adoptionStarted = false;
@@ -528,6 +587,7 @@ describe("a session revoked while an action is in flight", () => {
 		await signIn(SERVER_A, "tok-a");
 		respond = answering({ [ME]: sessionFor("user-a", "profile-a", "Ana") });
 		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
 		expect(useSessionStore.getState().status).toBe("ready");
 		respond = (request) => {
 			if (request.url === SWITCH) return pending.promise;
@@ -595,7 +655,7 @@ describe("connect to an address that does not answer", () => {
 describe("login with the server unreachable", () => {
 	test("a login that cannot reach the server reports the connection problem in the app language", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A });
 		respond = () => {
 			throw new TypeError("Network request failed");
 		};
@@ -607,7 +667,7 @@ describe("login with the server unreachable", () => {
 
 	test("a login the server rejects with an unknown code shows the generic message, never the server's own text", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A });
 		respond = () => Response.json({ code: "auth.something_new", message: "Something exploded" }, { status: 401 });
 
 		await useSessionStore.getState().login("ana@example.test", "secret");
@@ -619,7 +679,7 @@ describe("login with the server unreachable", () => {
 describe("verifyTotp", () => {
 	test("signs in when the code is accepted and the session confirms a profile", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", totpRequired: true });
+		setSession({ identity: "anonymous", totpRequired: true });
 		respond = answering({
 			[`${SERVER_A}/v1/auth/two-factor/verify`]: { token: "tok-verified" },
 			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
@@ -636,7 +696,7 @@ describe("verifyTotp", () => {
 
 	test("reports an unconfirmed session instead of falling through to profile selection", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", totpRequired: true });
+		setSession({ identity: "anonymous", totpRequired: true });
 		respond = (request) =>
 			request.url === `${SERVER_A}/v1/me`
 				? Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 })
@@ -652,7 +712,7 @@ describe("verifyTotp", () => {
 
 	test("routes to profile selection when the server says a profile is required", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", totpRequired: true });
+		setSession({ identity: "anonymous", totpRequired: true });
 		respond = (request) =>
 			request.url === `${SERVER_A}/v1/me`
 				? Response.json({ code: "auth.profile_required", message: "Choose a profile" }, { status: 401 })
@@ -682,7 +742,7 @@ describe("quick connect code fallback", () => {
 
 	test("a typed code that redeem rejects as a pairing code asks for sign-in and never authorizes while signed out", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A });
 		respond = routes({ [REDEEM]: () => rejected("quick_connect.code_requires_authorize") });
 
 		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
@@ -694,7 +754,7 @@ describe("quick connect code fallback", () => {
 
 	test("a pairing code sent to redeem while signed in is refused and never authorized", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 		respond = routes({ [REDEEM]: () => rejected("quick_connect.code_requires_authorize") });
 
 		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
@@ -706,7 +766,7 @@ describe("quick connect code fallback", () => {
 
 	test("approving a pairing code the server no longer accepts reports a failed approval", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 		respond = routes({ [AUTHORIZE]: () => Response.json({ success: false }) });
 
 		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
@@ -716,7 +776,7 @@ describe("quick connect code fallback", () => {
 
 	test("a typed code that authorize rejects as a login code is refused while signed in and never redeems", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 		respond = routes({ [AUTHORIZE]: () => rejected("quick_connect.code_requires_redeem") });
 
 		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
@@ -728,7 +788,7 @@ describe("quick connect code fallback", () => {
 
 	test("a typed code that authorize rejects as a login code is redeemed while signed out", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A });
 		respond = routes({
 			[AUTHORIZE]: () => rejected("quick_connect.code_requires_redeem"),
 			[REDEEM]: () => Response.json({ token: "tok-voucher" }),
@@ -744,7 +804,7 @@ describe("quick connect code fallback", () => {
 
 	test("other redeem failures show the generic message and never authorize", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A });
 		respond = routes({ [REDEEM]: () => Response.json({ code: "quick_connect.code_expired", message: "Code expired" }, { status: 400 }) });
 
 		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
@@ -756,7 +816,7 @@ describe("quick connect code fallback", () => {
 
 	test("approving a code the server reports as expired or unknown explains it instead of a generic failure", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 		respond = routes({ [AUTHORIZE]: () => rejected("quick_connect.code_invalid", 404) });
 
 		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
@@ -769,7 +829,7 @@ describe("quick connect code fallback", () => {
 
 	test("approving a code the server reports as already used says so", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 		respond = routes({ [AUTHORIZE]: () => rejected("quick_connect.code_already_used") });
 
 		const approval = await useSessionStore.getState().approveQuickConnect("ABCD-EFGH");
@@ -779,7 +839,7 @@ describe("quick connect code fallback", () => {
 
 	test("a login code the server no longer accepts says it is invalid or expired", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "anonymous", serverUrl: SERVER_A });
+		setSession({ identity: "anonymous", serverUrl: SERVER_A });
 		respond = routes({ [REDEEM]: () => rejected("quick_connect.voucher_invalid", 404) });
 
 		const redeemed = await useSessionStore.getState().redeemQuickConnect("ABCD-EFGH");
@@ -824,7 +884,7 @@ describe("push registration release", () => {
 
 	test("logout releases the active server before the logout request is sent", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 
 		await useSessionStore.getState().logout();
 
@@ -868,6 +928,7 @@ describe("push registration release", () => {
 		const idA = await signIn(SERVER_A, "tok-a");
 		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
 		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
 		expect(useSessionStore.getState().status).toBe("ready");
 		released = [];
 		respond = () => Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 });
@@ -875,6 +936,7 @@ describe("push registration release", () => {
 		await reelvault.me.get().catch(() => undefined);
 
 		expect(useSessionStore.getState().status).toBe("sessionExpired");
+		expect(useSessionStore.getState().expiry).toBe("expired");
 		expect(sessionController.getCookieHeader()).toBeUndefined();
 		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
 	});
@@ -883,6 +945,7 @@ describe("push registration release", () => {
 		await signIn(SERVER_A, "tok-a");
 		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
 		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
 		released = [];
 		respond = () => {
 			const response = Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 });
@@ -899,7 +962,7 @@ describe("push registration release", () => {
 
 	test("connecting to another server releases the server being left", async () => {
 		const idA = await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 		respond = answering({ [`${SERVER_B}/v1/setup`]: { required: false } });
 
 		const connected = await useSessionStore.getState().connect(SERVER_B);
@@ -968,7 +1031,7 @@ describe("push registration release", () => {
 
 	test("a connect stalled on the push release does not add the server after a logout meanwhile", async () => {
 		await signIn(SERVER_A, "tok-a");
-		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		setSession({ identity: "ready", serverUrl: SERVER_A });
 		respond = answering({ [`${SERVER_B}/v1/setup`]: { required: false } });
 		released = [];
 

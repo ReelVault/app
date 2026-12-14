@@ -30,6 +30,7 @@ import {
 	openRandomPick,
 	playMetadata,
 } from "@/common/features/home/home-model";
+import { selectMutationsEnabled } from "@/common/features/session/session-facts";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
@@ -560,7 +561,9 @@ export default function HomeScreen() {
 	const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
 	const queryClient = useQueryClient();
 	const { colors } = useTheme();
-	const status = useSessionStore((state) => state.status);
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
+	const mutationsEnabled = useSessionStore(selectMutationsEnabled);
 	const serverUrl = useServerUrl();
 	const discover = useDiscover();
 	const continueWatching = useContinueWatching();
@@ -709,7 +712,7 @@ export default function HomeScreen() {
 		</View>
 	);
 
-	if (status !== "ready") return null;
+	if (identity !== "ready" || expiry !== "valid") return null;
 
 	return (
 		<Screen
@@ -755,6 +758,10 @@ export default function HomeScreen() {
 					item={cwMenuItem}
 					busy={cwMutation.isPending}
 					onPick={(kind) => {
+						if (!mutationsEnabled) {
+							showToast(t().errorNetwork(), "error");
+							return;
+						}
 						cwMutation.mutate({ item: cwMenuItem, kind });
 					}}
 					onClose={() => {

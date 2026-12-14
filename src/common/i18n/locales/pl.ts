@@ -235,6 +235,7 @@ export const pl = {
 	errorNetwork: () => "Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.",
 	errorOffline: () => "Offline — tylko pobrane pliki",
 	serverUnreachableDownloads: () => "Pobrane na telefonie",
+	serverUnreachableLibrary: () => "Zapisana biblioteka",
 	retryButton: () => "Ponów",
 	emptyGeneric: () => "Nic tu jeszcze nie ma.",
 	confirmCancel: () => "Anuluj",

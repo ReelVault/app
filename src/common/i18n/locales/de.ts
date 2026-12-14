@@ -235,6 +235,7 @@ export const de: AppMessages = {
 	errorNetwork: () => "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
 	errorOffline: () => "Offline – nur Downloads",
 	serverUnreachableDownloads: () => "Downloads auf diesem Telefon",
+	serverUnreachableLibrary: () => "Gespeicherte Bibliothek",
 	retryButton: () => "Erneut versuchen",
 	emptyGeneric: () => "Noch nichts hier.",
 	confirmCancel: () => "Abbrechen",

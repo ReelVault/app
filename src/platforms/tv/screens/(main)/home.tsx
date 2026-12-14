@@ -88,7 +88,8 @@ const HomeShelfRow = memo(function HomeShelfRow({ shelf, index, onFocusCard, onS
 
 export default function TvHomeScreen() {
 	const router = useRouter();
-	const status = useSessionStore((state) => state.status);
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
 	const serverUrl = useServerUrl();
 	const discover = useDiscover();
 	const continueWatching = useContinueWatching();
@@ -264,7 +265,7 @@ export default function TvHomeScreen() {
 	const loading = discover.isLoading || continueWatching.isLoading;
 	const failed = discover.isError;
 
-	if (status !== "ready") return null;
+	if (identity !== "ready" || expiry !== "valid") return null;
 	if (loading) return <TvHomeSkeleton heroHeight={heroHeight} />;
 	if (failed) {
 		return <TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={() => detach(discover.refetch())} />;

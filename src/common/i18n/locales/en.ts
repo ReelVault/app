@@ -232,6 +232,7 @@ export const en = {
 	errorNetwork: () => "Can't reach the server. Check your connection and try again.",
 	errorOffline: () => "Offline — downloads only",
 	serverUnreachableDownloads: () => "Downloads on this phone",
+	serverUnreachableLibrary: () => "Saved library",
 	retryButton: () => "Retry",
 	emptyGeneric: () => "Nothing here yet.",
 	confirmCancel: () => "Cancel",
