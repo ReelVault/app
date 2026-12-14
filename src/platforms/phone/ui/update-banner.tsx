@@ -8,12 +8,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { updateProgressPercent } from "@/common/features/app-update/update-phase";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { t } from "@/common/i18n/messages";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
+import { iconSize, layout, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
+import { offlineBannerStackTop, useOfflineBannerVisible } from "@/common/ui/offline-banner";
 import { Row } from "@/common/ui/row";
 import { rowStyle } from "@/common/ui/row-style";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+
+// Nothing may cover the picture or the subtitles.
+const PLAYER_ROUTES = ["/player/", "/offline-player"];
+
+const labelLineHeight = typography.label + spacing.xs;
+
+/** Banner height from its paddings and tallest row content, so a toast can sit below it. */
+export const updateBannerHeight =
+	2 * spacing.sm + Math.max(labelLineHeight, 2 * spacing.xs + labelLineHeight, iconSize.sm + 2 * spacing.xs);
 
 const styles = StyleSheet.create({
 	banner: {
@@ -29,6 +39,9 @@ const styles = StyleSheet.create({
 	},
 	message: {
 		flex: 1,
+	},
+	label: {
+		lineHeight: labelLineHeight,
 	},
 	action: {
 		...rowStyle({ gap: "xs", align: "center" }),
@@ -55,13 +68,20 @@ function BannerIcon({ ready, busy, color }: { ready: boolean; busy: boolean; col
 	return <Download size={iconSize.xs} color={color} />;
 }
 
+export function useUpdateBannerVisible(): boolean {
+	const pathname = usePathname();
+	const { update } = useAppUpdate();
+	return update !== undefined && pathname !== "/updates" && !PLAYER_ROUTES.some((route) => pathname.startsWith(route));
+}
+
 export function UpdateBanner(): ReactNode {
 	const { colors } = useTheme();
 	const insets = useSafeAreaInsets();
 	const router = useRouter();
-	const pathname = usePathname();
+	const bannerVisible = useUpdateBannerVisible();
+	const offlineVisible = useOfflineBannerVisible();
 	const { update, phase, dismiss, download, install } = useAppUpdate();
-	if (update === undefined || pathname === "/updates") return null;
+	if (update === undefined || !bannerVisible) return null;
 
 	const busy = phase.status === "downloading" || phase.status === "verifying" || phase.status === "installing";
 	const ready = phase.status === "ready" && phase.release.version === update.version;
@@ -83,14 +103,23 @@ export function UpdateBanner(): ReactNode {
 		<Row
 			gap="sm"
 			align="center"
-			style={[styles.banner, { top: insets.top + spacing.sm, backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+			style={[
+				styles.banner,
+				{
+					top: insets.top + (offlineVisible ? offlineBannerStackTop : spacing.sm),
+					backgroundColor: colors.surfaceElevated,
+					borderColor: colors.border,
+				},
+			]}
 		>
 			<AppPressable accessibilityRole="link" style={styles.message} onPress={() => router.push("/updates")}>
-				<AppText variant="label">{t().updateAvailable(update.version)}</AppText>
+				<AppText variant="label" style={styles.label}>
+					{t().updateAvailable(update.version)}
+				</AppText>
 			</AppPressable>
 			<AppPressable accessibilityRole="button" style={[styles.action, { backgroundColor: colors.accent }]} onPress={onAction}>
 				<BannerIcon ready={ready} busy={busy} color={colors.background} />
-				<AppText variant="label" color={colors.background}>
+				<AppText variant="label" color={colors.background} style={styles.label}>
 					{label}
 				</AppText>
 			</AppPressable>

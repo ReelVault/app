@@ -12,6 +12,7 @@ import { useToastStore } from "@/common/lib/toast-store";
 import { AppText } from "@/common/ui/app-text";
 import { offlineBannerStackTop, useOfflineBannerVisible } from "@/common/ui/offline-banner";
 import { rowStyle } from "@/common/ui/row-style";
+import { updateBannerHeight, useUpdateBannerVisible } from "@/platforms/phone/ui/update-banner";
 
 const styles = StyleSheet.create({
 	host: {
@@ -39,7 +40,8 @@ export function ToastHost(): ReactNode {
 	const insets = useSafeAreaInsets();
 	const toast = useToastStore((state) => state.toast);
 	const dismiss = useToastStore((state) => state.dismiss);
-	const bannerVisible = useOfflineBannerVisible();
+	const offlineVisible = useOfflineBannerVisible();
+	const updateVisible = useUpdateBannerVisible();
 
 	useEffect(() => {
 		if (!toast) return noop;
@@ -50,9 +52,11 @@ export function ToastHost(): ReactNode {
 	if (!toast) return null;
 	const Icon = ICONS[toast.variant];
 	const tint = colors[TINT_KEYS[toast.variant]];
+	const belowTop = offlineVisible ? offlineBannerStackTop : spacing.sm;
+	const toastTop = insets.top + belowTop + (updateVisible ? updateBannerHeight + spacing.sm : 0);
 
 	return (
-		<View pointerEvents="none" style={[styles.host, { top: insets.top + (bannerVisible ? offlineBannerStackTop : 8) }]}>
+		<View pointerEvents="none" style={[styles.host, { top: toastTop }]}>
 			<Animated.View
 				entering={FadeInDown.duration(180)}
 				exiting={FadeOutUp.duration(160)}
