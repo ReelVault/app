@@ -10,6 +10,7 @@ import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
@@ -40,6 +41,9 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 	const createPlaylist = useCreatePlaylist();
 	const addItem = useAddPlaylistItem();
 	const playlists = query.data?.data ?? [];
+	// A refetch after a failure with no data reads as loading again; the latch keeps the error
+	// branch (with its autofocused retry) mounted until the refetch settles.
+	const listFailed = useRetryAfterFailure(query.isLoading, query.isError);
 	const [creating, setCreating] = useState(false);
 	const [name, setName] = useState("");
 	const busy = createPlaylist.isPending || addItem.isPending;
@@ -88,18 +92,18 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 				</View>
 			</>
 		);
-	} else if (query.isLoading) {
-		body = <TvText variant="caption">{t().loadingGeneric()}</TvText>;
-	} else if (query.isError) {
+	} else if (listFailed) {
 		body = (
 			<>
 				<TvText variant="caption">{t().errorGeneric()}</TvText>
-				<TvAutoFocus active={playlistListErrorFocus(query.isError) === "retry"}>
+				<TvAutoFocus active={playlistListErrorFocus(listFailed) === "retry"}>
 					<TvButton primary label={t().retryButton()} onPress={() => detach(query.refetch())} />
 				</TvAutoFocus>
 				<TvButton label={t().confirmCancel()} onPress={onClose} />
 			</>
 		);
+	} else if (query.isLoading) {
+		body = <TvText variant="caption">{t().loadingGeneric()}</TvText>;
 	} else {
 		body = (
 			<FlatList

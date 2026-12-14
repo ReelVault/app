@@ -7,6 +7,7 @@ import { TvCard } from "./tv-card";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { firstEnabledIndex, type TvGridItem } from "./tv-grid-item";
+import { useRetryAfterFailure } from "./tv-query-retry";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
@@ -382,6 +383,7 @@ export function TvGridScreen<T extends TvGridItem>({
 	moreFailed = false,
 	onRetryMore,
 }: TvGridScreenProps<T>) {
+	const showRetry = useRetryAfterFailure(loading, failed);
 	let stateMessage = emptyMessage;
 	if (failed) stateMessage = t().errorGeneric();
 	if (loading) stateMessage = t().loadingGeneric();
@@ -390,7 +392,7 @@ export function TvGridScreen<T extends TvGridItem>({
 			<TvText variant="body" style={styles.stateText}>
 				{stateMessage}
 			</TvText>
-			{failed && !loading && onRetry !== undefined ? <TvButton label={t().retryButton()} primary onPress={onRetry} /> : null}
+			{showRetry && onRetry !== undefined ? <TvButton label={t().retryButton()} primary onPress={onRetry} /> : null}
 			{!(failed || loading) && emptyAction !== undefined ? <TvButton label={emptyAction.label} onPress={emptyAction.onPress} /> : null}
 		</View>
 	);

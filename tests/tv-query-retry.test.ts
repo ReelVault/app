@@ -1,0 +1,57 @@
+import { describe, expect, test } from "bun:test";
+import { type QueryRetryLatchInput, retryLatchAfter, retryVisibleAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+
+function render(input: Omit<QueryRetryLatchInput, "failedBefore">, failedBefore: boolean): { visible: boolean; failedBefore: boolean } {
+	const full = { ...input, failedBefore };
+	return { visible: retryVisibleAfterFailure(full), failedBefore: retryLatchAfter(full) };
+}
+
+describe("retryVisibleAfterFailure", () => {
+	test("a first load shows no retry", () => {
+		expect(render({ loading: true, failed: false }, false)).toEqual({ visible: false, failedBefore: false });
+	});
+
+	test("a failed load shows the retry and latches the failure", () => {
+		expect(render({ loading: false, failed: true }, false)).toEqual({ visible: true, failedBefore: true });
+	});
+
+	test("the refetch after a failure keeps the retry visible while loading again", () => {
+		// React Query resets a query with no data to pending on refetch: loading true, failed false.
+		// The latch from the failure is the only signal that this loading is a retry, not a first load.
+		expect(render({ loading: true, failed: false }, true)).toEqual({ visible: true, failedBefore: true });
+	});
+
+	test("a settled success clears the latch and hides the retry", () => {
+		expect(render({ loading: false, failed: false }, true)).toEqual({ visible: false, failedBefore: false });
+	});
+
+	test("a settled empty result shows no retry", () => {
+		expect(render({ loading: false, failed: false }, false)).toEqual({ visible: false, failedBefore: false });
+	});
+
+	test("a failure that arrives while still loading shows the retry", () => {
+		expect(render({ loading: true, failed: true }, false)).toEqual({ visible: true, failedBefore: true });
+	});
+
+	test("the full sequence first load, failure, refetch, success ends unlatched", () => {
+		let failedBefore = false;
+		const visible: boolean[] = [];
+		for (const step of [
+			{ loading: true, failed: false },
+			{ loading: false, failed: true },
+			{ loading: true, failed: false },
+			{ loading: false, failed: false },
+		] as const) {
+			const result = render(step, failedBefore);
+			visible.push(result.visible);
+			failedBefore = result.failedBefore;
+		}
+		expect(visible).toEqual([false, true, true, false]);
+		expect(failedBefore).toBe(false);
+	});
+
+	test("a second failure after a success latches again", () => {
+		const afterSuccess = render({ loading: false, failed: false }, true);
+		expect(render({ loading: false, failed: true }, afterSuccess.failedBefore)).toEqual({ visible: true, failedBefore: true });
+	});
+});
