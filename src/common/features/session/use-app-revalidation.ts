@@ -14,7 +14,9 @@ export function useAppRevalidation(): void {
 			if (isActive) detach(useSessionStore.getState().refresh());
 		});
 		const netInfo = addEventListener((state) => {
-			onlineManager.setOnline(netInfoOnline(state));
+			const online = netInfoOnline(state);
+			onlineManager.setOnline(online);
+			useSessionStore.getState().setNetInfoOnline(online);
 		});
 		return () => {
 			appState.remove();

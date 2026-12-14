@@ -5,13 +5,16 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { tvColors } from "@/platforms/tv/ui/tokens";
 
 export default function TvMainLayout() {
-	const status = useSessionStore((state) => state.status);
+	const hydrated = useSessionStore((state) => state.hydrated);
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
 	const router = useRouter();
 
 	useEffect(() => {
-		if (status === "boot") return;
-		if (status !== "ready") router.replace("/");
-	}, [status, router]);
+		if (!hydrated) return;
+		// Degraded availability stays in the main area: cached queries render, mutations gate themselves off.
+		if (identity !== "ready" || expiry !== "valid") router.replace("/");
+	}, [hydrated, identity, expiry, router]);
 
 	return (
 		<View style={{ flex: 1, backgroundColor: tvColors.background }}>

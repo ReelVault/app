@@ -20,7 +20,7 @@ const styles = StyleSheet.create({
 });
 
 export default function ServerUnreachableScreen() {
-	const { router, validating, retry } = useServerUnreachableScreen();
+	const { router, validating, retry, hasSavedLibrary } = useServerUnreachableScreen();
 
 	return (
 		<Screen>
@@ -28,6 +28,9 @@ export default function ServerUnreachableScreen() {
 				<StateView icon={CloudOff} title={t().errorGeneric()} message={t().errorNetwork()} />
 				<View style={styles.buttons}>
 					<AppButton label={t().retryButton()} loading={validating} onPress={() => detach(retry())} />
+					{hasSavedLibrary ? (
+						<AppButton label={t().serverUnreachableLibrary()} variant="tonal" onPress={() => router.replace("/(main)/home")} />
+					) : null}
 					<AppButton label={t().serverUnreachableDownloads()} variant="tonal" onPress={() => router.push("/downloads")} />
 					<AppButton label={t().sessionExpiredServers()} variant="ghost" onPress={() => router.replace("/servers")} />
 				</View>

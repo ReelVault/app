@@ -11,9 +11,10 @@ import { TvToastHost } from "@/platforms/tv/ui/tv-toast";
 
 /** The rail stays on every screen of a signed-in session except fullscreen playback. */
 function PersistentRail() {
-	const status = useSessionStore((state) => state.status);
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
 	const pathname = usePathname();
-	if (status !== "ready" || routeMetaForPathname("tv", pathname)?.chrome !== "rail") return null;
+	if (identity !== "ready" || expiry !== "valid" || routeMetaForPathname("tv", pathname)?.chrome !== "rail") return null;
 	return <TvSideRail />;
 }
 
