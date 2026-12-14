@@ -18,7 +18,9 @@ function signatureOf(value: unknown): string {
 
 const SELF_PATH = join(import.meta.dir, "locale-parity.test.ts");
 const T_CALL_KEY = /\bt\(\)\.(\w+)/g;
-const T_ALIAS_DECLARATION = /const\s+(\w+)\s*=\s*t\(\)/g;
+// The lookahead keeps a call result (`const message = t().errorGeneric()`) from being
+// registered as an alias, so `message.includes(...)` / `label.length` are not catalog keys.
+const T_ALIAS_DECLARATION = /const\s+(\w+)\s*=\s*t\(\)(?![\w.])/g;
 
 function sourceFiles(directory: string): string[] {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -28,10 +30,7 @@ function sourceFiles(directory: string): string[] {
 	});
 }
 
-function usedMessageKeys(): Set<string> {
-	const root = join(import.meta.dir, "..");
-	const files = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "tests"))].filter((path) => path !== SELF_PATH);
-	const texts = files.map((path) => readFileSync(path, "utf8"));
+function usedKeysInTexts(texts: readonly string[]): Set<string> {
 	const aliases = new Set<string>(["messages"]);
 	for (const text of texts) {
 		for (const match of text.matchAll(T_ALIAS_DECLARATION)) {
@@ -48,6 +47,13 @@ function usedMessageKeys(): Set<string> {
 		}
 	}
 	return used;
+}
+
+function usedMessageKeys(): Set<string> {
+	const root = join(import.meta.dir, "..");
+	const files = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "tests"))].filter((path) => path !== SELF_PATH);
+	const texts = files.map((path) => readFileSync(path, "utf8"));
+	return usedKeysInTexts(texts);
 }
 
 describe("locale catalogs", () => {
@@ -78,5 +84,25 @@ describe("locale catalogs", () => {
 		const used = usedMessageKeys();
 
 		expect(Object.keys(pl).filter((key) => !used.has(key))).toEqual([]);
+	});
+});
+
+describe("used-key extraction", () => {
+	test("a t().key() call result is not an alias, so its own properties are not catalog keys", () => {
+		const used = usedKeysInTexts([
+			"const message = t().errorGeneric(); void message.includes(marker);",
+			"const label = t().detailsEpisodeLabel(1, title); void label.length;",
+		]);
+
+		expect(used.has("errorGeneric")).toBe(true);
+		expect(used.has("detailsEpisodeLabel")).toBe(true);
+		expect(used.has("includes")).toBe(false);
+		expect(used.has("length")).toBe(false);
+	});
+
+	test("a bare t() alias still counts its keys", () => {
+		const used = usedKeysInTexts(["const strings = t(); void strings.errorGeneric;"]);
+
+		expect(used.has("errorGeneric")).toBe(true);
 	});
 });

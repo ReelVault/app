@@ -27,6 +27,12 @@ describe("TV accessibility states", () => {
 			"accessibilityState={{selected:item.value===value}}",
 		);
 		expect(compactSource("src/platforms/tv/ui/tv-grid-screen.tsx")).toContain("accessibilityState={{selected:option.value===value}}");
+		// Both chips reach TvFocusable through TvButton, so its spread onto TvFocusable
+		// is the middle link that carries accessibilityState; pinning only the ends
+		// would let an explicit prop list in TvButton drop the state silently.
+		expect(compactSource("src/platforms/tv/ui/tv-button.tsx")).toContain(
+			"<TvFocusablering={false}scale={1.06}borderRadius={999}{...props}>",
+		);
 	});
 
 	test("TvFocusable announces the logical disabled state while keeping the native control enabled under focus", () => {
@@ -34,6 +40,7 @@ describe("TV accessibility states", () => {
 
 		expect(source).toContain("{...accessibilityState,disabled}");
 		expect(source).toContain("disabled={nativeDisabled}");
+		expect(source).toContain("accessibilityState={mergedAccessibilityState}");
 	});
 });
 

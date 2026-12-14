@@ -65,12 +65,6 @@ export function replacedOfflineFileName(jobId: string): string {
 }
 
 /**
- * Files in the offline directory that nothing owns. A saved file is kept while its job is
- * indexed; a temp or replaced file is kept while its job downloads, and a replaced file also
- * survives for an indexed job whose saved file is gone (a replace interrupted mid-flight),
- * so the last good copy is never swept before it can be restored or superseded.
- */
-/**
  * Indexed copies whose saved file is gone while the replaced copy survived — the process died
  * between moving the old copy aside and landing the new one. A copy still downloading is left
  * alone: its replace is in flight, not interrupted.
@@ -130,6 +124,12 @@ export function restoreOfflinePosition(saved: number | undefined, durationSecond
 	return saved;
 }
 
+/**
+ * Files in the offline directory that nothing owns. A saved file is kept while its job is
+ * indexed; a temp or replaced file is kept while its job downloads, and a replaced file also
+ * survives for an indexed job whose saved file is gone (a replace interrupted mid-flight),
+ * so the last good copy is never swept before it can be restored or superseded.
+ */
 export function orphanedOfflineFileNames(
 	fileNames: readonly string[],
 	copies: readonly OfflineCopy[],
