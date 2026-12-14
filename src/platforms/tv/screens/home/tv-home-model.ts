@@ -147,3 +147,22 @@ export function featuredHeroes(shelves: readonly HomeShelf[]): HomeHeroItem[] {
 	const source = shelves.find((shelf) => shelf.key === "recommended") ?? shelves.find((shelf) => shelf.key === "trending") ?? shelves.at(0);
 	return (source?.entries ?? []).slice(0, FEATURED_SLIDES).map((entry) => resolveEntryHero(entry));
 }
+
+export type HeroWatchlistAction = "toggle" | "retry" | "disabled";
+
+interface HeroWatchlistActionInput {
+	queryFailed: boolean;
+	hasState: boolean;
+	togglePending: boolean;
+}
+
+/**
+ * A failed state read turns the watchlist pill into a retry instead of leaving it disabled and
+ * unfocusable for the whole slide; while the state is still loading (or a toggle is running) the
+ * pill stays disabled, and only a loaded state offers the toggle itself.
+ */
+export function heroWatchlistAction({ queryFailed, hasState, togglePending }: HeroWatchlistActionInput): HeroWatchlistAction {
+	if (queryFailed) return "retry";
+	if (!hasState || togglePending) return "disabled";
+	return "toggle";
+}

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/features/playlists/hooks";
 import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
@@ -100,7 +101,12 @@ export function AddToPlaylistSheet({ metadataId, onClose }: AddToPlaylistSheetPr
 	} else if (query.isLoading) {
 		body = <AppText variant="caption">{t().loadingGeneric()}</AppText>;
 	} else if (query.isError) {
-		body = <AppText variant="caption">{t().errorGeneric()}</AppText>;
+		body = (
+			<>
+				<AppText variant="caption">{t().errorGeneric()}</AppText>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(query.refetch())} />
+			</>
+		);
 	} else {
 		body = (
 			<FlatList

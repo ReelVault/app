@@ -40,6 +40,19 @@ export function sidebarWindow<T>(items: readonly T[], visibleCount: number): T[]
 	return items.slice(0, Math.max(0, visibleCount));
 }
 
+interface BrowseGenresVisibilityInput {
+	genreCount: number;
+	queryFailed: boolean;
+}
+
+/**
+ * The browse-genres section stands while genres load and when their query failed, so a failure
+ * shows its error with a retry instead of the section silently vanishing.
+ */
+export function browseGenresSectionVisible({ genreCount, queryFailed }: BrowseGenresVisibilityInput): boolean {
+	return genreCount > 0 || queryFailed;
+}
+
 export function openSearchResult(router: ReturnType<typeof useRouter>, result: SearchResult, onOpened?: () => void): void {
 	onOpened?.();
 	if (result.type === "person") router.push(`/person/${result.id}`);

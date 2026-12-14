@@ -6,6 +6,7 @@ import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import {
+	browseGenresSectionVisible,
 	groupResults,
 	MIN_QUERY_LENGTH,
 	openSearchResult,
@@ -200,11 +201,15 @@ function QuerySidebar({
 
 function BrowseSidebar({
 	genres,
+	genresFailed,
+	onRetryGenres,
 	history,
 	onPickHistory,
 	onClearHistory,
 }: {
 	genres: ReadonlyArray<{ id: string; name: string }>;
+	genresFailed: boolean;
+	onRetryGenres: () => void;
 	history: readonly string[];
 	onPickHistory: (entry: string) => void;
 	onClearHistory: () => void;
@@ -228,7 +233,7 @@ function BrowseSidebar({
 			<View style={styles.chips}>
 				<TvButton label={t().browseEntry()} onPress={() => router.push("/browse")} />
 			</View>
-			{genres.length > 0 ? (
+			{browseGenresSectionVisible({ genreCount: genres.length, queryFailed: genresFailed }) ? (
 				<View style={styles.section}>
 					<TvText variant="heading">{t().searchBrowseGenres()}</TvText>
 					<View style={styles.chips}>
@@ -242,6 +247,14 @@ function BrowseSidebar({
 					</View>
 					{visibleGenreCount < genres.length ? (
 						<TvButton label={t().searchLoadMore()} onPress={() => setVisibleGenreCount((count) => count + SIDEBAR_CHIP_COUNT)} />
+					) : null}
+					{genresFailed ? (
+						<>
+							<TvText variant="caption" color={tvColors.danger}>
+								{t().errorGeneric()}
+							</TvText>
+							<TvButton label={t().retryButton()} onPress={onRetryGenres} />
+						</>
 					) : null}
 				</View>
 			) : null}
@@ -336,7 +349,14 @@ export default function TvSearchScreen() {
 						onOpenCollection={openCollection}
 					/>
 				) : (
-					<BrowseSidebar genres={genreList} history={searchHistory.history} onPickHistory={setInput} onClearHistory={searchHistory.clear} />
+					<BrowseSidebar
+						genres={genreList}
+						genresFailed={genresQuery.isError}
+						onRetryGenres={() => detach(genresQuery.refetch())}
+						history={searchHistory.history}
+						onPickHistory={setInput}
+						onClearHistory={searchHistory.clear}
+					/>
 				)}
 			</ScrollView>
 			<View style={styles.results}>

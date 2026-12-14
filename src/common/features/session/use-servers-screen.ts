@@ -5,7 +5,7 @@ import { createProbeClient, sessionController } from "@/common/api/runtime";
 import type { ServerSummary } from "@/common/api/session-controller";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
-import { withCleanup } from "@/common/lib/async";
+import { runWithFailureReport, withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { serverHost, serverWasRemoved } from "@/common/lib/server-url";
 import { showToast } from "@/common/lib/toast-store";
@@ -99,11 +99,18 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 		setSwitchingId(server.id);
 		detach(
 			withCleanup(
-				async () => {
-					await switchServer(server.id);
-					setServers(sessionController.listServers());
-					announceSwitch(server);
-				},
+				() =>
+					runWithFailureReport(
+						async () => {
+							await switchServer(server.id);
+							setServers(sessionController.listServers());
+							announceSwitch(server);
+						},
+						() => {
+							setServers(sessionController.listServers());
+							showToast(t().errorGeneric(), "error");
+						},
+					),
 				() => setSwitchingId(undefined),
 			),
 		);
@@ -125,16 +132,23 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 		setRemovingId(target.id);
 		detach(
 			withCleanup(
-				async () => {
-					await removeServer(target.id);
-					setServers(sessionController.listServers());
-					// A server switch during the removal aborts it in the store (epoch changed), so the
-					// server can still be on the list: only claim success when it is actually gone.
-					if (serverWasRemoved(sessionController.listServers(), target.id)) {
-						showToast(t().serversRemoved(), "info");
-						options.onAfterRemoval?.();
-					}
-				},
+				() =>
+					runWithFailureReport(
+						async () => {
+							await removeServer(target.id);
+							setServers(sessionController.listServers());
+							// A server switch during the removal aborts it in the store (epoch changed), so the
+							// server can still be on the list: only claim success when it is actually gone.
+							if (serverWasRemoved(sessionController.listServers(), target.id)) {
+								showToast(t().serversRemoved(), "info");
+								options.onAfterRemoval?.();
+							}
+						},
+						() => {
+							setServers(sessionController.listServers());
+							showToast(t().errorGeneric(), "error");
+						},
+					),
 				() => setRemovingId(undefined),
 			),
 		);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { movedPlaylistItemIds, sortedPlaylistItems } from "@/common/features/playlists/playlist-logic";
+import { movedPlaylistItemIds, playlistListErrorFocus, sortedPlaylistItems } from "@/common/features/playlists/playlist-logic";
 
 describe("sortedPlaylistItems", () => {
 	test("orders items by position", () => {
@@ -37,5 +37,15 @@ describe("movedPlaylistItemIds", () => {
 		const ids = ["a", "b", "c"];
 		movedPlaylistItemIds(ids, "a", 1);
 		expect(ids).toEqual(["a", "b", "c"]);
+	});
+});
+
+describe("playlistListErrorFocus", () => {
+	test("a failed playlist list puts focus on the retry, not on cancel", () => {
+		expect(playlistListErrorFocus(true)).toBe("retry");
+	});
+
+	test("without a failure cancel keeps focus", () => {
+		expect(playlistListErrorFocus(false)).toBe("cancel");
 	});
 });

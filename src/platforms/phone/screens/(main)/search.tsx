@@ -9,6 +9,7 @@ import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import {
+	browseGenresSectionVisible,
 	groupResults,
 	MIN_QUERY_LENGTH,
 	openSearchResult,
@@ -119,9 +120,17 @@ function TitleResults({
 	);
 }
 
-function BrowseGenres({ genreList }: { genreList: Array<{ id: string; name: string }> }): ReactNode {
+function BrowseGenres({
+	genreList,
+	genresFailed,
+	onRetryGenres,
+}: {
+	genreList: Array<{ id: string; name: string }>;
+	genresFailed: boolean;
+	onRetryGenres: () => void;
+}): ReactNode {
 	const router = useRouter();
-	if (genreList.length === 0) return null;
+	if (!browseGenresSectionVisible({ genreCount: genreList.length, queryFailed: genresFailed })) return null;
 	return (
 		<View style={styles.section}>
 			<AppText variant="heading">{t().searchBrowseGenres()}</AppText>
@@ -134,6 +143,12 @@ function BrowseGenres({ genreList }: { genreList: Array<{ id: string; name: stri
 					/>
 				))}
 			</ChipGroup>
+			{genresFailed ? (
+				<>
+					<AppText variant="error">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={onRetryGenres} style={styles.loadMore} />
+				</>
+			) : null}
 		</View>
 	);
 }
@@ -314,7 +329,7 @@ export default function SearchScreen() {
 						<ChipGroup>
 							<Chip label={t().browseEntry()} onPress={() => router.push("/browse")} />
 						</ChipGroup>
-						<BrowseGenres genreList={genreList} />
+						<BrowseGenres genreList={genreList} genresFailed={genresQuery.isError} onRetryGenres={() => detach(genresQuery.refetch())} />
 					</>
 				)}
 			</View>

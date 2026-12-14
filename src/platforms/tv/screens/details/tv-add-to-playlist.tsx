@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/features/playlists/hooks";
+import { playlistListErrorFocus } from "@/common/features/playlists/playlist-logic";
 import { t } from "@/common/i18n/messages";
+import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
@@ -92,9 +94,10 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 		body = (
 			<>
 				<TvText variant="caption">{t().errorGeneric()}</TvText>
-				<TvAutoFocus active>
-					<TvButton label={t().confirmCancel()} onPress={onClose} />
+				<TvAutoFocus active={playlistListErrorFocus(query.isError) === "retry"}>
+					<TvButton primary label={t().retryButton()} onPress={() => detach(query.refetch())} />
 				</TvAutoFocus>
+				<TvButton label={t().confirmCancel()} onPress={onClose} />
 			</>
 		);
 	} else {

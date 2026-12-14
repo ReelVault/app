@@ -27,7 +27,7 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "en" }],
 }));
 
-const { sidebarWindow } = await import("../src/common/features/browse/search-hooks");
+const { browseGenresSectionVisible, sidebarWindow } = await import("../src/common/features/browse/search-hooks");
 
 describe("sidebarWindow", () => {
 	test("only the first visibleCount items are shown", () => {
@@ -44,5 +44,23 @@ describe("sidebarWindow", () => {
 
 	test("a zero count shows nothing", () => {
 		expect(sidebarWindow(["a"], 0)).toEqual([]);
+	});
+});
+
+describe("browseGenresSectionVisible", () => {
+	test("loaded genres show the section", () => {
+		expect(browseGenresSectionVisible({ genreCount: 3, queryFailed: false })).toBe(true);
+	});
+
+	test("a failed genres query without data still shows the section, so its error and retry stand", () => {
+		expect(browseGenresSectionVisible({ genreCount: 0, queryFailed: true })).toBe(true);
+	});
+
+	test("a failed refetch with loaded genres keeps the section next to the chips", () => {
+		expect(browseGenresSectionVisible({ genreCount: 3, queryFailed: true })).toBe(true);
+	});
+
+	test("no genres and no failure leaves the section hidden", () => {
+		expect(browseGenresSectionVisible({ genreCount: 0, queryFailed: false })).toBe(false);
 	});
 });

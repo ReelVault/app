@@ -4,12 +4,14 @@ import Check from "lucide-react-native/icons/check";
 import Info from "lucide-react-native/icons/info";
 import Play from "lucide-react-native/icons/play";
 import Plus from "lucide-react-native/icons/plus";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Star from "lucide-react-native/icons/star";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { useDetails, useToggleWatchlist } from "@/common/features/browse/hooks";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
+import { detach } from "@/common/lib/detach";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { noop } from "@/common/lib/noop";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
@@ -18,7 +20,7 @@ import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 import { useTvHomeHeroStore } from "./tv-home-hero-store";
-import type { HomeHeroItem } from "./tv-home-model";
+import { type HeroWatchlistAction, type HomeHeroItem, heroWatchlistAction } from "./tv-home-model";
 
 const COPY_MAX_WIDTH = 580;
 const SLIDE_MS = 10_000;
@@ -74,8 +76,9 @@ interface TvHomeHeroProps {
 	onPlay: () => void;
 	onDetails: () => void;
 	inWatchlist: boolean;
-	watchlistDisabled: boolean;
+	watchlistAction: HeroWatchlistAction;
 	onToggleWatchlist: () => void;
+	onRetryWatchlist: () => void;
 	onActionsFocus: () => void;
 }
 
@@ -87,12 +90,19 @@ function TvHomeHero({
 	onPlay,
 	onDetails,
 	inWatchlist,
-	watchlistDisabled,
+	watchlistAction,
 	onToggleWatchlist,
+	onRetryWatchlist,
 	onActionsFocus,
 }: TvHomeHeroProps) {
 	const overview = item?.overview;
 	const metaLine = [item?.year, item?.typeLabel].filter((part): part is string => part !== undefined && part.length > 0).join(" • ");
+	let watchlistLabel = inWatchlist ? t().detailsInWatchlist() : t().detailsAddToWatchlist();
+	let watchlistIcon = inWatchlist ? Check : Plus;
+	if (watchlistAction === "retry") {
+		watchlistLabel = t().retryButton();
+		watchlistIcon = RefreshCw;
+	}
 
 	return (
 		<View style={{ height, justifyContent: "center", paddingLeft: tvMetrics.contentX }}>
@@ -131,11 +141,11 @@ function TvHomeHero({
 						<TvActionPill compact label={t().detailsButton()} icon={Info} onPress={onDetails} onFocus={onActionsFocus} />
 						<TvActionPill
 							compact
-							label={inWatchlist ? t().detailsInWatchlist() : t().detailsAddToWatchlist()}
-							icon={inWatchlist ? Check : Plus}
-							active={inWatchlist}
-							disabled={watchlistDisabled}
-							onPress={onToggleWatchlist}
+							label={watchlistLabel}
+							icon={watchlistIcon}
+							active={watchlistAction !== "retry" && inWatchlist}
+							disabled={watchlistAction === "disabled"}
+							onPress={watchlistAction === "retry" ? onRetryWatchlist : onToggleWatchlist}
 							onFocus={onActionsFocus}
 						/>
 					</View>
@@ -174,9 +184,15 @@ export function TvHomeHeroHeader({ height, slides, onPlay, onDetails, onActionsF
 	const item = slides.at(slide);
 	const rotating = useTvHomeHeroStore((state) => state.rotating) && slides.length > 1;
 	const nextSlide = useTvHomeHeroStore((state) => state.nextSlide);
-	const state = useDetails(item?.metadataId).data?.state;
+	const detailsQuery = useDetails(item?.metadataId);
+	const state = detailsQuery.data?.state;
 	const toggleWatchlist = useToggleWatchlist(item?.metadataId ?? "");
 	const inWatchlist = state?.inWatchlist ?? false;
+	const watchlistAction = heroWatchlistAction({
+		queryFailed: detailsQuery.isError,
+		hasState: state !== undefined,
+		togglePending: toggleWatchlist.isPending,
+	});
 
 	useEffect(() => {
 		if (!rotating) return noop;
@@ -197,8 +213,9 @@ export function TvHomeHeroHeader({ height, slides, onPlay, onDetails, onActionsF
 				if (item !== undefined) onDetails(item);
 			}}
 			inWatchlist={inWatchlist}
-			watchlistDisabled={state === undefined || toggleWatchlist.isPending}
+			watchlistAction={watchlistAction}
 			onToggleWatchlist={() => toggleWatchlist.mutate(inWatchlist)}
+			onRetryWatchlist={() => detach(detailsQuery.refetch())}
 			onActionsFocus={onActionsFocus}
 		/>
 	);
