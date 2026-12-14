@@ -1,5 +1,6 @@
 import type { PersonByIdResponse } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import type { ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
@@ -9,6 +10,7 @@ import { detach } from "@/common/lib/detach";
 import { formatBirthday } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
@@ -35,6 +37,11 @@ const styles = StyleSheet.create({
 	},
 	heading: {
 		paddingBottom: 12,
+	},
+	footer: {
+		alignItems: "center",
+		gap: 12,
+		paddingVertical: 16,
 	},
 });
 
@@ -90,6 +97,18 @@ export default function TvPersonScreen() {
 	const person = personQuery.data;
 	const items = flattenPages(credits.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 
+	let footer: ReactElement | undefined;
+	if (credits.isFetchingNextPage) {
+		footer = <TvText variant="caption">{t().loadingGeneric()}</TvText>;
+	} else if (credits.isError && items.length > 0) {
+		footer = (
+			<View style={styles.footer}>
+				<TvText variant="caption">{t().errorGeneric()}</TvText>
+				<TvButton label={t().retryButton()} primary onPress={() => loadNextPage(credits)} />
+			</View>
+		);
+	}
+
 	return (
 		<TvPageShell>
 			<View style={styles.body}>
@@ -116,7 +135,7 @@ export default function TvPersonScreen() {
 								{t().personFilmography()}
 							</TvText>
 						}
-						footer={credits.isFetchingNextPage ? <TvText variant="caption">{t().loadingGeneric()}</TvText> : undefined}
+						footer={footer}
 						empty={
 							<TvQueryStatus
 								loading={credits.isLoading}

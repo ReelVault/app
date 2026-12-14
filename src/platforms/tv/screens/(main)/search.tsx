@@ -284,11 +284,19 @@ export default function TvSearchScreen() {
 		</View>
 	);
 
-	const resultsFooter = search.isFetchingNextPage ? (
+	let resultsFooter = search.isFetchingNextPage ? (
 		<View style={styles.footer}>
 			<TvText variant="caption">{t().loadingGeneric()}</TvText>
 		</View>
 	) : undefined;
+	if (!search.isFetchingNextPage && search.isError && gridItems.length > 0) {
+		resultsFooter = (
+			<View style={styles.footer}>
+				<TvText variant="caption">{t().errorGeneric()}</TvText>
+				<TvButton label={t().retryButton()} primary onPress={() => loadNextPage(search)} />
+			</View>
+		);
+	}
 
 	return (
 		<View style={styles.screen}>
