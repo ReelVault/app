@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Popcorn from "lucide-react-native/icons/popcorn";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { type ReactElement, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { type GenreSort, sortLabel, useGenre, useGenreItems } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
@@ -14,6 +14,7 @@ import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { rowStyle } from "@/common/ui/row-style";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
 import { QueryState } from "@/platforms/phone/ui/query-state";
@@ -28,7 +29,7 @@ const styles = StyleSheet.create({
 		paddingBottom: spacing.md,
 	},
 	footer: {
-		height: spacing.xl,
+		paddingVertical: spacing.lg,
 	},
 });
 
@@ -49,12 +50,23 @@ export default function GenreScreen() {
 		loadNextPage(query);
 	};
 
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
+
 	return (
 		<Screen>
 			<AppBar title={title} onBack={() => router.back()} />
 			<QueryState
 				loading={query.isLoading}
-				failed={query.isError}
+				failed={query.isError && items.length === 0}
 				onRetry={() => detach(query.refetch())}
 				empty={items.length === 0}
 				icon={Popcorn}
@@ -78,7 +90,7 @@ export default function GenreScreen() {
 							<ChevronDown size={iconSize.md} color={colors.textPrimary} />
 						</AppPressable>
 					}
-					ListFooterComponent={query.hasNextPage ? <View style={styles.footer} /> : null}
+					ListFooterComponent={listFooter}
 				/>
 			</QueryState>
 		</Screen>

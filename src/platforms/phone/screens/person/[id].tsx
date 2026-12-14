@@ -2,8 +2,8 @@ import type { PersonByIdResponse } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Film from "lucide-react-native/icons/film";
-import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import type { ReactElement, ReactNode } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/common/features/browse/person-hooks";
@@ -18,6 +18,7 @@ import { Row } from "@/common/ui/row";
 import { rowStyle } from "@/common/ui/row-style";
 import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { Avatar } from "@/platforms/phone/ui/avatar";
 import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
 import { QueryState } from "@/platforms/phone/ui/query-state";
@@ -59,8 +60,8 @@ const styles = StyleSheet.create({
 		textAlign: "center",
 		padding: spacing.xl,
 	},
-	footerSentinel: {
-		height: spacing.xl,
+	footer: {
+		paddingVertical: spacing.lg,
 	},
 });
 
@@ -137,6 +138,7 @@ function CreditsEmptyState({ credits }: CreditsEmptyStateProps): ReactNode {
 
 export default function PersonScreen(): ReactNode {
 	const router = useRouter();
+	const { colors } = useTheme();
 	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
 	const personId = typeof id === "string" ? id : "";
 	const paramName = typeof name === "string" ? name : "";
@@ -149,6 +151,17 @@ export default function PersonScreen(): ReactNode {
 	const loadMore = (): void => {
 		loadNextPage(credits);
 	};
+
+	let listFooter: ReactElement | null = null;
+	if (credits.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (credits.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={loadMore} />
+			</View>
+		);
+	}
 
 	return (
 		<Screen>
@@ -172,7 +185,7 @@ export default function PersonScreen(): ReactNode {
 							</View>
 						)
 					}
-					ListFooterComponent={credits.hasNextPage ? <View style={styles.footerSentinel} /> : null}
+					ListFooterComponent={listFooter}
 					ListEmptyComponent={<CreditsEmptyState credits={credits} />}
 				/>
 			</QueryState>

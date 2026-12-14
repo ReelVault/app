@@ -2,8 +2,8 @@ import type { CollectionWithRelations } from "@reelvault/sdk/common";
 import { FlashList } from "@shopify/flash-list";
 import { useRouter } from "expo-router";
 import Layers from "lucide-react-native/icons/layers";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { type ReactElement, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useCollections, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { SEARCH_DEBOUNCE_MS } from "@/common/features/browse/search-hooks";
@@ -14,6 +14,7 @@ import { useTheme } from "@/common/lib/theme-context";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
 import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { CollectionCollage } from "@/platforms/phone/ui/browse/collection-collage";
@@ -45,8 +46,7 @@ const styles = StyleSheet.create({
 		gap: spacing.xs,
 	},
 	footer: {
-		height: spacing.xl,
-		alignItems: "center",
+		paddingVertical: spacing.lg,
 	},
 });
 
@@ -75,6 +75,7 @@ function CollectionCard({
 
 export default function CollectionsScreen() {
 	const router = useRouter();
+	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
 	const [filter, setFilter] = useState("");
 	const query = useCollections(useDebouncedValue(filter, SEARCH_DEBOUNCE_MS));
@@ -83,6 +84,17 @@ export default function CollectionsScreen() {
 	const loadMore = (): void => {
 		loadNextPage(query);
 	};
+
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && collections.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
 
 	return (
 		<Screen>
@@ -123,13 +135,7 @@ export default function CollectionsScreen() {
 					)}
 					onEndReachedThreshold={0.5}
 					onEndReached={loadMore}
-					ListFooterComponent={
-						query.hasNextPage ? (
-							<View style={styles.footer}>
-								{query.isFetchingNextPage ? <AppText variant="caption">{t().loadingGeneric()}</AppText> : null}
-							</View>
-						) : null
-					}
+					ListFooterComponent={listFooter}
 				/>
 			</QueryState>
 		</Screen>

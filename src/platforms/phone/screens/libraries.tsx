@@ -79,7 +79,7 @@ export default function LibrariesScreen() {
 			<View style={styles.body}>
 				<QueryState
 					loading={query.isLoading}
-					failed={query.isError}
+					failed={query.isError && libraries.length === 0}
 					onRetry={() => detach(query.refetch())}
 					empty={libraries.length === 0}
 					icon={Film}

@@ -2,7 +2,8 @@ import { FlashList } from "@shopify/flash-list";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import Clapperboard from "lucide-react-native/icons/clapperboard";
-import { StyleSheet, View } from "react-native";
+import type { ReactElement } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useCompanies, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
@@ -12,6 +13,7 @@ import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
@@ -45,6 +47,9 @@ const styles = StyleSheet.create({
 	name: {
 		textAlign: "center",
 	},
+	footer: {
+		paddingVertical: spacing.lg,
+	},
 });
 
 export default function CompaniesScreen() {
@@ -54,12 +59,23 @@ export default function CompaniesScreen() {
 	const query = useCompanies();
 	const companies = flattenPages(query.data?.pages);
 
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && companies.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
+
 	return (
 		<Screen>
 			<AppBar title={t().companiesTitle()} onBack={() => router.back()} />
 			<QueryState
 				loading={query.isLoading}
-				failed={query.isError}
+				failed={query.isError && companies.length === 0}
 				onRetry={() => detach(query.refetch())}
 				empty={companies.length === 0}
 				icon={Clapperboard}
@@ -72,6 +88,7 @@ export default function CompaniesScreen() {
 						loadNextPage(query);
 					}}
 					onEndReachedThreshold={0.5}
+					ListFooterComponent={listFooter}
 					keyExtractor={(item) => item.id}
 					style={styles.list}
 					contentContainerStyle={styles.listContent}

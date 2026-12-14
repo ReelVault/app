@@ -6,8 +6,8 @@ import ChevronDown from "lucide-react-native/icons/chevron-down";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Popcorn from "lucide-react-native/icons/popcorn";
 import Star from "lucide-react-native/icons/star";
-import { type ReactNode, useRef, useState } from "react";
-import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { type ReactElement, type ReactNode, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { sortLabel, useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
@@ -24,6 +24,7 @@ import { Row } from "@/common/ui/row";
 import { rowStyle } from "@/common/ui/row-style";
 import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { useHeroRotation } from "@/platforms/phone/ui/browse/use-hero-rotation";
 import { OptionSheet, type SheetOption } from "@/platforms/phone/ui/option-sheet";
@@ -78,6 +79,9 @@ const styles = StyleSheet.create({
 	},
 	headerInset: {
 		paddingHorizontal: POSTER_GRID_INSET,
+	},
+	footer: {
+		paddingVertical: spacing.lg,
 	},
 });
 
@@ -231,6 +235,7 @@ function FilterSheet({ kind, genres, genreId, sort, onGenre, onSort, onClose }: 
 
 export default function LibraryScreen() {
 	const router = useRouter();
+	const { colors } = useTheme();
 	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
 	const libraryId = typeof id === "string" ? id : "";
 	const libraryName = typeof name === "string" ? name : t().librariesTitle();
@@ -245,6 +250,17 @@ export default function LibraryScreen() {
 	const slides = items.slice(0, HERO_SLIDES_MAX);
 	const gridItems = items.slice(slides.length);
 
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
+
 	return (
 		<Screen>
 			<AppBar title={libraryName} onBack={() => router.back()} />
@@ -254,6 +270,7 @@ export default function LibraryScreen() {
 				onEndReached={() => {
 					loadNextPage(query);
 				}}
+				ListFooterComponent={listFooter}
 				ListHeaderComponent={
 					<View style={styles.headerInset}>
 						<LibraryHeader
@@ -270,9 +287,9 @@ export default function LibraryScreen() {
 				ListEmptyComponent={
 					<QueryState
 						loading={query.isLoading}
-						failed={query.isError}
+						failed={query.isError && items.length === 0}
 						onRetry={() => detach(query.refetch())}
-						empty
+						empty={items.length === 0}
 						icon={Popcorn}
 						errorIcon={CloudOff}
 						emptyTitle={t().libraryEmpty()}

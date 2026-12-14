@@ -114,7 +114,7 @@ export default function PlaylistScreen() {
 			) : null}
 			<QueryState
 				loading={playlistQuery.isLoading || itemsQuery.isLoading}
-				failed={playlistQuery.isError || itemsQuery.isError}
+				failed={(playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0)}
 				onRetry={retry}
 				empty={items.length === 0}
 				icon={ListVideo}

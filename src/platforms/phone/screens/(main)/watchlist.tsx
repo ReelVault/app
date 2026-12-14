@@ -1,14 +1,17 @@
 import { useRouter } from "expo-router";
 import Bookmark from "lucide-react-native/icons/bookmark";
-import { StyleSheet } from "react-native";
+import type { ReactElement } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useServerUrl, useWatchlist } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
 import { spacing } from "@/common/lib/theme";
+import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
@@ -17,21 +20,36 @@ const styles = StyleSheet.create({
 	count: {
 		marginBottom: spacing.md,
 	},
+	footer: {
+		paddingVertical: spacing.lg,
+	},
 });
 
 export default function WatchlistScreen() {
 	const router = useRouter();
+	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
 	const query = useWatchlist();
 	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
 	const total = query.data?.pages[0]?.total ?? items.length;
+
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
 
 	return (
 		<Screen>
 			<AppBar title={t().tabMyList()} />
 			<QueryState
 				loading={query.isLoading}
-				failed={query.isError}
+				failed={query.isError && items.length === 0}
 				onRetry={() => detach(query.refetch())}
 				empty={items.length === 0}
 				icon={Bookmark}
@@ -48,6 +66,7 @@ export default function WatchlistScreen() {
 					onEndReached={() => {
 						loadNextPage(query);
 					}}
+					ListFooterComponent={listFooter}
 				/>
 			</QueryState>
 		</Screen>

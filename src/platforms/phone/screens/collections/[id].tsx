@@ -2,8 +2,8 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Layers from "lucide-react-native/icons/layers";
-import type { ReactNode } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import type { ReactElement, ReactNode } from "react";
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useCollection, useCollectionItems, useCollectionPreview, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
@@ -14,6 +14,7 @@ import { layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
@@ -92,6 +93,7 @@ function useCollectionScreenData(collectionId: string, name: string | undefined,
 
 export default function CollectionScreen() {
 	const router = useRouter();
+	const { colors } = useTheme();
 	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
 	const collectionId = typeof id === "string" ? id : "";
 	const serverUrl = useServerUrl();
@@ -102,14 +104,25 @@ export default function CollectionScreen() {
 	);
 	const collection = collectionQuery.data;
 
+	let listFooter: ReactElement | null = null;
+	if (itemsQuery.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footerRow} />;
+	} else if (itemsQuery.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footerRow}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={loadMore} />
+			</View>
+		);
+	}
+
 	return (
 		<Screen>
 			<AppBar title={collection === undefined ? title : ""} onBack={() => router.back()} />
 			<QueryState
 				loading={collectionQuery.isLoading || itemsQuery.isLoading}
-				failed={collectionQuery.isError || itemsQuery.isError}
+				failed={(collectionQuery.isError && collection === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0)}
 				onRetry={retry}
-				empty={collection === undefined || items.length === 0}
+				empty={items.length === 0}
 				icon={Layers}
 				emptyTitle={t().emptyGeneric()}
 				skeleton={<SkeletonGrid rows={2} />}
@@ -123,13 +136,7 @@ export default function CollectionScreen() {
 							<CollectionHero name={collection.name} count={t().collectionItemsCount(metadataCount)} posterUrl={heroPosterUrl} />
 						)
 					}
-					ListFooterComponent={
-						itemsQuery.isFetchingNextPage ? (
-							<View style={styles.footerRow}>
-								<AppText variant="caption">{t().loadingGeneric()}</AppText>
-							</View>
-						) : null
-					}
+					ListFooterComponent={listFooter}
 				/>
 			</QueryState>
 		</Screen>
