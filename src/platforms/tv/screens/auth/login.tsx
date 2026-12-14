@@ -7,12 +7,12 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { serverHost } from "@/common/lib/server-url";
 import { BrandLogo } from "@/common/ui/brand-logo";
+import { tvColors } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvSplitLayout } from "@/platforms/tv/ui/tv-split-layout";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 export default function TvLoginScreen() {
 	const {

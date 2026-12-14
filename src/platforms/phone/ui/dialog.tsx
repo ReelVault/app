@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Modal, StyleSheet, View } from "react-native";
-import { layout, overlay, radius, spacing } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 import { AppPressable } from "./app-pressable";
 
 const styles = StyleSheet.create({

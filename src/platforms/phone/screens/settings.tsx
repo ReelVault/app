@@ -9,6 +9,7 @@ import { getCapabilityReport } from "@/common/features/player/native-decoders";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
+import { stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
 import {
 	audioModeOptions,
 	bitrateOptionsFor,
@@ -29,20 +30,20 @@ import { detach } from "@/common/lib/detach";
 import { fetchBlob } from "@/common/lib/http";
 import { shareExternal } from "@/common/lib/open-external";
 import type { ThemePreference } from "@/common/lib/theme";
-import { spacing } from "@/common/lib/theme";
 import { themeStore } from "@/common/lib/theme-store";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
 import { NotificationSettingsSection } from "@/platforms/phone/features/notifications/device/settings-section";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { Avatar } from "@/platforms/phone/ui/avatar";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { PageBody } from "@/platforms/phone/ui/page-body";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { OptionsRow, SettingsSection, StepperRow, SwitchRow } from "@/platforms/phone/ui/settings-controls";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	profileInfo: {
@@ -199,40 +200,26 @@ export default function SettingsScreen() {
 				{preferences ? (
 					<>
 						<SettingsSection title={t().settingsPlaybackSection()}>
-							<SwitchRow label={t().prefsAutoplay()} value={preferences.autoplay} onChange={(next) => update.mutate({ autoplay: next })} />
-							<SwitchRow
-								label={t().prefsSkipIntro()}
-								value={preferences.autoSkipIntro}
-								onChange={(next) => update.mutate({ autoSkipIntro: next })}
-							/>
-							<SwitchRow
-								label={t().prefsSkipCredits()}
-								value={preferences.autoSkipCredits}
-								onChange={(next) => update.mutate({ autoSkipCredits: next })}
-							/>
-							<SwitchRow
-								label={t().prefsSkipRecap()}
-								value={preferences.autoSkipRecap}
-								onChange={(next) => update.mutate({ autoSkipRecap: next })}
-							/>
-							<StepperRow
-								label={t().prefsContinueWatching()}
-								value={preferences.continueWatchingMinutes}
-								min={0}
-								max={240}
-								step={1}
-								format={(value) => `${value} min`}
-								onChange={(next) => update.mutate({ continueWatchingMinutes: next })}
-							/>
-							<StepperRow
-								label={t().prefsResumeRewind()}
-								value={preferences.resumeRewindSeconds}
-								min={0}
-								max={30}
-								step={5}
-								format={(value) => `${value} s`}
-								onChange={(next) => update.mutate({ resumeRewindSeconds: next })}
-							/>
+							{switchSettingsFor("playback").map((row) => (
+								<SwitchRow
+									key={row.key}
+									label={row.label()}
+									value={row.value(preferences)}
+									onChange={(next) => update.mutate(row.delta(next))}
+								/>
+							))}
+							{stepperSettingsFor("playback").map((row) => (
+								<StepperRow
+									key={row.key}
+									label={row.label()}
+									value={row.value(preferences)}
+									min={row.min}
+									max={row.max}
+									step={row.step}
+									format={row.format}
+									onChange={(next) => update.mutate(row.delta(next))}
+								/>
+							))}
 							<NextUpMaxAgeRow
 								maxAgeDays={nextUpQuery.data?.maxAgeDays}
 								loadFailed={nextUpQuery.isError}
@@ -245,38 +232,24 @@ export default function SettingsScreen() {
 							<ShareCapabilitiesButton />
 						</SettingsSection>
 						<SettingsSection title={t().settingsProfileSection()}>
-							<SwitchRow
-								label={t().prefsWatchlistAutoRemove()}
-								value={preferences.watchlistAutoRemoveWatched}
-								onChange={(next) => update.mutate({ watchlistAutoRemoveWatched: next })}
-							/>
-							<SwitchRow
-								label={t().prefsHideRating()}
-								value={preferences.hideRatingOverlay}
-								onChange={(next) => update.mutate({ hideRatingOverlay: next })}
-							/>
+							{switchSettingsFor("profile").map((row) => (
+								<SwitchRow
+									key={row.key}
+									label={row.label()}
+									value={row.value(preferences)}
+									onChange={(next) => update.mutate(row.delta(next))}
+								/>
+							))}
 						</SettingsSection>
 						<SettingsSection title={t().settingsSubtitlesSection()}>
-							<SwitchRow
-								label={t().prefsSubtitlesEnabled()}
-								value={preferences.subtitlesEnabled}
-								onChange={(next) => update.mutate({ subtitlesEnabled: next })}
-							/>
-							<SwitchRow
-								label={t().prefsForcedOnly()}
-								value={preferences.forcedSubtitlesOnly}
-								onChange={(next) => update.mutate({ forcedSubtitlesOnly: next })}
-							/>
-							<SwitchRow
-								label={t().prefsAutoForced()}
-								value={preferences.autoForcedSubtitles}
-								onChange={(next) => update.mutate({ autoForcedSubtitles: next })}
-							/>
-							<SwitchRow
-								label={t().prefsHearingImpaired()}
-								value={preferences.preferHearingImpaired}
-								onChange={(next) => update.mutate({ preferHearingImpaired: next })}
-							/>
+							{switchSettingsFor("subtitles").map((row) => (
+								<SwitchRow
+									key={row.key}
+									label={row.label()}
+									value={row.value(preferences)}
+									onChange={(next) => update.mutate(row.delta(next))}
+								/>
+							))}
 							<OptionsRow
 								label={t().prefsSubtitleSize()}
 								value={preferences.subtitleSize}

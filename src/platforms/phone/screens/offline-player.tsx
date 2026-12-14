@@ -23,14 +23,15 @@ import { VideoEngine } from "@/common/features/player/video-engine";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { iconSize, overlay, radius, spacing } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 // Stable reference: a fresh object per render would make VideoEngine reload the source on every progress tick.
 const NO_HEADERS: Record<string, string> = {};

@@ -22,19 +22,19 @@ import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { formatMinutes } from "@/common/lib/duration";
-import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { ChoiceRow } from "@/platforms/phone/ui/choice-row";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const POSTER_WIDTH = 112;
 

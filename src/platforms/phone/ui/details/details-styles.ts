@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 import { fontFamily } from "@/common/lib/fonts";
-import { layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
+import { layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const EPISODE_THUMB_WIDTH = 120;
 

@@ -3,16 +3,16 @@ import { useLoginScreen } from "@/common/features/session/use-login-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { serverHost } from "@/common/lib/server-url";
-import { spacing } from "@/common/lib/theme";
 import { ThemeProvider, useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
 import { BrandLogo } from "@/common/ui/brand-logo";
-import { rowStyle } from "@/common/ui/row-style";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { AuthLayout } from "@/platforms/phone/ui/auth-layout";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	logo: {

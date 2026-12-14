@@ -8,8 +8,8 @@ src/
 ├── common/                  # used by two or more surfaces
 │   ├── api/                 # @reelvault/sdk integration, session, query client
 │   ├── features/            # shared hooks, stores and domain logic
-│   ├── ui/                  # surface-agnostic primitives (Stack, Row, AppText, BrandLogo)
-│   ├── design/              # colors and per-form-factor tokens
+│   ├── ui/                  # primitives used by both surfaces (AppRoot, BrandLogo, offline-notice hooks)
+│   ├── design/              # docs only; tokens live per surface (platforms/*/ui/tokens.ts), colors in lib/theme
 │   ├── i18n/
 │   └── lib/                 # pure helpers (server-url, srt, format, theme selector)
 └── platforms/

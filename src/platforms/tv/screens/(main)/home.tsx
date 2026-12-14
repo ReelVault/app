@@ -22,9 +22,9 @@ import {
 import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const HERO_HEIGHT_RATIO = 0.62;
 const DIM_DISTANCE = 320;

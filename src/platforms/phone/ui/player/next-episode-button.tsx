@@ -4,9 +4,9 @@ import { View } from "react-native";
 import { type PlaybackClock, usePlaybackDerived } from "@/common/features/player/playback-clock";
 import { isNearEnd, shouldShowNextEpisode } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
-import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { iconSize } from "@/platforms/phone/ui/tokens";
 import { playerStyles } from "./player-styles";
 
 export function NextEpisodeButton({

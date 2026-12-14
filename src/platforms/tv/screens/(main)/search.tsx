@@ -21,12 +21,12 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
+import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const SIDEBAR_WIDTH = 280;
 const RESULT_COLUMNS = 4;

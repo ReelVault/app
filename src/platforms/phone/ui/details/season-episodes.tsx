@@ -12,13 +12,14 @@ import {
 } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
-import { iconSize, layout, overlay } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { iconSize, layout } from "@/platforms/phone/ui/tokens";
 
 const INITIAL_EPISODE_COUNT = 15;
 const EPISODE_PAGE_SIZE = 25;

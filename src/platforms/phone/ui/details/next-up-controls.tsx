@@ -9,12 +9,12 @@ import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
+import { iconSize } from "@/platforms/phone/ui/tokens";
 
 function invalidateNextUpQueries(): void {
 	detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules }));

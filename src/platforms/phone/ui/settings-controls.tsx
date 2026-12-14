@@ -1,13 +1,13 @@
 import { type ReactNode, useMemo } from "react";
 import { type StyleProp, StyleSheet, Switch, View, type ViewStyle } from "react-native";
 import type { ThemeColors } from "@/common/lib/theme";
-import { layout, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const createStyles = (colors: ThemeColors) =>
 	StyleSheet.create({

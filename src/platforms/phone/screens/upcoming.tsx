@@ -9,15 +9,15 @@ import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-li
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
-import { radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const CARD_GAP = spacing.md;
 

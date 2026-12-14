@@ -5,8 +5,8 @@ import type { castMembers } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { Avatar } from "@/platforms/phone/ui/avatar";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 

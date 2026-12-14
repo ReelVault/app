@@ -12,11 +12,11 @@ import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { noop } from "@/common/lib/noop";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 import { useTvHomeHeroStore } from "./tv-home-hero-store";
 import type { HomeHeroItem } from "./tv-home-model";
 

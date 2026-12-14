@@ -12,14 +12,14 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { resolveImageUrl } from "@/common/lib/media-images";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { Row } from "@/common/ui/row";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { ListCard } from "@/platforms/phone/ui/list-card";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	body: {

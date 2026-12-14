@@ -16,7 +16,8 @@ import { SplashHost } from "@/common/features/splash/splash-overlay";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
-import { ThemeProvider, useTheme } from "@/common/lib/theme-context";
+import { darkColors } from "@/common/lib/theme";
+import { ThemeProvider, useThemeOptional } from "@/common/lib/theme-context";
 
 const styles = StyleSheet.create({
 	flex: {
@@ -57,17 +58,23 @@ export function AppRoot({ children }: AppRootProps) {
 	const ready = hydrated;
 	useRealtime();
 
+	// TV is always dark and its kit reads tvColors directly, so it mounts no ThemeProvider.
+	const shell = (
+		<GestureHandlerRootView style={styles.flex}>
+			<SafeAreaProvider initialMetrics={initialWindowMetrics}>
+				<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+			</SafeAreaProvider>
+		</GestureHandlerRootView>
+	);
+	let content: ReactNode = null;
+	if (ready) {
+		if (isTvBuild) content = shell;
+		else content = <ThemeProvider>{shell}</ThemeProvider>;
+	}
+
 	return (
 		<View style={styles.flex}>
-			{ready ? (
-				<ThemeProvider>
-					<GestureHandlerRootView style={styles.flex}>
-						<SafeAreaProvider initialMetrics={initialWindowMetrics}>
-							<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-						</SafeAreaProvider>
-					</GestureHandlerRootView>
-				</ThemeProvider>
-			) : null}
+			{content}
 			<SplashHost ready={ready} />
 		</View>
 	);
@@ -79,7 +86,9 @@ interface AppStackProps {
 
 /** The root stack plus the runtime pieces every surface needs. */
 export function AppStack({ extras }: AppStackProps) {
-	const { colors, scheme } = useTheme();
+	const theme = useThemeOptional();
+	const colors = theme?.colors ?? darkColors;
+	const scheme = theme?.scheme ?? "dark";
 	useAppRevalidation();
 
 	return (

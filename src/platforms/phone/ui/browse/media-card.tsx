@@ -5,11 +5,11 @@ import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { t } from "@/common/i18n/messages";
 import { fontFamily } from "@/common/lib/fonts";
 import type { MediaCardItem } from "@/common/lib/media-images";
-import { radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { ProgressBar } from "@/platforms/phone/ui/progress-bar";
+import { radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const CARD_WIDTH = 116;
 const CARD_HEIGHT = 174;

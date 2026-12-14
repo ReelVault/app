@@ -8,13 +8,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { updateProgressPercent } from "@/common/features/app-update/update-phase";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { t } from "@/common/i18n/messages";
-import { iconSize, layout, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { offlineBannerStackTop, useOfflineBannerVisible } from "@/common/ui/offline-banner";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
+import { useOfflineBannerVisible } from "@/common/ui/offline-banner";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { offlineBannerStackTop } from "@/platforms/phone/ui/offline-banner";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { iconSize, layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 // Nothing may cover the picture or the subtitles.
 const PLAYER_ROUTES = ["/player/", "/offline-player"];

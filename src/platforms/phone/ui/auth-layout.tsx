@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
-import { layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { Stack } from "@/common/ui/stack";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { layout, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	container: {

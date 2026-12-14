@@ -3,8 +3,8 @@ import { View } from "react-native";
 import type { DetailsMetadata } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { Chip } from "@/platforms/phone/ui/chip";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 

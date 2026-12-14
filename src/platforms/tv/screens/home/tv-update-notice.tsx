@@ -8,9 +8,9 @@ import { updateProgressPercent } from "@/common/features/app-update/update-phase
 import type { UpdatePhase } from "@/common/features/app-update/update-store";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { t } from "@/common/i18n/messages";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 function noticeLabel(phase: UpdatePhase, available: AppRelease, ready: boolean): string {
 	if (ready) return t().updatesInstallReady(available.version);

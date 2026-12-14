@@ -10,6 +10,7 @@ import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
@@ -18,7 +19,6 @@ import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const NO_POLICY = "";
 const AVATAR_SIZE = 144;

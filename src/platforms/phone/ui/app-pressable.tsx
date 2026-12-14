@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Animated, Pressable, type PressableProps, type PressableStateCallbackType, type StyleProp, type ViewStyle } from "react-native";
-import { layout } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { usePressAnimation } from "@/common/ui/use-press-animation";
+import { layout } from "@/platforms/phone/ui/tokens";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 

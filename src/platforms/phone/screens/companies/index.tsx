@@ -9,14 +9,14 @@ import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-li
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { resolveImageUrl } from "@/common/lib/media-images";
-import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const GRID_GUTTER = spacing.xs;
 

@@ -1,8 +1,8 @@
 import { useCallback, useRef } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+import { tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const LABEL_WIDTH = 96;
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 50 };

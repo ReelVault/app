@@ -14,14 +14,14 @@ import { formatTime } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { noop } from "@/common/lib/noop";
-import { iconSize, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
 import { createPendingClear } from "@/platforms/phone/features/remote/pending-clear";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Row } from "@/platforms/phone/ui/row";
 import { Scrubber } from "@/platforms/phone/ui/scrubber";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const SEEK_STEP_SECONDS = 10;
 const DEFAULT_VOLUME = 0.5;

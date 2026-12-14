@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
-import { layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
+import { layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const OVERLAY_FILL = { position: "absolute" as const, top: 0, left: 0, right: 0, bottom: 0 };
 

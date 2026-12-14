@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { TextInput, type TextInputProps, View } from "react-native";
 import { fontFamily } from "@/common/lib/fonts";
+import { tvColors, tvFont, tvMetrics } from "./tokens";
 import { TvText } from "./tv-text";
-import { tvColors, tvFont, tvMetrics } from "./tv-theme";
 
 const FIELD_HEIGHT = 44;
 const IDLE_BORDER = "rgba(255,255,255,0.14)";

@@ -21,19 +21,19 @@ import { useSearchHistory } from "@/common/features/search/search-history-store"
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
-import { iconSize, layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { MediaCard } from "@/platforms/phone/ui/browse/media-card";
 import { Chip, ChipGroup } from "@/platforms/phone/ui/chip";
 import { IconButton } from "@/platforms/phone/ui/icon-button";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { iconSize, layout, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	container: {

@@ -9,17 +9,17 @@ import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-li
 import { SEARCH_DEBOUNCE_MS } from "@/common/features/browse/search-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
-import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { CollectionCollage } from "@/platforms/phone/ui/browse/collection-collage";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const GRID_GUTTER = spacing.xs + 2;
 

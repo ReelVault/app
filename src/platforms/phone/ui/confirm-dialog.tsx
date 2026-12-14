@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
-import { layout } from "@/common/lib/theme";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Row } from "@/platforms/phone/ui/row";
+import { layout } from "@/platforms/phone/ui/tokens";
 import { AppButton } from "./app-button";
 import { Dialog } from "./dialog";
 

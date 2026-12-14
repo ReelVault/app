@@ -5,10 +5,10 @@ import { useState } from "react";
 import { type PlaybackClock, usePlaybackDerived } from "@/common/features/player/playback-clock";
 import { findChapterIndex, formatTime } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
-import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { OptionSheet } from "@/platforms/phone/ui/option-sheet";
+import { iconSize } from "@/platforms/phone/ui/tokens";
 import { playerStyles } from "./player-styles";
 
 interface ChaptersSheetProps {

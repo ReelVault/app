@@ -2,13 +2,13 @@ import { Image } from "expo-image";
 import { memo, type ReactElement, type ReactNode, useCallback, useMemo } from "react";
 import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import { t } from "@/common/i18n/messages";
+import { tvColors, tvMetrics } from "./tokens";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { firstEnabledIndex, type TvGridItem } from "./tv-grid-item";
 import { TvText } from "./tv-text";
-import { tvColors, tvMetrics } from "./tv-theme";
 
 type TvGridVariant = "poster" | "tile";
 

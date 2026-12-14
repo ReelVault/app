@@ -5,11 +5,11 @@ import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-li
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { TvChipRail } from "@/platforms/tv/screens/browse/tv-chip-rail";
+import { tvColors } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem, type TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 const styles = StyleSheet.create({
 	filters: {

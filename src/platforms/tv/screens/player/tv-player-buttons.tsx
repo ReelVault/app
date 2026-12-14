@@ -2,8 +2,8 @@ import type { LucideIcon } from "lucide-react-native";
 import { memo, type ReactNode } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { usePressAnimation } from "@/common/ui/use-press-animation";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 import { useTvRemoteKeys } from "./use-tv-player-input";
 
 const ROUND_SIZE = 64;

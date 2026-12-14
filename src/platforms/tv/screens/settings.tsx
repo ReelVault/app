@@ -12,6 +12,7 @@ import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
+import { stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
 import {
 	audioModeOptions,
 	bitrateOptionsFor,
@@ -28,12 +29,12 @@ import {
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { serverHost } from "@/common/lib/server-url";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type Preferences = NonNullable<ReturnType<typeof useProfilePreferences>["data"]>;
 type CategoryKey = "playback" | "subtitles" | "languages" | "video" | "profile" | "account";
@@ -154,32 +155,19 @@ export default function TvSettingsScreen() {
 		switch (key) {
 			case "playback":
 				return [
-					switchRow(t().prefsAutoplay(), prefs.autoplay, (next) => update.mutate({ autoplay: next })),
-					switchRow(t().prefsSkipIntro(), prefs.autoSkipIntro, (next) => update.mutate({ autoSkipIntro: next })),
-					switchRow(t().prefsSkipCredits(), prefs.autoSkipCredits, (next) => update.mutate({ autoSkipCredits: next })),
-					switchRow(t().prefsSkipRecap(), prefs.autoSkipRecap, (next) => update.mutate({ autoSkipRecap: next })),
-					stepperRow(
-						t().prefsContinueWatching(),
-						prefs.continueWatchingMinutes,
-						{ min: 0, max: 240, step: 1 },
-						(value) => `${value} min`,
-						(next) => update.mutate({ continueWatchingMinutes: next }),
-					),
-					stepperRow(
-						t().prefsResumeRewind(),
-						prefs.resumeRewindSeconds,
-						{ min: 0, max: 30, step: 5 },
-						(value) => `${value} s`,
-						(next) => update.mutate({ resumeRewindSeconds: next }),
+					...switchSettingsFor("playback").map((row) => switchRow(row.label(), row.value(prefs), (next) => update.mutate(row.delta(next)))),
+					...stepperSettingsFor("playback").map((row) =>
+						stepperRow(row.label(), row.value(prefs), { min: row.min, max: row.max, step: row.step }, row.format, (next) =>
+							update.mutate(row.delta(next)),
+						),
 					),
 					...nextUpRows,
 				];
 			case "subtitles":
 				return [
-					switchRow(t().prefsSubtitlesEnabled(), prefs.subtitlesEnabled, (next) => update.mutate({ subtitlesEnabled: next })),
-					switchRow(t().prefsForcedOnly(), prefs.forcedSubtitlesOnly, (next) => update.mutate({ forcedSubtitlesOnly: next })),
-					switchRow(t().prefsAutoForced(), prefs.autoForcedSubtitles, (next) => update.mutate({ autoForcedSubtitles: next })),
-					switchRow(t().prefsHearingImpaired(), prefs.preferHearingImpaired, (next) => update.mutate({ preferHearingImpaired: next })),
+					...switchSettingsFor("subtitles").map((row) =>
+						switchRow(row.label(), row.value(prefs), (next) => update.mutate(row.delta(next))),
+					),
 					optionRow(t().prefsSubtitleSize(), prefs.subtitleSize, subtitleSizeOptions, (next) => update.mutate({ subtitleSize: next })),
 					optionRow(t().prefsSubtitlePosition(), prefs.subtitlePosition, subtitlePositionOptions, (next) =>
 						update.mutate({ subtitlePosition: next }),
@@ -212,12 +200,9 @@ export default function TvSettingsScreen() {
 					),
 				];
 			case "profile":
-				return [
-					switchRow(t().prefsWatchlistAutoRemove(), prefs.watchlistAutoRemoveWatched, (next) =>
-						update.mutate({ watchlistAutoRemoveWatched: next }),
-					),
-					switchRow(t().prefsHideRating(), prefs.hideRatingOverlay, (next) => update.mutate({ hideRatingOverlay: next })),
-				];
+				return switchSettingsFor("profile").map((row) =>
+					switchRow(row.label(), row.value(prefs), (next) => update.mutate(row.delta(next))),
+				);
 			default:
 				return [];
 		}

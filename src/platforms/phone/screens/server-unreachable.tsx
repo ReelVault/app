@@ -3,11 +3,11 @@ import { StyleSheet, View } from "react-native";
 import { useServerUnreachableScreen } from "@/common/features/session/use-server-unreachable-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { spacing } from "@/common/lib/theme";
-import { Stack } from "@/common/ui/stack";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { Stack } from "@/platforms/phone/ui/stack";
 import { StateView } from "@/platforms/phone/ui/state-view";
+import { spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	container: {

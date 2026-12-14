@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { AppRoot, AppStack } from "@/common/ui/app-root";
-import { OfflineBanner } from "@/common/ui/offline-banner";
 import { TvFocusRegion } from "@/platforms/tv/ui/tv-focus-region";
+import { TvOfflineBanner } from "@/platforms/tv/ui/tv-offline-banner";
 import { TvSideRail } from "@/platforms/tv/ui/tv-side-rail";
 import { TvToastHost } from "@/platforms/tv/ui/tv-toast";
 
@@ -39,7 +39,7 @@ export default function TvLayout() {
 					<AppStack
 						extras={
 							<>
-								<OfflineBanner />
+								<TvOfflineBanner />
 								<TvToastHost />
 							</>
 						}

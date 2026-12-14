@@ -7,9 +7,7 @@ import { StyleSheet } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { iconSize, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { Stack } from "@/common/ui/stack";
 import { useReleaseAllSessions, useRemoteCommand, useRemoteSessions } from "@/platforms/phone/features/remote/use-remote";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
@@ -18,6 +16,8 @@ import { QueryState } from "@/platforms/phone/ui/query-state";
 import { RemoteSessionCard } from "@/platforms/phone/ui/remote/remote-session-card";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, spacing } from "@/platforms/phone/ui/tokens";
 
 const MAX_CONTENT_WIDTH = 560;
 

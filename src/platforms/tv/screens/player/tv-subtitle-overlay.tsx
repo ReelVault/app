@@ -4,8 +4,8 @@ import type { PlaybackClock } from "@/common/features/player/playback-clock";
 import { useVisibleCueText } from "@/common/features/player/use-visible-cue-text";
 import { fontFamily } from "@/common/lib/fonts";
 import type { SubtitleCue } from "@/common/lib/srt";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const SUBTITLE_FONT_SIZE = 22;
 const SUBTITLE_LINE_HEIGHT = 30;

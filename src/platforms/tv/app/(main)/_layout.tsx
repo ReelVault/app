@@ -2,7 +2,7 @@ import { Slot, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
+import { tvColors } from "@/platforms/tv/ui/tokens";
 
 export default function TvMainLayout() {
 	const status = useSessionStore((state) => state.status);

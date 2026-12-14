@@ -10,11 +10,11 @@ import { TvDetailsActions } from "@/platforms/tv/screens/details/tv-details-acti
 import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
 import { TvDetailsHero } from "@/platforms/tv/screens/details/tv-details-hero";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf, type TvShelfProps } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type TvDetailsSection = "episodes" | "cast" | "similar";
 type DetailsScreen = ReturnType<typeof useDetailsScreen>;

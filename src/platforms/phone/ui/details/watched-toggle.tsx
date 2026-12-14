@@ -2,9 +2,9 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import type { ReactNode } from "react";
 import { useWatchedToggle } from "@/common/features/details/use-watched-toggle";
 import { t } from "@/common/i18n/messages";
-import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { ActionItem } from "@/platforms/phone/ui/details/details-actions";
+import { iconSize } from "@/platforms/phone/ui/tokens";
 
 export function WatchedToggle({
 	metadataId,

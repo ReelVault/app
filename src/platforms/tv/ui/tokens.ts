@@ -1,5 +1,6 @@
 import { darkColors } from "@/common/lib/theme";
 
+// TV is always dark: no ThemeProvider is mounted on this surface, so these tokens are the single color source for TV.
 export const tvColors = {
 	...darkColors,
 	focusFill: "#EEEEEE",
