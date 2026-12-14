@@ -4,6 +4,7 @@ import {
 	type PushStatus,
 	parsePushStatus,
 	pushStatusText,
+	scopePushStatus,
 } from "@/platforms/phone/features/notifications/push/push-status";
 
 const SERVER = "http://192.168.1.10:3030";
@@ -43,6 +44,36 @@ describe("push status text for the settings row", () => {
 
 	test("shows no row while idle, when push is not wanted or the device was released", () => {
 		expect(pushStatusText({ kind: "idle" }, messages)).toBeUndefined();
+	});
+});
+
+describe("push status scoped to the active identity", () => {
+	const registered: PushStatus = { kind: "registered", serverId: SERVER, profileId: "profile-a", deviceId: "device-1" };
+
+	test("keeps a registration belonging to the active server and profile", () => {
+		expect(scopePushStatus(registered, { serverId: SERVER, profileId: "profile-a" })).toEqual(registered);
+	});
+
+	test("shows a registration from another profile, server or without an active identity as registering", () => {
+		expect(scopePushStatus(registered, { serverId: SERVER, profileId: "profile-b" })).toEqual({ kind: "registering" });
+		expect(scopePushStatus(registered, { serverId: "http://192.168.1.11:3030", profileId: "profile-a" })).toEqual({
+			kind: "registering",
+		});
+		expect(scopePushStatus(registered, { serverId: undefined, profileId: undefined })).toEqual({ kind: "registering" });
+	});
+
+	test("leaves every other status untouched", () => {
+		const statuses: PushStatus[] = [
+			{ kind: "idle" },
+			{ kind: "registering" },
+			{ kind: "refused", code: "notifications.push_disabled" },
+			{ kind: "permissionDenied" },
+			{ kind: "unsupported" },
+			{ kind: "error" },
+		];
+		for (const status of statuses) {
+			expect(scopePushStatus(status, { serverId: SERVER, profileId: "profile-b" })).toEqual(status);
+		}
 	});
 });
 

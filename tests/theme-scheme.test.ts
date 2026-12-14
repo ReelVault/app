@@ -38,7 +38,8 @@ describe("resolveMirroredPreference", () => {
 });
 
 describe("resolveThemeMirrorUpdate", () => {
-	const stored = { storedPreference: "dark" as const, storedProfileId: "profile-a" };
+	const storedPreference = "dark" as const;
+	const stored = { storedProfileId: "profile-a" };
 
 	test("cold start with identity from stored cookies keeps the mirror until the profile derives", () => {
 		expect(
@@ -50,7 +51,7 @@ describe("resolveThemeMirrorUpdate", () => {
 				serverPreference: undefined,
 			}),
 		).toBeUndefined();
-		expect(resolveMirroredPreference(stored.storedPreference, stored.storedProfileId, "profile-a")).toBe("dark");
+		expect(resolveMirroredPreference(storedPreference, stored.storedProfileId, "profile-a")).toBe("dark");
 	});
 
 	test("a stored mirror from another profile cookie is cleared before derivation", () => {

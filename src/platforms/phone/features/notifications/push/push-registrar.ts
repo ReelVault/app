@@ -207,30 +207,36 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 		return isActiveTarget(ports, next);
 	}
 
+	function publishSettled(next: PushTarget, key: string): boolean {
+		if (settled?.key !== key) return false;
+		if (settled.quietAt !== undefined && clockNow() - settled.quietAt >= QUIET_REGISTRATION_RETRY_MS) return false;
+		if (settled.refusalCode !== undefined) publish({ kind: "refused", code: settled.refusalCode });
+		else if (settled.deviceId !== undefined) {
+			publish({ kind: "registered", serverId: next.serverId, profileId: next.profileId, deviceId: settled.deviceId });
+		}
+		return true;
+	}
+
 	async function registerFor(next: PushTarget): Promise<void> {
 		try {
 			await flushRemovals(next.serverId);
+			if (!isActiveTarget(ports, next)) return;
 			const platform = ports.platform;
 			if (platform === undefined) {
 				publish({ kind: "unsupported" });
 				return;
 			}
+			// Publishing before the token resolves replaces a previous identity's saved status right away.
+			publish({ kind: "registering" });
 			const token = await resolveToken(ports);
+			if (!isActiveTarget(ports, next)) return;
 			if (typeof token !== "string") {
 				publish(token);
 				return;
 			}
-			if (!isActiveTarget(ports, next)) return;
 			const key = registrationKey(next, token);
-			if (settled?.key === key && (settled.quietAt === undefined || clockNow() - settled.quietAt < QUIET_REGISTRATION_RETRY_MS)) {
-				if (settled.refusalCode !== undefined) publish({ kind: "refused", code: settled.refusalCode });
-				else if (settled.deviceId !== undefined) {
-					publish({ kind: "registered", serverId: next.serverId, profileId: next.profileId, deviceId: settled.deviceId });
-				}
-				return;
-			}
+			if (publishSettled(next, key)) return;
 
-			publish({ kind: "registering" });
 			let registration: PushDeviceRegistration;
 			try {
 				registration = await ports.registerDevice(requestFor(ports, platform, token, next.profileId));
@@ -253,7 +259,7 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 			settled = { key, quietAt: undefined, refusalCode: undefined, deviceId: registration.device.id };
 			publish({ kind: "registered", serverId: next.serverId, profileId: next.profileId, deviceId: registration.device.id });
 		} catch {
-			publish({ kind: "error" });
+			if (isActiveTarget(ports, next)) publish({ kind: "error" });
 		}
 	}
 

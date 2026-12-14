@@ -55,6 +55,18 @@ export function parsePushStatus(value: unknown): PushStatus | undefined {
 	}
 }
 
+export interface PushStatusIdentity {
+	readonly serverId: string | undefined;
+	readonly profileId: string | undefined;
+}
+
+/** A completed registration belongs only to the server and profile it was registered for. */
+export function scopePushStatus(status: PushStatus, identity: PushStatusIdentity): PushStatus {
+	if (status.kind !== "registered") return status;
+	if (status.serverId !== identity.serverId || status.profileId !== identity.profileId) return { kind: "registering" };
+	return status;
+}
+
 export function migratePushStatusState(persistedState: unknown): { status: PushStatus } {
 	const status =
 		typeof persistedState === "object" && persistedState !== null && "status" in persistedState

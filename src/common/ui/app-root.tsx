@@ -77,7 +77,6 @@ function ThemePreferenceSync(): null {
 			sessionActive: identity === "ready" && expiry === "valid",
 			activeProfileId,
 			storedCookieProfileId: sessionController.currentProfileId,
-			storedPreference: store.preference,
 			storedProfileId: store.profileId,
 			serverPreference,
 		});

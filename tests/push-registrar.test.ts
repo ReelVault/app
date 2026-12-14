@@ -9,6 +9,7 @@ import {
 	type PushRegistration,
 	type PushRegistrationPorts,
 	type PushTarget,
+	type PushTokenResult,
 	parsePendingRemovals,
 	parsePushRegistration,
 	releasePushRegistration,
@@ -61,6 +62,14 @@ function registrationReply(deviceId: string): PushDeviceRegistration {
 
 function codedError(code: string): Error {
 	return Object.assign(new Error(code), { code });
+}
+
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+	let resolveRead: (value: T) => void = noop;
+	const promise = new Promise<T>((resolve) => {
+		resolveRead = resolve;
+	});
+	return { promise, resolve: resolveRead };
 }
 
 function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; ports: PushRegistrationPorts } {
@@ -226,7 +235,7 @@ describe("push registration", () => {
 		}
 	});
 
-	test("publishes registering then registered on success, and registered again on a settled sync", async () => {
+	test("publishes registering before each attempt and registered on success and on a settled sync", async () => {
 		const { state, ports } = fakePorts();
 		const registrar = createPushRegistrar(ports);
 
@@ -236,6 +245,7 @@ describe("push registration", () => {
 		expect(state.statuses).toEqual([
 			{ kind: "registering" },
 			{ kind: "registered", serverId: SERVER, profileId: "profile-a", deviceId: "device-1" },
+			{ kind: "registering" },
 			{ kind: "registered", serverId: SERVER, profileId: "profile-a", deviceId: "device-1" },
 		]);
 	});
@@ -245,7 +255,7 @@ describe("push registration", () => {
 
 		await createPushRegistrar(ports).sync(TARGET);
 
-		expect(state.statuses).toEqual([{ kind: "permissionDenied" }]);
+		expect(state.statuses).toEqual([{ kind: "registering" }, { kind: "permissionDenied" }]);
 		expect(state.registerRequests).toEqual([]);
 	});
 
@@ -263,7 +273,7 @@ describe("push registration", () => {
 
 		await createPushRegistrar(ports).sync(TARGET);
 
-		expect(state.statuses).toEqual([{ kind: "unsupported" }]);
+		expect(state.statuses).toEqual([{ kind: "registering" }, { kind: "unsupported" }]);
 		expect(state.registerRequests).toEqual([]);
 	});
 
@@ -272,7 +282,7 @@ describe("push registration", () => {
 
 		await createPushRegistrar(ports).sync(TARGET);
 
-		expect(state.statuses).toEqual([{ kind: "error" }]);
+		expect(state.statuses).toEqual([{ kind: "registering" }, { kind: "error" }]);
 		expect(state.registerRequests).toEqual([]);
 	});
 
@@ -286,6 +296,7 @@ describe("push registration", () => {
 		expect(state.statuses).toEqual([
 			{ kind: "registering" },
 			{ kind: "refused", code: "notifications.push_disabled" },
+			{ kind: "registering" },
 			{ kind: "refused", code: "notifications.push_disabled" },
 		]);
 		expect(state.registerRequests).toHaveLength(1);
@@ -584,7 +595,7 @@ describe("push registration", () => {
 		expect(state.saved).toBeUndefined();
 	});
 
-	test("a server switch while fetching the token aborts the registration without publishing status", async () => {
+	test("a server switch while fetching the token aborts the registration without publishing a stale status", async () => {
 		const { state, ports } = fakePorts();
 		const originalFetchToken = ports.fetchToken;
 		const registrar = createPushRegistrar({
@@ -599,7 +610,7 @@ describe("push registration", () => {
 
 		expect(state.registerRequests).toEqual([]);
 		expect(state.saved).toBeUndefined();
-		expect(state.statuses).toEqual([]);
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
 	});
 
 	test("a server switch while registering the device does not save or publish the stale registration", async () => {
@@ -619,7 +630,7 @@ describe("push registration", () => {
 		expect(state.statuses).toEqual([{ kind: "registering" }]);
 	});
 
-	test("a profile switch while fetching the token aborts the registration without publishing status", async () => {
+	test("a profile switch while fetching the token aborts the registration without publishing a stale status", async () => {
 		const { state, ports } = fakePorts();
 		const originalFetchToken = ports.fetchToken;
 		const registrar = createPushRegistrar({
@@ -634,7 +645,7 @@ describe("push registration", () => {
 
 		expect(state.registerRequests).toEqual([]);
 		expect(state.saved).toBeUndefined();
-		expect(state.statuses).toEqual([]);
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
 	});
 
 	test("a profile switch while registering the device does not save or publish the stale registration", async () => {
@@ -671,6 +682,86 @@ describe("push registration", () => {
 
 		expect(state.unregistered).toEqual(["device-0"]);
 		expect(state.saved).toEqual(previous);
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
+	});
+
+	test("publishes registering before waiting for the token, so a saved registration is replaced immediately", async () => {
+		const { state, ports } = fakePorts();
+		const token = deferred<PushTokenResult>();
+		const tokenRequested = deferred<void>();
+		const registrar = createPushRegistrar({
+			...ports,
+			fetchToken: () => {
+				tokenRequested.resolve();
+				return token.promise;
+			},
+		});
+
+		const sync = registrar.sync(TARGET);
+		await tokenRequested.promise;
+
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
+
+		token.resolve({ kind: "token", token: "token-1" });
+		await sync;
+
+		expect(state.statuses).toEqual([
+			{ kind: "registering" },
+			{ kind: "registered", serverId: SERVER, profileId: "profile-a", deviceId: "device-1" },
+		]);
+	});
+
+	test("a profile switch while fetching a failed token does not publish the stale error or unsupported status", async () => {
+		for (const tokenFailure of ["error", "unsupported"] as const) {
+			const { state, ports } = fakePorts({ tokenFailure });
+			const originalFetchToken = ports.fetchToken;
+			const registrar = createPushRegistrar({
+				...ports,
+				fetchToken: () => {
+					state.activeProfileId = "profile-b";
+					return originalFetchToken();
+				},
+			});
+
+			await registrar.sync(TARGET);
+
+			expect(state.registerRequests).toEqual([]);
+			expect(state.saved).toBeUndefined();
+			expect(state.statuses).toEqual([{ kind: "registering" }]);
+		}
+	});
+
+	test("a profile switch while the permission request is denied does not publish the stale refusal", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar({
+			...ports,
+			requestPermission: () => {
+				state.activeProfileId = "profile-b";
+				return Promise.resolve(false);
+			},
+		});
+
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toEqual([]);
+		expect(state.saved).toBeUndefined();
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
+	});
+
+	test("a save failure after a profile switch reports no error for the new profile", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar({
+			...ports,
+			loadRegistration: () => {
+				state.activeProfileId = "profile-b";
+				return Promise.reject(new Error("storage unavailable"));
+			},
+		});
+
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toHaveLength(1);
+		expect(state.saved).toBeUndefined();
 		expect(state.statuses).toEqual([{ kind: "registering" }]);
 	});
 

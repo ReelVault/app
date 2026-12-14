@@ -28,7 +28,6 @@ export interface ThemeMirrorUpdateInput {
 	sessionActive: boolean;
 	activeProfileId: string | undefined;
 	storedCookieProfileId: string | undefined;
-	storedPreference: ThemePreference;
 	storedProfileId: string | undefined;
 	serverPreference: ThemePreference | undefined;
 }

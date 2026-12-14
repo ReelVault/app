@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { openNotificationSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
@@ -8,8 +9,9 @@ import { AppText } from "@/platforms/phone/ui/app-text";
 import { SettingsBlock, SettingsSection, SwitchRow } from "@/platforms/phone/ui/settings-controls";
 import { retryPushRegistration } from "../push/push-registrar";
 import type { PushStatus } from "../push/push-status";
-import { pushStatusText } from "../push/push-status";
+import { pushStatusText, scopePushStatus } from "../push/push-status";
 import { usePushStatusStore } from "../push/push-status-store";
+import { createLatestRead } from "./latest-read";
 import { getNotificationPermissionStatus, type NotificationPermissionStatus, requestNotificationPermission } from "./notifications";
 import { type DeviceNotificationSettingKey, useDeviceNotificationSettings } from "./settings";
 
@@ -33,11 +35,14 @@ interface PushStatusRowProps {
 	status: PushStatus;
 	wanted: boolean;
 	onRetry: () => void;
+	activeServerId: string | undefined;
+	activeProfileId: string | undefined;
 }
 
-function PushStatusRow({ status, wanted, onRetry }: PushStatusRowProps): ReactNode {
+function PushStatusRow({ status, wanted, onRetry, activeServerId, activeProfileId }: PushStatusRowProps): ReactNode {
 	if (!wanted) return null;
-	const displayedStatus: PushStatus = status.kind === "idle" ? { kind: "registering" } : status;
+	const scopedStatus = scopePushStatus(status, { serverId: activeServerId, profileId: activeProfileId });
+	const displayedStatus: PushStatus = scopedStatus.kind === "idle" ? { kind: "registering" } : scopedStatus;
 	const statusText = pushStatusText(displayedStatus, t());
 	if (statusText === undefined) return null;
 	return (
@@ -52,30 +57,26 @@ function PushStatusRow({ status, wanted, onRetry }: PushStatusRowProps): ReactNo
 export function NotificationSettingsSection(): ReactNode {
 	const settings = useDeviceNotificationSettings();
 	const pushStatus = usePushStatusStore((state) => state.status);
+	const activeServerId = useSessionStore((state) => state.serverId);
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const [permission, setPermission] = useState<NotificationPermissionStatus | undefined>();
+	const [permissionReads] = useState(() => createLatestRead(loadPermissionStatus, setPermission));
 	const hydrated = useSyncExternalStore(subscribeHydration, isHydrated, isHydrated);
 	const isAndroid = Platform.OS === "android";
 
 	useEffect(() => {
-		detach(
-			(async () => {
-				setPermission(await loadPermissionStatus());
-			})(),
-		);
+		detach(permissionReads.run());
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state !== "active") return;
-			detach(
-				(async () => {
-					setPermission(await loadPermissionStatus());
-				})(),
-			);
+			detach(permissionReads.run());
 		});
-		return () => subscription.remove();
-	}, []);
+		return () => {
+			subscription.remove();
+			permissionReads.cancel();
+		};
+	}, [permissionReads]);
 
-	const refreshPermission = async (): Promise<void> => {
-		setPermission(await loadPermissionStatus());
-	};
+	const refreshPermission = (): Promise<void> => permissionReads.run();
 
 	const enable = async (key: DeviceNotificationSettingKey, next: boolean): Promise<void> => {
 		if (!next) {
@@ -128,7 +129,15 @@ export function NotificationSettingsSection(): ReactNode {
 				/>
 			) : null}
 			{permission === "undetermined" ? <AppButton label={t().settingsNotificationsEnable()} onPress={request} /> : null}
-			{hydrated ? <PushStatusRow status={pushStatus} wanted={wantedPush} onRetry={retryRegistration} /> : null}
+			{hydrated ? (
+				<PushStatusRow
+					status={pushStatus}
+					wanted={wantedPush}
+					onRetry={retryRegistration}
+					activeServerId={activeServerId}
+					activeProfileId={activeProfileId}
+				/>
+			) : null}
 			{hydrated ? (
 				<>
 					{isAndroid ? (
