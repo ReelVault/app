@@ -11,9 +11,9 @@ import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
 import {
 	audioModeOptions,
-	bitrateOptions,
+	bitrateOptionsFor,
 	hdrOptions,
-	languageOptions,
+	languageOptionsFor,
 	maxAgeDaysForValue,
 	maxAgeValueFor,
 	nextUpOptionsFor,
@@ -107,7 +107,11 @@ function ExportHistoryButton(): ReactNode {
 }
 
 async function shareCapabilities(): Promise<void> {
-	await shareExternal({ title: "ReelVault playback capabilities", message: await getCapabilityReport() });
+	try {
+		await shareExternal({ title: "ReelVault playback capabilities", message: await getCapabilityReport() });
+	} catch {
+		showToast(t().errorGeneric(), "error");
+	}
 }
 
 function ShareCapabilitiesButton(): ReactNode {
@@ -160,19 +164,23 @@ export default function SettingsScreen() {
 
 	const pickAvatar = async (): Promise<void> => {
 		if (!activeProfile) return;
-		const result = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsMultipleSelection: false });
-		const asset = result.assets?.[0];
-		if (result.canceled || !asset) return;
-		await withBusy(setUploadingAvatar, async () => {
-			try {
-				const blob = await fetchBlob(asset.uri);
-				await reelvault.profiles.uploadAvatar(activeProfile.id, blob);
-				await useSessionStore.getState().refresh();
-				showToast(t().profileUpdated(), "success");
-			} catch {
-				showToast(t().errorGeneric(), "error");
-			}
-		});
+		try {
+			const result = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsMultipleSelection: false });
+			const asset = result.assets?.[0];
+			if (result.canceled || !asset) return;
+			await withBusy(setUploadingAvatar, async () => {
+				try {
+					const blob = await fetchBlob(asset.uri);
+					await reelvault.profiles.uploadAvatar(activeProfile.id, blob);
+					await useSessionStore.getState().refresh();
+					showToast(t().profileUpdated(), "success");
+				} catch {
+					showToast(t().errorGeneric(), "error");
+				}
+			});
+		} catch {
+			showToast(t().errorGeneric(), "error");
+		}
 	};
 
 	return (
@@ -298,7 +306,7 @@ export default function SettingsScreen() {
 							<OptionsRow
 								label={t().prefsAudioLanguage()}
 								value={preferences.audioLanguage ?? ""}
-								options={languageOptions}
+								options={languageOptionsFor(preferences.audioLanguage ?? "")}
 								onChange={(next) => update.mutate({ audioLanguage: next === "" ? null : next })}
 							/>
 							<OptionsRow
@@ -310,7 +318,7 @@ export default function SettingsScreen() {
 							<OptionsRow
 								label={t().prefsSubtitleLanguage()}
 								value={preferences.subtitleLanguage ?? ""}
-								options={languageOptions}
+								options={languageOptionsFor(preferences.subtitleLanguage ?? "")}
 								onChange={(next) => update.mutate({ subtitleLanguage: next === "" ? null : next })}
 							/>
 							<OptionsRow
@@ -339,7 +347,7 @@ export default function SettingsScreen() {
 							<OptionsRow
 								label={t().prefsMaxBitrate()}
 								value={String(preferences.maxStreamingBitrateKbps)}
-								options={bitrateOptions}
+								options={bitrateOptionsFor(String(preferences.maxStreamingBitrateKbps))}
 								onChange={(next) => update.mutate({ maxStreamingBitrateKbps: Number(next) })}
 							/>
 						</SettingsSection>

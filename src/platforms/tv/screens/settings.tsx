@@ -14,9 +14,9 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
 import {
 	audioModeOptions,
-	bitrateOptions,
+	bitrateOptionsFor,
 	hdrOptions,
-	languageOptions,
+	languageOptionsFor,
 	maxAgeDaysForValue,
 	maxAgeValueFor,
 	nextUpOptionsFor,
@@ -27,6 +27,7 @@ import {
 } from "@/common/features/settings/settings-options";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { serverHost } from "@/common/lib/server-url";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
@@ -190,21 +191,24 @@ export default function TvSettingsScreen() {
 				];
 			case "languages":
 				return [
-					optionRow(t().prefsAudioLanguage(), prefs.audioLanguage ?? "", languageOptions, (next) =>
+					optionRow(t().prefsAudioLanguage(), prefs.audioLanguage ?? "", languageOptionsFor(prefs.audioLanguage ?? ""), (next) =>
 						update.mutate({ audioLanguage: next === "" ? null : next }),
 					),
 					optionRow(t().audioLanguageMode(), prefs.audioLanguageMode, audioModeOptions, (next) =>
 						update.mutate({ audioLanguageMode: next }),
 					),
-					optionRow(t().prefsSubtitleLanguage(), prefs.subtitleLanguage ?? "", languageOptions, (next) =>
+					optionRow(t().prefsSubtitleLanguage(), prefs.subtitleLanguage ?? "", languageOptionsFor(prefs.subtitleLanguage ?? ""), (next) =>
 						update.mutate({ subtitleLanguage: next === "" ? null : next }),
 					),
 				];
 			case "video":
 				return [
 					optionRow(t().prefsHdrMode(), prefs.hdrMode, hdrOptions, (next) => update.mutate({ hdrMode: next })),
-					optionRow(t().prefsMaxBitrate(), String(prefs.maxStreamingBitrateKbps), bitrateOptions, (next) =>
-						update.mutate({ maxStreamingBitrateKbps: Number(next) }),
+					optionRow(
+						t().prefsMaxBitrate(),
+						String(prefs.maxStreamingBitrateKbps),
+						bitrateOptionsFor(String(prefs.maxStreamingBitrateKbps)),
+						(next) => update.mutate({ maxStreamingBitrateKbps: Number(next) }),
 					),
 				];
 			case "profile":
@@ -229,7 +233,7 @@ export default function TvSettingsScreen() {
 			key="servers"
 			icon={Server}
 			label={t().sessionExpiredServers()}
-			value={serverUrl ? new URL(serverUrl).host : "—"}
+			value={serverHost(serverUrl)}
 			onPress={() => router.push("/servers")}
 		/>,
 		<TvListRow key="security" icon={Shield} label={t().settingsSecurity()} onPress={() => router.push("/security")} />,

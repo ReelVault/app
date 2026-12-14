@@ -72,6 +72,11 @@ export const languageOptions: ReadonlyArray<{ value: string; label: string }> = 
 	{ value: "cs", label: "Čeština" },
 ];
 
+export function languageOptionsFor(current: string): ReadonlyArray<{ value: string; label: string }> {
+	if (languageOptions.some((option) => option.value === current)) return languageOptions;
+	return [...languageOptions, { value: current, label: current }];
+}
+
 export const audioModeOptions = [
 	{ value: "pinned", label: t().audioModePinned() },
 	{ value: "profile", label: t().audioModeProfile() },
@@ -90,3 +95,8 @@ export const bitrateOptions: ReadonlyArray<{ value: string; label: string }> = [
 	{ value: "8000", label: t().bitrateMbps("8") },
 	{ value: "20000", label: t().bitrateMbps("20") },
 ];
+
+export function bitrateOptionsFor(current: string): ReadonlyArray<{ value: string; label: string }> {
+	if (bitrateOptions.some((option) => option.value === current)) return bitrateOptions;
+	return [...bitrateOptions, { value: current, label: current }];
+}
