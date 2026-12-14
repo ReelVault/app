@@ -30,13 +30,15 @@ export function useTvRemoteKeys(onKey: (eventType: string) => void, onRelease?: 
 	}, []);
 }
 
-export function useTvBackPress(onBack: () => boolean): void {
+export function useTvBackPress(onBack: () => boolean, enabled = true): void {
 	const handlerRef = useRef(onBack);
+	const enabledRef = useRef(enabled);
 	useEffect(() => {
 		handlerRef.current = onBack;
-	}, [onBack]);
+		enabledRef.current = enabled;
+	}, [onBack, enabled]);
 	useEffect(() => {
-		const subscription = BackHandler.addEventListener("hardwareBackPress", () => handlerRef.current());
+		const subscription = BackHandler.addEventListener("hardwareBackPress", () => (enabledRef.current ? handlerRef.current() : false));
 		return () => {
 			subscription.remove();
 		};
