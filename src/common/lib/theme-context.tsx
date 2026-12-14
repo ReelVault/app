@@ -45,3 +45,8 @@ export function useTheme(): ThemeContextValue {
 	if (!context) throw new Error("useTheme must be used within ThemeProvider");
 	return context;
 }
+
+/** For shared components that also render on TV, which mounts no ThemeProvider and is always dark. */
+export function useThemeOptional(): ThemeContextValue | undefined {
+	return use(ThemeContext);
+}

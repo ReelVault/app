@@ -3,7 +3,8 @@ import { Text, View } from "react-native";
 import type { PlaybackClock } from "@/common/features/player/playback-clock";
 import { useVisibleCueText } from "@/common/features/player/use-visible-cue-text";
 import type { findCueAt } from "@/common/lib/srt";
-import { overlay, typography } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
+import { typography } from "@/platforms/phone/ui/tokens";
 import { playerStyles } from "./player-styles";
 
 const SUBTITLE_FONT_SIZES = { small: typography.label, normal: typography.body, large: 18, "extra-large": 22 };

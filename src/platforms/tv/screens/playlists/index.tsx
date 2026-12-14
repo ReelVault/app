@@ -11,6 +11,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { showToast } from "@/common/lib/toast-store";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
@@ -19,7 +20,6 @@ import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const PANEL_WIDTH = 460;
 const ROW_GAP = 12;

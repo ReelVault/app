@@ -6,12 +6,13 @@ import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { noop } from "@/common/lib/noop";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { useToastStore } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { offlineBannerStackTop, useOfflineBannerVisible } from "@/common/ui/offline-banner";
-import { rowStyle } from "@/common/ui/row-style";
+import { useOfflineBannerVisible } from "@/common/ui/offline-banner";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { offlineBannerStackTop } from "@/platforms/phone/ui/offline-banner";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 import { updateBannerHeight, useUpdateBannerVisible } from "@/platforms/phone/ui/update-banner";
 
 const styles = StyleSheet.create({

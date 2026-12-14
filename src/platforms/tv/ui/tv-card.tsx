@@ -3,9 +3,9 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { t } from "@/common/i18n/messages";
+import { tvColors, tvMetrics } from "./tokens";
 import { TvFocusable } from "./tv-focusable";
 import { TvText } from "./tv-text";
-import { tvColors, tvMetrics } from "./tv-theme";
 
 export type TvCardShape = "poster" | "landscape";
 

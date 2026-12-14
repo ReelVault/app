@@ -2,7 +2,7 @@ import SkipForward from "lucide-react-native/icons/skip-forward";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "@/common/i18n/messages";
-import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvPlayerPillButton } from "./tv-player-buttons";
 import { TV_FOCUS } from "./tv-player-focus";
 

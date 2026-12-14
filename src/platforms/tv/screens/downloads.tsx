@@ -8,12 +8,12 @@ import { downloadsStaleErrorVisible } from "@/common/features/downloads/download
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type DownloadJob = DownloadsListResponse["data"][number];
 

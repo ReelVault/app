@@ -1,6 +1,6 @@
 import { View, type ViewProps } from "react-native";
-import type { FlexOptions } from "@/common/ui/flex-style";
-import { rowStyle } from "@/common/ui/row-style";
+import type { FlexOptions } from "@/platforms/phone/ui/flex-style";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
 
 type RowProps = ViewProps & FlexOptions;
 

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
-import { radius } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { radius } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	track: {

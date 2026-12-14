@@ -11,21 +11,21 @@ import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist }
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { Dialog } from "@/platforms/phone/ui/dialog";
 import { IconButton } from "@/platforms/phone/ui/icon-button";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	createRow: {

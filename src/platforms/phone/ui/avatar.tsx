@@ -3,9 +3,9 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { fontFamily } from "@/common/lib/fonts";
 import { initialsOf } from "@/common/lib/initials";
-import { radius } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { radius } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	circle: {

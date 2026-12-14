@@ -3,9 +3,9 @@ import { useRegisterScreen } from "@/common/features/session/use-register-screen
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { ThemeProvider } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { BrandLogo } from "@/common/ui/brand-logo";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { AuthLayout } from "@/platforms/phone/ui/auth-layout";
 import { Screen } from "@/platforms/phone/ui/screen";

@@ -3,8 +3,9 @@ import { type AccessibilityActionEvent, type StyleProp, StyleSheet, View, type V
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { overlay, radius } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { radius } from "@/platforms/phone/ui/tokens";
 
 const TRACK_HEIGHT = 4;
 const THUMB_SIZE = 16;

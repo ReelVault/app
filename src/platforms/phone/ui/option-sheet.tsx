@@ -1,9 +1,9 @@
 import { type ReactNode, useRef } from "react";
 import { FlatList, StyleSheet } from "react-native";
-import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { rowStyle } from "@/common/ui/row-style";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 import { AppPressable } from "./app-pressable";
 import { Dialog } from "./dialog";
 

@@ -7,13 +7,13 @@ import Share2 from "lucide-react-native/icons/share-2";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { t } from "@/common/i18n/messages";
-import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 import { RateIcon } from "@/platforms/phone/ui/details/rate-popover";
+import { iconSize } from "@/platforms/phone/ui/tokens";
 
 export function ActionItem({
 	icon,

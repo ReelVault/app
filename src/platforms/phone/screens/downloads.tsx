@@ -22,18 +22,18 @@ import { useOnline } from "@/common/features/session/use-online";
 import { t } from "@/common/i18n/messages";
 import { withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
-import { iconSize, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	content: {

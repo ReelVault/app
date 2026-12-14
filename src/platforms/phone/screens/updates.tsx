@@ -18,17 +18,17 @@ import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
 import { openExternalUrl } from "@/common/lib/open-external";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { ProgressBar } from "@/platforms/phone/ui/progress-bar";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { Stack } from "@/platforms/phone/ui/stack";
 import { StateView } from "@/platforms/phone/ui/state-view";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	content: {

@@ -13,11 +13,11 @@ import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/common/fea
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
 import { t } from "@/common/i18n/messages";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const AVATAR_SIZE = 160;
 const HEADER_WIDTH = 300;

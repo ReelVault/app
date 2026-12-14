@@ -3,12 +3,12 @@ import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import type { ComponentType, ReactNode } from "react";
 import { View } from "react-native";
-import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 import { Dialog } from "@/platforms/phone/ui/dialog";
+import { iconSize } from "@/platforms/phone/ui/tokens";
 
 export interface RatingOption {
 	value: number;

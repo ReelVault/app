@@ -23,3 +23,11 @@ export const phoneLayout = {
 	listRowMinHeight: 56,
 	inputHeight: 52,
 } as const;
+
+/** Names phone screens import. Values are the phone sets above, unchanged. */
+export const spacing = phoneSpacing;
+export const typography = phoneTypography;
+export const iconSize = phoneIconSize;
+export const layout = phoneLayout;
+
+export const radius = { sm: 8, md: 12, lg: 16, full: 999 } as const;

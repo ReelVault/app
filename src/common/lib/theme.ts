@@ -1,7 +1,3 @@
-import { phoneIconSize, phoneLayout, phoneSpacing, phoneTypography } from "@/common/design/phone/tokens";
-import { tvIconSize, tvLayout, tvSpacing, tvTypography } from "@/common/design/tv/tokens";
-import { isTvBuild } from "@/common/lib/build-variant";
-
 export interface ThemeColors {
 	background: string;
 	surface: string;
@@ -71,20 +67,7 @@ export const lightColors: ThemeColors = {
 	rating: "#B57D00",
 };
 
-type Scale<K extends string> = Readonly<Record<K, number>>;
-
-type SpacingKey = "hairline" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
-type TypographyKey = "hero" | "display" | "title" | "heading" | "body" | "label" | "caption";
-type IconSizeKey = "xs" | "sm" | "md" | "lg" | "xl";
-
-export const spacing: Scale<SpacingKey> = isTvBuild ? tvSpacing : phoneSpacing;
-
-export const radius = { sm: 8, md: 12, lg: 16, full: 999 } as const;
-
-export const typography: Scale<TypographyKey> = isTvBuild ? tvTypography : phoneTypography;
-
-export const iconSize: Scale<IconSizeKey> = isTvBuild ? tvIconSize : phoneIconSize;
-
+// Shared by both surfaces (photo scrims over artwork); per-surface spacing, type and layout live in each platform's ui/tokens.
 export const overlay = {
 	soft: "rgba(0, 0, 0, 0.45)",
 	medium: "rgba(0, 0, 0, 0.6)",
@@ -92,8 +75,6 @@ export const overlay = {
 	black: "#000000",
 	white: "#FFFFFF",
 } as const;
-
-export const layout: Readonly<Record<keyof typeof phoneLayout, number>> = isTvBuild ? tvLayout : phoneLayout;
 
 export type ThemeScheme = "light" | "dark";
 export type ThemePreference = "system" | ThemeScheme;

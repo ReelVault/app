@@ -1,8 +1,8 @@
 import { FlatList, StyleSheet, View } from "react-native";
-import { spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Stack } from "@/common/ui/stack";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { spacing } from "@/platforms/phone/ui/tokens";
 import { Chip } from "./chip";
 
 const styles = StyleSheet.create({

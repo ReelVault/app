@@ -11,10 +11,10 @@ import { TvPlayerPanel } from "@/platforms/tv/screens/player/tv-player-panel";
 import { TvSkipPrompts } from "@/platforms/tv/screens/player/tv-skip-button";
 import { TvSubtitleOverlay } from "@/platforms/tv/screens/player/tv-subtitle-overlay";
 import { useTvPlayerController } from "@/platforms/tv/screens/player/use-tv-player-controller";
+import { tvColors } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvStatePanel } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 const styles = StyleSheet.create({
 	root: {

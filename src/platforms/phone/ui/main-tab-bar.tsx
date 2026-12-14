@@ -12,11 +12,12 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { fontFamily } from "@/common/lib/fonts";
-import { iconSize, layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { Avatar } from "@/platforms/phone/ui/avatar";
+import { iconSize, layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const FLOAT_MARGIN = 12;
 const BADGE_SIZE = 16;

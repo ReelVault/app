@@ -6,9 +6,9 @@ import { collectionsQueryOptions, librariesQueryOptions, upcomingQueryOptions } 
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const TILE_WIDTH = 240;
 const TILE_HEIGHT = 92;

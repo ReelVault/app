@@ -17,7 +17,8 @@ import { SplashHost } from "@/common/features/splash/splash-overlay";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
-import { ThemeProvider, useTheme } from "@/common/lib/theme-context";
+import { darkColors } from "@/common/lib/theme";
+import { ThemeProvider, useThemeOptional } from "@/common/lib/theme-context";
 import { themeStore } from "@/common/lib/theme-store";
 
 const styles = StyleSheet.create({
@@ -86,20 +87,26 @@ export function AppRoot({ children }: AppRootProps) {
 	const ready = hydrated;
 	useRealtime();
 
+	// TV is always dark and its kit reads tvColors directly, so it mounts no ThemeProvider.
+	const shell = (
+		<GestureHandlerRootView style={styles.flex}>
+			<SafeAreaProvider initialMetrics={initialWindowMetrics}>
+				<QueryClientProvider client={queryClient}>
+					<ThemePreferenceSync />
+					{children}
+				</QueryClientProvider>
+			</SafeAreaProvider>
+		</GestureHandlerRootView>
+	);
+	let content: ReactNode = null;
+	if (ready) {
+		if (isTvBuild) content = shell;
+		else content = <ThemeProvider profileId={sessionReady ? activeProfileId : undefined}>{shell}</ThemeProvider>;
+	}
+
 	return (
 		<View style={styles.flex}>
-			{ready ? (
-				<ThemeProvider profileId={sessionReady ? activeProfileId : undefined}>
-					<GestureHandlerRootView style={styles.flex}>
-						<SafeAreaProvider initialMetrics={initialWindowMetrics}>
-							<QueryClientProvider client={queryClient}>
-								<ThemePreferenceSync />
-								{children}
-							</QueryClientProvider>
-						</SafeAreaProvider>
-					</GestureHandlerRootView>
-				</ThemeProvider>
-			) : null}
+			{content}
 			<SplashHost ready={ready} />
 		</View>
 	);
@@ -111,7 +118,9 @@ interface AppStackProps {
 
 /** The root stack plus the runtime pieces every surface needs. */
 export function AppStack({ extras }: AppStackProps) {
-	const { colors, scheme } = useTheme();
+	const theme = useThemeOptional();
+	const colors = theme?.colors ?? darkColors;
+	const scheme = theme?.scheme ?? "dark";
 	useAppRevalidation();
 
 	return (

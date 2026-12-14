@@ -22,12 +22,12 @@ import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { BrandLogo, ClapperIcon } from "@/common/ui/brand-logo";
+import { tvColors, tvMetrics } from "./tokens";
 import { TvAvatar } from "./tv-avatar";
 import { TvFocusRegion, type TvFocusRegionHandle } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { useTvRailStore } from "./tv-rail-store";
 import { TvText } from "./tv-text";
-import { tvColors, tvMetrics } from "./tv-theme";
 
 type RailKey = "search" | "home" | "libraries" | "collections" | "playlists" | "watchlist" | "settings" | "profile";
 

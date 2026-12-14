@@ -2,13 +2,13 @@ import { StyleSheet } from "react-native";
 import { quickConnectExpiryText, useQuickConnect } from "@/common/features/session/use-quick-connect";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { typography } from "@/common/lib/theme";
-import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { PageBody } from "@/platforms/phone/ui/page-body";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { typography } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	code: {

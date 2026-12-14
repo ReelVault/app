@@ -5,17 +5,17 @@ import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { PageBody } from "@/platforms/phone/ui/page-body";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SettingsBlock, SettingsSection } from "@/platforms/phone/ui/settings-controls";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { layout, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	sessionRow: {

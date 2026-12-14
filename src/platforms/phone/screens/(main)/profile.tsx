@@ -22,16 +22,17 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
 import { t } from "@/common/i18n/messages";
-import { iconSize, layout, overlay, radius, spacing } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { Avatar } from "@/platforms/phone/ui/avatar";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const MENU_BADGE_SIZE = 20;
 

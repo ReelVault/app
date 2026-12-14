@@ -1,11 +1,11 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+import { tvColors, tvMetrics } from "./tokens";
 import { TvButton } from "./tv-button";
 import { TvDialog } from "./tv-dialog";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvText } from "./tv-text";
-import { tvColors, tvMetrics } from "./tv-theme";
 
 const STATE_ICON_CIRCLE = 112;
 const STATE_ICON_SIZE = 52;
