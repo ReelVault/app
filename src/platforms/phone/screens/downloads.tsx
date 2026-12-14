@@ -147,7 +147,7 @@ export default function DownloadsScreen() {
 				>
 					<Stack gap="md" style={styles.content}>
 						{jobs.map((job) => {
-							const saved = offlineCopies.isLoading ? undefined : savedIds.has(job.id);
+							const saved = offlineCopies.isLoading || offlineCopies.isError ? undefined : savedIds.has(job.id);
 							const actions = jobActions(job, { surface: "phone", saved });
 							const busy = localBusyJobId === job.id || busyJobId === job.id;
 							return (
