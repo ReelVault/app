@@ -39,6 +39,7 @@ import { formatDecimalForLocale } from "@/common/lib/format";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
 import { iconSize, layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { showToast } from "@/common/lib/toast-store";
 import { AppText } from "@/common/ui/app-text";
 import { Row } from "@/common/ui/row";
 import { rowStyle } from "@/common/ui/row-style";
@@ -587,6 +588,7 @@ export default function HomeScreen() {
 
 	const cwMutation = useMutation({
 		mutationFn: ({ item, kind }: { item: ContinueWatchingItem; kind: CwActionKind }) => cwActions[kind](item),
+		onError: () => showToast(t().errorGeneric(), "error"),
 		onSuccess: (_result, { item }) => {
 			setCwMenuItem(null);
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
