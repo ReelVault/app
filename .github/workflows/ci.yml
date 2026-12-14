@@ -62,7 +62,9 @@ jobs:
           bun run lint > lint.log 2>&1 & p1=$!
           bun run lint:ox > lint-ox.log 2>&1 & p2=$!
           bun run typecheck > types.log 2>&1 & p3=$!
-          bun test --randomize > tests.log 2>&1 & p4=$!
+          # The guard runs one process per test file; plain `bun test` shares one module
+          # registry across files, so order-dependent mocks make the suite flaky.
+          bun run test > tests.log 2>&1 & p4=$!
           bunx knip > knip.log 2>&1 & p5=$!
           bun run check:architecture > architecture.log 2>&1 & p6=$!
           for p in "$p1" "$p2" "$p3" "$p4" "$p5" "$p6"; do wait "$p" || status=1; done

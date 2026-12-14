@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PersistentStore } from "@/common/api/persistent-store";
 import { SessionController } from "@/common/api/session-controller";
+import { STORAGE_KEYS } from "@/common/api/storage-keys";
 import { InMemoryPersistentStore } from "./fixtures/in-memory-persistent-store";
 
 interface PendingWrite {
@@ -725,6 +726,75 @@ describe("SessionController", () => {
 		await restored.hydrate();
 		expect(restored.serverUrl).toBe("http://a:1");
 		expect(restored.listServers()).toHaveLength(2);
+	});
+
+	test("a failed index write on removeServer keeps the restored jar after the next persist", async () => {
+		class IndexFailingStore extends InMemoryPersistentStore {
+			failIndexWrites = false;
+
+			override set(key: string, value: string): Promise<void> {
+				if (this.failIndexWrites && key === STORAGE_KEYS.serversIndex) return Promise.reject(new Error("secure store locked"));
+				return super.set(key, value);
+			}
+		}
+
+		const store = new IndexFailingStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		const idA = await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const idB = await controller.addServer("http://b:2");
+		if (idA === undefined || idB === undefined) throw new Error("addServer failed");
+		await controller.switchServer(idA);
+
+		// Jars land before the index, so the jar removal succeeds on disk and only the index write fails:
+		// the rollback restores the server in memory while its jar is already gone from disk.
+		store.failIndexWrites = true;
+		await expect(controller.removeServer(idA)).rejects.toThrow("secure store locked");
+		store.failIndexWrites = false;
+
+		expect(controller.activeServer()?.id).toBe(idA);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+
+		await controller.setUserLabel("home");
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.serverUrl).toBe("http://a:1");
+		expect(restored.listServers()).toHaveLength(2);
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA");
+	});
+
+	test("a failed index write on addServer leaves a consistent index after the next persist", async () => {
+		class IndexFailingStore extends InMemoryPersistentStore {
+			failIndexWrites = false;
+
+			override set(key: string, value: string): Promise<void> {
+				if (this.failIndexWrites && key === STORAGE_KEYS.serversIndex) return Promise.reject(new Error("secure store locked"));
+				return super.set(key, value);
+			}
+		}
+
+		const store = new IndexFailingStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		const idA = await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		if (idA === undefined) throw new Error("addServer failed");
+
+		store.failIndexWrites = true;
+		await expect(controller.addServer("http://b:2")).rejects.toThrow("secure store locked");
+		store.failIndexWrites = false;
+
+		expect(controller.listServers().map((server) => server.id)).toEqual([idA]);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+
+		await controller.setUserLabel("home");
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.listServers().map((server) => server.id)).toEqual([idA]);
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA");
 	});
 
 	test("a rejected persist rolls addServer of a new server back", async () => {

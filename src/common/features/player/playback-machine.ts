@@ -15,7 +15,6 @@ export type PlaybackState =
 			paused: boolean;
 			revivals: number;
 			decodeRecoveryAttempted: boolean;
-			positionSeconds: number;
 	  }
 	| { phase: "ended" }
 	| { phase: "failed" };
@@ -26,8 +25,8 @@ export type PlaybackEvent =
 	| { type: "SESSION_CREATED" }
 	| { type: "SESSION_CREATE_FAILED" }
 	| { type: "SET_PAUSED"; paused: boolean }
-	| { type: "SESSION_LOST"; positionSeconds: number }
-	| { type: "DECODE_FAILED"; canRecover: boolean; positionSeconds: number }
+	| { type: "SESSION_LOST" }
+	| { type: "DECODE_FAILED"; canRecover: boolean }
 	| { type: "ENDED" }
 	| { type: "TEARDOWN" };
 
@@ -76,7 +75,6 @@ function transitionReady(state: Extract<PlaybackState, { phase: "ready" }>, even
 				paused: state.paused,
 				revivals: state.revivals + 1,
 				decodeRecoveryAttempted: state.decodeRecoveryAttempted,
-				positionSeconds: event.positionSeconds,
 			},
 			commands: [],
 		};
@@ -92,7 +90,6 @@ function transitionReady(state: Extract<PlaybackState, { phase: "ready" }>, even
 				paused: state.paused,
 				revivals: state.revivals,
 				decodeRecoveryAttempted: true,
-				positionSeconds: event.positionSeconds,
 			},
 			commands: [{ type: "retryDecode" }],
 		};

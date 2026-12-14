@@ -74,6 +74,22 @@ export function dropServerClient(serverId: string): void {
 	clientsByServerId.delete(serverId);
 }
 
+/**
+ * A one-shot client for outbox replay: bound to the owner's server like the cached
+ * clients, but its fetcher refuses every attempt — first send and SDK retries alike —
+ * once `isCurrent` reports the captured identity is no longer active.
+ */
+export function createOutboxClient(serverId: string, serverUrl: string, isCurrent: () => boolean): ReelVaultClient {
+	return createReelVaultClient({
+		fetcher: createSessionFetcher({ controller: sessionController, serverId, isCurrent }),
+		getServerUrl: serverUrl,
+		credentials: "omit",
+		timeout: 15_000,
+		maxRetries: 1,
+		onUnauthorized,
+	});
+}
+
 // Only reachable before any server is configured, when no query is enabled.
 const fallbackClients: IdentityClients = {
 	serverUrl: "",

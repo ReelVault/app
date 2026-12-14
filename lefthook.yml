@@ -23,4 +23,4 @@ pre-push:
       run: bun run typecheck
     test:
       glob: "*.{ts,tsx}"
-      run: bun test
+      run: bun run test

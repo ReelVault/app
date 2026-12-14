@@ -9,7 +9,6 @@ const recoveringLost: PlaybackState = {
 	paused: false,
 	revivals: 1,
 	decodeRecoveryAttempted: false,
-	positionSeconds: 120,
 };
 const recoveringDecode: PlaybackState = {
 	phase: "recovering",
@@ -17,7 +16,6 @@ const recoveringDecode: PlaybackState = {
 	paused: true,
 	revivals: 0,
 	decodeRecoveryAttempted: true,
-	positionSeconds: 120,
 };
 
 describe("loadingView", () => {
@@ -41,7 +39,7 @@ describe("loadingView", () => {
 
 	test("session and playback events are ignored before the view loads", () => {
 		const loading: PlaybackState = { phase: "loadingView" };
-		for (const event of [{ type: "SESSION_CREATED" }, { type: "SESSION_LOST", positionSeconds: 10 }, { type: "ENDED" }] as const) {
+		for (const event of [{ type: "SESSION_CREATED" }, { type: "SESSION_LOST" }, { type: "ENDED" }] as const) {
 			const { state, commands } = transitionPlayback(loading, event);
 			expect(state).toBe(loading);
 			expect(commands).toEqual([]);
@@ -71,8 +69,8 @@ describe("preparing", () => {
 	test("pause and stale failures before the first session are absorbed", () => {
 		for (const event of [
 			{ type: "SET_PAUSED", paused: true },
-			{ type: "SESSION_LOST", positionSeconds: 10 },
-			{ type: "DECODE_FAILED", canRecover: true, positionSeconds: 10 },
+			{ type: "SESSION_LOST" },
+			{ type: "DECODE_FAILED", canRecover: true },
 			{ type: "ENDED" },
 		] as const) {
 			const { state, commands } = transitionPlayback(preparing, event);
@@ -92,47 +90,45 @@ describe("ready", () => {
 	});
 
 	test("SESSION_LOST below the revival cap recovers with a fresh session", () => {
-		const { state, commands } = transitionPlayback(ready, { type: "SESSION_LOST", positionSeconds: 120 });
+		const { state, commands } = transitionPlayback(ready, { type: "SESSION_LOST" });
 		expect(state).toEqual({
 			phase: "recovering",
 			reason: "session-lost",
 			paused: false,
 			revivals: 1,
 			decodeRecoveryAttempted: false,
-			positionSeconds: 120,
 		});
 		expect(commands).toEqual([]);
 	});
 
 	test("SESSION_LOST at the revival cap fails instead of looping", () => {
 		const capped: PlaybackState = { ...ready, revivals: MAX_PLAYBACK_SESSION_REVIVALS };
-		const { state, commands } = transitionPlayback(capped, { type: "SESSION_LOST", positionSeconds: 120 });
+		const { state, commands } = transitionPlayback(capped, { type: "SESSION_LOST" });
 		expect(state).toEqual({ phase: "failed" });
 		expect(commands).toEqual([]);
 	});
 
 	test("DECODE_FAILED that can recover asks the hook to retry decode", () => {
-		const { state, commands } = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: true, positionSeconds: 120 });
+		const { state, commands } = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: true });
 		expect(state).toEqual({
 			phase: "recovering",
 			reason: "decode-failure",
 			paused: false,
 			revivals: 0,
 			decodeRecoveryAttempted: true,
-			positionSeconds: 120,
 		});
 		expect(commands).toEqual([{ type: "retryDecode" }]);
 	});
 
 	test("DECODE_FAILED that cannot recover is ignored", () => {
-		const { state, commands } = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: false, positionSeconds: 120 });
+		const { state, commands } = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: false });
 		expect(state).toBe(ready);
 		expect(commands).toEqual([]);
 	});
 
 	test("a second DECODE_FAILED after recovery was attempted is absorbed", () => {
 		const attempted: PlaybackState = { ...ready, decodeRecoveryAttempted: true };
-		const { state, commands } = transitionPlayback(attempted, { type: "DECODE_FAILED", canRecover: true, positionSeconds: 120 });
+		const { state, commands } = transitionPlayback(attempted, { type: "DECODE_FAILED", canRecover: true });
 		expect(state).toBe(attempted);
 		expect(commands).toEqual([]);
 	});
@@ -173,11 +169,7 @@ describe("recovering", () => {
 
 	test("further decode failures and session losses are absorbed as one failure", () => {
 		for (const recovering of [recoveringLost, recoveringDecode]) {
-			for (const event of [
-				{ type: "DECODE_FAILED", canRecover: true, positionSeconds: 10 },
-				{ type: "SESSION_LOST", positionSeconds: 10 },
-				{ type: "ENDED" },
-			] as const) {
+			for (const event of [{ type: "DECODE_FAILED", canRecover: true }, { type: "SESSION_LOST" }, { type: "ENDED" }] as const) {
 				const { state, commands } = transitionPlayback(recovering, event);
 				expect(state).toBe(recovering);
 				expect(commands).toEqual([]);
@@ -203,12 +195,7 @@ describe("recovering", () => {
 describe("terminal phases", () => {
 	test("ended and failed ignore every event", () => {
 		for (const terminal of [{ phase: "ended" }, { phase: "failed" }] as PlaybackState[]) {
-			for (const event of [
-				{ type: "VIEW_LOADED" },
-				{ type: "SESSION_CREATED" },
-				{ type: "SESSION_LOST", positionSeconds: 10 },
-				{ type: "TEARDOWN" },
-			] as const) {
+			for (const event of [{ type: "VIEW_LOADED" }, { type: "SESSION_CREATED" }, { type: "SESSION_LOST" }, { type: "TEARDOWN" }] as const) {
 				const { state, commands } = transitionPlayback(terminal, event);
 				expect(state).toBe(terminal);
 				expect(commands).toEqual([]);
@@ -221,23 +208,23 @@ describe("revival and decode-recovery sequences", () => {
 	test("repeated session loss recovers up to the cap, then fails", () => {
 		let state: PlaybackState = ready;
 		for (let revival = 1; revival <= MAX_PLAYBACK_SESSION_REVIVALS; revival += 1) {
-			const lost = transitionPlayback(state, { type: "SESSION_LOST", positionSeconds: 120 });
+			const lost = transitionPlayback(state, { type: "SESSION_LOST" });
 			expect(lost.state).toMatchObject({ phase: "recovering", reason: "session-lost", revivals: revival });
 			expect(lost.commands).toEqual([]);
 			state = transitionPlayback(lost.state, { type: "SESSION_CREATED" }).state;
 			expect(state).toMatchObject({ phase: "ready", revivals: revival });
 		}
-		const exhausted = transitionPlayback(state, { type: "SESSION_LOST", positionSeconds: 120 });
+		const exhausted = transitionPlayback(state, { type: "SESSION_LOST" });
 		expect(exhausted.state).toEqual({ phase: "failed" });
 		expect(exhausted.commands).toEqual([]);
 	});
 
 	test("decode recovery happens once; the recreated session absorbs later failures", () => {
-		const failed = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: true, positionSeconds: 120 });
+		const failed = transitionPlayback(ready, { type: "DECODE_FAILED", canRecover: true });
 		expect(failed.commands).toEqual([{ type: "retryDecode" }]);
 		const recreated = transitionPlayback(failed.state, { type: "SESSION_CREATED" });
 		expect(recreated.state).toEqual({ phase: "ready", paused: false, revivals: 0, decodeRecoveryAttempted: true });
-		const again = transitionPlayback(recreated.state, { type: "DECODE_FAILED", canRecover: true, positionSeconds: 130 });
+		const again = transitionPlayback(recreated.state, { type: "DECODE_FAILED", canRecover: true });
 		expect(again.state).toBe(recreated.state);
 		expect(again.commands).toEqual([]);
 	});

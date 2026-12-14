@@ -299,10 +299,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 			} catch (keepAliveError: unknown) {
 				if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === current.sessionId) {
 					// The machine owns the revival cap; setView stays the executor: it is what re-runs the session effect.
-					const { state: next } = dispatchPlayback(playbackStateRef, {
-						type: "SESSION_LOST",
-						positionSeconds: positionRef.current,
-					});
+					const { state: next } = dispatchPlayback(playbackStateRef, { type: "SESSION_LOST" });
 					if (next.phase === "failed") {
 						setError(t().playerStartFailed());
 					} else if (next.phase === "recovering") {
@@ -393,11 +390,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				!current.decodeRecoveryAttempted &&
 				sessionModeRef.current === "direct-stream" &&
 				escalateCompatibility(mediaFileId, classifyPlaybackFailure(engineMessage));
-			const { commands } = dispatchPlayback(playbackStateRef, {
-				type: "DECODE_FAILED",
-				canRecover,
-				positionSeconds: positionRef.current,
-			});
+			const { commands } = dispatchPlayback(playbackStateRef, { type: "DECODE_FAILED", canRecover });
 			if (!commands.some((command) => command.type === "retryDecode")) return false;
 			setView((latest) => (latest === undefined ? latest : { ...latest }));
 

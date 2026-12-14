@@ -206,6 +206,19 @@ describe("createSessionFetcher", () => {
 		expect(seen).toEqual(["http://server:3030/v1/me"]);
 	});
 
+	test("refuses the request without calling the fetcher when the captured identity is no longer current", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.addServer("http://server:3030");
+		let calls = 0;
+		const fetcher: Fetcher = () => {
+			calls += 1;
+			return Promise.resolve(makeResponse([]));
+		};
+		const fetchWithSession = createSessionFetcher({ controller, fetcher, isCurrent: () => false });
+		await expect(fetchWithSession("http://server:3030/v1/me", { method: "GET" })).rejects.toThrow("no longer current");
+		expect(calls).toBe(0);
+	});
+
 	test("keeps caller headers", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
 		await controller.addServer("http://server:3030");

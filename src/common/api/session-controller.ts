@@ -571,8 +571,9 @@ export class SessionController {
 	}
 
 	// Identity actions mutate the server list, the active server and the jar before persisting.
-	// If the write fails, the in-memory identity must go back to the pre-action snapshot: the disk
-	// still holds it, and the caller reports the failure, so memory, UI badges and disk stay aligned.
+	// If the write fails, the in-memory identity must go back to the pre-action snapshot and the
+	// caller reports the failure; the restore marks the snapshot dirty because an earlier jar
+	// write of the failed persist may already have landed on disk ahead of it.
 	private captureIdentity(): IdentitySnapshot {
 		return {
 			servers: this.servers.map((server) => ({ ...server, cookieJar: { ...server.cookieJar } })),
@@ -605,6 +606,11 @@ export class SessionController {
 		this.jar = currentDelta === undefined ? new Map(snapshot.jar) : applyDeltaToJar(snapshot.jar, currentDelta);
 		this.restoreGeneration += 1;
 		this.invalidateOriginAndCookieHeader();
+		// Jars land before the index, so a failed index write can leave the disk holding the
+		// rolled-back action's jar state (written or removed) while memory was restored.
+		// Mark the restored state dirty so the next persist rewrites disk==memory.
+		this.markIndexDirty();
+		for (const server of this.servers) this.markJarDirty(server.id);
 	}
 
 	private async persistOrRollback(rollback: IdentitySnapshot): Promise<void> {

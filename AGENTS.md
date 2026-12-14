@@ -40,9 +40,10 @@ Rules:
   An edit invalidates earlier results for its scope only.
 - Format/lint-fix is always scoped: `bunx biome check --write <files>`. Never
   whole-repo `--write` on a dirty tree (it rewrites other people's WIP).
-- `bun run test <file>` and plain `bun test <file>` are equivalent; prefer the
-  script form (memory guard). A green single file proves that file, not the
-  whole suite — say which you ran.
+- `bun run test <file>` and plain `bun test <file>` coincide for a single file;
+  for a suite only the script form isolates files (plain `bun test` shares one
+  module registry and `globalThis` across files). A green single file proves
+  that file, not the whole suite — say which you ran.
 - Pre-existing or unrelated failures: show that your scoped checks pass and the
   failure names files outside your diff. Report it; do not fix it drive-by.
 - Report tier + commands actually run + outcome. "Tier 0, nothing run by design"

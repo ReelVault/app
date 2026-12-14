@@ -8,6 +8,11 @@ export interface SessionFetcherOptions {
 	fetcher?: Fetcher | undefined;
 	/** Bind every request to this server's jar and origin instead of whichever server is active at call time. */
 	serverId?: string | undefined;
+	/**
+	 * Refuses the request when it returns false. Checked before every attempt, SDK retries
+	 * included, so a request captured under one identity cannot be resent under another.
+	 */
+	isCurrent?: (() => boolean) | undefined;
 }
 
 export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
@@ -17,6 +22,9 @@ export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 	const fetcher: Fetcher = options.fetcher ?? ((url, init) => globalThis.fetch(url, init));
 	const boundServerId = options.serverId;
 	return async (url, init) => {
+		if (options.isCurrent !== undefined && !options.isCurrent()) {
+			throw new Error("Refusing a request captured under a session identity that is no longer current");
+		}
 		const sameOrigin =
 			boundServerId === undefined ? options.controller.isSameOrigin(url) : options.controller.isSameOriginForServer(url, boundServerId);
 		const fromServerId = boundServerId ?? (sameOrigin ? options.controller.activeServer()?.id : undefined);
