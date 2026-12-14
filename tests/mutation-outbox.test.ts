@@ -1,0 +1,281 @@
+import { describe, expect, test } from "bun:test";
+import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+import { QueryClient } from "@tanstack/react-query";
+import {
+	attemptWithOutbox,
+	isTransientMutationError,
+	MutationOutbox,
+	mergePlaybackProgress,
+	parseOutbox,
+	playbackProgressOperationKey,
+	type QueuedOperation,
+	serializeOutbox,
+	watchlistOperationKey,
+} from "@/common/api/mutation-outbox";
+import { withProgressRating, withWatchlistState } from "@/common/api/optimistic-updates";
+import { InMemoryPersistentStore } from "@/common/api/persistent-store";
+
+const OWNER = "http://server#profile-1";
+
+function createOutbox(store = new InMemoryPersistentStore()): MutationOutbox {
+	let tick = 0;
+	return new MutationOutbox(store, { now: () => ++tick, createId: () => `op-${++tick}` });
+}
+
+function watchlistOp(inWatchlist: boolean, owner = OWNER): Omit<Extract<QueuedOperation, { kind: "watchlist" }>, "id" | "queuedAt"> {
+	return {
+		key: watchlistOperationKey("meta-1"),
+		owner,
+		kind: "watchlist",
+		payload: { metadataId: "meta-1", inWatchlist },
+	};
+}
+
+describe("MutationOutbox persistence", () => {
+	test("queued operations survive a restart over the same store", async () => {
+		const store = new InMemoryPersistentStore();
+		await createOutbox(store).enqueue(watchlistOp(true));
+
+		const restarted = createOutbox(store);
+		const queued = await restarted.peek();
+		expect(queued).toHaveLength(1);
+		expect(queued[0]).toMatchObject({ kind: "watchlist", owner: OWNER, payload: { metadataId: "meta-1", inWatchlist: true } });
+	});
+
+	test("last write wins per key", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		await outbox.enqueue(watchlistOp(false));
+
+		const queued = await outbox.peek();
+		expect(queued).toHaveLength(1);
+		expect(queued[0]?.kind).toBe("watchlist");
+		if (queued[0]?.kind === "watchlist") expect(queued[0].payload.inWatchlist).toBe(false);
+	});
+
+	test("corrupt stored content reads as an empty outbox", () => {
+		expect(parseOutbox("{not json")).toEqual([]);
+		expect(parseOutbox('{"op":1}')).toEqual([]);
+		expect(parseOutbox(JSON.stringify([null, { id: 1 }]))).toEqual([]);
+	});
+
+	test("serializes and parses back", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		const queued = await outbox.peek();
+		expect(parseOutbox(serializeOutbox(queued))).toEqual(queued);
+	});
+});
+
+describe("MutationOutbox flush", () => {
+	test("replays queued operations once and removes them", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		const delivered: string[] = [];
+
+		const result = await outbox.flush((operation) => {
+			delivered.push(operation.id);
+			return Promise.resolve();
+		}, OWNER);
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(delivered).toHaveLength(1);
+		expect(await outbox.peek()).toEqual([]);
+	});
+
+	test("a second flush does not replay delivered operations again", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		let calls = 0;
+		const handler = (): Promise<void> => {
+			calls += 1;
+			return Promise.resolve();
+		};
+
+		await outbox.flush(handler, OWNER);
+		await outbox.flush(handler, OWNER);
+		expect(calls).toBe(1);
+	});
+
+	test("concurrent flushes share one flight instead of duplicating delivery", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		let calls = 0;
+		let release: (() => void) | undefined;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const handler = async (): Promise<void> => {
+			calls += 1;
+			await gate;
+		};
+
+		const first = outbox.flush(handler, OWNER);
+		const second = outbox.flush(handler, OWNER);
+		release?.();
+		await Promise.all([first, second]);
+
+		expect(calls).toBe(1);
+		expect(await outbox.peek()).toEqual([]);
+	});
+
+	test("a failed replay stops the flush and keeps the operation queued", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+		await outbox.enqueue({
+			key: "rating:meta-1",
+			owner: OWNER,
+			kind: "rating",
+			payload: { metadataId: "meta-1", rating: 2 },
+		});
+		let calls = 0;
+
+		const failed = await outbox.flush(() => {
+			calls += 1;
+			return Promise.reject(new NetworkError("offline", "http://server"));
+		}, OWNER);
+		expect(failed).toEqual({ flushed: 0, remaining: 2 });
+		expect(calls).toBe(1);
+
+		const recovered = await outbox.flush(() => {
+			calls += 1;
+			return Promise.resolve();
+		}, OWNER);
+		expect(recovered).toEqual({ flushed: 2, remaining: 0 });
+		expect(calls).toBe(3);
+		expect(await outbox.peek()).toEqual([]);
+	});
+
+	test("only the owning identity replays its operations", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true, "http://server#other-profile"));
+
+		const result = await outbox.flush(() => Promise.reject(new Error("must not run")), OWNER);
+
+		expect(result).toEqual({ flushed: 0, remaining: 0 });
+		expect(await outbox.peek()).toHaveLength(1);
+	});
+
+	test("a write landing during its own replay is kept for the next flush", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueue(watchlistOp(true));
+
+		const result = await outbox.flush(async () => {
+			await outbox.enqueue(watchlistOp(false));
+		}, OWNER);
+
+		expect(result).toEqual({ flushed: 0, remaining: 1 });
+		const queued = await outbox.peek();
+		expect(queued).toHaveLength(1);
+		if (queued[0]?.kind === "watchlist") expect(queued[0].payload.inWatchlist).toBe(false);
+	});
+});
+
+describe("playback progress coalescing", () => {
+	test("merge keeps the furthest position and the newest stream preferences", () => {
+		const merged = mergePlaybackProgress(
+			{ mediaFileId: "file-1", position: 900, subtitleId: "sub-a" },
+			{ mediaFileId: "file-1", position: 120, audioStreamIndex: 1 },
+		);
+		expect(merged).toEqual({ mediaFileId: "file-1", position: 900, audioStreamIndex: 1, subtitleId: "sub-a" });
+	});
+
+	test("queued progress writes coalesce to the furthest position per file", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 300 }, OWNER);
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 120 }, OWNER);
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 450 }, OWNER);
+		await outbox.enqueueProgress({ mediaFileId: "file-2", position: 10 }, OWNER);
+
+		const queued = await outbox.peek();
+		expect(queued).toHaveLength(2);
+		const progress = queued.filter((operation) => operation.kind === "playback-progress");
+		expect(progress.map((operation) => operation.key).toSorted()).toEqual([
+			playbackProgressOperationKey("file-1"),
+			playbackProgressOperationKey("file-2"),
+		]);
+		const fileOne = progress.find((operation) => operation.key === playbackProgressOperationKey("file-1"));
+		if (fileOne?.kind === "playback-progress") expect(fileOne.payload.position).toBe(450);
+	});
+});
+
+describe("attemptWithOutbox", () => {
+	test("a transient failure queues the operation and resolves", async () => {
+		let queued = 0;
+		const result = await attemptWithOutbox(
+			() => Promise.reject(new NetworkError("offline", "http://server")),
+			() => {
+				queued += 1;
+				return Promise.resolve();
+			},
+		);
+		expect(result).toBeUndefined();
+		expect(queued).toBe(1);
+	});
+
+	test("a definitive failure throws and never queues", async () => {
+		let queued = 0;
+		const refused = new ReelVaultError(400, "Bad Request", { code: "validation" }, "http://server");
+		await expect(
+			attemptWithOutbox(
+				() => Promise.reject(refused),
+				() => {
+					queued += 1;
+					return Promise.resolve();
+				},
+			),
+		).rejects.toBe(refused);
+		expect(queued).toBe(0);
+	});
+
+	test("a successful mutation returns its result and never queues", async () => {
+		const result = await attemptWithOutbox(
+			() => Promise.resolve("done"),
+			() => Promise.reject(new Error("must not run")),
+		);
+		expect(result).toBe("done");
+	});
+});
+
+describe("isTransientMutationError", () => {
+	test("network, timeout and retryable server answers are transient", () => {
+		expect(isTransientMutationError(new NetworkError("x", "http://server"))).toBe(true);
+		expect(isTransientMutationError(new TimeoutError("http://server", 1_000))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(503, "Down", null, "http://server"))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(429, "Slow down", null, "http://server"))).toBe(true);
+	});
+
+	test("other server verdicts are definitive", () => {
+		expect(isTransientMutationError(new ReelVaultError(400, "Bad", null, "http://server"))).toBe(false);
+		expect(isTransientMutationError(new ReelVaultError(404, "Gone", null, "http://server"))).toBe(false);
+	});
+});
+
+describe("optimistic updates", () => {
+	test("a watchlist toggle rewrites the cached details state", () => {
+		const details: { id: string; state: { inWatchlist: boolean; status: string } } = {
+			id: "m1",
+			state: { inWatchlist: false, status: "unwatched" },
+		};
+		expect(withWatchlistState(details, true)).toEqual({
+			id: "m1",
+			state: { inWatchlist: true, status: "unwatched" },
+		});
+		expect(withWatchlistState(undefined, true)).toBeUndefined();
+	});
+
+	test("a failed mutation rolls the cache back to its snapshot", () => {
+		const client = new QueryClient();
+		const key = ["details", "meta-1", "progress"] as const;
+		const before = { rating: 1, isWatched: false };
+		client.setQueryData(key, before);
+
+		// onMutate: apply the optimistic rating, snapshot taken first.
+		client.setQueryData(key, withProgressRating(client.getQueryData(key), 2));
+		expect(client.getQueryData<{ rating: number | null }>(key)?.rating).toBe(2);
+
+		// onError: restore the snapshot.
+		client.setQueryData(key, before);
+		expect(client.getQueryData(key)).toEqual(before);
+	});
+});

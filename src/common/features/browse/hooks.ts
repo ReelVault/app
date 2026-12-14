@@ -1,6 +1,8 @@
 import type { CollectionSortMode } from "@reelvault/sdk/common";
-import { type InfiniteData, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useSyncExternalStore } from "react";
+import { watchlistOperationKey } from "@/common/api/mutation-outbox";
+import { withWatchlistState } from "@/common/api/optimistic-updates";
 import {
 	cardImagesInclude,
 	castFields,
@@ -18,15 +20,13 @@ import {
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useAppMutation } from "@/common/api/use-app-mutation";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { findRowInListQueries } from "@/common/features/browse/infinite-list";
 import { anyHomeShelfFailed } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { t } from "@/common/i18n/messages";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
-import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { showToast } from "@/common/lib/toast-store";
 
 export function useServerUrl(): string | undefined {
 	return useSessionStore((state) => state.serverUrl);
@@ -381,6 +381,8 @@ async function fetchDetailsProgress(metadataId: string) {
 	};
 }
 
+export type DetailsProgressData = Awaited<ReturnType<typeof fetchDetailsProgress>>;
+
 export function useDetailsProgress(metadataId: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
@@ -562,13 +564,25 @@ export function useWatchlist() {
 }
 
 export function useToggleWatchlist(metadataId: string) {
-	return useMutation({
+	const detailsKey = queryKeys.details(metadataId);
+	return useAppMutation<unknown, boolean, { previousDetails: Awaited<ReturnType<typeof fetchDetails>> | undefined }>({
 		mutationFn: async (inWatchlist: boolean) =>
 			inWatchlist ? reelvault.me.removeFromWatchlist(metadataId) : reelvault.me.addToWatchlist(metadataId),
-		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId), exact: true }));
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.watchlist }));
+		outbox: (inWatchlist) => ({
+			key: watchlistOperationKey(metadataId),
+			kind: "watchlist",
+			payload: { metadataId, inWatchlist: !inWatchlist },
+		}),
+		onMutate: async (inWatchlist) => {
+			await queryClient.cancelQueries({ queryKey: detailsKey, exact: true });
+			const previousDetails = queryClient.getQueryData<Awaited<ReturnType<typeof fetchDetails>>>(detailsKey);
+			const optimistic = withWatchlistState(previousDetails, !inWatchlist);
+			if (optimistic !== undefined) queryClient.setQueryData(detailsKey, optimistic);
+			return { previousDetails };
 		},
-		onError: () => showToast(t().errorGeneric(), "error"),
+		onError: (_error, _variables, context) => {
+			if (context?.previousDetails !== undefined) queryClient.setQueryData(detailsKey, context.previousDetails);
+		},
+		invalidateOnSettled: [detailsKey, queryKeys.watchlist],
 	});
 }
