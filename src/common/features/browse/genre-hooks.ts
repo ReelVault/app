@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
+import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 
@@ -17,7 +18,17 @@ const GENRES_STALE_TIME = 600_000;
 export function genresQueryOptions() {
 	return {
 		queryKey: ["genres", "list"],
-		queryFn: () => reelvault.genres.getAll({ limit: 100, sortBy: "name", sortOrder: "asc" }),
+		queryFn: async () => {
+			const data = await fetchCursorPages((cursor) =>
+				reelvault.genres.getAll({
+					limit: 100,
+					sortBy: "name",
+					sortOrder: "asc",
+					...(cursor !== undefined ? { cursor } : {}),
+				}),
+			);
+			return { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false, data };
+		},
 		staleTime: GENRES_STALE_TIME,
 	};
 }
