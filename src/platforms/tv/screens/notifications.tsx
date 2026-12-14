@@ -187,7 +187,7 @@ export default function TvNotificationsScreen() {
 	const router = useRouter();
 	const messages = t();
 	const [selectedId, setSelectedId] = useState<string>();
-	const { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove } = useNotificationsScreen();
+	const { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove } = useNotificationsScreen();
 	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
 	const selected = items.find((item) => item.id === selectedId);
 	const handleRowFocus = useCallback((id: string) => setSelectedId(id), []);
@@ -265,7 +265,11 @@ export default function TvNotificationsScreen() {
 					/>
 				</View>
 				<View style={styles.side}>
-					<TvButton label={messages.notificationsMarkAllRead()} disabled={markAllRead.isPending} onPress={() => markAllRead.mutate()} />
+					<TvButton
+						label={messages.notificationsMarkAllRead()}
+						disabled={markAllRead.isPending || unreadCount?.count === 0}
+						onPress={() => markAllRead.mutate()}
+					/>
 					{selected !== undefined ? (
 						<NotificationDetail
 							notification={selected}

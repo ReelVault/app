@@ -30,11 +30,12 @@ interface ServerRowProps {
 	server: ServerSummary;
 	state: Reachability;
 	active: boolean;
+	removeDisabled: boolean;
 	onPick: () => void;
 	onRemove: () => void;
 }
 
-function ServerRow({ server, state, active, onPick, onRemove }: ServerRowProps) {
+function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: ServerRowProps) {
 	return (
 		<View style={{ flexDirection: "row", alignItems: "center", gap: tvMetrics.gap }}>
 			<View style={{ flex: 1 }}>
@@ -80,7 +81,7 @@ function ServerRow({ server, state, active, onPick, onRemove }: ServerRowProps) 
 					}}
 				</TvFocusable>
 			</View>
-			<TvButton label={t().serversRemove()} onPress={onRemove} />
+			<TvButton label={t().serversRemove()} disabled={removeDisabled} onPress={onRemove} />
 		</View>
 	);
 }
@@ -110,6 +111,7 @@ export default function TvServersScreen() {
 						server={server}
 						state={reachability[server.id] ?? "checking"}
 						active={server.serverUrl === activeServerUrl}
+						removeDisabled={switchingId !== undefined}
 						onPick={() => pick(server)}
 						onRemove={() => requestRemoval(server)}
 					/>

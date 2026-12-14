@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useCallback, useMemo } from "react";
 import { useServerUrl, useUpcoming } from "@/common/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
@@ -10,9 +11,10 @@ export default function TvUpcomingScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const query = useUpcoming(40);
+	const flattened = flattenPages(query.data?.pages);
 	const items = useMemo(
 		() =>
-			(query.data?.data ?? []).map((item) => {
+			flattened.map((item) => {
 				const dateLabel = item.airDate ?? (item.year !== null ? String(item.year) : undefined);
 				const episodeLabel =
 					item.type === "episode" && item.seasonNumber !== null && item.episodeNumber !== null
@@ -28,7 +30,7 @@ export default function TvUpcomingScreen() {
 					imageUrl: resolveAssetUrl(serverUrl, item.imagePath),
 				};
 			}),
-		[query.data?.data, serverUrl],
+		[flattened, serverUrl],
 	);
 	const handleSelect = useCallback(
 		(item: (typeof items)[number]) => {
@@ -43,6 +45,10 @@ export default function TvUpcomingScreen() {
 			items={items}
 			onSelect={handleSelect}
 			loading={query.isLoading}
+			loadingMore={query.isFetchingNextPage}
+			onEndReached={() => {
+				loadNextPage(query);
+			}}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().upcomingEmpty()}
