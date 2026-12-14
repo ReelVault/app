@@ -57,6 +57,7 @@ export function createExpoPushPorts(): PushRegistrationPorts {
 		platform: platformOf(),
 		appVersion: installedAppVersion(),
 		activeServerId: () => sessionController.activeServer()?.id,
+		activeProfileId: () => sessionController.currentProfileId,
 		loadRegistration: async () => parsePushRegistration(await registrationStore.get(REGISTRATION_KEY)),
 		saveRegistration: (registration) => registrationStore.set(REGISTRATION_KEY, serializePushRegistration(registration)),
 		clearRegistration: () => registrationStore.remove(REGISTRATION_KEY),

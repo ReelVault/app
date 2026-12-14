@@ -50,3 +50,17 @@ describe("text field labels", () => {
 		expect(compactSource("src/platforms/phone/ui/app-text-input.tsx")).toContain("accessibilityLabel={accessibilityLabel??label}");
 	});
 });
+
+describe("phone accessibility states and labels", () => {
+	test("the dialog backdrop is a labelled close button beside the card instead of wrapping its controls", () => {
+		const source = compactSource("src/platforms/phone/ui/dialog.tsx");
+
+		expect(source).toContain("accessibilityLabel={t().dialogClose()}");
+		expect(source).toContain("/><Viewstyle={[styles.card");
+		expect(source).not.toContain("</AppPressable>");
+	});
+
+	test("the pager dots expose the active page as selected", () => {
+		expect(compactSource("src/platforms/phone/ui/pager-dots.tsx")).toContain("accessibilityState={{selected:active}}");
+	});
+});

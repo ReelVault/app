@@ -547,4 +547,5 @@ export const pl = {
 	discoveryScan: () => "Szukaj serwerów w sieci",
 	discoveryNone: () => "Nie znaleziono serwerów w tej sieci.",
 	discoveryFailed: () => "Wyszukiwanie serwerów nie powiodło się. Sprawdź połączenie z siecią i spróbuj ponownie.",
+	dialogClose: () => "Zamknij",
 } as const;

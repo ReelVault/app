@@ -541,4 +541,5 @@ export const en = {
 	discoveryScan: () => "Find servers on this network",
 	discoveryNone: () => "No servers found on this network.",
 	discoveryFailed: () => "Server search failed. Check the network connection and try again.",
+	dialogClose: () => "Close",
 } as const;

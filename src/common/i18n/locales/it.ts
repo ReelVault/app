@@ -546,4 +546,5 @@ export const it: AppMessages = {
 	discoveryScan: () => "Cerca server su questa rete",
 	discoveryNone: () => "Nessun server trovato su questa rete.",
 	discoveryFailed: () => "La ricerca dei server non è riuscita. Controlla la connessione di rete e riprova.",
+	dialogClose: () => "Chiudi",
 };

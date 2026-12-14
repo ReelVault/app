@@ -30,6 +30,7 @@ export interface PushRegistrationPorts {
 	readonly platform: PushPlatform | undefined;
 	readonly appVersion: string | undefined;
 	activeServerId(): string | undefined;
+	activeProfileId(): string | undefined;
 	loadRegistration(): Promise<PushRegistration | undefined>;
 	saveRegistration(registration: PushRegistration): Promise<void>;
 	clearRegistration(): Promise<void>;
@@ -62,6 +63,10 @@ const QUIET_REGISTRATION_RETRY_MS = 15 * 60 * 1000;
 function errorCodeOf(error: unknown): string | undefined {
 	if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
 	return typeof error.code === "string" ? error.code : undefined;
+}
+
+function isActiveTarget(ports: PushRegistrationPorts, target: PushTarget): boolean {
+	return ports.activeServerId() === target.serverId && ports.activeProfileId() === target.profileId;
 }
 
 function registrationKey(target: PushTarget, token: string): string {
@@ -192,12 +197,14 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 		await ports.clearRegistration();
 	}
 
-	async function saveDeviceRegistration(next: PushTarget, token: string, registration: PushDeviceRegistration): Promise<void> {
+	async function saveDeviceRegistration(next: PushTarget, token: string, registration: PushDeviceRegistration): Promise<boolean> {
 		const previous = await ports.loadRegistration();
 		if (previous !== undefined && previous.deviceId !== registration.device.id) {
 			await removeDevice({ serverId: previous.serverId, deviceId: previous.deviceId });
 		}
+		if (!isActiveTarget(ports, next)) return false;
 		await ports.saveRegistration({ serverId: next.serverId, profileId: next.profileId, token, deviceId: registration.device.id });
+		return isActiveTarget(ports, next);
 	}
 
 	async function registerFor(next: PushTarget): Promise<void> {
@@ -213,7 +220,7 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 				publish(token);
 				return;
 			}
-			if (ports.activeServerId() !== next.serverId) return;
+			if (!isActiveTarget(ports, next)) return;
 			const key = registrationKey(next, token);
 			if (settled?.key === key && (settled.quietAt === undefined || clockNow() - settled.quietAt < QUIET_REGISTRATION_RETRY_MS)) {
 				if (settled.refusalCode !== undefined) publish({ kind: "refused", code: settled.refusalCode });
@@ -228,6 +235,7 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 			try {
 				registration = await ports.registerDevice(requestFor(ports, platform, token, next.profileId));
 			} catch (error) {
+				if (!isActiveTarget(ports, next)) return;
 				const code = errorCodeOf(error);
 				if (code === undefined) {
 					publish({ kind: "error" });
@@ -239,9 +247,9 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 				}
 				return;
 			}
-			if (ports.activeServerId() !== next.serverId) return;
+			if (!isActiveTarget(ports, next)) return;
+			if (!(await saveDeviceRegistration(next, token, registration))) return;
 
-			await saveDeviceRegistration(next, token, registration);
 			settled = { key, quietAt: undefined, refusalCode: undefined, deviceId: registration.device.id };
 			publish({ kind: "registered", serverId: next.serverId, profileId: next.profileId, deviceId: registration.device.id });
 		} catch {

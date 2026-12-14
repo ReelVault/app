@@ -23,3 +23,34 @@ export function resolveMirroredPreference(
 ): ThemePreference {
 	return activeProfileId !== undefined && storedProfileId === activeProfileId ? storedPreference : "system";
 }
+
+export interface ThemeMirrorUpdateInput {
+	sessionActive: boolean;
+	activeProfileId: string | undefined;
+	storedCookieProfileId: string | undefined;
+	storedPreference: ThemePreference;
+	storedProfileId: string | undefined;
+	serverPreference: ThemePreference | undefined;
+}
+
+/** The mirror to write for the current session, or undefined when the stored one already belongs to it. */
+export function resolveThemeMirrorUpdate(
+	input: ThemeMirrorUpdateInput,
+): { preference: ThemePreference; profileId: string | undefined } | undefined {
+	if (!input.sessionActive) return { preference: "system", profileId: undefined };
+	if (input.activeProfileId !== undefined) {
+		if (input.serverPreference !== undefined) {
+			return { preference: input.serverPreference, profileId: input.activeProfileId };
+		}
+		if (input.storedProfileId !== undefined && input.storedProfileId !== input.activeProfileId) {
+			return { preference: "system", profileId: undefined };
+		}
+		return undefined;
+	}
+	// The identity is ready from the stored profile cookie but the profile has not been derived yet:
+	// keep the mirror for that cookie's profile instead of clearing it before boot can apply it.
+	if (input.storedProfileId !== undefined && input.storedProfileId !== input.storedCookieProfileId) {
+		return { preference: "system", profileId: undefined };
+	}
+	return undefined;
+}

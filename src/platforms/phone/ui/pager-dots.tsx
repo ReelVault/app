@@ -37,6 +37,7 @@ export function PagerDots({ count, activeIndex, labelFor, onPress }: PagerDotsPr
 						key={labelFor(index)}
 						accessibilityRole="button"
 						accessibilityLabel={labelFor(index)}
+						accessibilityState={{ selected: active }}
 						hitSlop={8}
 						onPress={() => onPress(index)}
 						style={[

@@ -9,6 +9,7 @@ import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-c
 import { enableFreeze } from "react-native-screens";
 import { normalizeIdentity } from "@/common/api/identity";
 import { activateQueryIdentity } from "@/common/api/queries/query-client";
+import { sessionController } from "@/common/api/runtime";
 import { refetchAppUpdate } from "@/common/features/app-update/use-app-update";
 import { useRealtime } from "@/common/features/realtime/use-realtime";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -27,6 +28,7 @@ import {
 } from "@/common/lib/route-manifest";
 import { darkColors } from "@/common/lib/theme";
 import { ThemeProvider, useThemeOptional } from "@/common/lib/theme-context";
+import { resolveThemeMirrorUpdate } from "@/common/lib/theme-scheme";
 import { themeStore } from "@/common/lib/theme-store";
 
 const styles = StyleSheet.create({
@@ -64,22 +66,25 @@ function UpdateRuntime(): null {
  * session (logout, expiry), so a previous profile's theme can never leak across profiles.
  */
 function ThemePreferenceSync(): null {
-	const ready = useSessionStore((state) => state.status === "ready");
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const { data: preferences } = useProfilePreferences();
 	const serverPreference = preferences?.theme;
 	useEffect(() => {
-		if (!ready || activeProfileId === undefined) {
-			themeStore.getState().clearPreference();
-			return;
-		}
-		if (serverPreference !== undefined) {
-			themeStore.getState().setPreference(serverPreference, activeProfileId);
-			return;
-		}
-		const storedProfileId = themeStore.getState().profileId;
-		if (storedProfileId !== undefined && storedProfileId !== activeProfileId) themeStore.getState().clearPreference();
-	}, [ready, activeProfileId, serverPreference]);
+		const store = themeStore.getState();
+		const update = resolveThemeMirrorUpdate({
+			sessionActive: identity === "ready" && expiry === "valid",
+			activeProfileId,
+			storedCookieProfileId: sessionController.currentProfileId,
+			storedPreference: store.preference,
+			storedProfileId: store.profileId,
+			serverPreference,
+		});
+		if (update === undefined) return;
+		if (update.profileId === undefined) store.clearPreference();
+		else store.setPreference(update.preference, update.profileId);
+	}, [identity, expiry, activeProfileId, serverPreference]);
 	return null;
 }
 
@@ -90,8 +95,10 @@ interface AppRootProps {
 /** Providers, fonts, session hydration and splash shared by every surface. */
 export function AppRoot({ children }: AppRootProps) {
 	const hydrated = useSessionStore((state) => state.hydrated);
-	const sessionReady = useSessionStore((state) => state.status === "ready");
+	const identityReady = useSessionStore((state) => state.identity === "ready");
+	const expiryValid = useSessionStore((state) => state.expiry === "valid");
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
+	const bootProfileId = identityReady && expiryValid ? (activeProfileId ?? sessionController.currentProfileId) : undefined;
 	const serverId = useSessionStore((state) => state.serverId);
 	const ready = hydrated;
 	useRealtime();
@@ -116,7 +123,7 @@ export function AppRoot({ children }: AppRootProps) {
 	let content: ReactNode = null;
 	if (ready) {
 		if (isTvBuild) content = shell;
-		else content = <ThemeProvider profileId={sessionReady ? activeProfileId : undefined}>{shell}</ThemeProvider>;
+		else content = <ThemeProvider profileId={bootProfileId}>{shell}</ThemeProvider>;
 	}
 
 	return (

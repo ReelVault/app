@@ -1266,6 +1266,7 @@ describe("push registration release", () => {
 			platform: "android",
 			appVersion: undefined,
 			activeServerId: () => sessionController.activeServer()?.id,
+			activeProfileId: () => "profile-a",
 			loadRegistration: () => Promise.resolve(savedRegistration),
 			saveRegistration: (registration) => {
 				savedRegistration = registration;

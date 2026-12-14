@@ -31,6 +31,7 @@ interface FakeState {
 	statuses: PushStatus[];
 	permissionGranted: boolean;
 	activeServerId: string | undefined;
+	activeProfileId: string | undefined;
 	saved: PushRegistration | undefined;
 	pending: PendingPushRemoval[];
 	registerRequests: RegisterPushDeviceRequest[];
@@ -71,6 +72,7 @@ function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; port
 		statuses: [],
 		permissionGranted: true,
 		activeServerId: SERVER,
+		activeProfileId: "profile-a",
 		saved: undefined,
 		pending: [],
 		registerRequests: [],
@@ -90,6 +92,7 @@ function fakePorts(overrides: Partial<FakeState> = {}): { state: FakeState; port
 			return state.appVersion;
 		},
 		activeServerId: () => state.activeServerId,
+		activeProfileId: () => state.activeProfileId,
 		loadRegistration: () => Promise.resolve(state.saved),
 		saveRegistration: (registration) => {
 			state.saved = registration;
@@ -144,7 +147,7 @@ describe("push registration", () => {
 	});
 
 	test("omits the app version and profile from the request when they are not known", async () => {
-		const { state, ports } = fakePorts({ appVersion: undefined });
+		const { state, ports } = fakePorts({ appVersion: undefined, activeProfileId: undefined });
 
 		await createPushRegistrar(ports).sync({ serverId: SERVER, profileId: undefined, wanted: true });
 
@@ -196,6 +199,7 @@ describe("push registration", () => {
 		const registrar = createPushRegistrar(ports);
 		await registrar.sync(TARGET);
 
+		state.activeProfileId = "profile-b";
 		await registrar.sync({ ...TARGET, profileId: "profile-b" });
 
 		expect(state.registerRequests.map((request) => request.profileId)).toEqual(["profile-a", "profile-b"]);
@@ -415,6 +419,7 @@ describe("push registration", () => {
 		await registrar.release(SERVER);
 
 		state.activeServerId = OTHER_SERVER;
+		state.activeProfileId = "profile-b";
 		await registrar.sync(OTHER_TARGET);
 
 		expect(state.saved).toEqual({ serverId: OTHER_SERVER, profileId: "profile-b", token: "token-1", deviceId: "device-2" });
@@ -431,9 +436,11 @@ describe("push registration", () => {
 		state.unregisterFails = false;
 
 		state.activeServerId = OTHER_SERVER;
+		state.activeProfileId = "profile-b";
 		await registrar.sync(OTHER_TARGET);
 		await registrar.release(OTHER_SERVER);
 		state.activeServerId = SERVER;
+		state.activeProfileId = "profile-a";
 		await registrar.sync(TARGET);
 
 		expect(state.unregistered).toEqual(["device-2", "device-1"]);
@@ -460,6 +467,7 @@ describe("push registration", () => {
 		await registrar.release(SERVER);
 
 		state.activeServerId = OTHER_SERVER;
+		state.activeProfileId = "profile-b";
 		await registrar.sync(OTHER_TARGET);
 		await registrar.release(OTHER_SERVER);
 
@@ -611,6 +619,61 @@ describe("push registration", () => {
 		expect(state.statuses).toEqual([{ kind: "registering" }]);
 	});
 
+	test("a profile switch while fetching the token aborts the registration without publishing status", async () => {
+		const { state, ports } = fakePorts();
+		const originalFetchToken = ports.fetchToken;
+		const registrar = createPushRegistrar({
+			...ports,
+			fetchToken: () => {
+				state.activeProfileId = "profile-b";
+				return originalFetchToken();
+			},
+		});
+
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toEqual([]);
+		expect(state.saved).toBeUndefined();
+		expect(state.statuses).toEqual([]);
+	});
+
+	test("a profile switch while registering the device does not save or publish the stale registration", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar({
+			...ports,
+			registerDevice: (request) => {
+				state.activeProfileId = "profile-b";
+				return ports.registerDevice(request);
+			},
+		});
+
+		await registrar.sync(TARGET);
+
+		expect(state.registerRequests).toHaveLength(1);
+		expect(state.saved).toBeUndefined();
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
+	});
+
+	test("a profile switch while removing the previous device aborts before saving or publishing", async () => {
+		const previous: PushRegistration = { serverId: SERVER, profileId: "profile-a", token: "token-0", deviceId: "device-0" };
+		const { state, ports } = fakePorts();
+		state.saved = previous;
+		const registrar = createPushRegistrar({
+			...ports,
+			unregisterDevice: (deviceId) => {
+				const result = ports.unregisterDevice(deviceId);
+				state.activeProfileId = "profile-b";
+				return result;
+			},
+		});
+
+		await registrar.sync(TARGET);
+
+		expect(state.unregistered).toEqual(["device-0"]);
+		expect(state.saved).toEqual(previous);
+		expect(state.statuses).toEqual([{ kind: "registering" }]);
+	});
+
 	test("a sync after a release supersedes the released target, so restoring it registers nothing extra", async () => {
 		const { state, ports } = fakePorts();
 		const registrar = createPushRegistrar(ports);
@@ -618,6 +681,7 @@ describe("push registration", () => {
 		await registrar.release(SERVER);
 
 		state.activeServerId = OTHER_SERVER;
+		state.activeProfileId = "profile-b";
 		await registrar.sync(OTHER_TARGET);
 		await registrar.restore();
 
