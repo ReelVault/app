@@ -95,7 +95,7 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 	const submitPasswordChange = (): void => {
 		setPasswordError(undefined);
 		if (newPassword.length < MIN_PASSWORD_LENGTH) {
-			setPasswordError(t().errorGeneric());
+			setPasswordError(t().securityPasswordTooShort(MIN_PASSWORD_LENGTH));
 			return;
 		}
 		if (newPassword !== confirmPassword) {

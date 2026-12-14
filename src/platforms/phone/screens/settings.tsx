@@ -105,14 +105,12 @@ function ExportHistoryButton(): ReactNode {
 	);
 }
 
+async function shareCapabilities(): Promise<void> {
+	await Share.share({ title: "ReelVault playback capabilities", message: await getCapabilityReport() });
+}
+
 function ShareCapabilitiesButton(): ReactNode {
-	return (
-		<AppButton
-			label={t().shareCapabilitiesAction()}
-			variant="ghost"
-			onPress={() => detach(Share.share({ title: "ReelVault playback capabilities", message: getCapabilityReport() }))}
-		/>
-	);
+	return <AppButton label={t().shareCapabilitiesAction()} variant="ghost" onPress={() => detach(shareCapabilities())} />;
 }
 
 export default function SettingsScreen() {

@@ -40,7 +40,7 @@ function SessionRow({ session, onRevoke, disabled }: { session: SecuritySession;
 }
 
 export default function TvSecurityScreen() {
-	const { sessions, sessionsIsPending, sessionsIsError, refetchSessions, revoke, revokeOthers } = useSecuritySessions();
+	const { sessions, hasOtherSessions, sessionsIsPending, sessionsIsError, refetchSessions, revoke, revokeOthers } = useSecuritySessions();
 	const {
 		busy,
 		passwordError,
@@ -163,7 +163,7 @@ export default function TvSecurityScreen() {
 						<View style={{ alignItems: "flex-start" }}>
 							<TvButton
 								label={t().securityRevokeOthers()}
-								disabled={sessions === undefined || revokeOthers.isPending}
+								disabled={!hasOtherSessions || revokeOthers.isPending}
 								onPress={() => revokeOthers.mutate()}
 							/>
 						</View>

@@ -33,6 +33,7 @@ export function useSecuritySessions() {
 		user,
 		refresh,
 		sessions: sessionsQuery.data,
+		hasOtherSessions: sessionsQuery.data?.data.some((session) => !session.isCurrent) ?? false,
 		sessionsIsPending: sessionsQuery.isPending,
 		sessionsIsError: sessionsQuery.isError,
 		refetchSessions: sessionsQuery.refetch,

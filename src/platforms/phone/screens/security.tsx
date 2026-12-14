@@ -35,7 +35,8 @@ const styles = StyleSheet.create({
 });
 
 export default function SecurityScreen() {
-	const { router, sessions, sessionsIsPending, sessionsIsError, refetchSessions, revoke, revokeOthers } = useSecuritySessions();
+	const { router, sessions, hasOtherSessions, sessionsIsPending, sessionsIsError, refetchSessions, revoke, revokeOthers } =
+		useSecuritySessions();
 	const {
 		phase,
 		busy,
@@ -160,7 +161,7 @@ export default function SecurityScreen() {
 						<AppButton
 							label={t().securityRevokeOthers()}
 							variant="ghost"
-							disabled={sessions === undefined || revokeOthers.isPending}
+							disabled={!hasOtherSessions || revokeOthers.isPending}
 							onPress={() => revokeOthers.mutate()}
 						/>
 					</SettingsBlock>
