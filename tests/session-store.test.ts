@@ -520,6 +520,57 @@ describe("a session derive from the previous server", () => {
 	});
 });
 
+describe("a session revoked while an action is in flight", () => {
+	const ME = `${SERVER_A}/v1/me`;
+	const SWITCH = `${SERVER_A}/v1/me/sessions/current`;
+
+	async function readyWithStalledSwitch(pending: ReturnType<typeof deferredResponse>): Promise<void> {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [ME]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		expect(useSessionStore.getState().status).toBe("ready");
+		respond = (request) => {
+			if (request.url === SWITCH) return pending.promise;
+			if (request.url === ME) return Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 });
+			return Response.json({ code: "not.found" }, { status: 404 });
+		};
+	}
+
+	test("a late profile switch after a 401 revocation writes no cookie and does not restore the session", async () => {
+		const pending = deferredResponse();
+		await readyWithStalledSwitch(pending);
+
+		const switching = useSessionStore.getState().selectProfile("profile-a");
+		await waitForRequest(SWITCH);
+		await reelvault.me.get().catch(() => undefined);
+		expect(useSessionStore.getState().status).toBe("sessionExpired");
+
+		pending.resolve(Response.json({ unlockToken: "unlock-late" }));
+		expect(await switching).toBe(false);
+
+		expect(useSessionStore.getState().status).toBe("sessionExpired");
+		expect(sessionController.getCookieHeader()).toBeUndefined();
+		expect(sessionController.currentProfileId).toBeUndefined();
+	});
+
+	test("a late profile switch after an anonymous revocation writes no cookie", async () => {
+		const pending = deferredResponse();
+		await readyWithStalledSwitch(pending);
+
+		const switching = useSessionStore.getState().selectProfile("profile-a");
+		await waitForRequest(SWITCH);
+		useSessionStore.getState().revokeSession("anonymous");
+		expect(useSessionStore.getState().status).toBe("anonymous");
+
+		pending.resolve(Response.json({ unlockToken: "unlock-late" }));
+		expect(await switching).toBe(false);
+
+		expect(useSessionStore.getState().status).toBe("anonymous");
+		expect(sessionController.getCookieHeader()).toBeUndefined();
+		expect(sessionController.currentProfileId).toBeUndefined();
+	});
+});
+
 describe("connect to an address that does not answer", () => {
 	test("gives up after one probe, reports the server unreachable, and a later connect succeeds", async () => {
 		stalled = true;

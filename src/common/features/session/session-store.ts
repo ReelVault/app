@@ -52,6 +52,7 @@ interface SessionState {
 	switchServer: (serverId: string) => Promise<void>;
 	removeServer: (serverId: string) => Promise<void>;
 	logout: () => Promise<void>;
+	revokeSession: (status: "anonymous" | "sessionExpired") => void;
 	refresh: () => Promise<void>;
 	clearError: () => void;
 }
@@ -148,10 +149,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 				if (status !== "ready" && status !== "profileRequired") return;
 				const serverId = sessionController.activeServer()?.id;
 				if (serverId === undefined || sessionController.getCookieHeader() === undefined) return;
-				useSessionStore.setState({ status: "sessionExpired", totpRequired: false });
-				detach(sessionController.clearSession());
-				resetQueryCache();
-				detach(deviceNotificationBridge().releasePushRegistration(serverId));
+				useSessionStore.getState().revokeSession("sessionExpired");
 			});
 			try {
 				await sessionController.hydrate();
@@ -416,6 +414,22 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		if (!isCurrentIdentity(epoch)) return;
 		resetQueryCache();
 		set({ status: "anonymous", user: undefined, activeProfile: undefined, profiles: [], totpRequired: false, errorMessage: undefined });
+	},
+
+	revokeSession: (status) => {
+		// Bumped first, so an action started before the revocation cannot write its result over the ended session.
+		bumpIdentityEpoch();
+		const serverId = sessionController.activeServer()?.id;
+		if (status === "sessionExpired") {
+			set({ status, totpRequired: false });
+		} else {
+			set({ status, user: undefined, activeProfile: undefined, profiles: [], totpRequired: false });
+		}
+		detach(sessionController.clearSession());
+		resetQueryCache();
+		if (status === "sessionExpired" && serverId !== undefined) {
+			detach(deviceNotificationBridge().releasePushRegistration(serverId));
+		}
 	},
 
 	refresh: async () => {
