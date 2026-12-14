@@ -1,11 +1,18 @@
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { castMembers, detailsHeroModel, resumePercent, watchableFileIds } from "@/common/features/details/details-logic";
+import {
+	castMembers,
+	detailsHeroModel,
+	isPlayBlockedByLoadFailure,
+	resumePercent,
+	watchableFileIds,
+} from "@/common/features/details/details-logic";
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvDetailsActions } from "@/platforms/tv/screens/details/tv-details-actions";
 import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
@@ -89,6 +96,14 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		seasons,
 		seasonsLoadFailed,
 		retrySeasons,
+		progressLoadFailed,
+		retryProgress,
+		mediaFilesLoadFailed,
+		retryMediaFiles,
+		castLoadFailed,
+		retryCast,
+		similarLoadFailed,
+		retrySimilar,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
@@ -120,6 +135,12 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 	}, []);
 	const onOpenEpisode = useCallback((mediaFileId: string) => router.push(`/player/${mediaFileId}`), [router]);
 	const onRetrySeasons = useCallback(() => detach(retrySeasons()), [retrySeasons]);
+	const onRetryCast = useCallback(() => detach(retryCast()), [retryCast]);
+	const onRetrySimilar = useCallback(() => detach(retrySimilar()), [retrySimilar]);
+	const onRetryPlay = useCallback(() => {
+		detach(retryProgress());
+		detach(retryMediaFiles());
+	}, [retryProgress, retryMediaFiles]);
 	const onOpenPerson = useCallback((personId: string) => router.push(`/person/${personId}`), [router]);
 	const onFocusEpisodes = useCallback(() => focusSection("episodes"), [focusSection]);
 	const onFocusCast = useCallback(() => focusSection("cast"), [focusSection]);
@@ -144,9 +165,39 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 				);
 			}
 			if (section === "cast") {
-				return <TvCastShelf cast={cast} serverUrl={serverUrl} onOpenPerson={onOpenPerson} onFocusSection={onFocusCast} />;
+				return (
+					<TvCastShelf
+						cast={cast}
+						serverUrl={serverUrl}
+						loadFailed={castLoadFailed}
+						onRetry={onRetryCast}
+						onOpenPerson={onOpenPerson}
+						onFocusSection={onFocusCast}
+					/>
+				);
 			}
-			return <SimilarSection title={t().detailsSimilar()} items={similarItems} onSelect={onSelectSimilar} onFocusItem={onFocusSimilar} />;
+			if (similarLoadFailed && similar.data === undefined) {
+				return (
+					<View style={{ gap: tvMetrics.gap, paddingLeft: tvMetrics.contentX, alignItems: "flex-start" }}>
+						<TvText variant="heading">{t().detailsSimilar()}</TvText>
+						<TvText variant="body">{t().errorGeneric()}</TvText>
+						<TvButton label={t().retryButton()} primary onPress={onRetrySimilar} />
+					</View>
+				);
+			}
+			return (
+				<View style={{ gap: tvMetrics.gap }}>
+					{staleErrorVisible({ queryFailed: similarLoadFailed, hasData: similarItems.length > 0 }) ? (
+						<View style={{ gap: tvMetrics.gap, paddingLeft: tvMetrics.contentX, alignItems: "flex-start" }}>
+							<TvText variant="caption" color={tvColors.danger}>
+								{t().errorGeneric()}
+							</TvText>
+							<TvButton label={t().retryButton()} onPress={onRetrySimilar} />
+						</View>
+					) : null}
+					<SimilarSection title={t().detailsSimilar()} items={similarItems} onSelect={onSelectSimilar} onFocusItem={onFocusSimilar} />
+				</View>
+			);
 		},
 		[
 			seasons,
@@ -159,8 +210,13 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 			onOpenEpisode,
 			onFocusEpisodes,
 			cast,
+			castLoadFailed,
+			onRetryCast,
 			onOpenPerson,
 			onFocusCast,
+			similar,
+			similarLoadFailed,
+			onRetrySimilar,
 			similarItems,
 			onSelectSimilar,
 			onFocusSimilar,
@@ -185,6 +241,8 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 						isWatched={isWatched}
 						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
 						playDisabled={hero.playTarget.mediaFileId === undefined}
+						playLoadFailed={isPlayBlockedByLoadFailure(hero.playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed)}
+						onRetryPlay={onRetryPlay}
 						progressPercent={
 							hero.playTarget.resumeFileId !== undefined && progress !== undefined
 								? resumePercent(progress, hero.playTarget.resumeFileId)

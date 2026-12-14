@@ -8,13 +8,16 @@ import { useWindowDimensions, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { castMembers, detailsHeroModel, watchableFileIds } from "@/common/features/details/details-logic";
+import { castMembers, detailsHeroModel, isPlayBlockedByLoadFailure, watchableFileIds } from "@/common/features/details/details-logic";
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { shareExternal } from "@/common/lib/open-external";
 import { showToast } from "@/common/lib/toast-store";
+import { AppText } from "@/common/ui/app-text";
+import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AddToPlaylistSheet } from "@/platforms/phone/ui/details/add-to-playlist";
 import { CastSection } from "@/platforms/phone/ui/details/cast-section";
 import { DetailsActions } from "@/platforms/phone/ui/details/details-actions";
@@ -48,6 +51,14 @@ export default function DetailsScreen() {
 		seasonsLoading,
 		seasonsLoadFailed,
 		retrySeasons,
+		progressLoadFailed,
+		retryProgress,
+		mediaFilesLoadFailed,
+		retryMediaFiles,
+		castLoadFailed,
+		retryCast,
+		similarLoadFailed,
+		retrySimilar,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,
@@ -135,6 +146,19 @@ export default function DetailsScreen() {
 				}
 			/>
 			<View style={detailsStyles.body}>
+				{isPlayBlockedByLoadFailure(playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed) ? (
+					<Stack gap="sm">
+						<AppText variant="error">{t().detailsPlayLoadFailed()}</AppText>
+						<AppButton
+							label={t().retryButton()}
+							variant="ghost"
+							onPress={() => {
+								detach(retryProgress());
+								detach(retryMediaFiles());
+							}}
+						/>
+					</Stack>
+				) : null}
 				<DetailsOverview
 					metadata={metadata}
 					expanded={overviewExpanded}
@@ -155,11 +179,19 @@ export default function DetailsScreen() {
 				/>
 				<SeriesProgress metadataId={metadataId} metadataType={metadata.type} />
 				<NextUpControls metadataId={metadataId} metadataType={metadata.type} />
-				<CastSection cast={cast} serverUrl={serverUrl} onOpenPerson={(personId) => router.push(`/person/${personId}`)} />
+				<CastSection
+					cast={cast}
+					serverUrl={serverUrl}
+					loadFailed={castLoadFailed}
+					onRetry={() => detach(retryCast())}
+					onOpenPerson={(personId) => router.push(`/person/${personId}`)}
+				/>
 			</View>
 			<DetailsRails
 				metadata={metadata}
 				similar={similar.data}
+				similarLoadFailed={similarLoadFailed}
+				onRetrySimilar={() => detach(retrySimilar())}
 				serverUrl={serverUrl}
 				metadataId={metadataId}
 				onOpenDetails={(nextId) => router.push(`/details/${nextId}`)}

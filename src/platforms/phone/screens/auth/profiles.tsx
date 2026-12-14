@@ -19,6 +19,7 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { fetchBlob } from "@/common/lib/http";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import type { ThemeColors } from "@/common/lib/theme";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -455,6 +456,12 @@ export default function ProfilesScreen() {
 				<AppText variant="title" style={styles.heading}>
 					{t().profilesTitle()}
 				</AppText>
+				{staleErrorVisible({ queryFailed: profilesQuery.isError, hasData: profiles.length > 0 }) ? (
+					<Stack gap="sm">
+						<AppText variant="caption">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(profilesQuery.refetch())} />
+					</Stack>
+				) : null}
 				<QueryState
 					loading={profilesQuery.isLoading}
 					failed={profilesQuery.isError && profiles.length === 0}

@@ -101,6 +101,11 @@ interface PlayTarget {
 	resumeFileId: string | undefined;
 }
 
+/** Play stays disabled while the playback queries load; only a failure needs a visible reason. */
+export function isPlayBlockedByLoadFailure(playDisabled: boolean, progressFailed: boolean, mediaFilesFailed: boolean): boolean {
+	return playDisabled && (progressFailed || mediaFilesFailed);
+}
+
 function resolvePlayTarget(files: readonly DetailsMediaFile[], smartPlay: SmartPlaySuggestion | null | undefined): PlayTarget {
 	// Undefined smartPlay means the suggestion request has not landed yet; play stays disabled
 	// until it does, so the fallback file never pre-empts a resume/next-episode target.

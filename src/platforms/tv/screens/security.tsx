@@ -4,6 +4,7 @@ import { useSecurityScreen } from "@/common/features/settings/use-security-scree
 import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features/settings/use-security-sessions";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -156,6 +157,14 @@ export default function TvSecurityScreen() {
 								</TvText>
 							) : null}
 							<TvText variant="heading">{t().securitySessionsSection()}</TvText>
+							{staleErrorVisible({ queryFailed: sessionsIsError, hasData: (sessions?.data.length ?? 0) > 0 }) ? (
+								<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+									<TvText variant="caption" color={tvColors.danger}>
+										{t().errorGeneric()}
+									</TvText>
+									<TvButton label={t().retryButton()} onPress={() => detach(refetchSessions())} />
+								</View>
+							) : null}
 						</View>
 					}
 					ListEmptyComponent={sessionsEmpty}

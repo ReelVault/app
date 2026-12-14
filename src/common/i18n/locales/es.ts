@@ -119,6 +119,7 @@ export const es: AppMessages = {
 	libraryTypeMovies: () => "Películas",
 	libraryTypeTvShows: () => "Series",
 	detailsPlay: () => "Reproducir",
+	detailsPlayLoadFailed: () => "La reproducción no está disponible porque no se pudieron cargar sus detalles.",
 	detailsAddToWatchlist: () => "Añadir a mi lista",
 	detailsRateAction: () => "Valorar",
 	detailsShareAction: () => "Compartir",

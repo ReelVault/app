@@ -120,6 +120,7 @@ export const de: AppMessages = {
 	libraryTypeMovies: () => "Filme",
 	libraryTypeTvShows: () => "Serien",
 	detailsPlay: () => "Abspielen",
+	detailsPlayLoadFailed: () => "Abspielen ist nicht verfügbar, weil seine Details nicht geladen werden konnten.",
 	detailsAddToWatchlist: () => "Zur Merkliste hinzufügen",
 	detailsRateAction: () => "Bewerten",
 	detailsShareAction: () => "Teilen",

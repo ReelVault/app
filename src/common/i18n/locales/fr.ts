@@ -119,6 +119,7 @@ export const fr: AppMessages = {
 	libraryTypeMovies: () => "Films",
 	libraryTypeTvShows: () => "Séries",
 	detailsPlay: () => "Lecture",
+	detailsPlayLoadFailed: () => "La lecture est indisponible, car ses détails n’ont pas pu être chargés.",
 	detailsAddToWatchlist: () => "Ajouter à ma liste",
 	detailsRateAction: () => "Noter",
 	detailsShareAction: () => "Partager",

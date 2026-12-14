@@ -37,6 +37,7 @@ import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
@@ -222,6 +223,10 @@ const styles = StyleSheet.create({
 	},
 	railGap: {
 		width: spacing.md,
+	},
+	staleError: {
+		marginHorizontal: layout.screenX,
+		paddingTop: spacing.lg,
 	},
 });
 
@@ -583,7 +588,7 @@ export default function HomeScreen() {
 	const slides = useMemo(() => buildHeroSlides(serverUrl, discover.data, cwItems), [serverUrl, discover.data, cwItems]);
 	const recommendations = discover.data.recommendations;
 	const loading = discover.isLoading || (recommendations.length === 0 && continueWatching.isLoading);
-	const failed = discover.isError;
+	const failed = discover.isError && slides.length === 0 && cwItems.length === 0;
 	const empty = !discover.isLoading && slides.length === 0 && (recommendations.length > 0 || !continueWatching.isLoading);
 
 	const cwMutation = useMutation({
@@ -701,6 +706,12 @@ export default function HomeScreen() {
 				}
 			>
 				<HomeHero slides={slides} onOpenDetails={openDetails} onPlay={(metadataId) => detach(playMetadata(router, metadataId))} />
+				{staleErrorVisible({ queryFailed: discover.isError, hasData: slides.length > 0 || cwItems.length > 0 }) ? (
+					<Stack gap="sm" style={styles.staleError}>
+						<AppText variant="caption">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={refreshAll} />
+					</Stack>
+				) : null}
 				{announcementState.announcement !== undefined && !announcementState.dismissed ? (
 					<AnnouncementBanner announcement={announcementState.announcement} serverUrl={serverUrl} onDismiss={announcementState.dismiss} />
 				) : null}

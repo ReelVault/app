@@ -5,6 +5,8 @@ import type { castMembers } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { initialsOf } from "@/common/lib/initials";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -78,20 +80,41 @@ const TvCastCard = memo(function TvCastCard({
 export const TvCastShelf = memo(function TvCastShelf({
 	cast,
 	serverUrl,
+	loadFailed,
+	onRetry,
 	onOpenPerson,
 	onFocusSection,
 }: {
 	cast: readonly CastEntry[];
 	serverUrl: string | undefined;
+	loadFailed: boolean;
+	onRetry: () => void;
 	onOpenPerson: (personId: string) => void;
 	onFocusSection: () => void;
 }): ReactNode {
-	if (cast.length === 0) return null;
+	if (cast.length === 0) {
+		if (!loadFailed) return null;
+		return (
+			<View style={{ gap: tvMetrics.gap, paddingLeft: tvMetrics.contentX, alignItems: "flex-start" }}>
+				<TvText variant="heading">{t().castTitle()}</TvText>
+				<TvText variant="body">{t().errorGeneric()}</TvText>
+				<TvButton label={t().retryButton()} primary onPress={onRetry} />
+			</View>
+		);
+	}
 	return (
 		<View style={{ gap: tvMetrics.gap }}>
 			<TvText variant="heading" style={{ paddingLeft: tvMetrics.contentX }}>
 				{t().castTitle()}
 			</TvText>
+			{staleErrorVisible({ queryFailed: loadFailed, hasData: cast.length > 0 }) ? (
+				<View style={{ gap: tvMetrics.gap, paddingLeft: tvMetrics.contentX, alignItems: "flex-start" }}>
+					<TvText variant="caption" color={tvColors.danger}>
+						{t().errorGeneric()}
+					</TvText>
+					<TvButton label={t().retryButton()} onPress={onRetry} />
+				</View>
+			) : null}
 			<FlatList
 				removeClippedSubviews={false}
 				fadingEdgeLength={tvMetrics.safeX}

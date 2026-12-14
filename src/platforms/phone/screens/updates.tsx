@@ -17,6 +17,7 @@ import { t } from "@/common/i18n/messages";
 import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
 import { openExternalUrl } from "@/common/lib/open-external";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -260,6 +261,9 @@ function UpdateContent({
 		>
 			<Stack gap="lg" style={styles.content}>
 				<UpdateStatusCard release={release} phase={phase} installedVersion={installedVersion} />
+				{staleErrorVisible({ queryFailed: isError, hasData: release !== undefined }) ? (
+					<AppText variant="error">{t().updatesError()}</AppText>
+				) : null}
 				<UpdateChangelog release={release} />
 				<UpdateActions
 					release={release}

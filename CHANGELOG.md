@@ -3,6 +3,9 @@
 ### Fixes
 
 - **Genres, libraries, playlists, remote and insights say when their refresh fails** — when a background refresh fails but the loaded list or stats stay on screen, those screens (phone and TV) now show the error with a retry instead of presenting the old data as fresh.
+- **The remaining lists and settings say when their refresh fails too** — profiles, an open playlist, person and collection headers, security sessions, playback preferences, the Up next limit and the update check now show the error with a retry when their background refresh fails but the loaded data stays on screen, on the phone and on TV.
+- **Home, TV playlists and TV profiles keep their content when a refresh fails** — a failed background refresh no longer replaces the whole home screen (including Continue Watching), an open TV playlist or the profile cards with a full-screen error; the loaded content stays and the error offers a retry instead.
+- **Details says when its parts fail to load** — when the playback, media-file, cast or similar-titles requests fail, those sections now show an error with a retry instead of vanishing, and a disabled Play button explains that its details could not be loaded, on the phone and on TV.
 - **Update links and sharing say when they fail** — the manual-download and release buttons on the updates screen, sharing a title, and sharing the playback-capabilities report now show an error instead of doing nothing when the device cannot open or share them.
 - **Playback errors speak your language** — when the video engine itself fails, the online, TV and offline players now show the app's own failure message instead of the raw engine text in English.
 - **The surprise pick says when it fails** — tapping it offline, or when the randomly picked episode has no file to open, now shows an error instead of looking like a dead button.

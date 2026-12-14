@@ -11,6 +11,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { formatBirthday } from "@/common/lib/format";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -68,9 +69,11 @@ const styles = StyleSheet.create({
 interface PersonHeaderProps {
 	person: PersonByIdResponse;
 	serverUrl: string | undefined;
+	staleFailed: boolean;
+	onRetry: () => void;
 }
 
-function PersonHeader({ person, serverUrl }: PersonHeaderProps): ReactNode {
+function PersonHeader({ person, serverUrl, staleFailed, onRetry }: PersonHeaderProps): ReactNode {
 	const { colors } = useTheme();
 	const birthday = formatBirthday(person.birthday);
 	const avatarUri = person.imageId !== null ? resolveImageUrl(serverUrl, person.imageId, { width: 300 }) : undefined;
@@ -105,6 +108,12 @@ function PersonHeader({ person, serverUrl }: PersonHeaderProps): ReactNode {
 			<AppText variant="heading" color={colors.accent}>
 				{t().personFilmography()}
 			</AppText>
+			{staleFailed ? (
+				<Stack gap="sm">
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={onRetry} />
+				</Stack>
+			) : null}
 		</View>
 	);
 }
@@ -181,7 +190,12 @@ export default function PersonScreen(): ReactNode {
 					ListHeaderComponent={
 						person === undefined ? null : (
 							<View style={styles.headerInset}>
-								<PersonHeader person={person} serverUrl={serverUrl} />
+								<PersonHeader
+									person={person}
+									serverUrl={serverUrl}
+									staleFailed={staleErrorVisible({ queryFailed: personQuery.isError, hasData: true })}
+									onRetry={() => detach(personQuery.refetch())}
+								/>
 							</View>
 						)
 					}

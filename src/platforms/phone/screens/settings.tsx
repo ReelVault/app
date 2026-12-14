@@ -28,6 +28,7 @@ import { withBusy } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { fetchBlob } from "@/common/lib/http";
 import { shareExternal } from "@/common/lib/open-external";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import type { ThemePreference } from "@/common/lib/theme";
 import { spacing } from "@/common/lib/theme";
 import { themeStore } from "@/common/lib/theme-store";
@@ -78,12 +79,20 @@ function NextUpMaxAgeRow({
 		);
 	}
 	return (
-		<OptionsRow
-			label={t().nextUpMaxAgeLabel()}
-			value={maxAgeValueFor(maxAgeDays)}
-			options={nextUpOptionsFor(maxAgeDays)}
-			onChange={onChange}
-		/>
+		<>
+			<OptionsRow
+				label={t().nextUpMaxAgeLabel()}
+				value={maxAgeValueFor(maxAgeDays)}
+				options={nextUpOptionsFor(maxAgeDays)}
+				onChange={onChange}
+			/>
+			{staleErrorVisible({ queryFailed: loadFailed, hasData: true }) ? (
+				<Stack gap="sm" style={styles.nextUpError}>
+					<AppText variant="error">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={onRetry} />
+				</Stack>
+			) : null}
+		</>
 	);
 }
 
@@ -188,6 +197,12 @@ export default function SettingsScreen() {
 			<AppBar title={t().settingsTitle()} onBack={() => router.back()} />
 			<PageBody>
 				{update.isError ? <AppText variant="error">{t().settingsSaveFailed()}</AppText> : null}
+				{staleErrorVisible({ queryFailed: preferencesFailed, hasData: preferences !== undefined }) ? (
+					<Stack gap="sm">
+						<AppText variant="error">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchPreferences())} />
+					</Stack>
+				) : null}
 				<Row gap="lg" align="center">
 					<Avatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={activeProfile?.name ?? "?"} size={72} />
 					<Stack gap="sm" style={styles.profileInfo}>

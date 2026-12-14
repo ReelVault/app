@@ -15,6 +15,7 @@ import { t } from "@/common/i18n/messages";
 import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
 import { openExternalUrl } from "@/common/lib/open-external";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
@@ -88,7 +89,16 @@ function UpdateStatus({
 }): ReactNode {
 	if (isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
 	if (isError && release === undefined) return <TvText variant="body">{t().updatesError()}</TvText>;
-	return <StatusCard release={release} phase={phase} installedVersion={installedVersion} />;
+	return (
+		<View style={{ gap: 12 }}>
+			<StatusCard release={release} phase={phase} installedVersion={installedVersion} />
+			{staleErrorVisible({ queryFailed: isError, hasData: release !== undefined }) ? (
+				<TvText variant="caption" color={tvColors.danger}>
+					{t().updatesError()}
+				</TvText>
+			) : null}
+		</View>
+	);
 }
 
 function ReleaseNotes({ release }: { release: AppRelease | undefined }): ReactNode {

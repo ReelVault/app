@@ -12,12 +12,14 @@ import { movedPlaylistItemIds } from "@/common/features/playlists/playlist-logic
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
 import { AppText } from "@/common/ui/app-text";
 import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { IconButton } from "@/platforms/phone/ui/icon-button";
 import { QueryState } from "@/platforms/phone/ui/query-state";
@@ -84,6 +86,12 @@ export default function PlaylistScreen() {
 		if (itemsQuery.isError) detach(itemsQuery.refetch());
 	};
 
+	const failed = (playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
+	const staleError =
+		!failed &&
+		(staleErrorVisible({ queryFailed: playlistQuery.isError, hasData: playlist !== undefined || items.length > 0 }) ||
+			staleErrorVisible({ queryFailed: itemsQuery.isError, hasData: items.length > 0 }));
+
 	const moveItem = (itemId: string, direction: -1 | 1): void => {
 		const itemIds = movedPlaylistItemIds(
 			items.map((item) => item.id),
@@ -112,9 +120,15 @@ export default function PlaylistScreen() {
 					<AppText variant="caption">{t().playlistItemsCount(playlist.itemCount)}</AppText>
 				</View>
 			) : null}
+			{staleError ? (
+				<Stack gap="sm" style={styles.subtitle}>
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={retry} />
+				</Stack>
+			) : null}
 			<QueryState
 				loading={playlistQuery.isLoading || itemsQuery.isLoading}
-				failed={(playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0)}
+				failed={failed}
 				onRetry={retry}
 				empty={items.length === 0}
 				icon={ListVideo}

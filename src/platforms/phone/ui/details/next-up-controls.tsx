@@ -9,6 +9,7 @@ import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
@@ -32,7 +33,20 @@ export function SeriesProgress({ metadataId, metadataType }: { metadataId: strin
 		enabled: ready && isSeries,
 	});
 	const progress = progressQuery.data;
-	if (!isSeries || progress === undefined || progress.total === 0) return null;
+	if (!isSeries) return null;
+	if (progress === undefined) {
+		if (!progressQuery.isError) return null;
+		return (
+			<View style={detailsStyles.section}>
+				<AppText variant="heading">{t().detailsSeriesProgress()}</AppText>
+				<AppText variant="body" color={colors.textMuted}>
+					{t().errorGeneric()}
+				</AppText>
+				<AppButton label={t().retryButton()} variant="tonal" onPress={() => detach(progressQuery.refetch())} />
+			</View>
+		);
+	}
+	if (progress.total === 0) return null;
 	return (
 		<View style={detailsStyles.section}>
 			<AppText variant="heading">{t().detailsSeriesProgress()}</AppText>
@@ -47,6 +61,12 @@ export function SeriesProgress({ metadataId, metadataType }: { metadataId: strin
 					]}
 				/>
 			</View>
+			{staleErrorVisible({ queryFailed: progressQuery.isError, hasData: true }) ? (
+				<>
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(progressQuery.refetch())} />
+				</>
+			) : null}
 		</View>
 	);
 }
@@ -75,10 +95,27 @@ export function NextUpControls({ metadataId, metadataType }: { metadataId: strin
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 	const preferences = rulesQuery.data;
-	if (!isSeries || preferences === undefined) return null;
+	if (!isSeries) return null;
+	if (preferences === undefined) {
+		if (!rulesQuery.isError) return null;
+		return (
+			<View style={detailsStyles.section}>
+				<AppText variant="body" color={colors.textMuted}>
+					{t().errorGeneric()}
+				</AppText>
+				<AppButton label={t().retryButton()} variant="tonal" onPress={() => detach(rulesQuery.refetch())} />
+			</View>
+		);
+	}
 	const { rejected, rewatch } = preferences.nextUp;
 	return (
 		<View style={detailsStyles.section}>
+			{staleErrorVisible({ queryFailed: rulesQuery.isError, hasData: true }) ? (
+				<>
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(rulesQuery.refetch())} />
+				</>
+			) : null}
 			<AppButton
 				label={rejected ? t().detailsNextUpRestore() : t().detailsNextUpReject()}
 				variant="ghost"

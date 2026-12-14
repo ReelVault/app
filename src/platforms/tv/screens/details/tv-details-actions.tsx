@@ -17,6 +17,7 @@ import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
+import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 function rateIconFor(rating: number | null): LucideIcon {
@@ -31,6 +32,8 @@ export interface TvDetailsActionsProps {
 	isWatched: boolean | undefined;
 	resumeAvailable: boolean;
 	playDisabled: boolean;
+	playLoadFailed?: boolean;
+	onRetryPlay?: () => void;
 	progressPercent: number;
 	onPlay: () => void;
 	inWatchlist: boolean;
@@ -47,6 +50,8 @@ export function TvDetailsActions({
 	isWatched,
 	resumeAvailable,
 	playDisabled,
+	playLoadFailed = false,
+	onRetryPlay,
 	progressPercent,
 	onPlay,
 	inWatchlist,
@@ -100,6 +105,12 @@ export function TvDetailsActions({
 					onPress={() => setOpenPanel((current) => nextOpenPanel(current, "playlist"))}
 				/>
 			</View>
+			{playLoadFailed && onRetryPlay !== undefined ? (
+				<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+					<TvText variant="caption">{t().detailsPlayLoadFailed()}</TvText>
+					<TvButton label={t().retryButton()} onPress={onRetryPlay} />
+				</View>
+			) : null}
 			{openPanel === "playlist" ? <TvAddToPlaylist metadataId={metadataId} onClose={() => setOpenPanel(null)} /> : null}
 			{openPanel === "rating" ? (
 				<TvDialog title={t().detailsRateAction()} width={560} onClose={() => setOpenPanel(null)}>

@@ -11,6 +11,7 @@ import { movedPlaylistItemIds } from "@/common/features/playlists/playlist-logic
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -103,7 +104,11 @@ export default function TvPlaylistScreen() {
 	};
 
 	const loading = playlistQuery.isLoading || itemsQuery.isLoading;
-	const failed = playlistQuery.isError || itemsQuery.isError;
+	const failed = (playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
+	const staleError =
+		!failed &&
+		(staleErrorVisible({ queryFailed: playlistQuery.isError, hasData: playlist !== undefined || items.length > 0 }) ||
+			staleErrorVisible({ queryFailed: itemsQuery.isError, hasData: items.length > 0 }));
 	const busy = removeItem.isPending || reorderItems.isPending;
 
 	let body: React.ReactNode;
@@ -182,6 +187,12 @@ export default function TvPlaylistScreen() {
 		<TvPage title={title}>
 			<View style={{ gap: 16, flex: 1 }}>
 				{playlist !== undefined ? <TvText variant="body">{t().playlistItemsCount(playlist.itemCount)}</TvText> : null}
+				{staleError ? (
+					<View style={{ gap: 12, alignItems: "flex-start" }}>
+						<TvText variant="body">{t().errorGeneric()}</TvText>
+						<TvButton primary label={t().retryButton()} onPress={retry} />
+					</View>
+				) : null}
 				{body}
 			</View>
 		</TvPage>

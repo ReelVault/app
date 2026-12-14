@@ -118,6 +118,7 @@ export const pl = {
 	libraryTypeMovies: () => "Filmy",
 	libraryTypeTvShows: () => "Seriale",
 	detailsPlay: () => "Odtwórz",
+	detailsPlayLoadFailed: () => "Odtwarzanie jest niedostępne, ponieważ nie udało się wczytać jego szczegółów.",
 	detailsAddToWatchlist: () => "Dodaj do listy",
 	detailsRateAction: () => "Oceń",
 	detailsShareAction: () => "Udostępnij",

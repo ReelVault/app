@@ -168,7 +168,7 @@ export default function TvProfilesScreen() {
 					<TvButton label={t().retryButton()} onPress={() => detach(profilesQuery.refetch())} />
 				</View>
 			) : null}
-			{profilesQuery.isSuccess ? (
+			{profiles.length > 0 ? (
 				<FlatList
 					removeClippedSubviews={false}
 					horizontal

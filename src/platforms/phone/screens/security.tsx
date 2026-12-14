@@ -4,6 +4,7 @@ import { useSecurityScreen } from "@/common/features/settings/use-security-scree
 import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features/settings/use-security-sessions";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -67,7 +68,7 @@ export default function SecurityScreen() {
 
 	let sessionsContent: ReactNode = null;
 	if (sessions?.data) {
-		sessionsContent = sessions.data.map((session) => {
+		const sessionRows = sessions.data.map((session) => {
 			return (
 				<Row gap="md" align="center" justify="space-between" key={session.id} style={styles.sessionRow}>
 					<View style={styles.sessionInfo}>
@@ -82,6 +83,17 @@ export default function SecurityScreen() {
 				</Row>
 			);
 		});
+		sessionsContent = (
+			<>
+				{staleErrorVisible({ queryFailed: sessionsIsError, hasData: sessions.data.length > 0 }) ? (
+					<SettingsBlock>
+						<AppText variant="error">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchSessions())} />
+					</SettingsBlock>
+				) : null}
+				{sessionRows}
+			</>
+		);
 	} else if (sessionsIsPending) {
 		sessionsContent = (
 			<SettingsBlock>

@@ -28,6 +28,7 @@ import {
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { serverHost } from "@/common/lib/server-url";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
@@ -138,6 +139,16 @@ export default function TvSettingsScreen() {
 				nextUpOptionsFor(nextUpQuery.data.maxAgeDays),
 				(next) => nextUpMutation.mutate(next),
 			),
+			...(staleErrorVisible({ queryFailed: nextUpQuery.isError, hasData: true })
+				? [
+						<View key="next-up-stale" style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+							<TvText variant="caption" color={tvColors.danger}>
+								{t().errorGeneric()}
+							</TvText>
+							<TvButton label={t().retryButton()} onPress={() => detach(nextUpQuery.refetch())} />
+						</View>,
+					]
+				: []),
 		];
 	} else if (nextUpQuery.isError) {
 		nextUpRows = [
@@ -262,7 +273,19 @@ export default function TvSettingsScreen() {
 			);
 		}
 		if (preferences === undefined) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
-		return preferenceRows(category, preferences);
+		return (
+			<>
+				{staleErrorVisible({ queryFailed: preferencesFailed, hasData: true }) ? (
+					<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+						<TvText variant="caption" color={tvColors.danger}>
+							{t().errorGeneric()}
+						</TvText>
+						<TvButton label={t().retryButton()} onPress={() => detach(refetchPreferences())} />
+					</View>
+				) : null}
+				{preferenceRows(category, preferences)}
+			</>
+		);
 	};
 
 	const saveFailed = update.isError || nextUpMutation.isError;

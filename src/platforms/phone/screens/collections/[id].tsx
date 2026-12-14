@@ -10,9 +10,11 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
+import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
@@ -37,6 +39,9 @@ const styles = StyleSheet.create({
 		fontSize: typography.display,
 		fontFamily: fontFamily.display,
 		lineHeight: typography.display + 4,
+	},
+	staleRow: {
+		paddingVertical: spacing.md,
 	},
 });
 
@@ -133,7 +138,15 @@ export default function CollectionScreen() {
 					onEndReached={loadMore}
 					ListHeaderComponent={
 						collection === undefined || metadataCount === undefined ? null : (
-							<CollectionHero name={collection.name} count={t().collectionItemsCount(metadataCount)} posterUrl={heroPosterUrl} />
+							<>
+								<CollectionHero name={collection.name} count={t().collectionItemsCount(metadataCount)} posterUrl={heroPosterUrl} />
+								{staleErrorVisible({ queryFailed: collectionQuery.isError, hasData: true }) ? (
+									<Stack gap="sm" style={styles.staleRow}>
+										<AppText variant="caption">{t().errorGeneric()}</AppText>
+										<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(collectionQuery.refetch())} />
+									</Stack>
+								) : null}
+							</>
 						)
 					}
 					ListFooterComponent={listFooter}

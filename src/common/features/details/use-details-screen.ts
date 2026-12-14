@@ -42,6 +42,14 @@ export function useDetailsScreen() {
 	const seasonsQuery = useDetailsSeasons(metadataId, metadataType);
 	const { refetch: refetchSeasons } = seasonsQuery;
 	const retrySeasons = useCallback((): Promise<unknown> => refetchSeasons(), [refetchSeasons]);
+	const { refetch: refetchProgress } = progressQuery;
+	const retryProgress = useCallback((): Promise<unknown> => refetchProgress(), [refetchProgress]);
+	const { refetch: refetchMediaFiles } = mediaFilesQuery;
+	const retryMediaFiles = useCallback((): Promise<unknown> => refetchMediaFiles(), [refetchMediaFiles]);
+	const { refetch: refetchCast } = castQuery;
+	const retryCast = useCallback((): Promise<unknown> => refetchCast(), [refetchCast]);
+	const { refetch: refetchSimilar } = similar;
+	const retrySimilar = useCallback((): Promise<unknown> => refetchSimilar(), [refetchSimilar]);
 	const toggleWatchlist = useToggleWatchlist(metadataId);
 	const ratingMutation = useMutation({
 		mutationFn: async ({ rating, current }: { rating: number; current: number | null }) => {
@@ -76,6 +84,14 @@ export function useDetailsScreen() {
 		seasonsLoading: seasonsQuery.isLoading,
 		seasonsLoadFailed: seasonsQuery.isError,
 		retrySeasons,
+		progressLoadFailed: progressQuery.isError,
+		retryProgress,
+		mediaFilesLoadFailed: mediaFilesQuery.isError,
+		retryMediaFiles,
+		castLoadFailed: castQuery.isError,
+		retryCast,
+		similarLoadFailed: similar.isError,
+		retrySimilar,
 		toggleWatchlist,
 		ratingMutation,
 		selectedSeasonIndex,

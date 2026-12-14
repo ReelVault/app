@@ -9,6 +9,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { formatBirthday } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
@@ -16,6 +17,7 @@ import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
+import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 const PHOTO_SIZE = 180;
 const SIDEBAR_WIDTH = 280;
@@ -48,9 +50,11 @@ const styles = StyleSheet.create({
 interface PersonProfileProps {
 	person: PersonByIdResponse;
 	serverUrl: string | undefined;
+	staleFailed: boolean;
+	onRetry: () => void;
 }
 
-function PersonProfile({ person, serverUrl }: PersonProfileProps) {
+function PersonProfile({ person, serverUrl, staleFailed, onRetry }: PersonProfileProps) {
 	const avatarUri = person.imageId !== null ? resolveImageUrl(serverUrl, person.imageId, { width: 360 }) : undefined;
 	const birthday = formatBirthday(person.birthday);
 	const birthdayLabel = birthday === undefined ? undefined : `${t().personBirthday()}: ${birthday}`;
@@ -64,6 +68,14 @@ function PersonProfile({ person, serverUrl }: PersonProfileProps) {
 			<TvText variant="body" numberOfLines={BIO_LINES}>
 				{person.biography ?? t().emptyGeneric()}
 			</TvText>
+			{staleFailed ? (
+				<View style={{ gap: 12, alignItems: "flex-start" }}>
+					<TvText variant="caption" color={tvColors.danger}>
+						{t().errorGeneric()}
+					</TvText>
+					<TvButton label={t().retryButton()} onPress={onRetry} />
+				</View>
+			) : null}
 		</View>
 	);
 }
@@ -113,7 +125,12 @@ export default function TvPersonScreen() {
 		<TvPageShell>
 			<View style={styles.body}>
 				{person !== undefined ? (
-					<PersonProfile person={person} serverUrl={serverUrl} />
+					<PersonProfile
+						person={person}
+						serverUrl={serverUrl}
+						staleFailed={staleErrorVisible({ queryFailed: personQuery.isError, hasData: true })}
+						onRetry={() => detach(personQuery.refetch())}
+					/>
 				) : (
 					<PersonPlaceholder
 						name={paramName}

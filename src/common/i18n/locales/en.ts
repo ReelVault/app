@@ -116,6 +116,7 @@ export const en = {
 	libraryTypeMovies: () => "Movies",
 	libraryTypeTvShows: () => "TV shows",
 	detailsPlay: () => "Play",
+	detailsPlayLoadFailed: () => "Play is unavailable because its details could not be loaded.",
 	detailsAddToWatchlist: () => "Add to watchlist",
 	detailsRateAction: () => "Rate",
 	detailsShareAction: () => "Share",

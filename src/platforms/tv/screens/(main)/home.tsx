@@ -9,6 +9,7 @@ import { playMetadata } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvHomeBrowseRow } from "@/platforms/tv/screens/home/tv-home-browse-row";
 import { TvHomeBackdrop, TvHomeHeroHeader } from "@/platforms/tv/screens/home/tv-home-hero";
 import { useTvHomeHeroStore } from "@/platforms/tv/screens/home/tv-home-hero-store";
@@ -22,8 +23,10 @@ import {
 import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
+import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const HERO_HEIGHT_RATIO = 0.62;
@@ -262,7 +265,7 @@ export default function TvHomeScreen() {
 	);
 
 	const loading = discover.isLoading || continueWatching.isLoading;
-	const failed = discover.isError;
+	const failed = discover.isError && shelves.length === 0;
 
 	if (status !== "ready") return null;
 	if (loading) return <TvHomeSkeleton heroHeight={heroHeight} />;
@@ -275,6 +278,24 @@ export default function TvHomeScreen() {
 		<View style={styles.root}>
 			<TvHomeBackdrop slides={slides} />
 			<TvUpdateNotice />
+			{staleErrorVisible({ queryFailed: discover.isError, hasData: shelves.length > 0 }) ? (
+				<View
+					style={{
+						position: "absolute",
+						top: tvMetrics.safeTop,
+						left: tvMetrics.contentX,
+						zIndex: 20,
+						flexDirection: "row",
+						alignItems: "center",
+						gap: tvMetrics.gap,
+					}}
+				>
+					<TvText variant="caption" color={tvColors.danger}>
+						{t().errorGeneric()}
+					</TvText>
+					<TvButton label={t().retryButton()} onPress={() => detach(discover.refetch())} />
+				</View>
+			) : null}
 			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />
 			<Animated.FlatList
 				removeClippedSubviews={false}

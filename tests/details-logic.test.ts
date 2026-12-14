@@ -5,7 +5,7 @@ await mock.module("expo-constants", () => ({
 	expoConfig: null,
 }));
 
-const { episodeWindow } = await import("@/common/features/details/details-logic");
+const { episodeWindow, isPlayBlockedByLoadFailure } = await import("@/common/features/details/details-logic");
 
 const episodes = Array.from({ length: 100 }, (_unused, index) => index + 1);
 
@@ -24,5 +24,17 @@ describe("episodeWindow", () => {
 		expect(episodeWindow([], 15)).toEqual([]);
 		expect(episodeWindow(episodes, 0)).toEqual([]);
 		expect(episodeWindow(episodes, -5)).toEqual([]);
+	});
+});
+
+describe("isPlayBlockedByLoadFailure", () => {
+	test("a failed playback query explains a disabled Play", () => {
+		expect(isPlayBlockedByLoadFailure(true, true, false)).toBe(true);
+		expect(isPlayBlockedByLoadFailure(true, false, true)).toBe(true);
+	});
+
+	test("healthy queries or an enabled Play need no explanation", () => {
+		expect(isPlayBlockedByLoadFailure(true, false, false)).toBe(false);
+		expect(isPlayBlockedByLoadFailure(false, true, true)).toBe(false);
 	});
 });
