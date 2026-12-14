@@ -12,7 +12,7 @@ import { parseSubtitleTrack, type SubtitleCue } from "@/common/lib/srt";
 import { safeUuid } from "@/common/lib/uuid";
 import { classifyPlaybackFailure } from "./native-capabilities";
 import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
-import { pickHttpStatus, releasePlaybackSession } from "./player-logic";
+import { pickHttpStatus, releasePlaybackSession, subtitleContentId } from "./player-logic";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 // Resume inside the closing seconds restarts from zero — same rule as the web player.
@@ -43,7 +43,7 @@ export interface PlaybackSessionController {
 	cues: SubtitleCue[];
 	subtitleDelayMs: number;
 	subtitlesVisible: boolean;
-	embeddedSubtitleStreamIndex: number | null;
+	activeSubtitleId: string | null;
 	seekTarget: number;
 	/** Absolute (movie-time) offset of the HLS playlist's t=0 — changes on every server seek. */
 	streamStartTime: number;
@@ -229,18 +229,12 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		};
 	}, [view, mediaFileId, audioStreamIndex, subtitlesEnabledForCreate]);
 
-	let activeSubtitleId: string | null | undefined;
-	if (subtitleOverride !== undefined) {
-		activeSubtitleId = subtitleOverride;
-	} else if (session?.subtitleType === "external") {
-		activeSubtitleId = session.subtitleId;
-	}
-	const activeSubtitle = activeSubtitleId != null ? (view?.subtitles?.find((subtitle) => subtitle.id === activeSubtitleId) ?? null) : null;
-	const externalSubtitleId = activeSubtitle?.type === "external" ? activeSubtitle.id : undefined;
+	const activeSubtitleId = subtitleOverride !== undefined ? subtitleOverride : (session?.subtitleId ?? null);
+	const contentSubtitleId = subtitleContentId(view?.subtitles, activeSubtitleId);
 	const subtitlesQuery = useQuery({
-		queryKey: queryKeys.subtitleContent(externalSubtitleId ?? ""),
-		queryFn: () => reelvault.subtitles.getContent(externalSubtitleId ?? ""),
-		enabled: ready && externalSubtitleId !== undefined,
+		queryKey: queryKeys.subtitleContent(contentSubtitleId ?? ""),
+		queryFn: () => reelvault.subtitles.getContent(contentSubtitleId ?? ""),
+		enabled: ready && contentSubtitleId !== undefined,
 	});
 	const cues = useMemo(() => parseSubtitleTrack(subtitlesQuery.data ?? ""), [subtitlesQuery.data]);
 
@@ -387,7 +381,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		cues: subtitlesVisible ? cues : NO_CUES,
 		subtitleDelayMs,
 		subtitlesVisible,
-		embeddedSubtitleStreamIndex: subtitlesVisible && session?.subtitleType === "embedded" ? session.subtitleStreamIndex : null,
+		activeSubtitleId,
 		seekTarget,
 		streamStartTime,
 		error,

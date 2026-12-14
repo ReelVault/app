@@ -31,7 +31,7 @@ export function Dialog({ visible = true, onClose, children }: DialogProps) {
 	const { colors } = useTheme();
 	return (
 		<Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-			<AppPressable style={styles.backdrop} onPress={onClose} pressedOpacity={1}>
+			<AppPressable style={styles.backdrop} onPress={onClose} pressedOpacity={1} pressedScale={1}>
 				<View style={[styles.card, { backgroundColor: colors.surfaceElevated }]} onStartShouldSetResponder={() => true}>
 					{children}
 				</View>

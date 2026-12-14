@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { lockAsync, OrientationLock } from "expo-screen-orientation";
+import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -215,18 +216,18 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 
 	return (
 		<View style={playerStyles.container}>
+			<StatusBar hidden />
 			<VideoEngine
 				uri={playback.playlistUrl}
 				headers={playback.requestHeaders}
 				paused={paused}
-				selectedTextTrackIndex={playback.embeddedSubtitleStreamIndex}
 				videoRef={videoRef}
 				onLoad={handleLoad}
 				onProgress={handleProgress}
 				onEnd={onVideoEnd}
 				onError={onVideoError}
 			/>
-			<AppPressable style={playerStyles.tapLayer} onPress={(event) => handleTapLayer(event.nativeEvent.locationX)} />
+			<AppPressable style={playerStyles.tapLayer} pressedScale={1} onPress={(event) => handleTapLayer(event.nativeEvent.locationX)} />
 			{controlsVisible ? (
 				<PlayerControls
 					chapters={chapters}

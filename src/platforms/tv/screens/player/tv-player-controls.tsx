@@ -21,6 +21,7 @@ import { TV_FOCUS } from "./tv-player-focus";
 
 const TRACK_IDLE_HEIGHT = 4;
 const TRACK_FOCUSED_HEIGHT = 8;
+const THUMB_SIZE = 18;
 const TRACK_HIT_HEIGHT = 32;
 const TIME_LABEL_WIDTH = 84;
 const MARKER_COLOR = "rgba(255,255,255,0.4)";
@@ -112,6 +113,15 @@ const styles = StyleSheet.create({
 		borderRadius: 0,
 		backgroundColor: tvColors.accent,
 	},
+	thumb: {
+		position: "absolute",
+		top: (TRACK_HIT_HEIGHT - THUMB_SIZE) / 2,
+		width: THUMB_SIZE,
+		height: THUMB_SIZE,
+		marginLeft: -THUMB_SIZE / 2,
+		borderRadius: THUMB_SIZE / 2,
+		backgroundColor: tvColors.textPrimary,
+	},
 	marker: {
 		position: "absolute",
 		top: 0,
@@ -151,10 +161,13 @@ interface TvProgressRowProps {
 	shownDuration: number;
 	markers: readonly SkipMarker[];
 	focused: boolean;
+	/** Where a seek in progress will land; shown instead of the playback position. */
+	previewSeconds: number | null;
 }
 
-function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused }: TvProgressRowProps): ReactNode {
-	const absolutePosition = streamStartTime + usePlaybackSeconds(clock);
+function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused, previewSeconds }: TvProgressRowProps): ReactNode {
+	const playbackSeconds = streamStartTime + usePlaybackSeconds(clock);
+	const absolutePosition = previewSeconds ?? playbackSeconds;
 	const remainingLabel = `-${formatTime(Math.max(0, shownDuration - absolutePosition))}`;
 	const fraction = shownDuration > 0 ? Math.min(1, Math.max(0, absolutePosition / shownDuration)) : 0;
 	const markerViews = useMemo(
@@ -183,6 +196,7 @@ function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused
 					{markerViews}
 					<View style={[styles.fill, { transform: [{ scaleX: fraction }], transformOrigin: "left center" }]} />
 				</View>
+				{focused ? <View style={[styles.thumb, { left: percentOf(absolutePosition, shownDuration) }]} /> : null}
 			</View>
 			<TvText variant="label" color={tvColors.textPrimary} style={styles.timeEnd}>
 				{remainingLabel}
@@ -205,6 +219,7 @@ export interface TvPlayerControlsProps {
 	showAudio: boolean;
 	hasNext: boolean;
 	focusedId: string | null;
+	previewSeconds: number | null;
 }
 
 function TitleBlock({ title, episodeLabel }: { title: string | null; episodeLabel: string | null }): ReactNode {
@@ -295,6 +310,7 @@ export function TvPlayerControls({
 	showAudio,
 	hasNext,
 	focusedId,
+	previewSeconds,
 }: TvPlayerControlsProps): ReactNode {
 	if (!(visible || ended)) return null;
 	return (
@@ -313,6 +329,7 @@ export function TvPlayerControls({
 					shownDuration={shownDuration}
 					markers={markers}
 					focused={focusedId === TV_FOCUS.bar}
+					previewSeconds={previewSeconds}
 				/>
 				<ButtonRow
 					paused={paused}

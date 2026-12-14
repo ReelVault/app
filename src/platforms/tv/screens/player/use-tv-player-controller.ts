@@ -6,12 +6,20 @@ import type { usePlayerScreen } from "@/common/features/player/use-player-screen
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { activateFocusId, runRemoteCommand } from "./tv-player-dispatch";
-import { controlDefaultFocus, controlFocusRows, moveFocus, optionFocusId, pickerFocusRows, resolveFocus } from "./tv-player-focus";
+import {
+	controlDefaultFocus,
+	controlFocusRows,
+	moveFocus,
+	optionFocusId,
+	pickerFocusRows,
+	resolveFocus,
+	TV_FOCUS,
+} from "./tv-player-focus";
 import { pickerPanelFor, type TvPickerKind } from "./tv-player-options";
 import { decideTvRemoteCommand } from "./tv-player-remote";
 import { useTvControlsVisibility } from "./use-tv-controls-visibility";
 import { useTvBackPress, useTvRemoteKeys } from "./use-tv-player-input";
-import { useTvSeekToast } from "./use-tv-seek-toast";
+import { useTvSeek } from "./use-tv-seek";
 import { useTvSkipPrompts } from "./use-tv-skip-prompts";
 
 type Player = ReturnType<typeof usePlayerScreen>;
@@ -70,7 +78,12 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		hide: hideControls,
 	} = useTvControlsVisibility(paused || ended || picker !== null);
 	const controlsShown = visibleControls && picker === null;
-	const { seekToastStore, seekByWithToast } = useTvSeekToast(player.applySeek, player.readCurrentSeconds, player.shownDuration);
+	const { seekToastStore, previewSeconds, seekBy, releaseSeek } = useTvSeek({
+		applySeek: player.applySeek,
+		readCurrentSeconds: player.readCurrentSeconds,
+		shownDuration: player.shownDuration,
+		clock: player.clock,
+	});
 
 	const showControls = useCallback((): void => {
 		if (!visibleControls) setFocusedId(null);
@@ -112,8 +125,8 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 			if (id === null) return;
 			activateFocusId(id, {
 				togglePause,
-				seekBack: () => seekByWithToast(-SEEK_STEP_SECONDS),
-				seekForward: () => seekByWithToast(SEEK_STEP_SECONDS),
+				seekBack: () => seekBy(-SEEK_STEP_SECONDS),
+				seekForward: () => seekBy(SEEK_STEP_SECONDS),
 				openSubtitles: () => setPicker("subtitles"),
 				openAudio: () => setPicker("audio"),
 				playNext: prompts.playNext,
@@ -127,7 +140,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 				},
 			});
 		},
-		[finishAndClose, nextEpisode, onRetry, pickerContent, prompts, seekByWithToast, togglePause],
+		[finishAndClose, nextEpisode, onRetry, pickerContent, prompts, seekBy, togglePause],
 	);
 
 	const playerReady = playback.error === undefined && engineError === undefined && playback.session !== undefined;
@@ -143,7 +156,14 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 			});
 			runRemoteCommand(command, {
 				move: (direction) => setFocusedId(moveFocus(focusRows, effectiveFocus, direction)),
-				seek: seekByWithToast,
+				seek: (deltaSeconds) => {
+					// Seeking with the controls hidden brings up the bar, so the target is visible while the key is held.
+					if (!controlsShown) {
+						revealControls();
+						setFocusedId(TV_FOCUS.bar);
+					}
+					seekBy(deltaSeconds);
+				},
 				togglePause,
 				setPlayback,
 				activatePrompt: prompts.activatePrompt,
@@ -161,14 +181,14 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 			playerReady,
 			prompts,
 			revealControls,
-			seekByWithToast,
+			seekBy,
 			setPlayback,
 			showControls,
 			togglePause,
 		],
 	);
 
-	useTvRemoteKeys(handleRemoteKey);
+	useTvRemoteKeys(handleRemoteKey, releaseSeek);
 
 	useTvBackPress(() => {
 		if (picker !== null) {
@@ -191,6 +211,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		effectiveFocus,
 		pickerContent,
 		seekToastStore,
+		previewSeconds,
 		skipVisible: prompts.skipVisible,
 		nextVisible: prompts.nextVisible,
 		handleEnd,

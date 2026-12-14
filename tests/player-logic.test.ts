@@ -11,6 +11,7 @@ import {
 	releasePlaybackSession,
 	shouldShowNextEpisode,
 	shownDurationFor,
+	subtitleContentId,
 	takeAutoSkipMarker,
 } from "../src/common/features/player/player-logic";
 import { checkProperty, custom } from "./helpers/property.helper";
@@ -196,4 +197,19 @@ test("an unknown duration never makes an end event spurious", () => {
 		},
 		{ runs: 200, seed: 0x554e4b4e },
 	);
+});
+
+describe("subtitleContentId", () => {
+	const tracks = [{ id: "embedded-text", extractable: true }, { id: "external" }, { id: "pgs", extractable: false }];
+
+	test("loads the text of embedded and external tracks alike", () => {
+		expect(subtitleContentId(tracks, "embedded-text")).toBe("embedded-text");
+		expect(subtitleContentId(tracks, "external")).toBe("external");
+	});
+
+	test("loads nothing for an image track, no selection or an unknown id", () => {
+		expect(subtitleContentId(tracks, "pgs")).toBeUndefined();
+		expect(subtitleContentId(tracks, null)).toBeUndefined();
+		expect(subtitleContentId(undefined, "external")).toBeUndefined();
+	});
 });

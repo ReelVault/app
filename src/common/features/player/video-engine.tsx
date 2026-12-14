@@ -17,12 +17,6 @@ function safely<T>(read: () => T, fallback: T): T {
 	}
 }
 
-function selectSubtitleTrack(player: VideoPlayer, index: number): void {
-	const tracks = safely(() => player.availableSubtitleTracks, []);
-	if (tracks.length === 0) return;
-	player.subtitleTrack = tracks[index] ?? null;
-}
-
 function seekPlayer(player: VideoPlayer, positionSeconds: number): void {
 	player.currentTime = positionSeconds;
 }
@@ -36,7 +30,6 @@ export const VideoEngine = memo(function VideoEngine({
 	uri,
 	headers,
 	paused,
-	selectedTextTrackIndex,
 	videoRef,
 	onLoad,
 	onProgress,
@@ -86,11 +79,6 @@ export const VideoEngine = memo(function VideoEngine({
 	}, [player, videoRef]);
 
 	useEventListener(player, "sourceLoad", ({ duration }) => {
-		safely(() => {
-			if (selectedTextTrackIndex != null) selectSubtitleTrack(player, selectedTextTrackIndex);
-
-			return true;
-		}, false);
 		onLoad(duration);
 	});
 

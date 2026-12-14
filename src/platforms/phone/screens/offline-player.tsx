@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import Pause from "lucide-react-native/icons/pause";
 import Play from "lucide-react-native/icons/play";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
@@ -353,6 +354,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 
 	return (
 		<View style={styles.root}>
+			<StatusBar hidden />
 			<View style={styles.fill}>
 				<VideoEngine
 					key={engineRetryKey}
@@ -366,7 +368,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 					onError={handleError}
 				/>
 			</View>
-			<AppPressable style={styles.fill} onPress={handleBackgroundPress} accessibilityRole="button" />
+			<AppPressable style={styles.fill} pressedScale={1} onPress={handleBackgroundPress} accessibilityRole="button" />
 			{controlsVisible ? (
 				<>
 					<Row

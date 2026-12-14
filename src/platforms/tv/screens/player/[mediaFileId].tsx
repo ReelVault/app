@@ -92,7 +92,6 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				uri={playback.playlistUrl}
 				headers={playback.requestHeaders}
 				paused={paused}
-				selectedTextTrackIndex={playback.embeddedSubtitleStreamIndex}
 				videoRef={videoRef}
 				onLoad={handleLoad}
 				onProgress={handleProgress}
@@ -122,6 +121,7 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				showAudio={controller.showAudio}
 				hasNext={nextEpisode !== null}
 				focusedId={effectiveFocus}
+				previewSeconds={controller.previewSeconds}
 			/>
 			<TvSubtitleOverlay
 				clock={clock}

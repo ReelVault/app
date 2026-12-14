@@ -175,3 +175,16 @@ export function findVisibleCue(
 ): ReturnType<typeof findCueAt> | null {
 	return visible ? findCueAt(cues, positionMs) : null;
 }
+
+/** Image-based tracks (PGS, VobSub) have no text to show, so they are left out. */
+export function textSubtitles<T extends { extractable?: boolean }>(subtitles: readonly T[] | undefined): T[] {
+	return (subtitles ?? []).filter((subtitle) => subtitle.extractable !== false);
+}
+
+/** The track whose text must be loaded — embedded tracks too, the HLS stream does not carry them. */
+export function subtitleContentId(
+	subtitles: ReadonlyArray<{ id: string; extractable?: boolean }> | undefined,
+	activeId: string | null,
+): string | undefined {
+	return textSubtitles(subtitles).find((subtitle) => subtitle.id === activeId)?.id;
+}

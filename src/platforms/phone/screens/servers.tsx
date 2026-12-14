@@ -71,6 +71,7 @@ export default function ServersScreen() {
 		switchingId,
 		errorMessage,
 		activeServerUrl,
+		goBack,
 		pick,
 		requestRemoval,
 		confirmRemoval,
@@ -83,7 +84,7 @@ export default function ServersScreen() {
 
 	return (
 		<Screen scroll>
-			<AppBar title={t().serversTitle()} onBack={() => router.back()} />
+			<AppBar title={t().serversTitle()} onBack={goBack} />
 			<Stack gap="lg" style={styles.content}>
 				{servers.length === 0 ? (
 					<Stack gap="sm" align="center" style={styles.empty}>

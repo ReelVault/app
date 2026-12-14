@@ -1,4 +1,6 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import { BackHandler } from "react-native";
 import { createProbeClient, sessionController } from "@/common/api/runtime";
 import type { ServerSummary } from "@/common/api/session-controller";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -38,6 +40,22 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 	const [reachability, setReachability] = useState<Record<string, Reachability>>({});
 	const [removalTarget, setRemovalTarget] = useState<ServerSummary | undefined>();
 	const [switchingId, setSwitchingId] = useState<string | undefined>();
+	const router = useRouter();
+
+	// The unreachable and expired-session screens replace themselves with this one, leaving nothing to go back to.
+	useEffect(() => {
+		const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+			if (router.canGoBack()) return false;
+			router.replace("/");
+			return true;
+		});
+		return () => subscription.remove();
+	}, [router]);
+
+	const goBack = (): void => {
+		if (router.canGoBack()) router.back();
+		else router.replace("/");
+	};
 
 	useEffect(() => {
 		const check = async (): Promise<void> => {
@@ -104,6 +122,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 		switchingId,
 		errorMessage,
 		activeServerUrl,
+		goBack,
 		pick,
 		requestRemoval,
 		confirmRemoval,

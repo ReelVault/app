@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, type PressableProps, type StyleProp, useAnimatedValue, type ViewStyle } from "react-native";
+import { usePressAnimation } from "@/common/ui/use-press-animation";
 import { tvColors, tvMetrics } from "./tv-theme";
 
 export interface TvFocusableProps extends Omit<PressableProps, "style" | "children"> {
@@ -27,6 +28,8 @@ export function TvFocusable({
 	...props
 }: TvFocusableProps) {
 	const [focused, setFocused] = useState(false);
+	const [pressing, setPressing] = useState(false);
+	const { scale: pressScale, pulse } = usePressAnimation(0.93);
 	const progress = useAnimatedValue(0);
 	const animationRef = useRef<Animated.CompositeAnimation | null>(null);
 	const isFirstEffectRunRef = useRef(true);
@@ -84,6 +87,16 @@ export function TvFocusable({
 
 	const scaleValue = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [1, scale] }), [progress, scale]);
 
+	const handlePress = useCallback<NonNullable<PressableProps["onPress"]>>(
+		(event) => {
+			setPressing(true);
+			pulse(() => setPressing(false));
+			onPress?.(event);
+		},
+		[onPress, pulse],
+	);
+	const transform = [...(scale === 1 ? [] : [{ scale: scaleValue }]), ...(pressing ? [{ scale: pressScale }] : [])];
+
 	// scale={1} must not attach an identity transform: it would still push the poster subtree through the transform pipeline every frame the ring fades.
 	return (
 		<Pressable
@@ -93,11 +106,9 @@ export function TvFocusable({
 			onFocus={handleFocus}
 			onBlur={handleBlur}
 			{...props}
-			onPress={disabled ? undefined : onPress}
+			onPress={disabled ? undefined : handlePress}
 		>
-			<Animated.View
-				style={[{ borderRadius, ...(scale === 1 ? null : { transform: [{ scale: scaleValue }] }) }, style, focused && focusedStyle]}
-			>
+			<Animated.View style={[{ borderRadius, ...(transform.length === 0 ? null : { transform }) }, style, focused && focusedStyle]}>
 				{typeof children === "function" ? children({ focused }) : children}
 				{ring && (
 					<Animated.View

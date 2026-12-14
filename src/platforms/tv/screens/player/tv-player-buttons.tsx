@@ -1,8 +1,10 @@
 import type { LucideIcon } from "lucide-react-native";
 import { memo, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
+import { usePressAnimation } from "@/common/ui/use-press-animation";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
+import { useTvRemoteKeys } from "./use-tv-player-input";
 
 const ROUND_SIZE = 64;
 const ROUND_ICON_SIZE = 28;
@@ -47,6 +49,15 @@ function ink(focused: boolean, primary: boolean): string {
 	return focused || primary ? tvColors.focusText : tvColors.textPrimary;
 }
 
+// The player moves a virtual focus, so these buttons listen for the OK key themselves.
+function useSelectPulse(focused: boolean): Animated.Value {
+	const { scale, pulse } = usePressAnimation(0.9);
+	useTvRemoteKeys((eventType) => {
+		if (focused && eventType === "select") pulse();
+	});
+	return scale;
+}
+
 export interface TvPlayerRoundButtonProps {
 	icon: LucideIcon;
 	label?: string;
@@ -67,11 +78,17 @@ export const TvPlayerRoundButton = memo(function TvPlayerRoundButton({
 	focused,
 	primary = false,
 }: TvPlayerRoundButtonProps): ReactNode {
+	const pressScale = useSelectPulse(focused);
 	return (
 		<View style={styles.roundColumn}>
-			<View style={[styles.round, { backgroundColor: fillFor(focused, primary), transform: [{ scale: focused ? FOCUS_SCALE : 1 }] }]}>
+			<Animated.View
+				style={[
+					styles.round,
+					{ backgroundColor: fillFor(focused, primary), transform: [{ scale: focused ? FOCUS_SCALE : 1 }, { scale: pressScale }] },
+				]}
+			>
 				<Icon size={ROUND_ICON_SIZE} color={ink(focused, primary)} />
-			</View>
+			</Animated.View>
 			{label !== undefined ? (
 				<TvText variant="label" numberOfLines={1} style={styles.roundLabel}>
 					{label}
@@ -87,12 +104,18 @@ export const TvPlayerPillButton = memo(function TvPlayerPillButton({
 	focused,
 	primary = false,
 }: TvPlayerPillButtonProps): ReactNode {
+	const pressScale = useSelectPulse(focused);
 	return (
-		<View style={[styles.pill, { backgroundColor: fillFor(focused, primary), transform: [{ scale: focused ? FOCUS_SCALE : 1 }] }]}>
+		<Animated.View
+			style={[
+				styles.pill,
+				{ backgroundColor: fillFor(focused, primary), transform: [{ scale: focused ? FOCUS_SCALE : 1 }, { scale: pressScale }] },
+			]}
+		>
 			<Icon size={PILL_ICON_SIZE} color={ink(focused, primary)} />
 			<TvText variant="label" color={ink(focused, primary)}>
 				{label}
 			</TvText>
-		</View>
+		</Animated.View>
 	);
 });

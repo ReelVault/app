@@ -2,6 +2,11 @@
 
 ### Fixes
 
+- **Subtitles show up again** — tracks built into the video file never appeared, on the phone or on TV; the app now loads their text from the server, and image-based tracks, which have no text, are no longer offered.
+- **You can leave the server list** — opened from the "no connection" or "session expired" screen, going back did nothing on the phone and closed the app on TV; it now returns to the start screen, where the offline downloads are.
+- **The offline notice stays out of the way** — it was a wide bar that stayed on screen and covered content and subtitles; it is now a small note at the top that fades after a few seconds and never appears over the player.
+- **The phone player is full screen** — the clock and status icons no longer sit on top of the video.
+- **Buttons show that they were pressed** — on the phone a pressed button shrinks and dims; on TV the OK key plays a short press animation, in the player too.
 - **The watchlist button updates right away** — it kept offering "add" for about two minutes because the old answer came from the device's HTTP cache. Ratings, watched marks and other changes no longer show stale for a few seconds either.
 - **Unknown links open the app** — an old or mistyped `reelvault://` link now lands on the app's start screen for your session instead of the router's unmatched-route page.
 - **"Saved on this phone" matches what can be played offline** — a file left without an entry in the downloads index (for example after the index was damaged) no longer reads as saved with a Play button that ends at a missing-copy screen; it can be saved again instead.
@@ -9,6 +14,7 @@
 
 ### TV fixes
 
+- **[tv] Hold to seek faster** — holding left or right (or rewind, fast-forward, the 10-second buttons) moves a marker along the progress bar in steps that grow from 10 seconds to 2 minutes, and playback jumps once when you let go.
 - **[tv] A wide tile with the logo on the TV home screen** — the app now ships a launcher banner instead of showing up as a small icon with its name under it.
 - **[tv] Opening a series no longer crashes the app** — episode requests now include their media files, which the server omits otherwise (the phone app used the same request).
 - **[tv] The side rail opens only when you press left** — up/down and focus fallback can no longer land in it, it closes after you pick a destination, and its highlight keeps a margin on the right.
