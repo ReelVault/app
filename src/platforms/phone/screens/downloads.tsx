@@ -8,7 +8,13 @@ import { StyleSheet, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";
-import { copiesWithoutServerRows, downloadsView, savedJobIds } from "@/common/features/downloads/downloads-view";
+import {
+	copiesWithoutServerRows,
+	downloadsCopySections,
+	downloadsStaleErrorVisible,
+	downloadsView,
+	savedJobIds,
+} from "@/common/features/downloads/downloads-view";
 import { listOfflineCopies, OFFLINE_COPIES_QUERY_KEY, removeOfflineCopy, saveJobOffline } from "@/common/features/downloads/offline-files";
 import type { OfflineCopy } from "@/common/features/downloads/offline-index";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
@@ -105,6 +111,17 @@ export default function DownloadsScreen() {
 		copiesFailed: offlineCopies.isError,
 		jobCount: jobs.length,
 	});
+	const copySections = downloadsCopySections({
+		view,
+		jobCount: jobs.length,
+		orphanCopyCount: orphanCopies.length,
+		copiesFailed: offlineCopies.isError,
+	});
+	const staleError = downloadsStaleErrorVisible({
+		queryFailed: query.isError,
+		jobCount: jobs.length,
+		isFetchingNextPage: query.isFetchingNextPage,
+	});
 	const playCopy = (jobId: string): void => router.push({ pathname: "/offline-player", params: { jobId } });
 
 	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
@@ -153,23 +170,23 @@ export default function DownloadsScreen() {
 				</Stack>
 			) : null}
 			{view === "error" || view === "list" ? (
-				<QueryState
-					loading={query.isLoading}
-					failed={view === "error"}
-					onRetry={() => detach(query.refetch())}
-					empty={jobs.length === 0 && orphanCopies.length === 0}
-					icon={CloudDownload}
-					emptyTitle={t().downloadsEmpty()}
-					emptyMessage={t().downloadsEmptyHint()}
-					skeleton={<SkeletonGrid rows={2} />}
-				>
-					<Stack gap="md" style={styles.content}>
-						{offlineCopies.isError ? (
-							<>
-								<AppText variant="caption">{t().errorGeneric()}</AppText>
-								<AppButton label={t().retryButton()} variant="ghost" onPress={refreshOfflineCopies} />
-							</>
-						) : null}
+				<Stack gap="md" style={styles.content}>
+					{copySections.showCopiesError ? (
+						<>
+							<AppText variant="caption">{t().errorGeneric()}</AppText>
+							<AppButton label={t().retryButton()} variant="ghost" onPress={refreshOfflineCopies} />
+						</>
+					) : null}
+					<QueryState
+						loading={query.isLoading}
+						failed={view === "error"}
+						onRetry={() => detach(query.refetch())}
+						empty={copySections.isEmpty}
+						icon={CloudDownload}
+						emptyTitle={t().downloadsEmpty()}
+						emptyMessage={t().downloadsEmptyHint()}
+						skeleton={<SkeletonGrid rows={2} />}
+					>
 						{jobs.map((job) => {
 							const saved = offlineCopies.isLoading || offlineCopies.isError ? undefined : savedIds.has(job.id);
 							const actions = jobActions(job, { surface: "phone", saved });
@@ -242,30 +259,36 @@ export default function DownloadsScreen() {
 								</View>
 							);
 						})}
-						{orphanCopies.length > 0 ? (
+						{staleError ? (
 							<>
-								<AppText variant="heading">{t().downloadsOfflineTitle()}</AppText>
-								{orphanCopies.map((copy) => (
-									<OfflineCopyCard
-										key={copy.jobId}
-										copy={copy}
-										onPlay={() => playCopy(copy.jobId)}
-										onRemove={() => setRemoveLocalJobId(copy.jobId)}
-									/>
-								))}
+								<AppText variant="caption">{t().errorGeneric()}</AppText>
+								<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(query.refetch())} />
 							</>
 						) : null}
-						{query.hasNextPage ? (
+						{!staleError && query.hasNextPage ? (
 							<AppButton
-								label={query.isError && jobs.length > 0 && !query.isFetchingNextPage ? t().retryButton() : t().searchLoadMore()}
+								label={t().searchLoadMore()}
 								variant="ghost"
 								loading={query.isFetchingNextPage}
 								disabled={query.isFetchingNextPage}
 								onPress={() => loadNextPage(query)}
 							/>
 						) : null}
-					</Stack>
-				</QueryState>
+					</QueryState>
+					{copySections.showOrphanCopies ? (
+						<>
+							<AppText variant="heading">{t().downloadsOfflineTitle()}</AppText>
+							{orphanCopies.map((copy) => (
+								<OfflineCopyCard
+									key={copy.jobId}
+									copy={copy}
+									onPlay={() => playCopy(copy.jobId)}
+									onRemove={() => setRemoveLocalJobId(copy.jobId)}
+								/>
+							))}
+						</>
+					) : null}
+				</Stack>
 			) : null}
 			<ConfirmDialog
 				visible={removeJobId !== null}

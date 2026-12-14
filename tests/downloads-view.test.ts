@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
-import { copiesWithoutServerRows, downloadsView, savedJobIds } from "../src/common/features/downloads/downloads-view";
+import {
+	copiesWithoutServerRows,
+	downloadsCopySections,
+	downloadsStaleErrorVisible,
+	downloadsView,
+	savedJobIds,
+} from "../src/common/features/downloads/downloads-view";
 
 const DOWNLOADS_URL = "http://192.168.1.10:3030/v1/downloads";
 
@@ -98,6 +104,75 @@ describe("downloads view", () => {
 		const serverError = new ReelVaultError(500, "Internal Server Error", { code: "server.boom" }, DOWNLOADS_URL);
 
 		expect(view({ queryFailed: true, failure: serverError, jobCount: 20 })).toBe("list");
+	});
+});
+
+describe("downloadsStaleErrorVisible", () => {
+	test("a failed refetch with loaded jobs shows the stale error, even when every page is loaded", () => {
+		expect(downloadsStaleErrorVisible({ queryFailed: true, jobCount: 20, isFetchingNextPage: false })).toBe(true);
+	});
+
+	test("a failed refetch with a single loaded job still shows the stale error", () => {
+		expect(downloadsStaleErrorVisible({ queryFailed: true, jobCount: 1, isFetchingNextPage: false })).toBe(true);
+	});
+
+	test("no loaded jobs means the full error state stands instead", () => {
+		expect(downloadsStaleErrorVisible({ queryFailed: true, jobCount: 0, isFetchingNextPage: false })).toBe(false);
+	});
+
+	test("while the next page loads, its own indicator stands", () => {
+		expect(downloadsStaleErrorVisible({ queryFailed: true, jobCount: 20, isFetchingNextPage: true })).toBe(false);
+	});
+
+	test("a healthy query shows no stale error", () => {
+		expect(downloadsStaleErrorVisible({ queryFailed: false, jobCount: 20, isFetchingNextPage: false })).toBe(false);
+	});
+});
+
+describe("downloadsCopySections", () => {
+	test("orphan copies show under a server error with no jobs, alongside the error state", () => {
+		expect(downloadsCopySections({ view: "error", jobCount: 0, orphanCopyCount: 2, copiesFailed: false })).toEqual({
+			showOrphanCopies: true,
+			showCopiesError: false,
+			isEmpty: false,
+		});
+	});
+
+	test("orphan copies show in the ordinary list", () => {
+		expect(downloadsCopySections({ view: "list", jobCount: 3, orphanCopyCount: 1, copiesFailed: false }).showOrphanCopies).toBe(true);
+	});
+
+	test("a failed copies index shows its error block in the list and suppresses the false empty state", () => {
+		expect(downloadsCopySections({ view: "list", jobCount: 0, orphanCopyCount: 0, copiesFailed: true })).toEqual({
+			showOrphanCopies: false,
+			showCopiesError: true,
+			isEmpty: false,
+		});
+	});
+
+	test("a failed copies index shows its error block under a server error too", () => {
+		expect(downloadsCopySections({ view: "error", jobCount: 0, orphanCopyCount: 0, copiesFailed: true }).showCopiesError).toBe(true);
+	});
+
+	test("no jobs, no orphan copies and a readable index is the empty state", () => {
+		expect(downloadsCopySections({ view: "list", jobCount: 0, orphanCopyCount: 0, copiesFailed: false })).toEqual({
+			showOrphanCopies: false,
+			showCopiesError: false,
+			isEmpty: true,
+		});
+	});
+
+	test("loaded jobs are never the empty state", () => {
+		expect(downloadsCopySections({ view: "list", jobCount: 1, orphanCopyCount: 0, copiesFailed: false }).isEmpty).toBe(false);
+	});
+
+	test("the saved-copies views render copies themselves, so the sections stay hidden there", () => {
+		for (const view of ["saved-copies", "saved-error", "saved-loading"] as const) {
+			expect(downloadsCopySections({ view, jobCount: 0, orphanCopyCount: 2, copiesFailed: true })).toMatchObject({
+				showOrphanCopies: false,
+				showCopiesError: false,
+			});
+		}
 	});
 });
 
