@@ -156,6 +156,7 @@ function toTvCardItem(item: TvGridItem) {
 		progressPercent: item.progressPercent,
 		subtitle: item.subtitle,
 		newContent: item.newContent,
+		disabled: item.disabled,
 	};
 }
 
@@ -235,7 +236,7 @@ const TvTile = memo(function TvTile({ item, width, onPress }: TvTileProps) {
 	const height = Math.round(width * TILE_ASPECT);
 	const hasImage = item.imageUrl !== undefined;
 	return (
-		<TvFocusable onPress={onPress} accessibilityLabel={item.title}>
+		<TvFocusable onPress={onPress} disabled={item.disabled} accessibilityLabel={item.title}>
 			<View style={[styles.tile, { width, height }]}>
 				{item.imageUrl !== undefined ? (
 					<Image

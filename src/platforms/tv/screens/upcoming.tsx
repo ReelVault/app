@@ -28,6 +28,7 @@ export default function TvUpcomingScreen() {
 					title: item.title,
 					subtitle: details.length > 0 ? details.join(" · ") : undefined,
 					imageUrl: resolveAssetUrl(serverUrl, item.imagePath),
+					disabled: item.type !== "movie",
 				};
 			}),
 		[flattened, serverUrl],

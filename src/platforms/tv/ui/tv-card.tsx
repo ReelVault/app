@@ -11,6 +11,7 @@ export type TvCardShape = "poster" | "landscape";
 
 type TvCardItem = Pick<MediaCardModel, "id" | "title" | "posterUrl" | "backdropUrl" | "progressPercent" | "rank" | "newContent"> & {
 	subtitle?: string;
+	disabled?: boolean;
 };
 
 export interface TvCardProps {
@@ -95,7 +96,7 @@ export const TvCard = memo(function TvCard({ item, shape = "poster", onPress, on
 	const ribbonLabel = newContentLabel(item.newContent);
 	return (
 		<View style={{ width }}>
-			<TvFocusable scale={1} onPress={onPress} onFocus={onFocus} accessibilityLabel={item.title}>
+			<TvFocusable scale={1} onPress={onPress} onFocus={onFocus} disabled={item.disabled} accessibilityLabel={item.title}>
 				<View style={[styles.imageContainer, { width, height }]}>
 					{uri !== undefined && (
 						<Image

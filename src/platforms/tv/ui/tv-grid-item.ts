@@ -7,6 +7,7 @@ export interface TvGridItem {
 	imageUrl?: string;
 	progressPercent?: number;
 	newContent?: "title" | "episodes" | null;
+	disabled?: boolean;
 }
 
 // Row objects keep identity across appends/renders; serverUrl is the only other input.
