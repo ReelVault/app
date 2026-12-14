@@ -5,13 +5,14 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/features/playlists/hooks";
 import { playlistListErrorFocus } from "@/common/features/playlists/playlist-logic";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
-import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
@@ -39,13 +40,14 @@ interface TvAddToPlaylistProps {
 
 export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 	const serverUrl = useServerUrl();
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const query = usePlaylists();
 	const createPlaylist = useCreatePlaylist();
 	const addItem = useAddPlaylistItem();
 	const playlists = query.data?.data ?? [];
 	// A refetch after a failure with no data reads as loading again; the latch keeps the error
 	// branch (with its autofocused retry) mounted until the refetch settles.
-	const listFailed = useRetryAfterFailure(query.isLoading, query.isError, retryResetKeyWithServer(serverUrl));
+	const listFailed = useRetryAfterFailure(query.isLoading, query.isError, retryResetKeyWithIdentity(serverUrl, activeProfileId));
 	const [creating, setCreating] = useState(false);
 	const [name, setName] = useState("");
 	const busy = createPlaylist.isPending || addItem.isPending;

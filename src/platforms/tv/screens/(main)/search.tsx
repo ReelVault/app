@@ -17,6 +17,7 @@ import {
 	useUniversalSearch,
 } from "@/common/features/browse/search-hooks";
 import { useSearchHistory } from "@/common/features/search/search-history-store";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
@@ -26,7 +27,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
-import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -266,6 +267,7 @@ function BrowseSidebar({
 export default function TvSearchScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const [input, setInput] = useState("");
 	const query = useDebouncedValue(input, SEARCH_DEBOUNCE_MS);
 	const searchHistory = useSearchHistory();
@@ -320,7 +322,7 @@ export default function TvSearchScreen() {
 	const showRetryMore = useRetryAfterFailure(
 		search.isFetchingNextPage,
 		search.isError && gridItems.length > 0,
-		retryResetKeyWithServer(serverUrl, query),
+		retryResetKeyWithIdentity(serverUrl, activeProfileId, query),
 	);
 	let resultsFooter: ReactElement | undefined;
 	if (showRetryMore) {

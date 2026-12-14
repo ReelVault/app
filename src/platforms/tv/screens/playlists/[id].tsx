@@ -8,6 +8,7 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { usePlaylist, usePlaylistItems, useRemovePlaylistItem, useReorderPlaylistItems } from "@/common/features/playlists/hooks";
 import { movedPlaylistItemIds } from "@/common/features/playlists/playlist-logic";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
@@ -16,7 +17,7 @@ import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
-import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -71,6 +72,7 @@ export default function TvPlaylistScreen() {
 	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
 	const playlistId = typeof id === "string" ? id : "";
 	const serverUrl = useServerUrl();
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const playlistQuery = usePlaylist(playlistId);
 	const itemsQuery = usePlaylistItems(playlistId);
 	const removeItem = useRemovePlaylistItem();
@@ -101,7 +103,7 @@ export default function TvPlaylistScreen() {
 
 	const loading = playlistQuery.isLoading || itemsQuery.isLoading;
 	const failed = (playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
-	const showRetry = useRetryAfterFailure(loading, failed, retryResetKeyWithServer(serverUrl, playlistId));
+	const showRetry = useRetryAfterFailure(loading, failed, retryResetKeyWithIdentity(serverUrl, activeProfileId, playlistId));
 	const retry = (): void => {
 		if (playlistQuery.isError || showRetry) detach(playlistQuery.refetch());
 		if (itemsQuery.isError || showRetry) detach(itemsQuery.refetch());

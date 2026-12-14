@@ -25,12 +25,13 @@ export function retryVisibleAfterFailure(input: QueryRetryLatchInput): boolean {
 }
 
 /**
- * Scopes a reset key to the active server. Switching servers clears the query cache but keeps the
- * same query keys, so a failure latched on the previous server would otherwise show as a retry
- * during the new server's first load of the same query.
+ * Scopes a reset key to the active identity: server and profile. Switching servers or profiles
+ * clears the query cache but keeps the same query keys (and, for a profile switch, the same
+ * server), so a failure latched on the previous identity would otherwise show as a retry during
+ * the new identity's first load of the same query.
  */
-export function retryResetKeyWithServer(serverUrl: string | undefined, resetKey?: string): string {
-	return `${serverUrl ?? ""}|${resetKey ?? ""}`;
+export function retryResetKeyWithIdentity(serverUrl: string | undefined, profileId: string | undefined, resetKey?: string): string {
+	return `${serverUrl ?? ""}|${profileId ?? ""}|${resetKey ?? ""}`;
 }
 
 /**

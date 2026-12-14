@@ -24,7 +24,7 @@ import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -93,6 +93,7 @@ const HomeShelfRow = memo(function HomeShelfRow({ shelf, index, onFocusCard, onS
 export default function TvHomeScreen() {
 	const router = useRouter();
 	const status = useSessionStore((state) => state.status);
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const serverUrl = useServerUrl();
 	const discover = useDiscover();
 	const continueWatching = useContinueWatching();
@@ -267,7 +268,7 @@ export default function TvHomeScreen() {
 
 	const loading = discover.isLoading || continueWatching.isLoading;
 	const failed = discover.isError && shelves.length === 0;
-	const showRetry = useRetryAfterFailure(loading, failed, serverUrl);
+	const showRetry = useRetryAfterFailure(loading, failed, retryResetKeyWithIdentity(serverUrl, activeProfileId));
 	const anyShelfFailed = anyHomeShelfFailed([discover.anyShelfFailed, continueWatching.isError, popular.isError]);
 	const refreshAll = useCallback(() => {
 		detach(discover.refetch());

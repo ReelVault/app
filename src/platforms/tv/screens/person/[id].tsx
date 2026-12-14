@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/common/features/browse/person-hooks";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { formatBirthday } from "@/common/lib/format";
@@ -15,7 +16,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
-import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors } from "@/platforms/tv/ui/tv-theme";
@@ -106,6 +107,7 @@ export default function TvPersonScreen() {
 	const personId = typeof id === "string" ? id : "";
 	const paramName = typeof name === "string" ? name : "";
 	const serverUrl = useServerUrl();
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const personQuery = usePerson(personId);
 	const credits = usePersonCredits(personId);
 	const person = personQuery.data;
@@ -114,7 +116,7 @@ export default function TvPersonScreen() {
 	const showRetryMore = useRetryAfterFailure(
 		credits.isFetchingNextPage,
 		credits.isError && items.length > 0,
-		retryResetKeyWithServer(serverUrl, personId),
+		retryResetKeyWithIdentity(serverUrl, activeProfileId, personId),
 	);
 	let footer: ReactElement | undefined;
 	if (showRetryMore) {

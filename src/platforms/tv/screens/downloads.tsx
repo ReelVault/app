@@ -6,12 +6,13 @@ import { useServerUrl } from "@/common/features/browse/hooks";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
-import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -59,10 +60,11 @@ function JobCard({ job, busy, onPlay, onRetry, onCancel, onRemove }: JobCardProp
 export default function TvDownloadsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const { query, jobs, busyJobId, runServerAction, removeJobId, requestRemove, confirmRemove, cancelRemove } = useDownloadsScreenCore();
 	// The stale-list retry stays mounted while its refetch runs: `isFetching` (not next-page
 	// fetching) is the loading signal, because the retry refetches the loaded pages.
-	const resetKey = retryResetKeyWithServer(serverUrl);
+	const resetKey = retryResetKeyWithIdentity(serverUrl, activeProfileId);
 	const showStaleRetry = useRetryAfterFailure(query.isFetching, query.isError && jobs.length > 0, resetKey);
 	const showRetry = useRetryAfterFailure(query.isLoading, query.isError && jobs.length === 0, resetKey);
 

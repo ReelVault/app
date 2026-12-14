@@ -9,6 +9,7 @@ import {
 	watchableFileIds,
 } from "@/common/features/details/details-logic";
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
@@ -18,7 +19,7 @@ import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
 import { TvDetailsHero } from "@/platforms/tv/screens/details/tv-details-hero";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
-import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf, type TvShelfProps } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -284,11 +285,12 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 
 export default function TvDetailsScreen() {
 	const screen = useDetailsScreen();
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const { data, isLoading, isError, refetch } = screen.details;
 	const showRetry = useRetryAfterFailure(
 		isLoading,
 		isError && data === undefined,
-		retryResetKeyWithServer(screen.serverUrl, screen.metadataId),
+		retryResetKeyWithIdentity(screen.serverUrl, activeProfileId, screen.metadataId),
 	);
 
 	if (data === undefined) {
