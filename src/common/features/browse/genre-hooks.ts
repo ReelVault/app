@@ -27,7 +27,7 @@ export function genresQueryOptions() {
 					...(cursor !== undefined ? { cursor } : {}),
 				}),
 			);
-			return { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false, data };
+			return { page: 1, limit: Math.max(data.length, 1), total: data.length, totalPages: 1, hasMore: false, data };
 		},
 		staleTime: GENRES_STALE_TIME,
 	};

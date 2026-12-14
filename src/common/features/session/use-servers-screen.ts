@@ -12,6 +12,12 @@ import { showToast } from "@/common/lib/toast-store";
 
 export type Reachability = "checking" | "online" | "offline";
 
+export function reachabilityLabel(state: Reachability): string {
+	if (state === "online") return t().serversOnline();
+	if (state === "offline") return t().serversOffline();
+	return t().serversChecking();
+}
+
 function announceSwitch(server: ServerSummary): void {
 	const state = useSessionStore.getState();
 	const host = serverHost(server.serverUrl);
@@ -119,7 +125,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 			(async () => {
 				await removeServer(target.id);
 				setServers(sessionController.listServers());
-				showToast(t().serversRemoveConfirmTitle(), "info");
+				showToast(t().serversRemoved(), "info");
 				options.onAfterRemoval?.();
 			})(),
 		);

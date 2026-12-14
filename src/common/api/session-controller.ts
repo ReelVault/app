@@ -164,7 +164,7 @@ export class SessionController {
 	listServers(): ServerSummary[] {
 		return this.servers
 			.map(({ id, serverUrl, userLabel, lastUsedAt }) => ({ id, serverUrl, userLabel, lastUsedAt }))
-			.sort((a, b) => (a.lastUsedAt < b.lastUsedAt ? 1 : -1));
+			.sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
 	}
 
 	activeServer(): ServerSummary | undefined {

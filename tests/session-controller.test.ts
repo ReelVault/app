@@ -309,4 +309,23 @@ describe("SessionController", () => {
 		await controller.setUserLabel("user@example.com");
 		expect(controller.listServers()[0]?.userLabel).toBe("user@example.com");
 	});
+
+	test("listServers orders by lastUsedAt descending and keeps stored order for equal timestamps", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [
+					{ id: "http://a:1", serverUrl: "http://a:1", userLabel: undefined, lastUsedAt: "2026-01-01T00:00:00.000Z" },
+					{ id: "http://b:1", serverUrl: "http://b:1", userLabel: undefined, lastUsedAt: "2026-03-01T00:00:00.000Z" },
+					{ id: "http://c:1", serverUrl: "http://c:1", userLabel: undefined, lastUsedAt: "2026-03-01T00:00:00.000Z" },
+					{ id: "http://d:1", serverUrl: "http://d:1", userLabel: undefined, lastUsedAt: "2026-02-01T00:00:00.000Z" },
+				],
+				activeId: "http://a:1",
+			}),
+		);
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.listServers().map((server) => server.serverUrl)).toEqual(["http://b:1", "http://c:1", "http://d:1", "http://a:1"]);
+	});
 });
