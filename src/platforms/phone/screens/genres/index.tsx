@@ -28,7 +28,7 @@ export default function GenresScreen() {
 			<AppBar title={t().genresTitle()} onBack={() => router.back()} />
 			<QueryState
 				loading={query.isLoading}
-				failed={query.isError}
+				failed={query.isError && genres.length === 0}
 				onRetry={() => detach(query.refetch())}
 				empty={genres.length === 0}
 				icon={Film}

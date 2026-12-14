@@ -87,7 +87,7 @@ function UpdateStatus({
 	installedVersion: string;
 }): ReactNode {
 	if (isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
-	if (isError) return <TvText variant="body">{t().updatesError()}</TvText>;
+	if (isError && release === undefined) return <TvText variant="body">{t().updatesError()}</TvText>;
 	return <StatusCard release={release} phase={phase} installedVersion={installedVersion} />;
 }
 

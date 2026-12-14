@@ -244,7 +244,7 @@ function UpdateContent({
 	return (
 		<QueryState
 			loading={isLoading}
-			failed={isError}
+			failed={isError && release === undefined}
 			onRetry={refetch}
 			retryLabel={t().updatesCheckAgain()}
 			errorTitle={t().updatesError()}

@@ -60,7 +60,7 @@ export default function RemoteScreen() {
 			/>
 			<QueryState
 				loading={query.isLoading}
-				failed={query.isError}
+				failed={query.isError && sessions.length === 0}
 				onRetry={() => detach(query.refetch())}
 				empty={sessions.length === 0}
 				icon={Cast}

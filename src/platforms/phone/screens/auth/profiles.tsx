@@ -453,7 +453,7 @@ export default function ProfilesScreen() {
 				</AppText>
 				<QueryState
 					loading={profilesQuery.isLoading}
-					failed={profilesQuery.isError}
+					failed={profilesQuery.isError && profiles.length === 0}
 					onRetry={() => detach(profilesQuery.refetch())}
 					icon={Users}
 					skeleton={<AppText variant="body">{t().loadingProfiles()}</AppText>}
