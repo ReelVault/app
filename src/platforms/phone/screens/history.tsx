@@ -134,9 +134,11 @@ export default function HistoryScreen() {
 				destructive
 				loading={clearHistory.isPending}
 				onConfirm={() => {
-					setClearVisible(false);
 					clearHistory.mutate(undefined, {
-						onSuccess: () => showToast(t().historyCleared(), "success"),
+						onSuccess: () => {
+							showToast(t().historyCleared(), "success");
+							setClearVisible(false);
+						},
 						onError: () => showToast(t().errorGeneric(), "error"),
 					});
 				}}

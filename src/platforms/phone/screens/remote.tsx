@@ -88,8 +88,9 @@ export default function RemoteScreen() {
 				cancelLabel={t().confirmCancel()}
 				destructive
 				onConfirm={() => {
-					if (stopSessionId !== null) command.mutate({ sessionId: stopSessionId, command: { type: "stop" } });
-					setStopSessionId(null);
+					if (stopSessionId === null) return;
+					const sessionId = stopSessionId;
+					command.mutate({ sessionId, command: { type: "stop" } }, { onSuccess: () => setStopSessionId(null) });
 				}}
 				onCancel={() => setStopSessionId(null)}
 			/>
@@ -102,8 +103,7 @@ export default function RemoteScreen() {
 				destructive
 				loading={releaseAll.isPending}
 				onConfirm={() => {
-					releaseAll.mutate();
-					setConfirmCloseAll(false);
+					releaseAll.mutate(undefined, { onSuccess: () => setConfirmCloseAll(false) });
 				}}
 				onCancel={() => setConfirmCloseAll(false)}
 			/>
