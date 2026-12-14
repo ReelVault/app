@@ -8,6 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { noop } from "@/common/lib/noop";
 import { useToastStore } from "@/common/lib/toast-store";
+import { offlineBannerStackTop, useOfflineBannerVisible } from "@/common/ui/offline-banner";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
@@ -39,12 +40,13 @@ const styles = StyleSheet.create({
 const ICONS = { success: CheckCircle2, error: TriangleAlert, info: Info } as const;
 const TINTS = { success: tvColors.success, error: tvColors.danger, info: tvColors.accent } as const;
 
-/** TV counterpart of the phone ToastHost: the store's only TV renderer, kept off the fullscreen player. */
+/** TV counterpart of the phone ToastHost: the store's only TV renderer; on the fullscreen player only errors show. */
 export function TvToastHost(): ReactNode {
 	const pathname = usePathname();
 	const insets = useSafeAreaInsets();
 	const toast = useToastStore((state) => state.toast);
 	const dismiss = useToastStore((state) => state.dismiss);
+	const bannerVisible = useOfflineBannerVisible();
 
 	useEffect(() => {
 		if (!toast) return noop;
@@ -52,11 +54,12 @@ export function TvToastHost(): ReactNode {
 		return () => clearTimeout(timer);
 	}, [toast, dismiss]);
 
-	if (!toast || PLAYER_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) return null;
+	const onPlayerRoute = PLAYER_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+	if (!toast || (onPlayerRoute && toast.variant !== "error")) return null;
 	const Icon = ICONS[toast.variant];
 
 	return (
-		<View pointerEvents="none" style={[styles.anchor, { top: insets.top + tvMetrics.safeTop }]}>
+		<View pointerEvents="none" style={[styles.anchor, { top: insets.top + (bannerVisible ? offlineBannerStackTop : tvMetrics.safeTop) }]}>
 			<View style={[styles.toast, { backgroundColor: tvColors.surfaceElevated, borderColor: tvColors.border }]}>
 				<Icon size={20} color={TINTS[toast.variant]} />
 				<TvText variant="body" color={tvColors.textPrimary} style={styles.message} numberOfLines={3}>

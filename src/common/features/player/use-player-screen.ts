@@ -128,7 +128,7 @@ export function usePlayerScreen(fileId: string) {
 							videoRef.current?.seek(result.localOffset);
 							clock.setPosition(result.localOffset);
 						} catch {
-							noop();
+							showToast(t().errorGeneric(), "error");
 						}
 					})(),
 				);
