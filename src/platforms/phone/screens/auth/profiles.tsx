@@ -286,11 +286,15 @@ function EditProfileDialog({
 	}, [profile.id]);
 
 	const pickAvatar = async (): Promise<void> => {
-		const result = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsMultipleSelection: false });
-		const asset = result.assets?.[0];
-		if (result.canceled || !asset) return;
-		setAvatar(asset);
-		setError(undefined);
+		try {
+			const result = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsMultipleSelection: false });
+			const asset = result.assets?.[0];
+			if (result.canceled || !asset) return;
+			setAvatar(asset);
+			setError(undefined);
+		} catch {
+			showToast(t().errorGeneric(), "error");
+		}
 	};
 
 	const saveProfile = (): void => {
@@ -362,7 +366,7 @@ function EditProfileDialog({
 						name={name.length > 0 ? name : profile.name}
 						size={64}
 					/>
-					<AppButton label={t().changeAvatarButton()} variant="ghost" loading={saving} onPress={pickAvatar} />
+					<AppButton label={t().changeAvatarButton()} variant="ghost" loading={saving} onPress={() => detach(pickAvatar())} />
 				</Row>
 				<AppTextInput label={t().profileNameLabel()} value={name} onChangeText={setName} />
 				<AppTextInput
