@@ -7,6 +7,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { formatShortDate } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
@@ -55,7 +56,10 @@ export default function TvHistoryScreen() {
 						cancelLabel={t().confirmCancel()}
 						onConfirm={() => {
 							setClearArmed(false);
-							clearHistory.mutate();
+							clearHistory.mutate(undefined, {
+								onSuccess: () => showToast(t().historyCleared(), "success"),
+								onError: () => showToast(t().errorGeneric(), "error"),
+							});
 						}}
 						onCancel={() => setClearArmed(false)}
 					/>
@@ -70,7 +74,6 @@ export default function TvHistoryScreen() {
 			columns={TILE_COLUMNS}
 			items={items}
 			titleAction={clearAction}
-			subtitle={clearHistory.isError ? t().errorGeneric() : undefined}
 			onSelect={handleSelect}
 			loading={query.isLoading}
 			failed={query.isError && items.length === 0}
