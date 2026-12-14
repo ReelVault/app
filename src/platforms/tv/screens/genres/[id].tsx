@@ -6,11 +6,11 @@ import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen, TvSortChips } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const SORTS: readonly GenreSort[] = ["createdAt", "sortTitle"];
 

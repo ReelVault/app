@@ -17,22 +17,22 @@ import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { type MediaCardItem, toCardItem } from "@/common/lib/media-images";
-import { iconSize, layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { useHeroRotation } from "@/platforms/phone/ui/browse/use-hero-rotation";
 import { OptionSheet, type SheetOption } from "@/platforms/phone/ui/option-sheet";
 import { PagerDots } from "@/platforms/phone/ui/pager-dots";
 import { POSTER_GRID_INSET, PosterGrid } from "@/platforms/phone/ui/poster-grid";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, layout, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const HERO_SLIDES_MAX = 5;
 

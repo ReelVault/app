@@ -1,10 +1,10 @@
-import type { PaginatedResponse } from "@reelvault/sdk/common";
+import type { Page } from "@reelvault/sdk/common";
 
 /** Pages are fetched 500 rows at a time for season/episode lists; 100 pages (50,000 rows) is far past any legal series, so this only stops a broken cursor. */
 export const MAX_CURSOR_PAGES = 100;
 
 /** Every row of a cursor-paged list; `nextCursor` is absent on the last page. */
-export async function fetchCursorPages<T>(fetchPage: (cursor: string | undefined) => Promise<PaginatedResponse<T>>): Promise<T[]> {
+export async function fetchCursorPages<T>(fetchPage: (cursor: string | undefined) => Promise<Page<T>>): Promise<T[]> {
 	const rows: T[] = [];
 	const seenCursors = new Set<string>();
 	let cursor: string | undefined;

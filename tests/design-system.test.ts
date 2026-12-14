@@ -1,9 +1,15 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SETTINGS_ROW_KEYS, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
-import { spacing, typography } from "@/platforms/phone/ui/tokens";
-import { tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tokens";
+
+// `settings-descriptor` reaches expo-localization (and react-native) through the i18n catalog.
+await mock.module("expo-localization", () => ({
+	getLocales: () => [{ languageCode: "en" }],
+}));
+
+const { SETTINGS_ROW_KEYS, switchSettingsFor } = await import("@/common/features/settings/settings-descriptor");
+const { spacing, typography } = await import("@/platforms/phone/ui/tokens");
+const { tvColors, tvFont, tvMetrics } = await import("@/platforms/tv/ui/tokens");
 
 const ROOT = join(import.meta.dir, "..");
 const SRC = join(ROOT, "src");

@@ -5,11 +5,11 @@ import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { headerFailureVisible } from "@/common/lib/stale-error";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 export default function TvCollectionScreen() {
 	const router = useRouter();
@@ -21,7 +21,7 @@ export default function TvCollectionScreen() {
 	const preview = useCollectionPreview(collectionId);
 	const sortMode = collection?.sortMode ?? preview?.sortMode;
 	const itemsQuery = useCollectionItems(preview !== undefined || collection !== undefined ? collectionId : "", sortMode);
-	const metadataCount = preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total;
+	const metadataCount = preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total ?? undefined;
 	const items = flattenPages(itemsQuery.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 	const title = name ?? collection?.name ?? t().collectionsTitle();
 

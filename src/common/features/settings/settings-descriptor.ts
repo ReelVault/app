@@ -24,7 +24,6 @@ export type SwitchPreferenceKey =
 	| "forcedSubtitlesOnly"
 	| "autoForcedSubtitles"
 	| "preferHearingImpaired"
-	| "watchlistAutoRemoveWatched"
 	| "hideRatingOverlay";
 
 export type StepperPreferenceKey = "continueWatchingMinutes" | "resumeRewindSeconds";
@@ -101,7 +100,6 @@ export const SWITCH_SETTINGS: readonly SwitchSettingDescriptor[] = [
 	switchSetting("forcedSubtitlesOnly", "subtitles", () => t().prefsForcedOnly()),
 	switchSetting("autoForcedSubtitles", "subtitles", () => t().prefsAutoForced()),
 	switchSetting("preferHearingImpaired", "subtitles", () => t().prefsHearingImpaired()),
-	switchSetting("watchlistAutoRemoveWatched", "profile", () => t().prefsWatchlistAutoRemove()),
 	switchSetting("hideRatingOverlay", "profile", () => t().prefsHideRating()),
 ];
 

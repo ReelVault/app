@@ -12,7 +12,6 @@ import { fontFamily } from "@/common/lib/fonts";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
 import { headerFailureVisible } from "@/common/lib/stale-error";
 import { useTheme } from "@/common/lib/theme-context";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppText } from "@/platforms/phone/ui/app-text";
@@ -20,6 +19,7 @@ import { PosterGrid } from "@/platforms/phone/ui/poster-grid";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
 import { layout, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
@@ -81,7 +81,7 @@ function useCollectionScreenData(collectionId: string, name: string | undefined,
 	return {
 		collectionQuery,
 		itemsQuery,
-		metadataCount: preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total,
+		metadataCount: preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total ?? undefined,
 		items: flattenPages(itemsQuery.data?.pages).map((item) => toCardItem(serverUrl, item)),
 		title: name ?? collection?.name ?? t().collectionsTitle(),
 		heroPosterUrl:

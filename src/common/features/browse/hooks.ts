@@ -2,7 +2,7 @@ import type { CollectionSortMode } from "@reelvault/sdk/common";
 import { type InfiniteData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import { watchlistOperationKey } from "@/common/api/mutation-outbox";
-import { withWatchlistState } from "@/common/api/optimistic-updates";
+import { withDefaultListState } from "@/common/api/optimistic-updates";
 import {
 	cardImagesInclude,
 	castFields,
@@ -15,7 +15,6 @@ import {
 	libraryFields,
 	metadataCardFields,
 	metadataDetailsFields,
-	watchlistFields,
 } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
@@ -377,7 +376,7 @@ async function fetchDetailsProgress(metadataId: string) {
 		progress,
 		smartPlay: suggestions.suggestion,
 		rating: ratings.data[0]?.rating ?? null,
-		isWatched: watchedHistory.total > 0,
+		isWatched: (watchedHistory.total ?? 0) > 0,
 	};
 }
 
@@ -409,9 +408,6 @@ export function useDetailsMediaFiles(metadataId: string | undefined, metadataTyp
 }
 
 // The server strips `mediaFiles` from episode rows unless it is included, whatever `fields` says.
-// Spread into the query because the SDK's list type does not declare `include` yet.
-const EPISODE_INCLUDES = { include: ["mediaFiles"] };
-
 async function fetchDetailsSeasons(metadataId: string) {
 	// The by-id `seasons` fragment is the first page (20); anything beyond it pages through the seasons route.
 	const seasonsPage = async () => {
@@ -419,7 +415,8 @@ async function fetchDetailsSeasons(metadataId: string) {
 			fields: detailsSeasonsFragmentFields,
 			include: ["seasons"],
 		});
-		if (!fragment.seasons.hasMore) return fragment.seasons.data;
+		const seasonsFragment = fragment.seasons;
+		if (seasonsFragment === undefined || !seasonsFragment.hasMore) return seasonsFragment?.data ?? [];
 		return fetchCursorPages((cursor) =>
 			reelvault.seasons.getAll({
 				metadataId,
@@ -437,7 +434,7 @@ async function fetchDetailsSeasons(metadataId: string) {
 			reelvault.episodes.getAll({
 				metadataId,
 				fields: detailsEpisodeFields,
-				...EPISODE_INCLUDES,
+				include: ["mediaFiles"],
 				sortBy: "episodeNumber",
 				sortOrder: "asc",
 				limit: 500,
@@ -513,35 +510,19 @@ export function useSimilar(metadataId: string | undefined) {
 const WATCHLIST_PAGE_SIZE = 36;
 
 /**
- * One watchlist page as cards: the page of entries projected to ids, then one batch of card fields for
- * those ids. The page keeps the server's paging numbers so the list can ask for the next one.
+ * One watchlist page as cards: the default list's items in list order, each carrying its title card.
+ * The page keeps the server's paging numbers so the list can ask for the next one.
  */
 async function fetchWatchlistPage(page: number) {
-	const entries = await reelvault.me.getWatchlist({
-		fields: watchlistFields,
-		sortBy: "createdAt",
-		sortOrder: "desc",
+	const entries = await reelvault.playlists.listDefaultItems({
+		fields: metadataCardFields,
+		include: ["metadata"],
 		page,
 		limit: WATCHLIST_PAGE_SIZE,
 	});
 	const paging = { page: entries.page, totalPages: entries.totalPages, total: entries.total };
-	const metadataIds = entries.data.map((entry) => entry.metadataId);
-	if (metadataIds.length === 0) return { ...paging, data: [] };
-	// limit covers every id on the page, whatever the server default is.
-	const cards = await reelvault.metadata.getAll({
-		metadataIds: metadataIds.join(","),
-		fields: metadataCardFields,
-		include: cardImagesInclude,
-		// These grids draw posters only; backdrops and logos stay on the server.
-		imageTypes: "poster",
-		limit: metadataIds.length,
-	});
-	const byId = new Map(cards.data.map((card) => [card.id, card]));
-	// Watchlist entry order wins; titles missing from the catalog drop out.
-	const data = metadataIds.flatMap((metadataId) => {
-		const card = byId.get(metadataId);
-		return card === undefined ? [] : [card];
-	});
+	// Titles missing from the catalog drop out.
+	const data = entries.data.flatMap((entry) => (entry.metadata === undefined ? [] : [entry.metadata]));
 	return { ...paging, data };
 }
 
@@ -566,17 +547,17 @@ export function useWatchlist() {
 export function useToggleWatchlist(metadataId: string) {
 	const detailsKey = queryKeys.details(metadataId);
 	return useAppMutation<unknown, boolean, { previousDetails: Awaited<ReturnType<typeof fetchDetails>> | undefined }>({
-		mutationFn: async (inWatchlist: boolean) =>
-			inWatchlist ? reelvault.me.removeFromWatchlist(metadataId) : reelvault.me.addToWatchlist(metadataId),
-		outbox: (inWatchlist) => ({
+		mutationFn: async (inDefaultList: boolean) =>
+			inDefaultList ? reelvault.playlists.removeFromDefaultList(metadataId) : reelvault.playlists.addToDefaultList(metadataId),
+		outbox: (inDefaultList) => ({
 			key: watchlistOperationKey(metadataId),
 			kind: "watchlist",
-			payload: { metadataId, inWatchlist: !inWatchlist },
+			payload: { metadataId, inDefaultList: !inDefaultList },
 		}),
-		onMutate: async (inWatchlist) => {
+		onMutate: async (inDefaultList) => {
 			await queryClient.cancelQueries({ queryKey: detailsKey, exact: true });
 			const previousDetails = queryClient.getQueryData<Awaited<ReturnType<typeof fetchDetails>>>(detailsKey);
-			const optimistic = withWatchlistState(previousDetails, !inWatchlist);
+			const optimistic = withDefaultListState(previousDetails, !inDefaultList);
 			if (optimistic !== undefined) queryClient.setQueryData(detailsKey, optimistic);
 			return { previousDetails };
 		},

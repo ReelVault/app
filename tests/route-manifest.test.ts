@@ -47,7 +47,9 @@ describe("route manifest", () => {
 		expect(names).not.toContain("auth/login");
 		expect(names).not.toContain("index");
 		expect(names).not.toContain("servers");
-		expect(protectedScreenNames("tv")).toEqual(names);
+		// A TV is a playback target: the remote-control screen is deliberately phone-only.
+		const tvNames = protectedScreenNames("tv");
+		expect(names.filter((name) => !tvNames.includes(name))).toEqual(["remote"]);
 	});
 
 	test("safeReturnTo only accepts protected in-app routes", () => {

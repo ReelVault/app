@@ -14,12 +14,12 @@ import { t } from "@/common/i18n/messages";
 import { TvAddToPlaylist } from "@/platforms/tv/screens/details/tv-add-to-playlist";
 import { nextOpenPanel, type TvDetailsPanel } from "@/platforms/tv/screens/details/tv-details-panels";
 import { TvWatchedButton } from "@/platforms/tv/screens/details/tv-details-watched";
+import { tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 function rateIconFor(rating: number | null): LucideIcon {
 	if (rating === 0) return ThumbsDown;

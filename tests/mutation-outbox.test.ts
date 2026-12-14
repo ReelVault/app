@@ -12,7 +12,7 @@ import {
 	serializeOutbox,
 	watchlistOperationKey,
 } from "@/common/api/mutation-outbox";
-import { withProgressRating, withWatchlistState } from "@/common/api/optimistic-updates";
+import { withDefaultListState, withProgressRating } from "@/common/api/optimistic-updates";
 import { InMemoryPersistentStore } from "@/common/api/persistent-store";
 
 const OWNER = "http://server#profile-1";
@@ -22,12 +22,12 @@ function createOutbox(store = new InMemoryPersistentStore()): MutationOutbox {
 	return new MutationOutbox(store, { now: () => ++tick, createId: () => `op-${++tick}` });
 }
 
-function watchlistOp(inWatchlist: boolean, owner = OWNER): Omit<Extract<QueuedOperation, { kind: "watchlist" }>, "id" | "queuedAt"> {
+function watchlistOp(inDefaultList: boolean, owner = OWNER): Omit<Extract<QueuedOperation, { kind: "watchlist" }>, "id" | "queuedAt"> {
 	return {
 		key: watchlistOperationKey("meta-1"),
 		owner,
 		kind: "watchlist",
-		payload: { metadataId: "meta-1", inWatchlist },
+		payload: { metadataId: "meta-1", inDefaultList },
 	};
 }
 
@@ -39,7 +39,7 @@ describe("MutationOutbox persistence", () => {
 		const restarted = createOutbox(store);
 		const queued = await restarted.peek();
 		expect(queued).toHaveLength(1);
-		expect(queued[0]).toMatchObject({ kind: "watchlist", owner: OWNER, payload: { metadataId: "meta-1", inWatchlist: true } });
+		expect(queued[0]).toMatchObject({ kind: "watchlist", owner: OWNER, payload: { metadataId: "meta-1", inDefaultList: true } });
 	});
 
 	test("last write wins per key", async () => {
@@ -50,7 +50,7 @@ describe("MutationOutbox persistence", () => {
 		const queued = await outbox.peek();
 		expect(queued).toHaveLength(1);
 		expect(queued[0]?.kind).toBe("watchlist");
-		if (queued[0]?.kind === "watchlist") expect(queued[0].payload.inWatchlist).toBe(false);
+		if (queued[0]?.kind === "watchlist") expect(queued[0].payload.inDefaultList).toBe(false);
 	});
 
 	test("corrupt stored content reads as an empty outbox", () => {
@@ -167,7 +167,7 @@ describe("MutationOutbox flush", () => {
 		expect(result).toEqual({ flushed: 0, remaining: 1 });
 		const queued = await outbox.peek();
 		expect(queued).toHaveLength(1);
-		if (queued[0]?.kind === "watchlist") expect(queued[0].payload.inWatchlist).toBe(false);
+		if (queued[0]?.kind === "watchlist") expect(queued[0].payload.inDefaultList).toBe(false);
 	});
 });
 
@@ -253,15 +253,15 @@ describe("isTransientMutationError", () => {
 
 describe("optimistic updates", () => {
 	test("a watchlist toggle rewrites the cached details state", () => {
-		const details: { id: string; state: { inWatchlist: boolean; status: string } } = {
+		const details: { id: string; state: { inDefaultList: boolean; status: string } } = {
 			id: "m1",
-			state: { inWatchlist: false, status: "unwatched" },
+			state: { inDefaultList: false, status: "unwatched" },
 		};
-		expect(withWatchlistState(details, true)).toEqual({
+		expect(withDefaultListState(details, true)).toEqual({
 			id: "m1",
-			state: { inWatchlist: true, status: "unwatched" },
+			state: { inDefaultList: true, status: "unwatched" },
 		});
-		expect(withWatchlistState(undefined, true)).toBeUndefined();
+		expect(withDefaultListState(undefined, true)).toBeUndefined();
 	});
 
 	test("a failed mutation rolls the cache back to its snapshot", () => {

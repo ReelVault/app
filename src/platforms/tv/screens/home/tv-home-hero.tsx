@@ -14,11 +14,11 @@ import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { noop } from "@/common/lib/noop";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 import { useTvHomeHeroStore } from "./tv-home-hero-store";
 import { type HeroWatchlistAction, type HomeHeroItem, heroWatchlistAction } from "./tv-home-model";
 
@@ -187,7 +187,7 @@ export function TvHomeHeroHeader({ height, slides, onPlay, onDetails, onActionsF
 	const detailsQuery = useDetails(item?.metadataId);
 	const state = detailsQuery.data?.state;
 	const toggleWatchlist = useToggleWatchlist(item?.metadataId ?? "");
-	const inWatchlist = state?.inWatchlist ?? false;
+	const inWatchlist = state?.inDefaultList ?? false;
 	const watchlistAction = heroWatchlistAction({
 		queryFailed: detailsQuery.isError,
 		hasState: state !== undefined,

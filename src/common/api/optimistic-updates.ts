@@ -3,12 +3,12 @@
  * when the cached shape is absent, so callers snapshot before the rewrite and
  * restore the snapshot when the server definitively refuses the mutation.
  */
-export function withWatchlistState<T extends { state?: { inWatchlist: boolean } }>(
+export function withDefaultListState<T extends { state?: { inDefaultList: boolean } }>(
 	details: T | undefined,
-	inWatchlist: boolean,
+	inDefaultList: boolean,
 ): T | undefined {
 	if (details?.state === undefined) return details;
-	return { ...details, state: { ...details.state, inWatchlist } };
+	return { ...details, state: { ...details.state, inDefaultList } };
 }
 
 export function withProgressWatched<T extends { isWatched: boolean }>(progress: T | undefined, isWatched: boolean): T | undefined {

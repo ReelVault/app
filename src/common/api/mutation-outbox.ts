@@ -7,7 +7,7 @@ export type OutboxOperationKind = "watchlist" | "rating" | "watched" | "playback
 export interface WatchlistOperationPayload {
 	metadataId: string;
 	/** The desired end state, so a replay is idempotent. */
-	inWatchlist: boolean;
+	inDefaultList: boolean;
 }
 
 export interface RatingOperationPayload {
@@ -17,7 +17,7 @@ export interface RatingOperationPayload {
 }
 
 export interface WatchedOperationPayload {
-	mediaFileIds: string[];
+	ids: string[];
 	watched: boolean;
 }
 
@@ -28,7 +28,7 @@ export interface PlaybackProgressOperationPayload {
 	subtitleId?: string | null | undefined;
 }
 
-export type ContinueWatchingAction = "pin" | "unpin" | "watched" | "reset" | "dismiss";
+export type ContinueWatchingAction = "watched" | "reset" | "dismiss" | "restore";
 
 export interface ContinueWatchingOperationPayload {
 	action: ContinueWatchingAction;
@@ -90,8 +90,8 @@ export function ratingOperationKey(metadataId: string): string {
 	return `rating:${metadataId}`;
 }
 
-export function watchedOperationKey(mediaFileIds: readonly string[]): string {
-	return `watched:${[...mediaFileIds].toSorted().join(",")}`;
+export function watchedOperationKey(ids: readonly string[]): string {
+	return `watched:${[...ids].toSorted().join(",")}`;
 }
 
 export function playbackProgressOperationKey(mediaFileId: string): string {
@@ -99,9 +99,7 @@ export function playbackProgressOperationKey(mediaFileId: string): string {
 }
 
 export function continueWatchingOperationKey(action: ContinueWatchingAction, metadataId: string): string {
-	// Pin and unpin are two spellings of one state, so they share a last-write-wins key.
-	const state = action === "pin" || action === "unpin" ? "pin" : action;
-	return `continue-watching:${state}:${metadataId}`;
+	return `continue-watching:${action}:${metadataId}`;
 }
 
 /**
@@ -135,11 +133,11 @@ function isValidPayload(kind: string, payload: unknown): boolean {
 	if (!isRecord(payload)) return false;
 	switch (kind) {
 		case "watchlist":
-			return typeof payload.metadataId === "string" && typeof payload.inWatchlist === "boolean";
+			return typeof payload.metadataId === "string" && typeof payload.inDefaultList === "boolean";
 		case "rating":
 			return typeof payload.metadataId === "string" && (typeof payload.rating === "number" || payload.rating === null);
 		case "watched":
-			return isStringArray(payload.mediaFileIds) && typeof payload.watched === "boolean";
+			return isStringArray(payload.ids) && typeof payload.watched === "boolean";
 		case "playback-progress":
 			return (
 				typeof payload.mediaFileId === "string" &&

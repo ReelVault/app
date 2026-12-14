@@ -8,7 +8,6 @@ import type {
 	MetadataWithRelation,
 	Season,
 	WatchedHistoryWithRelations,
-	Watchlist,
 } from "@reelvault/sdk/common";
 
 // Local copy of the SDK `defineFields` helper — importing it from the common
@@ -63,7 +62,7 @@ export const metadataDetailsFields = defineFields<MetadataByIdResponse>()(
 	"type",
 	"overview",
 	"releaseDate",
-	"state.inWatchlist",
+	"state.inDefaultList",
 	"genres.id",
 	"genres.name",
 	"collection.id",
@@ -114,8 +113,6 @@ export type DetailsMediaFileFields = typeof detailsMediaFileFields;
 export const castFields = defineFields<MetadataByIdResponse>()("cast.character", "cast.data.id", "cast.data.name", "cast.data.imageId");
 
 export type CastFields = typeof castFields;
-
-export const watchlistFields: string = defineFields<Watchlist>()("id", "metadataId", "createdAt");
 
 export const libraryFields: string = defineFields<LibraryWithRelations>()("id", "name", "type", "imageId");
 

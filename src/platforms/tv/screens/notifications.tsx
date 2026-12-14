@@ -188,7 +188,10 @@ export default function TvNotificationsScreen() {
 	const messages = t();
 	const [selectedId, setSelectedId] = useState<string>();
 	const { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove } = useNotificationsScreen();
-	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
+	const rows = useMemo(
+		() => buildNotificationRows(items, messages, (timestamp) => DATE_FORMAT.format(new Date(timestamp))),
+		[items, messages],
+	);
 	const selected = items.find((item) => item.id === selectedId);
 	const handleRowFocus = useCallback((id: string) => setSelectedId(id), []);
 	const handleRowPress = useCallback(

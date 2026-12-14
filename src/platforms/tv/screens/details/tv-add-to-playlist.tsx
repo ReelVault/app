@@ -65,7 +65,7 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 		const trimmed = name.trim();
 		if (trimmed.length === 0) return;
 		createPlaylist.mutate(trimmed, {
-			onSuccess: (playlist) => addTo(playlist.id, playlist.name),
+			onSuccess: (playlist) => addTo(playlist.id, playlist.name ?? trimmed),
 			onError: () => showToast(t().errorGeneric(), "error"),
 		});
 	};
@@ -119,9 +119,9 @@ export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
 				}
 				renderItem={({ item: playlist }) => (
 					<TvButton
-						label={`${playlist.name} · ${t().playlistItemsCount(playlist.itemCount)}`}
+						label={`${playlist.name ?? t().tabMyList()} · ${t().playlistItemsCount(playlist.itemCount)}`}
 						disabled={addItem.isPending}
-						onPress={() => addTo(playlist.id, playlist.name)}
+						onPress={() => addTo(playlist.id, playlist.name ?? t().tabMyList())}
 					/>
 				)}
 				ListEmptyComponent={<TvText variant="caption">{t().playlistsEmpty()}</TvText>}

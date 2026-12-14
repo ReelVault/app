@@ -10,7 +10,6 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
 import { useTheme } from "@/common/lib/theme-context";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
@@ -20,6 +19,7 @@ import { QueryState } from "@/platforms/phone/ui/query-state";
 import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
 import { iconSize, layout, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({

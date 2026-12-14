@@ -17,7 +17,9 @@ import type {
 import { formatMinutes } from "@/common/lib/duration";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 
-export type DetailsMetadata = SelectFields<MetadataByIdResponse, MetadataDetailsFields>;
+// Exactly the by-id response under the details fields projection: the SDK types every
+// `include` fragment (`state`, `images`, `genres`, `collection`) as optional, so consumers guard.
+export type DetailsMetadata = MetadataByIdResponse<MetadataDetailsFields>;
 
 export type DetailsMediaFile = SelectFields<MediaFileWithRelation, DetailsMediaFileFields>;
 
@@ -148,7 +150,7 @@ export function detailsHeroModel(
 	serverUrl: string | undefined,
 	options: DetailsHeroModelOptions,
 ): DetailsHeroModel {
-	const backdrop = metadata.images.find((image) => image.data !== null && image.imageType === "backdrop");
+	const backdrop = metadata.images?.find((image) => image.data !== null && image.imageType === "backdrop");
 	const backdropUrl =
 		backdrop?.data !== undefined && backdrop.data !== null
 			? resolveImageUrl(serverUrl, backdrop.data.id, { width: options.backdropWidth })
@@ -167,7 +169,7 @@ export function detailsHeroModel(
 		year,
 		durationMinutes,
 		durationLabel,
-		metaParts: [year, typeOrRuntime, genreSummary(metadata.genres)].filter((part) => part.length > 0),
+		metaParts: [year, typeOrRuntime, genreSummary(metadata.genres ?? [])].filter((part) => part.length > 0),
 		playTarget: resolvePlayTarget(heroFiles, smartPlay),
 	};
 }

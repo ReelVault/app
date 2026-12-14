@@ -67,7 +67,7 @@ export function AddToPlaylistSheet({ metadataId, onClose }: AddToPlaylistSheetPr
 		const trimmed = name.trim();
 		if (trimmed.length === 0) return;
 		createPlaylist.mutate(trimmed, {
-			onSuccess: (playlist) => addTo(playlist.id, playlist.name),
+			onSuccess: (playlist) => addTo(playlist.id, playlist.name ?? trimmed),
 			onError: () => showToast(t().errorGeneric(), "error"),
 		});
 	};
@@ -124,12 +124,12 @@ export function AddToPlaylistSheet({ metadataId, onClose }: AddToPlaylistSheetPr
 				renderItem={({ item }) => (
 					<AppPressable
 						style={styles.option}
-						onPress={() => addTo(item.id, item.name)}
+						onPress={() => addTo(item.id, item.name ?? t().tabMyList())}
 						disabled={addItem.isPending}
-						accessibilityLabel={item.name}
+						accessibilityLabel={item.name ?? t().tabMyList()}
 					>
 						<View style={styles.label}>
-							<AppText numberOfLines={1}>{item.name}</AppText>
+							<AppText numberOfLines={1}>{item.name ?? t().tabMyList()}</AppText>
 						</View>
 						<AppText variant="caption">{t().playlistItemsCount(item.itemCount)}</AppText>
 					</AppPressable>

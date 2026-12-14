@@ -1,5 +1,11 @@
-import { describe, expect, test } from "bun:test";
-import { firstEnabledIndex, type TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
+import { describe, expect, mock, test } from "bun:test";
+import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
+
+await mock.module("expo-constants", () => ({
+	default: { expoConfig: { extra: {} } },
+}));
+
+const { firstEnabledIndex } = await import("@/platforms/tv/ui/tv-grid-item");
 
 function item(id: string, disabled?: boolean): TvGridItem {
 	return { id, title: id, disabled };

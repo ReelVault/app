@@ -6,8 +6,9 @@ export interface NotificationLike {
 	title: string;
 	message: string | null;
 	data?: unknown;
-	createdAt: Date;
-	readAt: Date | null;
+	/** RFC 3339 timestamp from the SDK; formatting happens at the UI boundary. */
+	createdAt: string;
+	readAt: string | null;
 }
 
 export interface NotificationRowModel {
@@ -22,7 +23,7 @@ export interface NotificationRowModel {
 export function buildNotificationRows(
 	items: readonly NotificationLike[],
 	messages: AppMessages,
-	formatDate: (date: Date) => string,
+	formatDate: (timestamp: string) => string,
 ): NotificationRowModel[] {
 	return items.map((item) => ({
 		id: item.id,

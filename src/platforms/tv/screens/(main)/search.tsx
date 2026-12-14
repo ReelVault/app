@@ -340,7 +340,7 @@ export default function TvSearchScreen() {
 					// Keyed by the query so each section's chip window restarts at the first page for a new query.
 					<QuerySidebar
 						key={query}
-						total={search.data?.pages[0]?.total}
+						total={search.data?.pages[0]?.total ?? undefined}
 						groups={groups}
 						collections={collectionItems}
 						collectionsFailed={collectionSearch.isError}

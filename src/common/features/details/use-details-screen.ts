@@ -99,7 +99,7 @@ export function useDetailsScreen() {
 		smartPlay: progressQuery.data?.smartPlay,
 		rating: progressQuery.data?.rating ?? null,
 		isWatched: progressQuery.data?.isWatched,
-		inWatchlist: detailsState?.inWatchlist ?? false,
+		inDefaultList: detailsState?.inDefaultList ?? false,
 		similar,
 		cast: castQuery.data ?? NO_CAST,
 		seasons: seasonsQuery.data ?? NO_SEASONS,

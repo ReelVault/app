@@ -293,7 +293,7 @@ export default function SearchScreen() {
 						emptyTitle={t().searchNoResults()}
 						skeleton={<ActivityIndicator color={colors.accent} />}
 					>
-						{total !== undefined ? (
+						{total !== undefined && total !== null ? (
 							<AppText variant="body" color={colors.textMuted}>
 								{t().searchResultsCount(total)}
 							</AppText>

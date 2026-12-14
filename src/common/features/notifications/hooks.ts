@@ -57,7 +57,7 @@ export function useUnreadDownloadCount(enabled = true) {
 	return useQuery({
 		queryKey: [...queryKeys.notifications, "unread-downloads"],
 		queryFn: () => reelvault.notifications.getPage({ page: 1, limit: 1, unreadOnly: true, type: "download_completed" }),
-		select: (page) => page.total,
+		select: (page) => page.total ?? 0,
 		staleTime: 30_000,
 		enabled: enabled && ready,
 	});

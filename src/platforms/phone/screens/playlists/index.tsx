@@ -86,27 +86,30 @@ function PlaylistRow({
 	onDelete: () => void;
 }) {
 	const { colors } = useTheme();
+	const displayName = playlist.name ?? t().tabMyList();
 	return (
 		<View style={[styles.card, { backgroundColor: colors.surface }]}>
-			<AppPressable style={styles.main} onPress={onOpen} accessibilityLabel={playlist.name}>
+			<AppPressable style={styles.main} onPress={onOpen} accessibilityLabel={displayName}>
 				<View style={[styles.tile, { backgroundColor: colors.surfaceElevated }]}>
 					<ListVideo size={iconSize.md} color={colors.accent} />
 				</View>
 				<Stack gap="xs" style={styles.text}>
 					<AppText variant="body" numberOfLines={2}>
-						{playlist.name}
+						{displayName}
 					</AppText>
 					<AppText variant="caption">{t().playlistItemsCount(playlist.itemCount)}</AppText>
 				</Stack>
 			</AppPressable>
-			<View style={styles.actions}>
-				<IconButton label={t().playlistRename()} onPress={onRename}>
-					<Pencil size={iconSize.md} color={colors.textPrimary} />
-				</IconButton>
-				<IconButton label={t().playlistDelete()} onPress={onDelete}>
-					<Trash2 size={iconSize.md} color={colors.danger} />
-				</IconButton>
-			</View>
+			{playlist.kind === "custom" ? (
+				<View style={styles.actions}>
+					<IconButton label={t().playlistRename()} onPress={onRename}>
+						<Pencil size={iconSize.md} color={colors.textPrimary} />
+					</IconButton>
+					<IconButton label={t().playlistDelete()} onPress={onDelete}>
+						<Trash2 size={iconSize.md} color={colors.danger} />
+					</IconButton>
+				</View>
+			) : null}
 		</View>
 	);
 }
@@ -129,7 +132,7 @@ export default function PlaylistsScreen() {
 	};
 
 	const openRename = (playlist: Playlist): void => {
-		setName(playlist.name);
+		setName(playlist.name ?? "");
 		setEditor({ mode: "rename", playlist });
 	};
 
@@ -189,7 +192,7 @@ export default function PlaylistsScreen() {
 					renderItem={({ item }) => (
 						<PlaylistRow
 							playlist={item}
-							onOpen={() => router.push({ pathname: `/playlists/${item.id}`, params: { name: item.name } })}
+							onOpen={() => router.push({ pathname: `/playlists/${item.id}`, params: { name: item.name ?? t().tabMyList() } })}
 							onRename={() => openRename(item)}
 							onDelete={() => setDeleting(item)}
 						/>
@@ -224,7 +227,7 @@ export default function PlaylistsScreen() {
 			<ConfirmDialog
 				visible={deleting !== undefined}
 				title={t().playlistDeleteTitle()}
-				message={deleting !== undefined ? t().playlistDeleteMessage(deleting.name) : undefined}
+				message={deleting !== undefined ? t().playlistDeleteMessage(deleting.name ?? t().tabMyList()) : undefined}
 				confirmLabel={t().playlistDelete()}
 				cancelLabel={t().confirmCancel()}
 				destructive

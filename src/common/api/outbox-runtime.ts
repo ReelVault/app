@@ -31,9 +31,9 @@ export function queuePlaybackProgress(payload: PlaybackProgressOperationPayload)
 async function executeOperation(operation: QueuedOperation): Promise<void> {
 	switch (operation.kind) {
 		case "watchlist": {
-			const { metadataId, inWatchlist } = operation.payload;
-			if (inWatchlist) await reelvault.me.addToWatchlist(metadataId);
-			else await reelvault.me.removeFromWatchlist(metadataId);
+			const { metadataId, inDefaultList } = operation.payload;
+			if (inDefaultList) await reelvault.playlists.addToDefaultList(metadataId);
+			else await reelvault.playlists.removeFromDefaultList(metadataId);
 			return;
 		}
 		case "rating": {
@@ -44,7 +44,7 @@ async function executeOperation(operation: QueuedOperation): Promise<void> {
 		}
 		case "watched":
 			await reelvault.me.setWatchStateBulk({
-				mediaFileIds: operation.payload.mediaFileIds,
+				ids: operation.payload.ids,
 				watched: operation.payload.watched,
 			});
 			return;
@@ -61,14 +61,11 @@ async function executeOperation(operation: QueuedOperation): Promise<void> {
 		case "continue-watching": {
 			const { action, metadataId, mediaFileId, duration } = operation.payload;
 			switch (action) {
-				case "pin":
-					await reelvault.me.pinContinueWatching(metadataId);
-					return;
-				case "unpin":
-					await reelvault.me.unpinContinueWatching(metadataId);
-					return;
 				case "dismiss":
-					await reelvault.me.dismissContinueWatching(metadataId);
+					await reelvault.me.updateContinueWatchingState(metadataId, { dismissed: true });
+					return;
+				case "restore":
+					await reelvault.me.updateContinueWatchingState(metadataId, { dismissed: false });
 					return;
 				case "reset":
 					await reelvault.me.resetPlaybackProgress(mediaFileId);

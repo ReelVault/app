@@ -103,7 +103,10 @@ export default function NotificationsScreen() {
 	const { colors } = useTheme();
 	const messages = t();
 	const { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove } = useNotificationsScreen();
-	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
+	const rows = useMemo(
+		() => buildNotificationRows(items, messages, (timestamp) => DATE_FORMAT.format(new Date(timestamp))),
+		[items, messages],
+	);
 	const notificationsById = useMemo(() => new Map(items.map((notification) => [notification.id, notification])), [items]);
 	const listRef = useRef<FlashListRef<NotificationRowModel>>(null);
 	const handleUnreadOnlyChange = useCallback(

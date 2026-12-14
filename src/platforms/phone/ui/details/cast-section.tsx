@@ -6,12 +6,12 @@ import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { useTheme } from "@/common/lib/theme-context";
-import { Stack } from "@/common/ui/stack";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { Avatar } from "@/platforms/phone/ui/avatar";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
+import { Stack } from "@/platforms/phone/ui/stack";
 
 export function CastSection({
 	cast,

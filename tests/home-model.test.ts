@@ -27,6 +27,10 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "en" }],
 }));
 
+await mock.module("expo-constants", () => ({
+	default: { expoConfig: { extra: {} } },
+}));
+
 const { anyHomeShelfFailed } = await import("@/common/features/home/home-model");
 
 describe("anyHomeShelfFailed", () => {
