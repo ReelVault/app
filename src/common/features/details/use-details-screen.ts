@@ -1,10 +1,13 @@
-import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
+import { ratingOperationKey } from "@/common/api/mutation-outbox";
+import { withProgressRating } from "@/common/api/optimistic-updates";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useAppMutation } from "@/common/api/use-app-mutation";
 import {
+	type DetailsProgressData,
 	useCast,
 	useDetails,
 	useDetailsMediaFiles,
@@ -15,15 +18,16 @@ import {
 	useToggleWatchlist,
 } from "@/common/features/browse/hooks";
 import type { DetailsCast, DetailsMediaFile, DetailsSeasons } from "@/common/features/details/details-logic";
-import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
-import { showToast } from "@/common/lib/toast-store";
 
 /**
  * Shared state of the details screens: the route id, the details/similar
  * queries, watchlist and rating mutations (one cache-invalidation source) and
  * the selected season. Phone and TV render it differently.
  */
+function desiredRating({ rating, current }: { rating: number; current: number | null }): number | null {
+	return current === rating ? null : rating;
+}
+
 const NO_CAST: DetailsCast = [];
 const NO_SEASONS: DetailsSeasons = [];
 const NO_MEDIA_FILES: DetailsMediaFile[] = [];
@@ -43,18 +47,36 @@ export function useDetailsScreen() {
 	const { refetch: refetchSeasons } = seasonsQuery;
 	const retrySeasons = useCallback((): Promise<unknown> => refetchSeasons(), [refetchSeasons]);
 	const toggleWatchlist = useToggleWatchlist(metadataId);
-	const ratingMutation = useMutation({
-		mutationFn: async ({ rating, current }: { rating: number; current: number | null }) => {
-			if (current === rating) {
+	const progressKey = [...queryKeys.details(metadataId), "progress"];
+	const ratingMutation = useAppMutation<
+		void,
+		{ rating: number; current: number | null },
+		{ previousProgress: DetailsProgressData | undefined }
+	>({
+		mutationFn: async (variables: { rating: number; current: number | null }) => {
+			const desired = desiredRating(variables);
+			if (desired === null) {
 				await reelvault.me.deleteRating(metadataId);
 			} else {
-				await reelvault.me.rate(metadataId, { rating });
+				await reelvault.me.rate(metadataId, { rating: desired });
 			}
 		},
-		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(metadataId), "progress"] }));
+		outbox: (variables) => ({
+			key: ratingOperationKey(metadataId),
+			kind: "rating",
+			payload: { metadataId, rating: desiredRating(variables) },
+		}),
+		onMutate: async (variables) => {
+			await queryClient.cancelQueries({ queryKey: progressKey });
+			const previousProgress = queryClient.getQueryData<DetailsProgressData>(progressKey);
+			const optimistic = withProgressRating(previousProgress, desiredRating(variables));
+			if (optimistic !== undefined) queryClient.setQueryData(progressKey, optimistic);
+			return { previousProgress };
 		},
-		onError: () => showToast(t().errorGeneric(), "error"),
+		onError: (_error, _variables, context) => {
+			if (context?.previousProgress !== undefined) queryClient.setQueryData(progressKey, context.previousProgress);
+		},
+		invalidateOnSettled: [progressKey],
 	});
 	const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(0);
 

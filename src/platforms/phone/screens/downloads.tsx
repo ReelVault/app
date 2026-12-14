@@ -63,7 +63,7 @@ async function removeFromPhone(jobId: string): Promise<void> {
 }
 
 function offlineCopyOf(job: { id: string; fileName?: string | null; mediaFileId: string; quality: string }): OfflineCopy {
-	return { jobId: job.id, title: job.fileName ?? job.mediaFileId, quality: job.quality };
+	return { jobId: job.id, title: job.fileName ?? job.mediaFileId, quality: job.quality, mediaFileId: job.mediaFileId };
 }
 
 function OfflineCopyCard({ copy, onPlay, onRemove }: { copy: OfflineCopy; onPlay: () => void; onRemove: () => void }) {

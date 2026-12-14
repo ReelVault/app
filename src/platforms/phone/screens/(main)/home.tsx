@@ -1,6 +1,6 @@
 import type { Announcement, ContinueWatchingItem } from "@reelvault/sdk/common";
 import { FlashList } from "@shopify/flash-list";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { BlurTargetView } from "expo-blur";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -18,8 +18,10 @@ import Star from "lucide-react-native/icons/star";
 import X from "lucide-react-native/icons/x";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { continueWatchingOperationKey } from "@/common/api/mutation-outbox";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useAppMutation } from "@/common/api/use-app-mutation";
 import { useAnnouncement } from "@/common/features/announcement/use-announcement";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import {
@@ -586,9 +588,13 @@ export default function HomeScreen() {
 	const failed = discover.isError;
 	const empty = !discover.isLoading && slides.length === 0 && (recommendations.length > 0 || !continueWatching.isLoading);
 
-	const cwMutation = useMutation({
+	const cwMutation = useAppMutation({
 		mutationFn: ({ item, kind }: { item: ContinueWatchingItem; kind: CwActionKind }) => cwActions[kind](item),
-		onError: () => showToast(t().errorGeneric(), "error"),
+		outbox: ({ item, kind }) => ({
+			key: continueWatchingOperationKey(kind, item.metadata.id),
+			kind: "continue-watching",
+			payload: { action: kind, metadataId: item.metadata.id, mediaFileId: item.mediaFileId, duration: item.duration },
+		}),
 		onSuccess: (_result, { item }) => {
 			setCwMenuItem(null);
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));

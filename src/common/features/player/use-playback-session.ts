@@ -1,6 +1,8 @@
 import type { PlaybackSession, PlaybackViewResponse } from "@reelvault/sdk/common";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { isTransientMutationError, type PlaybackProgressOperationPayload } from "@/common/api/mutation-outbox";
+import { queuePlaybackProgress } from "@/common/api/outbox-runtime";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -85,8 +87,19 @@ async function settled(task: Promise<unknown>): Promise<void> {
 async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
 	try {
 		await reelvault.me.updatePlaybackProgress(mediaFileId, body);
-	} catch {
-		noop();
+	} catch (error: unknown) {
+		// A transient failure queues the furthest position for replay on reconnect; a
+		// definitive refusal is dropped, matching the best-effort saves during playback.
+		if (isTransientMutationError(error) && typeof body.position === "number") {
+			const payload: PlaybackProgressOperationPayload = { mediaFileId, position: body.position };
+			if (body.audioStreamIndex !== undefined && body.audioStreamIndex !== null) payload.audioStreamIndex = body.audioStreamIndex;
+			if (body.subtitleId !== undefined) payload.subtitleId = body.subtitleId;
+			try {
+				await queuePlaybackProgress(payload);
+			} catch {
+				noop();
+			}
+		}
 	}
 }
 

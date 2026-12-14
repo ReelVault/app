@@ -40,6 +40,11 @@ describe("parseOfflineIndex", () => {
 		expect(parseOfflineIndex(serializeOfflineIndex([movie, episode]))).toEqual({ copies: [movie, episode], corrupt: false });
 		expect(parseOfflineIndex(serializeOfflineIndex([]))).toEqual({ copies: [], corrupt: false });
 	});
+
+	test("a copy with a media file id round-trips, and copies saved before it stay valid", () => {
+		const withMedia: OfflineCopy = { jobId: "job-3", title: "Heat.mkv", quality: "1080p", mediaFileId: "file-1" };
+		expect(parseOfflineIndex(serializeOfflineIndex([withMedia, movie]))).toEqual({ copies: [withMedia, movie], corrupt: false });
+	});
 });
 
 describe("withOfflineCopy", () => {
