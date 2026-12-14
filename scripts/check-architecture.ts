@@ -26,7 +26,8 @@ const ROUTE_ROOTS: Record<"phone" | "tv", string> = {
 };
 
 // Routes a surface intentionally does not have. Keep empty unless the difference is deliberate.
-const ALLOWED_ROUTE_DIFFERENCES: ReadonlySet<string> = new Set();
+// "remote.tsx" is phone-only: a TV is a playback target, so it has no remote-control screen for another session.
+const ALLOWED_ROUTE_DIFFERENCES: ReadonlySet<string> = new Set(["remote.tsx"]);
 
 const IMPORT_PATTERN = /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["']([^"']+)["']/g;
 

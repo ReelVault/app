@@ -3,6 +3,8 @@ import { useRouter } from "expo-router";
 import Check from "lucide-react-native/icons/check";
 import History from "lucide-react-native/icons/history";
 import LogOut from "lucide-react-native/icons/log-out";
+import Minus from "lucide-react-native/icons/minus";
+import Plus from "lucide-react-native/icons/plus";
 import Server from "lucide-react-native/icons/server";
 import Shield from "lucide-react-native/icons/shield";
 import Users from "lucide-react-native/icons/users";
@@ -28,15 +30,17 @@ import {
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { serverHost } from "@/common/lib/server-url";
+import { type StepperBounds, stepStepperValue } from "@/common/lib/stepper";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
+import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type Preferences = NonNullable<ReturnType<typeof useProfilePreferences>["data"]>;
-type CategoryKey = "playback" | "subtitles" | "languages" | "video" | "profile" | "account";
+type CategoryKey = "playback" | "profile" | "subtitles" | "languages" | "video" | "account";
 
 interface Option<T extends string> {
 	value: T;
@@ -61,15 +65,85 @@ function switchRow(label: string, value: boolean, onToggle: (next: boolean) => v
 	return <TvListRow key={label} label={label} toggle={value} onPress={() => onToggle(!value)} />;
 }
 
+const STEPPER_BUTTON_SIZE = 44;
+const STEPPER_VALUE_WIDTH = 72;
+
+function stepperIconColor(focused: boolean, disabled: boolean): string {
+	if (focused) return tvColors.focusText;
+	return disabled ? tvColors.textSecondary : tvColors.textPrimary;
+}
+
+function StepperButton({
+	label,
+	icon: Icon,
+	disabled,
+	onPress,
+}: {
+	label: string;
+	icon: typeof Minus;
+	disabled: boolean;
+	onPress: () => void;
+}): ReactNode {
+	return (
+		<TvFocusable ring={false} scale={1} disabled={disabled} accessibilityLabel={label} accessibilityState={{ disabled }} onPress={onPress}>
+			{({ focused }) => (
+				<View
+					style={{
+						width: STEPPER_BUTTON_SIZE,
+						height: STEPPER_BUTTON_SIZE,
+						borderRadius: STEPPER_BUTTON_SIZE / 2,
+						alignItems: "center",
+						justifyContent: "center",
+						backgroundColor: focused ? tvColors.focusFill : tvColors.surfaceElevated,
+					}}
+				>
+					<Icon size={22} color={stepperIconColor(focused, disabled)} />
+				</View>
+			)}
+		</TvFocusable>
+	);
+}
+
 function stepperRow(
 	label: string,
 	value: number,
-	bounds: { min: number; max: number; step: number },
+	bounds: StepperBounds,
 	format: (value: number) => string,
 	onChange: (next: number) => void,
 ): ReactNode {
-	const next = value + bounds.step > bounds.max ? bounds.min : value + bounds.step;
-	return <TvListRow key={label} label={label} value={format(value)} onPress={() => onChange(next)} />;
+	return (
+		<View
+			key={label}
+			style={{
+				flexDirection: "row",
+				alignItems: "center",
+				gap: 16,
+				minHeight: 56,
+				paddingHorizontal: 20,
+				borderRadius: tvMetrics.radius,
+				backgroundColor: tvColors.surface,
+			}}
+		>
+			<TvText variant="label" style={{ flex: 1 }}>
+				{label}
+			</TvText>
+			<StepperButton
+				label={`− ${label}`}
+				icon={Minus}
+				disabled={value <= bounds.min}
+				onPress={() => onChange(stepStepperValue(value, bounds, -1))}
+			/>
+			<TvText variant="label" color={tvColors.textSecondary} style={{ width: STEPPER_VALUE_WIDTH, textAlign: "center" }}>
+				{format(value)}
+			</TvText>
+			<StepperButton
+				label={`+ ${label}`}
+				icon={Plus}
+				disabled={value >= bounds.max}
+				onPress={() => onChange(stepStepperValue(value, bounds, 1))}
+			/>
+		</View>
+	);
 }
 
 export default function TvSettingsScreen() {
@@ -90,12 +164,14 @@ export default function TvSettingsScreen() {
 	const [picker, setPicker] = useState<PickerState | undefined>();
 	const [confirmLogout, setConfirmLogout] = useState(false);
 
+	// Section order mirrors phone settings (Playback, Data, Profile, Subtitles, Language, Video, Notifications, Account); TV renders only the sections it has.
+	// Phone-only and intentionally absent here: theme (TV is dark-only), Data export/share (relies on the OS share sheet), notification-permission controls (no push-permission UI on TV), and avatar change (phone photo-library picker).
 	const categories: ReadonlyArray<{ key: CategoryKey; label: string }> = [
 		{ key: "playback", label: t().settingsPlaybackSection() },
+		{ key: "profile", label: t().settingsProfileSection() },
 		{ key: "subtitles", label: t().settingsSubtitlesSection() },
 		{ key: "languages", label: t().settingsLanguageSection() },
 		{ key: "video", label: t().settingsVideoSection() },
-		{ key: "profile", label: t().settingsProfileSection() },
 		{ key: "account", label: t().profileSectionAccount() },
 	];
 	const categoryLabel = categories.find((entry) => entry.key === category)?.label ?? "";
@@ -174,6 +250,13 @@ export default function TvSettingsScreen() {
 					),
 					...nextUpRows,
 				];
+			case "profile":
+				return [
+					switchRow(t().prefsWatchlistAutoRemove(), prefs.watchlistAutoRemoveWatched, (next) =>
+						update.mutate({ watchlistAutoRemoveWatched: next }),
+					),
+					switchRow(t().prefsHideRating(), prefs.hideRatingOverlay, (next) => update.mutate({ hideRatingOverlay: next })),
+				];
 			case "subtitles":
 				return [
 					switchRow(t().prefsSubtitlesEnabled(), prefs.subtitlesEnabled, (next) => update.mutate({ subtitlesEnabled: next })),
@@ -210,13 +293,6 @@ export default function TvSettingsScreen() {
 						bitrateOptionsFor(String(prefs.maxStreamingBitrateKbps)),
 						(next) => update.mutate({ maxStreamingBitrateKbps: Number(next) }),
 					),
-				];
-			case "profile":
-				return [
-					switchRow(t().prefsWatchlistAutoRemove(), prefs.watchlistAutoRemoveWatched, (next) =>
-						update.mutate({ watchlistAutoRemoveWatched: next }),
-					),
-					switchRow(t().prefsHideRating(), prefs.hideRatingOverlay, (next) => update.mutate({ hideRatingOverlay: next })),
 				];
 			default:
 				return [];
