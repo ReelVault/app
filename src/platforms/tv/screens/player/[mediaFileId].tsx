@@ -5,16 +5,17 @@ import { ActivityIndicator, findNodeHandle, StyleSheet, View } from "react-nativ
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { overlay } from "@/common/lib/theme";
 import { TvPlayerControls, TvSeekToast } from "@/platforms/tv/screens/player/tv-player-controls";
 import { TvPlayerPanel } from "@/platforms/tv/screens/player/tv-player-panel";
 import { TvSkipPrompts } from "@/platforms/tv/screens/player/tv-skip-button";
 import { TvSubtitleOverlay } from "@/platforms/tv/screens/player/tv-subtitle-overlay";
 import { useTvPlayerController } from "@/platforms/tv/screens/player/use-tv-player-controller";
+import { tvColors } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvStatePanel } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 const styles = StyleSheet.create({
 	root: {
@@ -147,6 +148,6 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	const { playback, engineError, router } = player;
 	const failure = playback.error ?? engineError;
 
-	if (failure !== undefined) return <PlayerFailure message={failure} onBack={() => router.back()} onRetry={onRetry} />;
+	if (failure !== undefined) return <PlayerFailure message={failure} onBack={() => backOr(router, "/(main)/home")} onRetry={onRetry} />;
 	return <PlayerSurface player={player} controller={controller} />;
 }

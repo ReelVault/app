@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { buildNotificationRows, type NotificationLike } from "../src/common/features/notifications/notification-rows";
 import { en } from "../src/common/i18n/locales/en";
 
-const formatDate = (date: Date): string => date.toISOString();
+const formatDate = (timestamp: string): string => new Date(timestamp).toISOString();
 
 function item(overrides: Partial<NotificationLike> = {}): NotificationLike {
 	return {
 		id: "n1",
 		title: "media_added",
 		message: null,
-		createdAt: new Date("2026-01-02T03:04:05.000Z"),
+		createdAt: "2026-01-02T03:04:05.000Z",
 		readAt: null,
 		...overrides,
 	};
@@ -33,7 +33,7 @@ describe("buildNotificationRows", () => {
 	});
 
 	test("translates a present message and marks read notifications", () => {
-		const rows = buildNotificationRows([item({ message: "media_added", readAt: new Date("2026-01-03T00:00:00.000Z") })], en, formatDate);
+		const rows = buildNotificationRows([item({ message: "media_added", readAt: "2026-01-03T00:00:00.000Z" })], en, formatDate);
 
 		expect(rows[0]?.message?.length).toBeGreaterThan(0);
 		expect(rows[0]?.unread).toBe(false);

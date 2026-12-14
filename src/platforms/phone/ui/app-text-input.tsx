@@ -1,7 +1,7 @@
 import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
-import { layout, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	label: {

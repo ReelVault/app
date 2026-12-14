@@ -6,6 +6,7 @@ import type { ServerSummary } from "@/common/api/session-controller";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { runWithFailureReport, withCleanup } from "@/common/lib/async";
+import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
 import { serverHost, serverWasRemoved } from "@/common/lib/server-url";
 import { showToast } from "@/common/lib/toast-store";
@@ -60,8 +61,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 	}, [router]);
 
 	const goBack = (): void => {
-		if (router.canGoBack()) router.back();
-		else router.replace("/");
+		backOr(router, "/");
 	};
 
 	useFocusEffect(

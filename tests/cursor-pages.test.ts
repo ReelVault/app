@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { PaginatedResponse } from "@reelvault/sdk/common";
+import type { Page } from "@reelvault/sdk/common";
 import { fetchCursorPages, MAX_CURSOR_PAGES } from "@/common/features/browse/cursor-pages";
 
-function makePage<T>(data: T[], nextCursor?: string): PaginatedResponse<T> {
+function makePage<T>(data: T[], nextCursor?: string): Page<T> {
 	return {
 		page: 1,
 		limit: data.length,
@@ -16,7 +16,7 @@ function makePage<T>(data: T[], nextCursor?: string): PaginatedResponse<T> {
 
 describe("fetchCursorPages", () => {
 	test("returns every row across a normal cursor sequence", async () => {
-		const pages = new Map<string | undefined, PaginatedResponse<number>>([
+		const pages = new Map<string | undefined, Page<number>>([
 			[undefined, makePage([1, 2], "c1")],
 			["c1", makePage([3], "c2")],
 			["c2", makePage([4, 5])],
@@ -32,7 +32,7 @@ describe("fetchCursorPages", () => {
 
 	test("rejects when the server repeats a cursor", async () => {
 		let calls = 0;
-		const fetchPage = (_cursor: string | undefined): Promise<PaginatedResponse<number>> => {
+		const fetchPage = (_cursor: string | undefined): Promise<Page<number>> => {
 			calls++;
 			return Promise.resolve(makePage([calls], "stuck"));
 		};
@@ -41,7 +41,7 @@ describe("fetchCursorPages", () => {
 	});
 
 	test("rejects when cursors cycle back to an earlier one", async () => {
-		const fetchPage = (cursor: string | undefined): Promise<PaginatedResponse<number>> => {
+		const fetchPage = (cursor: string | undefined): Promise<Page<number>> => {
 			if (cursor === undefined) return Promise.resolve(makePage([1], "a"));
 			if (cursor === "a") return Promise.resolve(makePage([2], "b"));
 			return Promise.resolve(makePage([3], "a"));
@@ -51,7 +51,7 @@ describe("fetchCursorPages", () => {
 
 	test("rejects after the page limit instead of paging forever", async () => {
 		let calls = 0;
-		const fetchPage = (): Promise<PaginatedResponse<number>> => {
+		const fetchPage = (): Promise<Page<number>> => {
 			calls++;
 			return Promise.resolve(makePage([calls], `cursor-${calls}`));
 		};

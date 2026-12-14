@@ -1,8 +1,8 @@
 import type { LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
+import { tvColors, tvMetrics } from "./tokens";
 import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
 import { TvText } from "./tv-text";
-import { tvColors, tvMetrics } from "./tv-theme";
 
 const TRACK_WIDTH = 52;
 const TRACK_HEIGHT = 30;

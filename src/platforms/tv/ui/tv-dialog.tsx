@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Modal, View } from "react-native";
+import { tvColors, tvMetrics } from "./tokens";
 import { TvFocusRegion } from "./tv-focus-region";
 import { TvText } from "./tv-text";
-import { tvColors, tvMetrics } from "./tv-theme";
 
 const DIALOG_WIDTH = 520;
 

@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
-import { radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
+import { Row } from "@/platforms/phone/ui/row";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { radius, spacing } from "@/platforms/phone/ui/tokens";
 
 interface SkeletonProps {
 	width?: number | `${number}%`;

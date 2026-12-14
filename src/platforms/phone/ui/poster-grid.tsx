@@ -2,8 +2,8 @@ import { FlashList, type ListRenderItem } from "@shopify/flash-list";
 import { memo, type ReactElement, useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { layout } from "@/common/lib/theme";
 import { MediaCard } from "@/platforms/phone/ui/browse/media-card";
+import { layout } from "@/platforms/phone/ui/tokens";
 
 export const POSTER_GRID_INSET = layout.cardGap / 2;
 

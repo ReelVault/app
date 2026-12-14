@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
-import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { Row } from "@/common/ui/row";
+import { Row } from "@/platforms/phone/ui/row";
+import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 import { AppPressable } from "./app-pressable";
 
 const styles = StyleSheet.create({

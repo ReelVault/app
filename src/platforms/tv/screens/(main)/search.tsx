@@ -23,13 +23,13 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
+import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const SIDEBAR_WIDTH = 280;
 const RESULT_COLUMNS = 4;
@@ -350,7 +350,7 @@ export default function TvSearchScreen() {
 					// Keyed by the query so each section's chip window restarts at the first page for a new query.
 					<QuerySidebar
 						key={query}
-						total={search.data?.pages[0]?.total}
+						total={search.data?.pages[0]?.total ?? undefined}
 						groups={groups}
 						collections={collectionItems}
 						collectionsFailed={collectionSearch.isError}

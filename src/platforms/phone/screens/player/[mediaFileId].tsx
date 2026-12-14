@@ -18,14 +18,14 @@ import {
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { NextEpisodeButton } from "@/platforms/phone/ui/player/next-episode-button";
 import { PlayerControls } from "@/platforms/phone/ui/player/player-controls";
 import { PlayerEndOverlay } from "@/platforms/phone/ui/player/player-end-overlay";
@@ -33,6 +33,7 @@ import { PlayerPickers } from "@/platforms/phone/ui/player/player-pickers";
 import { playerStyles } from "@/platforms/phone/ui/player/player-styles";
 import { PlayerSubtitleOverlay } from "@/platforms/phone/ui/player/player-subtitle-overlay";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { spacing } from "@/platforms/phone/ui/tokens";
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
 
@@ -206,7 +207,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				<View style={playerStyles.centerMessage}>
 					<AppText variant="error">{playback.error ?? engineError}</AppText>
 					<View style={playerStyles.endActions}>
-						<AppButton label={t().goBack()} variant="ghost" onPress={() => router.back()} />
+						<AppButton label={t().goBack()} variant="ghost" onPress={() => backOr(router, "/(main)/home")} />
 						<AppButton label={t().playerRetry()} onPress={onRetry} />
 					</View>
 				</View>
@@ -237,7 +238,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				<PlayerControls
 					chapters={chapters}
 					onSeek={applySeek}
-					onBack={() => router.back()}
+					onBack={() => backOr(router, "/(main)/home")}
 					onPickSubtitles={() => setPickerKind("subtitles")}
 					onPickAudio={() => setPickerKind("audio")}
 					subtitleCount={subtitleTracks.length}

@@ -80,6 +80,16 @@ class DeferredStore implements PersistentStore {
 	}
 }
 
+/** An in-memory store that records the key of every write. */
+class RecordingStore extends InMemoryPersistentStore {
+	readonly setKeys: string[] = [];
+
+	override async set(key: string, value: string): Promise<void> {
+		this.setKeys.push(key);
+		await super.set(key, value);
+	}
+}
+
 async function waitForPendingWrites(store: DeferredStore, count: number): Promise<void> {
 	for (let attempt = 0; attempt < 200; attempt += 1) {
 		if (store.pendingCount >= count) return;
@@ -104,7 +114,6 @@ class FlakyWriteStore extends InMemoryPersistentStore {
 		return super.set(key, value);
 	}
 }
-
 describe("SessionController", () => {
 	test("starts empty", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
@@ -389,6 +398,171 @@ describe("SessionController", () => {
 		expect(controller.listServers()[0]?.userLabel).toBe("user@example.com");
 	});
 
+	test("splits a legacy v2 blob into the index and per-server jars on first boot", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [
+					{
+						id: "http://a:1",
+						serverUrl: "http://a:1",
+						userLabel: "alice@example.com",
+						cookieJar: { "better-auth.session_token": "tokA" },
+						lastUsedAt: "2026-01-01T00:00:00.000Z",
+					},
+					{
+						id: "http://b:2",
+						serverUrl: "http://b:2",
+						userLabel: undefined,
+						cookieJar: { current_profile_id: "pB" },
+						lastUsedAt: "2026-02-01T00:00:00.000Z",
+					},
+				],
+				activeId: "http://b:2",
+			}),
+		);
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.listServers()).toHaveLength(2);
+		expect(controller.serverUrl).toBe("http://b:2");
+		expect(controller.getCookieHeader()).toBe("current_profile_id=pB");
+		expect(await controller.switchServer("http://a:1")).toBe(true);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+
+		expect(await store.get("servers.v2")).toBeUndefined();
+		const index: unknown = JSON.parse(await store.get("servers.index").then((raw) => raw ?? "null"));
+		expect(index).toMatchObject({ version: 1, activeId: "http://a:1" });
+		if (typeof index !== "object" || index === null || !("servers" in index) || !Array.isArray(index.servers))
+			throw new Error("index missing servers");
+		for (const entry of index.servers) {
+			expect(entry).not.toHaveProperty("cookieJar");
+		}
+		const jarA: unknown = JSON.parse(await store.get("server.http://a:1.jar").then((raw) => raw ?? "null"));
+		expect(jarA).toEqual({ version: 1, cookieJar: { "better-auth.session_token": "tokA" } });
+		const jarB: unknown = JSON.parse(await store.get("server.http://b:2.jar").then((raw) => raw ?? "null"));
+		expect(jarB).toEqual({ version: 1, cookieJar: { current_profile_id: "pB" } });
+	});
+
+	test("hydrate drops only the invalid entries of a legacy v2 blob", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [
+					{
+						id: "http://a:1",
+						serverUrl: "http://a:1",
+						userLabel: undefined,
+						cookieJar: { "better-auth.session_token": "tokA" },
+						lastUsedAt: "2026-01-01T00:00:00.000Z",
+					},
+					{ id: 42, serverUrl: "http://broken:9", lastUsedAt: "2026-03-01T00:00:00.000Z" },
+					{ id: "http://no-url:9", lastUsedAt: "2026-03-01T00:00:00.000Z" },
+					{
+						id: "http://b:2",
+						serverUrl: "http://b:2",
+						userLabel: undefined,
+						cookieJar: { "better-auth.session_token": "tokB" },
+						lastUsedAt: "2026-02-01T00:00:00.000Z",
+					},
+				],
+				activeId: "http://broken:9",
+			}),
+		);
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.listServers().map((server) => server.id)).toEqual(["http://b:2", "http://a:1"]);
+		await controller.switchServer("http://a:1");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+	});
+
+	test("a corrupt jar in the new index signs out only that server", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set(
+			"servers.index",
+			JSON.stringify({
+				version: 1,
+				activeId: "http://a:1",
+				servers: [
+					{ id: "http://a:1", serverUrl: "http://a:1", lastUsedAt: "2026-02-01T00:00:00.000Z" },
+					{ id: "http://b:2", serverUrl: "http://b:2", lastUsedAt: "2026-01-01T00:00:00.000Z" },
+					{ id: 123, serverUrl: "http://broken:9", lastUsedAt: "2026-03-01T00:00:00.000Z" },
+				],
+			}),
+		);
+		await store.set("server.http://a:1.jar", JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tokA" } }));
+		await store.set("server.http://b:2.jar", "{oops");
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.listServers().map((server) => server.id)).toEqual(["http://a:1", "http://b:2"]);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		await controller.switchServer("http://b:2");
+		expect(controller.serverUrl).toBe("http://b:2");
+		expect(controller.getCookieHeader()).toBeUndefined();
+	});
+
+	test("a corrupt index falls back to the legacy v2 blob", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set("servers.index", "{oops");
+		await store.set(
+			"servers.v2",
+			JSON.stringify({
+				servers: [
+					{
+						id: "http://a:1",
+						serverUrl: "http://a:1",
+						userLabel: undefined,
+						cookieJar: { "better-auth.session_token": "tokA" },
+						lastUsedAt: "2026-01-01T00:00:00.000Z",
+					},
+				],
+				activeId: "http://a:1",
+			}),
+		);
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.serverUrl).toBe("http://a:1");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		const indexRaw = await store.get("servers.index");
+		if (indexRaw === undefined) throw new Error("index was not rewritten");
+		const index: unknown = JSON.parse(indexRaw);
+		expect(index).toMatchObject({ version: 1, activeId: "http://a:1" });
+		expect(await store.get("servers.v2")).toBeUndefined();
+	});
+
+	test("legacy v1 session is dropped once and the cleanup stays idempotent", async () => {
+		const store = new InMemoryPersistentStore();
+		await store.set(
+			"reelvault.session.v1",
+			JSON.stringify({ serverUrl: "http://legacy:3030", cookieJar: { "better-auth.session_token": "old" } }),
+		);
+		const first = new SessionController(store);
+		await first.hydrate();
+		expect(first.serverUrl).toBeUndefined();
+		expect(await store.get("reelvault.session.v1")).toBeUndefined();
+
+		const second = new SessionController(store);
+		await second.hydrate();
+		expect(second.serverUrl).toBeUndefined();
+		expect(second.getCookieHeader()).toBeUndefined();
+		expect(await store.get("reelvault.session.v1")).toBeUndefined();
+	});
+
+	test("a cookie rotation rewrites only that server's jar key", async () => {
+		const store = new RecordingStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		await controller.addServer("http://b:2");
+		await controller.applySetCookie("better-auth.session_token=tokB; Path=/");
+
+		store.setKeys.length = 0;
+		await controller.applySetCookie("better-auth.session_token=tokB2; Path=/");
+		expect(store.setKeys).toEqual(["server.http://b:2.jar"]);
+	});
+
 	test("listServers orders by lastUsedAt descending and keeps stored order for equal timestamps", async () => {
 		const store = new InMemoryPersistentStore();
 		await store.set(
@@ -638,7 +812,7 @@ describe("SessionController", () => {
 
 		expect(controller.activeServer()?.id).toBe(idA);
 		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA2");
-		const disk: unknown = JSON.parse((await store.get("servers.v2")) ?? "{}");
+		const disk: unknown = JSON.parse((await store.get("servers.index")) ?? "{}");
 		expect(disk).toMatchObject({ activeId: idA });
 		const restored = new SessionController(store);
 		await restored.hydrate();

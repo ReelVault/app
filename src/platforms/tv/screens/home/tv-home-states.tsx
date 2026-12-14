@@ -1,7 +1,7 @@
 import { View } from "react-native";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const SKELETON_CARD_KEYS = ["card-1", "card-2", "card-3", "card-4", "card-5", "card-6"] as const;
 

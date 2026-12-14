@@ -85,7 +85,7 @@ export function useCollectionSearch(query: string) {
 	const trimmed = query.trim();
 	return useQuery({
 		queryKey: queryKeys.collectionSearch(trimmed),
-		queryFn: () => reelvault.collections.getAll({ name: trimmed, limit: COLLECTION_SEARCH_LIMIT, fields: collectionListFields }),
+		queryFn: () => reelvault.collections.list({ name: trimmed, limit: COLLECTION_SEARCH_LIMIT, fields: collectionListFields }),
 		enabled: ready && trimmed.length >= MIN_QUERY_LENGTH,
 		staleTime: SEARCH_STALE_TIME,
 	});

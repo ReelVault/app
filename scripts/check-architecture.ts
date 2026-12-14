@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { ROUTE_MANIFEST } from "../src/common/lib/route-manifest";
 
 const ROOT = join(import.meta.dir, "..");
 const SRC = join(ROOT, "src");
 
 const SOURCE_EXTENSIONS = [".ts", ".tsx"] as const;
+const ROUTE_EXTENSION = /\.tsx$/;
 const MAX_ROUTE_LINES = 20;
 
 type Layer = "common" | "phone" | "tv";
@@ -25,8 +27,13 @@ const ROUTE_ROOTS: Record<"phone" | "tv", string> = {
 	tv: "src/platforms/tv/app",
 };
 
-// Routes a surface intentionally does not have. Keep empty unless the difference is deliberate.
-const ALLOWED_ROUTE_DIFFERENCES: ReadonlySet<string> = new Set();
+// Route differences between surfaces come from the manifest: a route key
+// present on only one surface is the deliberate surface-only marker.
+const ALLOWED_ROUTE_DIFFERENCES: ReadonlySet<string> = new Set(
+	[...Object.keys(ROUTE_MANIFEST.phone), ...Object.keys(ROUTE_MANIFEST.tv)]
+		.filter((key) => !(key in ROUTE_MANIFEST.phone && key in ROUTE_MANIFEST.tv))
+		.map((key) => `${key}.tsx`),
+);
 
 const IMPORT_PATTERN = /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["']([^"']+)["']/g;
 
@@ -95,6 +102,22 @@ function checkRouteParity(): string[] {
 	];
 }
 
+function checkManifestCoverage(): string[] {
+	const violations: string[] = [];
+	for (const surface of ["phone", "tv"] as const) {
+		const files = new Set([...routeFiles(ROUTE_ROOTS[surface])].map((route) => route.replace(ROUTE_EXTENSION, "")));
+		const manifestKeys = new Set(Object.keys(ROUTE_MANIFEST[surface]));
+		for (const route of files) {
+			if (!manifestKeys.has(route))
+				violations.push(`${ROUTE_ROOTS[surface]}/${route}.tsx: route has no entry in ROUTE_MANIFEST.${surface}`);
+		}
+		for (const key of manifestKeys) {
+			if (!files.has(key)) violations.push(`route-manifest: ${surface} entry "${key}" has no route file`);
+		}
+	}
+	return violations;
+}
+
 function checkThinRoutes(): string[] {
 	const violations: string[] = [];
 	for (const directory of Object.values(ROUTE_ROOTS)) {
@@ -117,7 +140,7 @@ const files = walk(SRC).map((path): SourceFile => {
 	return { path, layer: layerOf(relativePath) };
 });
 
-const violations = [...checkImportBoundaries(files), ...checkRouteParity(), ...checkThinRoutes()];
+const violations = [...checkImportBoundaries(files), ...checkRouteParity(), ...checkManifestCoverage(), ...checkThinRoutes()];
 
 if (violations.length > 0) {
 	console.error("Architecture violations:\n");

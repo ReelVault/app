@@ -5,8 +5,8 @@ import { StyleSheet, View } from "react-native";
 import type { DetailsMetadata } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
 
 export function DetailsBackdrop({

@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+import { tvColors } from "./tokens";
 import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
 import { TvText } from "./tv-text";
-import { tvColors } from "./tv-theme";
 
 export interface TvActionPillProps extends Omit<TvFocusableProps, "children" | "style" | "ring" | "scale" | "borderRadius"> {
 	label: string;

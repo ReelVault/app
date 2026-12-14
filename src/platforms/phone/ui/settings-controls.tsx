@@ -1,13 +1,14 @@
 import { type ReactNode, useMemo } from "react";
 import { type StyleProp, StyleSheet, Switch, View, type ViewStyle } from "react-native";
+import { stepStepperValue } from "@/common/lib/stepper";
 import type { ThemeColors } from "@/common/lib/theme";
-import { layout, radius, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const createStyles = (colors: ThemeColors) =>
 	StyleSheet.create({
@@ -164,7 +165,7 @@ export function StepperRow({ label, value, min, max, step, format, onChange }: S
 					style={styles.stepperButton}
 					hitSlop={8}
 					disabled={value <= min}
-					onPress={() => onChange(Math.max(min, value - step))}
+					onPress={() => onChange(stepStepperValue(value, { min, max, step }, -1))}
 					accessibilityRole="button"
 					accessibilityLabel={`${MINUS_GLYPH} ${label}`}
 					accessibilityState={{ disabled: value <= min }}
@@ -178,7 +179,7 @@ export function StepperRow({ label, value, min, max, step, format, onChange }: S
 					style={styles.stepperButton}
 					hitSlop={8}
 					disabled={value >= max}
-					onPress={() => onChange(Math.min(max, value + step))}
+					onPress={() => onChange(stepStepperValue(value, { min, max, step }, 1))}
 					accessibilityRole="button"
 					accessibilityLabel={`${PLUS_GLYPH} ${label}`}
 					accessibilityState={{ disabled: value >= max }}

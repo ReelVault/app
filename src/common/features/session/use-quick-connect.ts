@@ -1,11 +1,13 @@
 import type { QuickConnectInitiateResponse } from "@reelvault/sdk/common";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { reelvault } from "@/common/api/runtime";
 import { t } from "@/common/i18n/messages";
 import { withBusy } from "@/common/lib/async";
+import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 import { decideQuickConnectScan, nextQuickConnectDelay, parseQuickConnectPayload } from "./quick-connect-payload";
 import { quickConnectNotice, quickConnectStartErrorMessage, selectSignedIn, useSessionStore } from "./session-store";
 
@@ -49,10 +51,13 @@ export function useQuickConnect() {
 		clearError();
 	}, [clearError]);
 
+	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
+	const returnTo = safeReturnTo(returnToParam, isTvBuild ? "tv" : "phone");
+
 	useEffect(() => {
-		if (status === "ready") router.replace("/(main)/home");
-		else if (status === "profileRequired") router.replace("/auth/profiles");
-	}, [status, router]);
+		if (status === "ready") router.replace(returnTo ?? "/(main)/home");
+		else if (status === "profileRequired") router.replace(hrefWithReturnTo("/auth/profiles", returnTo));
+	}, [status, router, returnTo]);
 
 	useEffect(() => {
 		if (expiresAt === undefined) return noop;
@@ -97,7 +102,7 @@ export function useQuickConnect() {
 		async function poll(): Promise<void> {
 			if (state.cancelled || settled.current || status === "ready" || status === "profileRequired" || isExpired()) return;
 			try {
-				const check = await reelvault.auth.quickConnectCheck(secret);
+				const check = await reelvault.auth.checkQuickConnect(secret);
 				state.consecutiveErrors = 0;
 				if (isCancelled() || isSettled() || !check.authenticated || !check.token) {
 					schedule(nextQuickConnectDelay(state.consecutiveErrors));
@@ -121,7 +126,7 @@ export function useQuickConnect() {
 		settled.current = false;
 		setLocalError(undefined);
 		try {
-			const initiate = await withBusy(setInitiating, () => reelvault.auth.quickConnectInitiate());
+			const initiate = await withBusy(setInitiating, () => reelvault.auth.initiateQuickConnect());
 			setInitiated(initiate);
 			setExpiresAt(Date.now() + initiate.expiresIn * MS_PER_SECOND);
 			setSecondsLeft(initiate.expiresIn);

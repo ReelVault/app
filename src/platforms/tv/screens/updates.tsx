@@ -16,11 +16,11 @@ import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
 import { openExternalUrl } from "@/common/lib/open-external";
 import { staleErrorVisible } from "@/common/lib/stale-error";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const STATUS_COLUMN_WIDTH = 420;
 const STATUS_ICON_SIZE = 44;
@@ -103,13 +103,20 @@ function UpdateStatus({
 
 function ReleaseNotes({ release }: { release: AppRelease | undefined }): ReactNode {
 	if (release === undefined) return null;
-	const noteLines = releaseNoteLines(release.notes);
+	// Identical note lines are possible, so the key is the line plus its occurrence count - stable and unique without the array index.
+	const occurrences = new Map<string, number>();
+	const noteEntries = releaseNoteLines(release.notes).map((line) => {
+		const occurrence = (occurrences.get(line) ?? 0) + 1;
+		occurrences.set(line, occurrence);
+
+		return { key: `${line}#${occurrence}`, line };
+	});
 	return (
 		<View style={{ gap: 10 }}>
 			<TvText variant="heading">{t().updatesChangelog()}</TvText>
-			{noteLines.length > 0 ? (
-				noteLines.map((line, index) => (
-					<TvText key={index} variant="body" color={tvColors.textPrimary}>
+			{noteEntries.length > 0 ? (
+				noteEntries.map(({ key, line }) => (
+					<TvText key={key} variant="body" color={tvColors.textPrimary}>
 						{line}
 					</TvText>
 				))

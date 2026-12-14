@@ -1,6 +1,8 @@
 import type { CollectionSortMode } from "@reelvault/sdk/common";
-import { type InfiniteData, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useSyncExternalStore } from "react";
+import { watchlistOperationKey } from "@/common/api/mutation-outbox";
+import { withDefaultListState } from "@/common/api/optimistic-updates";
 import {
 	cardImagesInclude,
 	castFields,
@@ -13,20 +15,17 @@ import {
 	libraryFields,
 	metadataCardFields,
 	metadataDetailsFields,
-	watchlistFields,
 } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
-import { queryKeys } from "@/common/api/queries/query-keys";
+import { IDENTITY_PREFIX_LENGTH, queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useAppMutation } from "@/common/api/use-app-mutation";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { findRowInListQueries } from "@/common/features/browse/infinite-list";
 import { anyHomeShelfFailed } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { t } from "@/common/i18n/messages";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
-import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { showToast } from "@/common/lib/toast-store";
 
 export function useServerUrl(): string | undefined {
 	return useSessionStore((state) => state.serverUrl);
@@ -72,7 +71,7 @@ export function useDiscover() {
 			},
 			{
 				queryKey: queryKeys.discoverList("top10"),
-				queryFn: () => reelvault.discover.getTop10({ limit: TOP10_LIMIT, fields: homeShelfFields, include: cardImagesInclude }),
+				queryFn: () => reelvault.discover.listTop10({ limit: TOP10_LIMIT, fields: homeShelfFields, include: cardImagesInclude }),
 				...options,
 			},
 		],
@@ -112,7 +111,7 @@ export function useDiscover() {
 }
 
 function fetchUpcomingPage(page: number, limit: number) {
-	return reelvault.discover.getUpcoming({ type: "any", page, limit });
+	return reelvault.discover.listUpcoming({ type: "any", page, limit });
 }
 
 type UpcomingPage = Awaited<ReturnType<typeof fetchUpcomingPage>>;
@@ -141,7 +140,7 @@ export function usePopular(limit = 12) {
 	return useQuery({
 		queryKey: [...queryKeys.popular, limit],
 		queryFn: () =>
-			reelvault.metadata.getAll({
+			reelvault.metadata.list({
 				fields: metadataCardFields,
 				include: cardImagesInclude,
 				sortBy: "popularity",
@@ -157,7 +156,7 @@ export function useContinueWatching(limit = 15) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: [...queryKeys.continueWatching, limit],
-		queryFn: () => reelvault.me.getContinueWatching({ limit }),
+		queryFn: () => reelvault.me.listContinueWatching({ limit }),
 		enabled: ready,
 	});
 }
@@ -166,7 +165,7 @@ export function useContinueWatching(limit = 15) {
 export function librariesQueryOptions() {
 	return {
 		queryKey: queryKeys.libraries,
-		queryFn: () => reelvault.libraries.getAll({ fields: libraryFields }),
+		queryFn: () => reelvault.libraries.list({ fields: libraryFields }),
 	};
 }
 
@@ -182,7 +181,7 @@ export function useLibraries() {
 const COMPANIES_PAGE_SIZE = 60;
 
 function fetchCompaniesPage(page: number) {
-	return reelvault.companies.getAll({ fields: "id,name,imageId", sortBy: "name", sortOrder: "asc", limit: COMPANIES_PAGE_SIZE, page });
+	return reelvault.companies.list({ fields: "id,name,imageId", sortBy: "name", sortOrder: "asc", limit: COMPANIES_PAGE_SIZE, page });
 }
 
 type CompaniesPage = Awaited<ReturnType<typeof fetchCompaniesPage>>;
@@ -204,7 +203,7 @@ const COLLECTIONS_PAGE_SIZE = 40;
 const COLLECTION_ITEMS_PAGE_SIZE = 36;
 
 function fetchCollectionsPage(page: number, name: string | undefined) {
-	return reelvault.collections.getAll({
+	return reelvault.collections.list({
 		page,
 		limit: COLLECTIONS_PAGE_SIZE,
 		fields: collectionListFields,
@@ -241,13 +240,15 @@ export function useCollections(name?: string) {
 
 type CollectionPreview = Pick<CollectionsPage["data"][number], "metadataCount" | "posterImages" | "sortMode">;
 
-const COLLECTIONS_BY_NAME_SEGMENT = queryKeys.collectionsByName("")[1];
+const COLLECTIONS_SEGMENT_INDEX = IDENTITY_PREFIX_LENGTH;
+const COLLECTIONS_BY_NAME_SEGMENT_INDEX = IDENTITY_PREFIX_LENGTH + 1;
+const COLLECTIONS_BY_NAME_SEGMENT = queryKeys.collectionsByName("")[COLLECTIONS_BY_NAME_SEGMENT_INDEX];
 
 function isCollectionsListQueryKey(queryKey: readonly unknown[]): boolean {
 	// The collections prefix also matches the by-id, items and search queries; only the list queries hold rows.
 	return (
-		queryKey[0] === queryKeys.collections[0] &&
-		(queryKey.length === queryKeys.collections.length || queryKey[1] === COLLECTIONS_BY_NAME_SEGMENT)
+		queryKey[COLLECTIONS_SEGMENT_INDEX] === queryKeys.collections[COLLECTIONS_SEGMENT_INDEX] &&
+		(queryKey.length === queryKeys.collections.length || queryKey[COLLECTIONS_BY_NAME_SEGMENT_INDEX] === COLLECTIONS_BY_NAME_SEGMENT)
 	);
 }
 
@@ -274,28 +275,30 @@ function sameCollectionPreview(a: CollectionPreview | undefined, b: CollectionPr
  * fills the preview in; the snapshot stays cached between cache events.
  */
 export function useCollectionPreview(collectionId: string): CollectionPreview | undefined {
-	const cachedPreview = useRef<{ collectionId: string; preview: CollectionPreview | undefined } | undefined>(undefined);
+	const identity = useSessionStore((state) => `${state.serverId ?? ""}#${state.activeProfile?.id ?? ""}`);
+	const cachedPreview = useRef<{ collectionId: string; identity: string; preview: CollectionPreview | undefined } | null>(null);
 	const refreshPreview = useCallback((): CollectionPreview | undefined => {
 		const current = cachedPreview.current;
 		const next = readCollectionPreview(collectionId);
-		if (current?.collectionId === collectionId && sameCollectionPreview(current.preview, next)) return current.preview;
-		cachedPreview.current = { collectionId, preview: next };
+		if (current?.collectionId === collectionId && current.identity === identity && sameCollectionPreview(current.preview, next))
+			return current.preview;
+		cachedPreview.current = { collectionId, identity, preview: next };
 		return next;
-	}, [collectionId]);
+	}, [collectionId, identity]);
 	const getSnapshot = useCallback((): CollectionPreview | undefined => {
 		const current = cachedPreview.current;
-		return current?.collectionId === collectionId ? current.preview : refreshPreview();
-	}, [collectionId, refreshPreview]);
+		return current?.collectionId === collectionId && current.identity === identity ? current.preview : refreshPreview();
+	}, [collectionId, identity, refreshPreview]);
 	const subscribe = useCallback(
 		(onStoreChange: () => void) =>
 			queryClient.getQueryCache().subscribe(() => {
 				const current = cachedPreview.current;
-				const primed = current?.collectionId === collectionId;
+				const primed = current?.collectionId === collectionId && current.identity === identity;
 				const before = primed ? current.preview : undefined;
 				const after = refreshPreview();
 				if (!(primed && sameCollectionPreview(before, after))) onStoreChange();
 			}),
-		[collectionId, refreshPreview],
+		[collectionId, identity, refreshPreview],
 	);
 	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
@@ -304,7 +307,7 @@ export function useCollection(collectionId: string) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.collection(collectionId),
-		queryFn: () => reelvault.collections.getById(collectionId, { fields: collectionListFields }),
+		queryFn: () => reelvault.collections.get(collectionId, { fields: collectionListFields }),
 		enabled: ready && collectionId.length > 0,
 		staleTime: 60_000,
 	});
@@ -316,7 +319,7 @@ function fetchCollectionItems(
 	sortOrder: CollectionSort["sortOrder"],
 	page: number,
 ) {
-	return reelvault.metadata.getAll({
+	return reelvault.metadata.list({
 		collectionIds: collectionId,
 		fields: metadataCardFields,
 		include: cardImagesInclude,
@@ -346,7 +349,7 @@ export function useCollectionItems(collectionId: string, sortMode?: CollectionSo
 }
 
 function fetchDetails(metadataId: string) {
-	return reelvault.metadata.getById(metadataId, {
+	return reelvault.metadata.get(metadataId, {
 		fields: metadataDetailsFields,
 		include: ["state", "images", "genres", "collection"],
 	});
@@ -370,16 +373,18 @@ async function fetchDetailsProgress(metadataId: string) {
 	const [progress, suggestions, ratings, watchedHistory] = await Promise.all([
 		reelvault.me.getPlaybackProgress({ metadataId, include: ["episodes", "fileProgress"] }),
 		reelvault.me.getPlaybackSuggestions(metadataId),
-		reelvault.me.getRatings({ metadataId, fields: "id,rating", limit: 1 }),
-		reelvault.me.getWatchedHistory({ metadataId, fields: "id", limit: 1 }),
+		reelvault.me.listRatings({ metadataId, fields: "id,rating", limit: 1 }),
+		reelvault.me.listWatchedHistory({ metadataId, fields: "id", limit: 1 }),
 	]);
 	return {
 		progress,
 		smartPlay: suggestions.suggestion,
 		rating: ratings.data[0]?.rating ?? null,
-		isWatched: watchedHistory.total > 0,
+		isWatched: (watchedHistory.total ?? 0) > 0,
 	};
 }
+
+export type DetailsProgressData = Awaited<ReturnType<typeof fetchDetailsProgress>>;
 
 export function useDetailsProgress(metadataId: string | undefined) {
 	const ready = useSessionReady();
@@ -391,7 +396,7 @@ export function useDetailsProgress(metadataId: string | undefined) {
 }
 
 async function fetchDetailsMediaFiles(metadataId: string) {
-	const files = await reelvault.media.getAll({ metadataId, fields: detailsMediaFileFields, limit: 500 });
+	const files = await reelvault.media.list({ metadataId, fields: detailsMediaFileFields, limit: 500 });
 	return files.data;
 }
 
@@ -407,19 +412,17 @@ export function useDetailsMediaFiles(metadataId: string | undefined, metadataTyp
 }
 
 // The server strips `mediaFiles` from episode rows unless it is included, whatever `fields` says.
-// Spread into the query because the SDK's list type does not declare `include` yet.
-const EPISODE_INCLUDES = { include: ["mediaFiles"] };
-
 async function fetchDetailsSeasons(metadataId: string) {
 	// The by-id `seasons` fragment is the first page (20); anything beyond it pages through the seasons route.
 	const seasonsPage = async () => {
-		const fragment = await reelvault.metadata.getById(metadataId, {
+		const fragment = await reelvault.metadata.get(metadataId, {
 			fields: detailsSeasonsFragmentFields,
 			include: ["seasons"],
 		});
-		if (!fragment.seasons.hasMore) return fragment.seasons.data;
+		const seasonsFragment = fragment.seasons;
+		if (seasonsFragment === undefined || !seasonsFragment.hasMore) return seasonsFragment?.data ?? [];
 		return fetchCursorPages((cursor) =>
-			reelvault.seasons.getAll({
+			reelvault.seasons.list({
 				metadataId,
 				fields: detailsSeasonFields,
 				sortBy: "seasonNumber",
@@ -432,10 +435,10 @@ async function fetchDetailsSeasons(metadataId: string) {
 	const [seasons, episodes] = await Promise.all([
 		seasonsPage(),
 		fetchCursorPages((cursor) =>
-			reelvault.episodes.getAll({
+			reelvault.episodes.list({
 				metadataId,
 				fields: detailsEpisodeFields,
-				...EPISODE_INCLUDES,
+				include: ["mediaFiles"],
 				sortBy: "episodeNumber",
 				sortOrder: "asc",
 				limit: 500,
@@ -469,14 +472,14 @@ export function useCast(metadataId: string | undefined) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.cast(metadataId ?? ""),
-		queryFn: async () => (await reelvault.metadata.getById(metadataId ?? "", { fields: castFields, include: ["cast"] })).cast,
+		queryFn: async () => (await reelvault.metadata.get(metadataId ?? "", { fields: castFields, include: ["cast"] })).cast,
 		enabled: ready && Boolean(metadataId),
 		staleTime: 300_000,
 	});
 }
 
 function fetchSimilar(metadataId: string) {
-	return reelvault.metadata.getSimilar(metadataId, { fields: metadataCardFields });
+	return reelvault.metadata.listSimilar(metadataId, { fields: metadataCardFields });
 }
 
 export async function prefetchDetails(metadataId: string): Promise<void> {
@@ -511,35 +514,19 @@ export function useSimilar(metadataId: string | undefined) {
 const WATCHLIST_PAGE_SIZE = 36;
 
 /**
- * One watchlist page as cards: the page of entries projected to ids, then one batch of card fields for
- * those ids. The page keeps the server's paging numbers so the list can ask for the next one.
+ * One watchlist page as cards: the default list's items in list order, each carrying its title card.
+ * The page keeps the server's paging numbers so the list can ask for the next one.
  */
 async function fetchWatchlistPage(page: number) {
-	const entries = await reelvault.me.getWatchlist({
-		fields: watchlistFields,
-		sortBy: "createdAt",
-		sortOrder: "desc",
+	const entries = await reelvault.playlists.listDefaultItems({
+		fields: metadataCardFields,
+		include: ["metadata"],
 		page,
 		limit: WATCHLIST_PAGE_SIZE,
 	});
 	const paging = { page: entries.page, totalPages: entries.totalPages, total: entries.total };
-	const metadataIds = entries.data.map((entry) => entry.metadataId);
-	if (metadataIds.length === 0) return { ...paging, data: [] };
-	// limit covers every id on the page, whatever the server default is.
-	const cards = await reelvault.metadata.getAll({
-		metadataIds: metadataIds.join(","),
-		fields: metadataCardFields,
-		include: cardImagesInclude,
-		// These grids draw posters only; backdrops and logos stay on the server.
-		imageTypes: "poster",
-		limit: metadataIds.length,
-	});
-	const byId = new Map(cards.data.map((card) => [card.id, card]));
-	// Watchlist entry order wins; titles missing from the catalog drop out.
-	const data = metadataIds.flatMap((metadataId) => {
-		const card = byId.get(metadataId);
-		return card === undefined ? [] : [card];
-	});
+	// Titles missing from the catalog drop out.
+	const data = entries.data.flatMap((entry) => (entry.metadata === undefined ? [] : [entry.metadata]));
 	return { ...paging, data };
 }
 
@@ -562,13 +549,25 @@ export function useWatchlist() {
 }
 
 export function useToggleWatchlist(metadataId: string) {
-	return useMutation({
-		mutationFn: async (inWatchlist: boolean) =>
-			inWatchlist ? reelvault.me.removeFromWatchlist(metadataId) : reelvault.me.addToWatchlist(metadataId),
-		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId), exact: true }));
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.watchlist }));
+	const detailsKey = queryKeys.details(metadataId);
+	return useAppMutation<unknown, boolean, { previousDetails: Awaited<ReturnType<typeof fetchDetails>> | undefined }>({
+		mutationFn: async (inDefaultList: boolean) =>
+			inDefaultList ? reelvault.playlists.deleteFromDefaultList(metadataId) : reelvault.playlists.addToDefaultList(metadataId),
+		outbox: (inDefaultList) => ({
+			key: watchlistOperationKey(metadataId),
+			kind: "watchlist",
+			payload: { metadataId, inDefaultList: !inDefaultList },
+		}),
+		onMutate: async (inDefaultList) => {
+			await queryClient.cancelQueries({ queryKey: detailsKey, exact: true });
+			const previousDetails = queryClient.getQueryData<Awaited<ReturnType<typeof fetchDetails>>>(detailsKey);
+			const optimistic = withDefaultListState(previousDetails, !inDefaultList);
+			if (optimistic !== undefined) queryClient.setQueryData(detailsKey, optimistic);
+			return { previousDetails };
 		},
-		onError: () => showToast(t().errorGeneric(), "error"),
+		onError: (_error, _variables, context) => {
+			if (context?.previousDetails !== undefined) queryClient.setQueryData(detailsKey, context.previousDetails);
+		},
+		invalidateOnSettled: [detailsKey, queryKeys.watchlist],
 	});
 }

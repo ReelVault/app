@@ -2,10 +2,10 @@ import { FlashList, type ListRenderItem } from "@shopify/flash-list";
 import { memo, type ReactNode, useCallback, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { layout } from "@/common/lib/theme";
-import { Stack } from "@/common/ui/stack";
 import { MediaCard } from "@/platforms/phone/ui/browse/media-card";
 import { SectionTitle } from "@/platforms/phone/ui/section-title";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { layout } from "@/platforms/phone/ui/tokens";
 
 interface MediaRowProps {
 	title: string;

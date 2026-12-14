@@ -1,5 +1,5 @@
 import type { ViewStyle } from "react-native";
-import { spacing } from "@/common/lib/theme";
+import { spacing } from "@/platforms/phone/ui/tokens";
 
 export interface FlexOptions {
 	gap?: keyof typeof spacing;

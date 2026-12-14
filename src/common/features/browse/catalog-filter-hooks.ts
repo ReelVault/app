@@ -43,7 +43,7 @@ function useCatalogFilterOptions() {
 }
 
 function fetchBrowsePage(filters: BrowseFilters, page: number) {
-	return reelvault.metadata.getAll({
+	return reelvault.metadata.list({
 		type: filters.type === "all" ? undefined : filters.type,
 		genreIds: filters.genreId,
 		decade: filters.decade,

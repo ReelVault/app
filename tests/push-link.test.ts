@@ -2,19 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
+import { pathnameForRouteKey, ROUTE_MANIFEST } from "@/common/lib/route-manifest";
 
 const ROUTE_ROOT = join(import.meta.dir, "..", "src", "platforms", "phone", "app");
-// Routes a server notification must never open: the root, setup and connection-state
-// screens, auth flows, and the player (a tap must not start playback on its own).
-const NOT_PUSH_ROUTES: ReadonlySet<string> = new Set([
-	"/+not-found",
-	"/",
-	"/connect",
-	"/session-expired",
-	"/server-unreachable",
-	"/offline-player",
-]);
-const NOT_PUSH_PREFIXES: readonly string[] = ["/auth/", "/player/"];
 const TSX_EXTENSION = /\.tsx$/;
 
 function routePaths(directory: string): string[] {
@@ -58,13 +48,14 @@ describe("inAppRouteFromPushLink", () => {
 		expect(inAppRouteFromPushLink("data:text/html,x")).toBeUndefined();
 	});
 
-	test("every phone route outside the excluded internal ones opens from a push link", () => {
-		const uncovered = routePaths(ROUTE_ROOT).filter(
-			(path) =>
-				!(NOT_PUSH_ROUTES.has(path) || NOT_PUSH_PREFIXES.some((prefix) => path.startsWith(prefix))) &&
-				inAppRouteFromPushLink(path) !== path,
-		);
-		expect(uncovered).toEqual([]);
+	test("every phone route opens from a push link exactly when the manifest marks it pushLink", () => {
+		const manifest = ROUTE_MANIFEST.phone;
+		const mismatched = routePaths(ROUTE_ROOT).filter((path) => {
+			const key = Object.keys(manifest).find((candidate) => pathnameForRouteKey(candidate).replace(/\[([^\]]+)\]/g, "sample-id") === path);
+			if (key === undefined) return inAppRouteFromPushLink(path) !== undefined;
+			return (inAppRouteFromPushLink(path) === path) !== manifest[key]?.pushLink;
+		});
+		expect(mismatched).toEqual([]);
 	});
 
 	test("ignores links that are not text", () => {

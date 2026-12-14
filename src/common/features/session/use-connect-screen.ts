@@ -1,9 +1,11 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { sessionController } from "@/common/api/runtime";
 import { useLanDiscovery } from "@/common/features/discovery/use-lan-discovery";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";
+import { isTvBuild } from "@/common/lib/build-variant";
+import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 
 /**
  * Shared state of the connect screens: the redirect once a session settles,
@@ -20,11 +22,14 @@ export function useConnectScreen() {
 	const discovery = useLanDiscovery();
 	const hasSavedServers = sessionController.listServers().length > 0;
 
+	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
+	const returnTo = safeReturnTo(returnToParam, isTvBuild ? "tv" : "phone");
+
 	useEffect(() => {
-		if (status === "anonymous") router.replace("/auth/login");
-		else if (status === "profileRequired") router.replace("/auth/profiles");
-		else if (status === "ready") router.replace("/(main)/home");
-	}, [status, router]);
+		if (status === "anonymous") router.replace(hrefWithReturnTo("/auth/login", returnTo));
+		else if (status === "profileRequired") router.replace(hrefWithReturnTo("/auth/profiles", returnTo));
+		else if (status === "ready") router.replace(returnTo ?? "/(main)/home");
+	}, [status, router, returnTo]);
 
 	const submit = (): Promise<void> =>
 		withBusy(setConnecting, async () => {

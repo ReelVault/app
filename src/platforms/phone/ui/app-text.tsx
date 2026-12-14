@@ -1,8 +1,8 @@
 import { Text, type TextProps, type TextStyle } from "react-native";
 import { fontFamily } from "@/common/lib/fonts";
 import type { ThemeColors } from "@/common/lib/theme";
-import { typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { typography } from "@/platforms/phone/ui/tokens";
 
 type AppTextVariant = "display" | "title" | "heading" | "subtitle" | "body" | "label" | "caption" | "error";
 

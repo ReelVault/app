@@ -1,8 +1,10 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";
+import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
+import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -20,10 +22,13 @@ export function useRegisterScreen() {
 	const [password, setPassword] = useState("");
 	const [loading, setLoading] = useState(false);
 
+	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
+	const returnTo = safeReturnTo(returnToParam, isTvBuild ? "tv" : "phone");
+
 	useEffect(() => {
-		if (status === "ready") router.replace("/(main)/home");
-		else if (status === "profileRequired") router.replace("/auth/profiles");
-	}, [status, router]);
+		if (status === "ready") router.replace(returnTo ?? "/(main)/home");
+		else if (status === "profileRequired") router.replace(hrefWithReturnTo("/auth/profiles", returnTo));
+	}, [status, router, returnTo]);
 
 	const canSubmit =
 		username.trim().length > 0 && email.trim().length > 0 && password.trim().length > 0 && password.length >= MIN_PASSWORD_LENGTH;

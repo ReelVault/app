@@ -11,6 +11,7 @@ import { detach } from "@/common/lib/detach";
 import { formatBirthday } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
+import { tvColors } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
@@ -19,7 +20,6 @@ import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 const PHOTO_SIZE = 180;
 const SIDEBAR_WIDTH = 280;

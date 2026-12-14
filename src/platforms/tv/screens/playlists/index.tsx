@@ -13,6 +13,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { showToast } from "@/common/lib/toast-store";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
@@ -21,7 +22,6 @@ import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const PANEL_WIDTH = 460;
 const ROW_GAP = 12;
@@ -65,7 +65,7 @@ export default function TvPlaylistsScreen() {
 	};
 
 	const openRename = (playlist: Playlist): void => {
-		setName(playlist.name);
+		setName(playlist.name ?? "");
 		setEditor({ mode: "rename", playlist });
 	};
 
@@ -157,13 +157,17 @@ export default function TvPlaylistsScreen() {
 						<TvAutoFocus initial={index === 0} style={{ flex: 1 }}>
 							<TvListRow
 								icon={ListVideo}
-								label={item.name}
+								label={item.name ?? t().tabMyList()}
 								value={t().playlistItemsCount(item.itemCount)}
-								onPress={() => router.push({ pathname: `/playlists/${item.id}`, params: { name: item.name } })}
+								onPress={() => router.push({ pathname: `/playlists/${item.id}`, params: { name: item.name ?? t().tabMyList() } })}
 							/>
 						</TvAutoFocus>
-						<TvButton label={t().playlistRename()} icon={Pencil} onPress={() => openRename(item)} />
-						<TvButton label={t().playlistDelete()} icon={Trash2} onPress={() => setDeleting(item)} />
+						{item.kind === "custom" ? (
+							<>
+								<TvButton label={t().playlistRename()} icon={Pencil} onPress={() => openRename(item)} />
+								<TvButton label={t().playlistDelete()} icon={Trash2} onPress={() => setDeleting(item)} />
+							</>
+						) : null}
 					</View>
 				)}
 			/>
@@ -188,7 +192,7 @@ export default function TvPlaylistsScreen() {
 				{deleting === undefined ? null : (
 					<TvConfirmDialog
 						title={t().playlistDeleteTitle()}
-						message={t().playlistDeleteMessage(deleting.name)}
+						message={t().playlistDeleteMessage(deleting.name ?? t().tabMyList())}
 						confirmLabel={t().playlistDelete()}
 						cancelLabel={t().confirmCancel()}
 						onConfirm={confirmDelete}

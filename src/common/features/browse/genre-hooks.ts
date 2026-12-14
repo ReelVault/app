@@ -20,7 +20,7 @@ export function genresQueryOptions() {
 		queryKey: ["genres", "list"],
 		queryFn: async () => {
 			const data = await fetchCursorPages((cursor) =>
-				reelvault.genres.getAll({
+				reelvault.genres.list({
 					limit: 100,
 					sortBy: "name",
 					sortOrder: "asc",
@@ -45,14 +45,14 @@ export function useGenre(genreId: string) {
 	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: ["genres", "detail", genreId],
-		queryFn: () => reelvault.genres.getById(genreId),
+		queryFn: () => reelvault.genres.get(genreId),
 		enabled: ready && genreId.length > 0,
 		staleTime: GENRES_STALE_TIME,
 	});
 }
 
 function fetchGenrePage(genreId: string, sort: GenreSort, page: number) {
-	return reelvault.metadata.getAll({
+	return reelvault.metadata.list({
 		genreIds: genreId,
 		fields: metadataCardFields,
 		include: cardImagesInclude,

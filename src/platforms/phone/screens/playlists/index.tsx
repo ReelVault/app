@@ -11,21 +11,21 @@ import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist }
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { Dialog } from "@/platforms/phone/ui/dialog";
 import { IconButton } from "@/platforms/phone/ui/icon-button";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	createRow: {
@@ -86,27 +86,30 @@ function PlaylistRow({
 	onDelete: () => void;
 }) {
 	const { colors } = useTheme();
+	const displayName = playlist.name ?? t().tabMyList();
 	return (
 		<View style={[styles.card, { backgroundColor: colors.surface }]}>
-			<AppPressable style={styles.main} onPress={onOpen} accessibilityLabel={playlist.name}>
+			<AppPressable style={styles.main} onPress={onOpen} accessibilityLabel={displayName}>
 				<View style={[styles.tile, { backgroundColor: colors.surfaceElevated }]}>
 					<ListVideo size={iconSize.md} color={colors.accent} />
 				</View>
 				<Stack gap="xs" style={styles.text}>
 					<AppText variant="body" numberOfLines={2}>
-						{playlist.name}
+						{displayName}
 					</AppText>
 					<AppText variant="caption">{t().playlistItemsCount(playlist.itemCount)}</AppText>
 				</Stack>
 			</AppPressable>
-			<View style={styles.actions}>
-				<IconButton label={t().playlistRename()} onPress={onRename}>
-					<Pencil size={iconSize.md} color={colors.textPrimary} />
-				</IconButton>
-				<IconButton label={t().playlistDelete()} onPress={onDelete}>
-					<Trash2 size={iconSize.md} color={colors.danger} />
-				</IconButton>
-			</View>
+			{playlist.kind === "custom" ? (
+				<View style={styles.actions}>
+					<IconButton label={t().playlistRename()} onPress={onRename}>
+						<Pencil size={iconSize.md} color={colors.textPrimary} />
+					</IconButton>
+					<IconButton label={t().playlistDelete()} onPress={onDelete}>
+						<Trash2 size={iconSize.md} color={colors.danger} />
+					</IconButton>
+				</View>
+			) : null}
 		</View>
 	);
 }
@@ -129,7 +132,7 @@ export default function PlaylistsScreen() {
 	};
 
 	const openRename = (playlist: Playlist): void => {
-		setName(playlist.name);
+		setName(playlist.name ?? "");
 		setEditor({ mode: "rename", playlist });
 	};
 
@@ -189,7 +192,7 @@ export default function PlaylistsScreen() {
 					renderItem={({ item }) => (
 						<PlaylistRow
 							playlist={item}
-							onOpen={() => router.push({ pathname: `/playlists/${item.id}`, params: { name: item.name } })}
+							onOpen={() => router.push({ pathname: `/playlists/${item.id}`, params: { name: item.name ?? t().tabMyList() } })}
 							onRename={() => openRename(item)}
 							onDelete={() => setDeleting(item)}
 						/>
@@ -224,7 +227,7 @@ export default function PlaylistsScreen() {
 			<ConfirmDialog
 				visible={deleting !== undefined}
 				title={t().playlistDeleteTitle()}
-				message={deleting !== undefined ? t().playlistDeleteMessage(deleting.name) : undefined}
+				message={deleting !== undefined ? t().playlistDeleteMessage(deleting.name ?? t().tabMyList()) : undefined}
 				confirmLabel={t().playlistDelete()}
 				cancelLabel={t().confirmCancel()}
 				destructive

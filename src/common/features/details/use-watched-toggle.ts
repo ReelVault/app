@@ -1,10 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
+import { watchedOperationKey } from "@/common/api/mutation-outbox";
+import { withProgressWatched } from "@/common/api/optimistic-updates";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
-import { showToast } from "@/common/lib/toast-store";
+import { useAppMutation } from "@/common/api/use-app-mutation";
+import type { DetailsProgressData } from "@/common/features/browse/hooks";
 
 /**
  * Watch state of one title and the bulk mutation that flips it. Phone and TV
@@ -12,15 +12,28 @@ import { showToast } from "@/common/lib/toast-store";
  * invalidations must stay identical.
  */
 export function useWatchedToggle(metadataId: string, fileIds: string[], isWatched: boolean | undefined) {
-	const watchMutation = useMutation({
+	const progressKey = [...queryKeys.details(metadataId), "progress"];
+	const watchMutation = useAppMutation<void, boolean, { previousProgress: DetailsProgressData | undefined }>({
 		mutationFn: async (watched: boolean) => {
-			await reelvault.me.setWatchStateBulk({ mediaFileIds: fileIds, watched });
+			if (watched) await reelvault.me.bulkCreateWatchedHistory(fileIds);
+			else await reelvault.me.bulkDeleteWatchedHistory(fileIds);
 		},
-		onSuccess: () => {
-			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(metadataId), "progress"] }));
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
+		outbox: (watched) => ({
+			key: watchedOperationKey(fileIds),
+			kind: "watched",
+			payload: { ids: fileIds, watched },
+		}),
+		onMutate: async (watched) => {
+			await queryClient.cancelQueries({ queryKey: progressKey });
+			const previousProgress = queryClient.getQueryData<DetailsProgressData>(progressKey);
+			const optimistic = withProgressWatched(previousProgress, watched);
+			if (optimistic !== undefined) queryClient.setQueryData(progressKey, optimistic);
+			return { previousProgress };
 		},
-		onError: () => showToast(t().errorGeneric(), "error"),
+		onError: (_error, _variables, context) => {
+			if (context?.previousProgress !== undefined) queryClient.setQueryData(progressKey, context.previousProgress);
+		},
+		invalidateOnSettled: [progressKey, queryKeys.continueWatching],
 	});
 	const watched = isWatched ?? null;
 

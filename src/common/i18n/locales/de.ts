@@ -235,6 +235,7 @@ export const de: AppMessages = {
 	errorNetwork: () => "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
 	errorOffline: () => "Offline – nur Downloads",
 	serverUnreachableDownloads: () => "Downloads auf diesem Telefon",
+	serverUnreachableLibrary: () => "Gespeicherte Bibliothek",
 	retryButton: () => "Erneut versuchen",
 	emptyGeneric: () => "Noch nichts hier.",
 	confirmCancel: () => "Abbrechen",
@@ -425,7 +426,6 @@ export const de: AppMessages = {
 	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "Tag", "Tage")}`,
 	exportHistoryAction: () => "Wiedergabeverlauf exportieren",
 	prefsResumeRewind: () => "Beim Fortsetzen zurückspulen",
-	prefsWatchlistAutoRemove: () => "Gesehenes aus der Merkliste entfernen",
 	prefsHideRating: () => "Bewertungen auf Postern ausblenden",
 	prefsHdrMode: () => "HDR-Modus",
 	hdrAuto: () => "Automatisch",
@@ -464,8 +464,6 @@ export const de: AppMessages = {
 	pinSet: () => "PIN ist gesetzt",
 	pinRemove: () => "PIN entfernen",
 	pinRemoveConfirm: () => "Die PIN wird beim Speichern entfernt",
-	cwPin: () => "Anheften",
-	cwUnpin: () => "Lösen",
 	cwDismiss: () => "Aus „Weiterschauen“ entfernen",
 	audioLanguageMode: () => "Modus der Audiosprache",
 	audioModePinned: () => "Pro Titel gespeichert",
@@ -517,6 +515,22 @@ export const de: AppMessages = {
 	settingsNotificationsEnableHint: () => "Lass dich über neue Versionen und wichtige Ereignisse informieren.",
 	settingsNotificationsBlocked: () => "Benachrichtigungen sind vom System blockiert.",
 	settingsNotificationsOpenSettings: () => "Systemeinstellungen öffnen",
+	settingsPushStatusLabel: () => "Push-Registrierung",
+	settingsPushStatusRegistered: () => "Dieses Gerät ist für Push-Mitteilungen registriert.",
+	settingsPushStatusRegistering: () => "Dieses Gerät wird für Push-Mitteilungen registriert…",
+	settingsPushStatusPermissionDenied: () =>
+		"Push-Mitteilungen können nicht ankommen: Die Berechtigung wurde verweigert. Erlaube Mitteilungen in den Systemeinstellungen und versuche es erneut.",
+	settingsPushStatusUnsupported: () =>
+		"Push-Mitteilungen können auf diesem Gerät nicht ankommen: Dieser Build hat keinen Push-Dienst eingerichtet.",
+	settingsPushStatusRefusedDisabled: () =>
+		"Der Server hat dieses Gerät abgelehnt, weil Push-Mitteilungen auf dem Server deaktiviert sind. Aktiviere sie auf dem Server und versuche es erneut.",
+	settingsPushStatusRefusedLimit: () =>
+		"Der Server hat dieses Gerät abgelehnt, weil das Konto bereits die maximale Anzahl an Push-Geräten erreicht hat. Entferne ein altes Gerät auf dem Server und versuche es erneut.",
+	settingsPushStatusRefused: (code: string) =>
+		`Der Server hat die Registrierung dieses Geräts abgelehnt (${code}). Versuche es später erneut.`,
+	settingsPushStatusError: () =>
+		"Die Registrierung ist fehlgeschlagen, daher kommen keine Push-Mitteilungen an. Prüfe die Verbindung und versuche es erneut.",
+	settingsPushRetry: () => "Registrierung wiederholen",
 	libraryTypeLocalVideos: () => "Lokale Videos",
 	profileSwitchLocked: () => "Um ein eingeschränktes Profil zu verlassen, wähle ein PIN-geschütztes Profil.",
 	connectInvalidAddress: () => "Gib eine gültige Serveradresse ein, z. B. http://192.168.1.10:3030",

@@ -236,6 +236,7 @@ export const es: AppMessages = {
 	errorNetwork: () => "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
 	errorOffline: () => "Sin conexión: solo descargas",
 	serverUnreachableDownloads: () => "Descargas en este teléfono",
+	serverUnreachableLibrary: () => "Biblioteca guardada",
 	retryButton: () => "Reintentar",
 	emptyGeneric: () => "Aún no hay nada.",
 	confirmCancel: () => "Cancelar",
@@ -426,7 +427,6 @@ export const es: AppMessages = {
 	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "día", "días")}`,
 	exportHistoryAction: () => "Exportar historial de reproducción",
 	prefsResumeRewind: () => "Retroceder al reanudar",
-	prefsWatchlistAutoRemove: () => "Quitar de mi lista lo ya visto",
 	prefsHideRating: () => "Ocultar valoraciones en los pósters",
 	prefsHdrMode: () => "Modo HDR",
 	hdrAuto: () => "Automático",
@@ -465,8 +465,6 @@ export const es: AppMessages = {
 	pinSet: () => "El PIN está definido",
 	pinRemove: () => "Quitar PIN",
 	pinRemoveConfirm: () => "El PIN se quitará al guardar",
-	cwPin: () => "Fijar",
-	cwUnpin: () => "Desfijar",
 	cwDismiss: () => "Quitar de Seguir viendo",
 	audioLanguageMode: () => "Modo de idioma de audio",
 	audioModePinned: () => "Guardado por título",
@@ -518,6 +516,22 @@ export const es: AppMessages = {
 	settingsNotificationsEnableHint: () => "Recibe avisos de nuevas versiones y eventos importantes.",
 	settingsNotificationsBlocked: () => "El sistema bloquea las notificaciones.",
 	settingsNotificationsOpenSettings: () => "Abrir ajustes del sistema",
+	settingsPushStatusLabel: () => "Registro push",
+	settingsPushStatusRegistered: () => "Este dispositivo está registrado para recibir notificaciones push.",
+	settingsPushStatusRegistering: () => "Registrando este dispositivo para notificaciones push…",
+	settingsPushStatusPermissionDenied: () =>
+		"Las notificaciones push no pueden llegar: el permiso está denegado. Permite las notificaciones en los ajustes del sistema y vuelve a intentarlo.",
+	settingsPushStatusUnsupported: () =>
+		"Las notificaciones push no pueden llegar a este dispositivo: esta compilación no tiene configurado el servicio push.",
+	settingsPushStatusRefusedDisabled: () =>
+		"El servidor rechazó este dispositivo porque las notificaciones push están desactivadas en el servidor. Actívalas en el servidor y vuelve a intentarlo.",
+	settingsPushStatusRefusedLimit: () =>
+		"El servidor rechazó este dispositivo porque la cuenta ya tiene el máximo número de dispositivos push. Elimina un dispositivo antiguo en el servidor y vuelve a intentarlo.",
+	settingsPushStatusRefused: (code: string) =>
+		`El servidor rechazó el registro de este dispositivo (${code}). Inténtalo de nuevo más tarde.`,
+	settingsPushStatusError: () =>
+		"El registro falló, por lo que no llegarán notificaciones push. Comprueba la conexión y vuelve a intentarlo.",
+	settingsPushRetry: () => "Reintentar registro",
 	libraryTypeLocalVideos: () => "Vídeos locales",
 	profileSwitchLocked: () => "Para salir de un perfil restringido, elige un perfil protegido con PIN.",
 	connectInvalidAddress: () => "Introduce una dirección de servidor válida, p. ej. http://192.168.1.10:3030",

@@ -6,16 +6,21 @@ export type Fetcher = (url: string, options: RequestInit) => Promise<Response>;
 export interface SessionFetcherOptions {
 	controller: SessionController;
 	fetcher?: Fetcher | undefined;
+	/** Bind every request to this server's jar and origin instead of whichever server is active at call time. */
+	serverId?: string | undefined;
 }
 
 export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 	const fetcher = options.fetcher ?? fetch.bind(globalThis);
+	const boundServerId = options.serverId;
 	return async (url, init) => {
-		const sameOrigin = options.controller.isSameOrigin(url);
-		const fromServerId = sameOrigin ? options.controller.activeServer()?.id : undefined;
+		const sameOrigin =
+			boundServerId === undefined ? options.controller.isSameOrigin(url) : options.controller.isSameOriginForServer(url, boundServerId);
+		const fromServerId = boundServerId ?? (sameOrigin ? options.controller.activeServer()?.id : undefined);
 		const headers = new Headers(init.headers);
 		if (sameOrigin) {
-			const cookie = options.controller.getCookieHeader();
+			const cookie =
+				boundServerId === undefined ? options.controller.getCookieHeader() : options.controller.cookieHeaderForServer(boundServerId);
 			if (cookie) headers.set("Cookie", cookie);
 			// Revalidate every read by ETag, so a write is visible at once and an unchanged body costs only a 304.
 			// React Native has no `cache` fetch option; this header is what the web client's `cache: "no-cache"`

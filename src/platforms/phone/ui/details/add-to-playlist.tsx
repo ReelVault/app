@@ -6,16 +6,16 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/features/playlists/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { Dialog } from "@/platforms/phone/ui/dialog";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
 	list: {
@@ -67,7 +67,7 @@ export function AddToPlaylistSheet({ metadataId, onClose }: AddToPlaylistSheetPr
 		const trimmed = name.trim();
 		if (trimmed.length === 0) return;
 		createPlaylist.mutate(trimmed, {
-			onSuccess: (playlist) => addTo(playlist.id, playlist.name),
+			onSuccess: (playlist) => addTo(playlist.id, playlist.name ?? trimmed),
 			onError: () => showToast(t().errorGeneric(), "error"),
 		});
 	};
@@ -124,12 +124,12 @@ export function AddToPlaylistSheet({ metadataId, onClose }: AddToPlaylistSheetPr
 				renderItem={({ item }) => (
 					<AppPressable
 						style={styles.option}
-						onPress={() => addTo(item.id, item.name)}
+						onPress={() => addTo(item.id, item.name ?? t().tabMyList())}
 						disabled={addItem.isPending}
-						accessibilityLabel={item.name}
+						accessibilityLabel={item.name ?? t().tabMyList()}
 					>
 						<View style={styles.label}>
-							<AppText numberOfLines={1}>{item.name}</AppText>
+							<AppText numberOfLines={1}>{item.name ?? t().tabMyList()}</AppText>
 						</View>
 						<AppText variant="caption">{t().playlistItemsCount(item.itemCount)}</AppText>
 					</AppPressable>

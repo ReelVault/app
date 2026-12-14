@@ -4,7 +4,7 @@ import { useStore } from "zustand";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { darkColors, lightColors, type ThemeColors, type ThemePreference, type ThemeScheme } from "@/common/lib/theme";
-import { resolveScheme } from "@/common/lib/theme-scheme";
+import { resolveMirroredPreference, resolveScheme } from "@/common/lib/theme-scheme";
 import { themeStore } from "@/common/lib/theme-store";
 
 export interface ThemeContextValue {
@@ -15,11 +15,21 @@ export interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-export function ThemeProvider({ children, forceScheme }: { children: ReactNode; forceScheme?: ThemeScheme }) {
+export function ThemeProvider({
+	children,
+	forceScheme,
+	profileId,
+}: {
+	children: ReactNode;
+	forceScheme?: ThemeScheme;
+	profileId?: string;
+}) {
 	useEffect(() => {
 		detach(themeStore.persist.rehydrate());
 	}, []);
-	const preference = useStore(themeStore, (state) => state.preference);
+	const storedPreference = useStore(themeStore, (state) => state.preference);
+	const storedProfileId = useStore(themeStore, (state) => state.profileId);
+	const preference = resolveMirroredPreference(storedPreference, storedProfileId, profileId);
 	const systemColorScheme = useColorScheme();
 	const systemScheme: ThemeScheme = systemColorScheme === "light" ? "light" : "dark";
 	const scheme = resolveScheme({ forceScheme, preference, systemScheme, isTv: isTvBuild });
@@ -34,4 +44,9 @@ export function useTheme(): ThemeContextValue {
 	const context = use(ThemeContext);
 	if (!context) throw new Error("useTheme must be used within ThemeProvider");
 	return context;
+}
+
+/** For shared components that also render on TV, which mounts no ThemeProvider and is always dark. */
+export function useThemeOptional(): ThemeContextValue | undefined {
+	return use(ThemeContext);
 }

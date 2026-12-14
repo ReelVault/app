@@ -8,19 +8,19 @@ import { useServerUrl } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { iconSize, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Stack } from "@/common/ui/stack";
 import { useReleaseAllSessions, useRemoteCommand, useRemoteSessions } from "@/platforms/phone/features/remote/use-remote";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { IconButton } from "@/platforms/phone/ui/icon-button";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { RemoteSessionCard } from "@/platforms/phone/ui/remote/remote-session-card";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, spacing } from "@/platforms/phone/ui/tokens";
 
 const MAX_CONTENT_WIDTH = 560;
 

@@ -9,12 +9,10 @@ import {
 	parseSetCookie,
 	serializeJar,
 } from "./cookie-jar";
+import { normalizeIdentity, type QueryIdentity } from "./identity";
 import type { PersistentStore } from "./persistent-store";
+import { SERVER_JAR_VERSION, SERVERS_INDEX_VERSION, STORAGE_KEYS, serverJarKey } from "./storage-keys";
 
-const SERVERS_KEY = "servers.v2";
-// One-time cleanup of the pre-v2 session entry (with its old cookies) left on devices that last ran
-// a version before servers.v2. Migration support only — remove this key and its cleanup in the next release.
-const LEGACY_SESSION_KEY = "reelvault.session.v1";
 const SESSION_COOKIE_PLAIN = "better-auth.session_token";
 const SESSION_COOKIE_SECURE = "__Secure-better-auth.session_token";
 const SESSION_COOKIE_SUFFIX = "better-auth.session_token";
@@ -36,9 +34,23 @@ export interface ServerSummary {
 	lastUsedAt: string;
 }
 
-interface StoredServers {
-	servers: StoredServer[];
+interface ServersIndexData {
+	version: number;
 	activeId: string | undefined;
+	servers: ServerSummary[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseJson(raw: string | undefined): unknown {
+	if (raw === undefined) return undefined;
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
 }
 
 /** One cookie name from a Set-Cookie rotation; `null` means the server expired that cookie. */
@@ -79,23 +91,95 @@ function applyDeltaToJar(jar: CookieJar, delta: CookieDelta): CookieJar {
 	return next;
 }
 
-function isStoredServers(value: unknown): value is StoredServers {
-	if (typeof value !== "object" || value === null) return false;
-	if (!("servers" in value)) return false;
-	const servers: unknown = value.servers;
-	if (!Array.isArray(servers)) return false;
-	if (!("activeId" in value)) return false;
-	for (const entry of servers) {
-		if (!isStoredServer(entry)) return false;
-	}
-	return true;
+/**
+ * Strict per-entry validation for a server summary: one malformed entry is
+ * dropped, the rest survive. Optional fields may be absent (older shapes
+ * dropped `undefined` in JSON) but a present field of the wrong type
+ * invalidates the entry instead of silently discarding its session.
+ */
+function parseServerSummary(value: unknown): ServerSummary | undefined {
+	if (!isRecord(value)) return undefined;
+	const { id, serverUrl, userLabel, lastUsedAt } = value;
+	if (typeof id !== "string" || id.length === 0) return undefined;
+	if (typeof serverUrl !== "string" || serverUrl.length === 0) return undefined;
+	if (userLabel !== undefined && typeof userLabel !== "string") return undefined;
+	if (lastUsedAt !== undefined && typeof lastUsedAt !== "string") return undefined;
+	return {
+		id,
+		serverUrl,
+		userLabel: typeof userLabel === "string" ? userLabel : undefined,
+		lastUsedAt: typeof lastUsedAt === "string" ? lastUsedAt : "",
+	};
 }
 
-function isStoredServer(value: unknown): value is StoredServer {
-	if (typeof value !== "object" || value === null) return false;
-	if (!("id" in value && "serverUrl" in value)) return false;
-	if (typeof value.id !== "string" || typeof value.serverUrl !== "string") return false;
-	return true;
+function parseServerSummaries(value: unknown): ServerSummary[] {
+	if (!Array.isArray(value)) return [];
+	const seen = new Set<string>();
+	const servers: ServerSummary[] = [];
+	for (const entry of value) {
+		const summary = parseServerSummary(entry);
+		if (summary === undefined || seen.has(summary.id)) continue;
+		seen.add(summary.id);
+		servers.push(summary);
+	}
+	return servers;
+}
+
+function parseActiveId(value: unknown, servers: readonly ServerSummary[]): string | undefined {
+	if (typeof value !== "string") return undefined;
+	return servers.some((server) => server.id === value) ? value : undefined;
+}
+
+/**
+ * Index migrate chain: v0 (unversioned) and v1 carry the same fields; a
+ * newer or wrongly-typed version is uninterpretable and the caller falls
+ * back to the legacy blob instead of trusting it.
+ */
+function migrateServersIndex(raw: unknown): ServersIndexData | undefined {
+	if (!(isRecord(raw) && Array.isArray(raw.servers))) return undefined;
+	const version = typeof raw.version === "number" ? raw.version : 0;
+	if (raw.version !== undefined && version !== 0 && version !== SERVERS_INDEX_VERSION) return undefined;
+	const servers = parseServerSummaries(raw.servers);
+	return { version, servers, activeId: parseActiveId(raw.activeId, servers) };
+}
+
+/** Legacy v2 blob migrate: summaries plus each entry's inline jar, split apart. */
+function migrateLegacyServersV2(raw: unknown): { servers: StoredServer[]; activeId: string | undefined } | undefined {
+	if (!(isRecord(raw) && Array.isArray(raw.servers))) return undefined;
+	const seen = new Set<string>();
+	const servers: StoredServer[] = [];
+	for (const entry of raw.servers) {
+		const summary = parseServerSummary(entry);
+		if (summary === undefined || seen.has(summary.id)) continue;
+		seen.add(summary.id);
+		const cookieJar = isRecord(entry) ? serializeJar(deserializeJar(entry.cookieJar)) : {};
+		servers.push({ ...summary, cookieJar });
+	}
+	return { servers, activeId: parseActiveId(raw.activeId, servers) };
+}
+
+/**
+ * Jar migrate chain: v1 is `{ version, cookieJar }`; v0 was a bare cookie
+ * record or `{ cookieJar }` with no version. Anything else (future version,
+ * wrong shape, unparseable) restores as an empty jar for that server only,
+ * so one corrupt jar never signs the user out of every other server.
+ */
+function parseServerJar(raw: unknown): Record<string, string> {
+	if (!isRecord(raw)) return {};
+	if (raw.version !== undefined && raw.version !== 0 && raw.version !== SERVER_JAR_VERSION) return {};
+	return serializeJar(deserializeJar(isRecord(raw.cookieJar) ? raw.cookieJar : raw));
+}
+
+function serializeServersIndex(servers: readonly StoredServer[], activeId: string | undefined): string {
+	return JSON.stringify({
+		version: SERVERS_INDEX_VERSION,
+		activeId,
+		servers: servers.map(({ id, serverUrl, userLabel, lastUsedAt }) => ({ id, serverUrl, userLabel, lastUsedAt })),
+	});
+}
+
+function serializeServerJar(cookieJar: Record<string, string>): string {
+	return JSON.stringify({ version: SERVER_JAR_VERSION, cookieJar });
 }
 
 function originOf(url: string): string | undefined {
@@ -118,6 +202,9 @@ export class SessionController {
 	private readonly store: PersistentStore;
 	private readonly listeners = new Set<() => void>();
 	private persistTail: Promise<void> = Promise.resolve();
+	private indexDirty = false;
+	private readonly dirtyJarIds = new Set<string>();
+	private readonly removedJarIds = new Set<string>();
 	// The Set-Cookie delta each server last rotated in. A rollback must not lose a rotation that
 	// landed while the rolled-back write was queued, but it must also undo the rolled-back action:
 	// storing only the delta (not the whole jar the rotation was applied to) lets restore merge the
@@ -147,21 +234,10 @@ export class SessionController {
 	}
 
 	async hydrate(): Promise<void> {
-		const raw = await this.store.get(SERVERS_KEY);
-		if (raw !== undefined) {
+		if (!((await this.hydrateFromIndex()) || (await this.hydrateFromLegacyServers()))) {
+			// Best-effort: the pre-v2 session entry is never carried over now; a failed cleanup must not block startup.
 			try {
-				const parsed: unknown = JSON.parse(raw);
-				if (isStoredServers(parsed)) {
-					this.servers = parsed.servers;
-					this.activeId = parsed.activeId;
-				}
-			} catch {
-				this.servers = [];
-			}
-		} else {
-			// Best-effort: a failed cleanup must not block startup, and the entry is never read.
-			try {
-				await this.store.remove(LEGACY_SESSION_KEY);
+				await this.store.remove(STORAGE_KEYS.sessionLegacyV1);
 			} catch {
 				noop();
 			}
@@ -178,6 +254,62 @@ export class SessionController {
 		this.activeId = active.id;
 		this.jar = deserializeJar(active.cookieJar);
 		this.invalidateOriginAndCookieHeader();
+	}
+
+	private markIndexDirty(): void {
+		this.indexDirty = true;
+	}
+
+	private markJarDirty(serverId: string): void {
+		this.dirtyJarIds.add(serverId);
+		this.removedJarIds.delete(serverId);
+	}
+
+	private markJarRemoved(serverId: string): void {
+		this.dirtyJarIds.delete(serverId);
+		this.removedJarIds.add(serverId);
+	}
+
+	/**
+	 * Loads the split index plus one jar per server. A corrupt jar restores
+	 * as an empty jar for that server only; legacy keys left behind by an
+	 * interrupted migration are cleaned up once the index exists.
+	 */
+	private async hydrateFromIndex(): Promise<boolean> {
+		const index = migrateServersIndex(parseJson(await this.store.get(STORAGE_KEYS.serversIndex)));
+		if (index === undefined) return false;
+		this.servers = await Promise.all(
+			index.servers.map(async (summary) => ({
+				...summary,
+				cookieJar: parseServerJar(parseJson(await this.store.get(serverJarKey(summary.id)))),
+			})),
+		);
+		this.activeId = index.activeId;
+		if ((await this.store.get(STORAGE_KEYS.serversLegacyV2)) !== undefined) await this.store.remove(STORAGE_KEYS.serversLegacyV2);
+		if (index.version !== SERVERS_INDEX_VERSION) {
+			this.markIndexDirty();
+			for (const server of this.servers) this.markJarDirty(server.id);
+			await this.persist();
+		}
+		return true;
+	}
+
+	/** One-time split of the legacy v2 blob into the index and per-server jars. */
+	private async hydrateFromLegacyServers(): Promise<boolean> {
+		const raw = await this.store.get(STORAGE_KEYS.serversLegacyV2);
+		if (raw === undefined) return false;
+		const migrated = migrateLegacyServersV2(parseJson(raw));
+		if (migrated === undefined) {
+			await this.store.remove(STORAGE_KEYS.serversLegacyV2);
+			return false;
+		}
+		this.servers = migrated.servers;
+		this.activeId = migrated.activeId;
+		this.markIndexDirty();
+		for (const server of this.servers) this.markJarDirty(server.id);
+		await this.persist();
+		await this.store.remove(STORAGE_KEYS.serversLegacyV2);
+		return true;
 	}
 
 	listServers(): ServerSummary[] {
@@ -201,6 +333,38 @@ export class SessionController {
 
 	get currentProfileId(): string | undefined {
 		return this.jar.get(PROFILE_COOKIE);
+	}
+
+	/** The identity a request bound to the active server belongs to. */
+	get identity(): QueryIdentity {
+		return normalizeIdentity({ serverId: this.activeId, profileId: this.currentProfileId });
+	}
+
+	serverUrlForId(serverId: string): string | undefined {
+		return this.servers.find((server) => server.id === serverId)?.serverUrl;
+	}
+
+	profileIdForServer(serverId: string): string | undefined {
+		if (this.current?.id === serverId) return this.jar.get(PROFILE_COOKIE);
+		const target = this.servers.find((server) => server.id === serverId);
+		return target === undefined ? undefined : deserializeJar(target.cookieJar).get(PROFILE_COOKIE);
+	}
+
+	identityForServer(serverId: string): QueryIdentity {
+		return normalizeIdentity({ serverId, profileId: this.profileIdForServer(serverId) });
+	}
+
+	cookieHeaderForServer(serverId: string): string | undefined {
+		if (this.current?.id === serverId) return this.getCookieHeader();
+		const target = this.servers.find((server) => server.id === serverId);
+		return target === undefined ? undefined : buildCookieHeader(deserializeJar(target.cookieJar));
+	}
+
+	isSameOriginForServer(url: string, serverId: string): boolean {
+		const serverUrl = this.serverUrlForId(serverId);
+		if (serverUrl === undefined) return false;
+		const baseOrigin = originOf(serverUrl);
+		return baseOrigin !== undefined && originOf(url) === baseOrigin;
 	}
 
 	getCookieHeader(): string | undefined {
@@ -237,6 +401,7 @@ export class SessionController {
 			this.jar = deserializeJar(existing.cookieJar);
 			this.activeId = id;
 			this.invalidateOriginAndCookieHeader();
+			this.markIndexDirty();
 			await this.persistOrRollback(rollback);
 			return id;
 		}
@@ -246,6 +411,8 @@ export class SessionController {
 		this.jar = new Map();
 		this.activeId = id;
 		this.invalidateOriginAndCookieHeader();
+		this.markIndexDirty();
+		this.markJarDirty(id);
 		await this.persistOrRollback(rollback);
 		return id;
 	}
@@ -259,13 +426,19 @@ export class SessionController {
 		this.activeId = id;
 		this.jar = deserializeJar(target.cookieJar);
 		this.invalidateOriginAndCookieHeader();
+		this.markIndexDirty();
 		await this.persistOrRollback(rollback);
 		return true;
 	}
 
 	async removeServer(id: string): Promise<void> {
+		const existed = this.servers.some((server) => server.id === id);
 		const rollback = this.captureIdentity();
 		this.servers = this.servers.filter((server) => server.id !== id);
+		if (existed) {
+			this.markIndexDirty();
+			this.markJarRemoved(id);
+		}
 		if (this.activeId === id) {
 			this.activeId = this.servers[0]?.id;
 			const active = this.servers.find((server) => server.id === this.activeId);
@@ -311,7 +484,9 @@ export class SessionController {
 		if (!this.current) return;
 		const rollback = this.captureIdentity();
 		this.current.userLabel = userLabel;
-		await this.persistCurrentOrRollback(rollback);
+		this.markIndexDirty();
+		// The label lives in the server index, not the jar: rewriting the jar here would queue an extra write for unchanged cookies.
+		await this.persistOrRollback(rollback);
 	}
 
 	async applySetCookie(header: string): Promise<boolean> {
@@ -337,9 +512,6 @@ export class SessionController {
 		for (const parsed of parsedCookies) next = mergeParsedSetCookie(next, parsed);
 		const applied = parsedCookies.length;
 		if (applied === 0 || cookieJarsEqual(baseJar, next)) return applied;
-		// Keep only what the server sent, merged over any rotation already recorded: the live jar
-		// may carry a not-yet-saved identity mutation (a new profile, a cleared session) that a
-		// rollback of that mutation must still undo when it re-applies this rotation.
 		const delta: CookieDelta = new Map(this.rotatedDeltas.get(target.id));
 		for (const parsed of parsedCookies) {
 			delta.set(parsed.name, parsed.expired || parsed.value.length === 0 ? null : parsed.value);
@@ -352,6 +524,7 @@ export class SessionController {
 				await this.persistCurrent();
 			} else {
 				target.cookieJar = serializeJar(next);
+				this.markJarDirty(target.id);
 				await this.persist();
 			}
 		} catch (error) {
@@ -372,6 +545,7 @@ export class SessionController {
 			this.current.cookieJar = {};
 			this.jar = new Map();
 			this.invalidateOriginAndCookieHeader();
+			this.markJarDirty(this.current.id);
 			try {
 				await this.persist();
 			} catch (error) {
@@ -385,18 +559,21 @@ export class SessionController {
 		this.current.cookieJar = {};
 		this.jar = new Map();
 		this.invalidateOriginAndCookieHeader();
+		this.markJarDirty(this.current.id);
 		await this.persistOrRollback(rollback);
 	}
 
 	private async persistCurrent(): Promise<void> {
 		if (!this.current) return;
 		this.current.cookieJar = serializeJar(this.jar);
+		this.markJarDirty(this.current.id);
 		await this.persist();
 	}
 
 	private async persistCurrentOrRollback(rollback: IdentitySnapshot): Promise<void> {
 		if (!this.current) return;
 		this.current.cookieJar = serializeJar(this.jar);
+		this.markJarDirty(this.current.id);
 		await this.persistOrRollback(rollback);
 	}
 
@@ -458,6 +635,10 @@ export class SessionController {
 	}
 
 	/**
+	 * Writes are serialized on a promise chain and the snapshot is built when a write runs,
+	 * so parallel rotations cannot land an older snapshot on disk after a newer one.
+	 * Only the dirty index and dirty jars are written: a cookie rotation rewrites
+	 * just that server's jar key, never every server's.
 	 * Writes are serialized on a promise chain in call order, and the payload is built when
 	 * persist() is called, so an older queued write cannot serialize the state a later identity
 	 * action mutated while it waited. A write queued before a rollback is the exception: the
@@ -468,14 +649,44 @@ export class SessionController {
 	 */
 	private persist(): Promise<void> {
 		const generationAtCall = this.restoreGeneration;
-		const payloadAtCall = JSON.stringify({ servers: this.servers, activeId: this.activeId } satisfies StoredServers);
+		// What this write owns, snapshotted now: a later mutation marks again and its own write persists it.
+		const writeIndexAtCall = this.indexDirty;
+		const jarIdsAtCall = [...this.dirtyJarIds];
+		const removedJarIdsAtCall = [...this.removedJarIds];
+		const indexPayloadAtCall = writeIndexAtCall ? serializeServersIndex(this.servers, this.activeId) : undefined;
+		const jarPayloadsAtCall = new Map(
+			jarIdsAtCall.map((serverId) => {
+				const server = this.servers.find((entry) => entry.id === serverId);
+				return [serverId, server === undefined ? undefined : serializeServerJar(server.cookieJar)];
+			}),
+		);
+		this.indexDirty = false;
+		this.dirtyJarIds.clear();
+		this.removedJarIds.clear();
 		const write = (async (): Promise<void> => {
 			await this.persistTail;
-			const payload =
-				generationAtCall === this.restoreGeneration
-					? payloadAtCall
-					: JSON.stringify({ servers: this.servers, activeId: this.activeId } satisfies StoredServers);
-			await this.store.set(SERVERS_KEY, payload);
+			this.current = this.servers.find((server) => server.id === this.activeId);
+			if (this.current) this.jar = deserializeJar(this.current.cookieJar);
+			this.invalidateOriginAndCookieHeader();
+			const rolledBack = generationAtCall !== this.restoreGeneration;
+			const writes: Array<Promise<void>> = [];
+			if (writeIndexAtCall) {
+				const payload = rolledBack
+					? serializeServersIndex(this.servers, this.activeId)
+					: (indexPayloadAtCall ?? serializeServersIndex(this.servers, this.activeId));
+				writes.push(this.store.set(STORAGE_KEYS.serversIndex, payload));
+			}
+			for (const serverId of jarIdsAtCall) {
+				const server = this.servers.find((entry) => entry.id === serverId);
+				if (server === undefined) continue;
+				const payload = rolledBack
+					? serializeServerJar(server.cookieJar)
+					: (jarPayloadsAtCall.get(serverId) ?? serializeServerJar(server.cookieJar));
+				writes.push(this.store.set(serverJarKey(serverId), payload));
+			}
+			for (const serverId of removedJarIdsAtCall) writes.push(this.store.remove(serverJarKey(serverId)));
+			await Promise.all(writes);
+			// A failed write is notified by the caller that owns the rollback or the in-memory catch-up.
 			this.notifyListeners();
 		})();
 		this.persistTail = (async (): Promise<void> => {

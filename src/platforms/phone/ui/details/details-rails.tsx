@@ -7,11 +7,11 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { AppText } from "@/common/ui/app-text";
-import { Stack } from "@/common/ui/stack";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { MediaRow } from "@/platforms/phone/ui/browse/media-row";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
+import { Stack } from "@/platforms/phone/ui/stack";
 
 function DetailsCollectionRow({
 	collectionId,
@@ -96,7 +96,7 @@ export function DetailsRails({
 	}
 	return (
 		<View style={detailsStyles.railStack}>
-			{metadata.collection !== null ? (
+			{metadata.collection !== null && metadata.collection !== undefined ? (
 				<DetailsCollectionRow
 					collectionId={metadata.collection.id}
 					title={metadata.collection.name}

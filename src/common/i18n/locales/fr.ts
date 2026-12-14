@@ -236,6 +236,7 @@ export const fr: AppMessages = {
 	errorNetwork: () => "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
 	errorOffline: () => "Hors ligne : téléchargements uniquement",
 	serverUnreachableDownloads: () => "Téléchargements sur ce téléphone",
+	serverUnreachableLibrary: () => "Bibliothèque enregistrée",
 	retryButton: () => "Réessayer",
 	emptyGeneric: () => "Rien ici pour l’instant.",
 	confirmCancel: () => "Annuler",
@@ -428,7 +429,6 @@ export const fr: AppMessages = {
 	nextUpMaxAgeDays: (days: number) => `${days} ${plural(days, "jour", "jours")}`,
 	exportHistoryAction: () => "Exporter l’historique de visionnage",
 	prefsResumeRewind: () => "Reculer à la reprise",
-	prefsWatchlistAutoRemove: () => "Retirer les titres vus de ma liste",
 	prefsHideRating: () => "Masquer les notes sur les affiches",
 	prefsHdrMode: () => "Mode HDR",
 	hdrAuto: () => "Auto",
@@ -467,8 +467,6 @@ export const fr: AppMessages = {
 	pinSet: () => "Un PIN est défini",
 	pinRemove: () => "Retirer le PIN",
 	pinRemoveConfirm: () => "Le PIN sera retiré à l’enregistrement",
-	cwPin: () => "Épingler",
-	cwUnpin: () => "Désépingler",
 	cwDismiss: () => "Retirer de « Reprendre la lecture »",
 	audioLanguageMode: () => "Mode de langue audio",
 	audioModePinned: () => "Mémorisé par titre",
@@ -520,6 +518,21 @@ export const fr: AppMessages = {
 	settingsNotificationsEnableHint: () => "Soyez averti des nouvelles versions et des événements importants.",
 	settingsNotificationsBlocked: () => "Les notifications sont bloquées par le système.",
 	settingsNotificationsOpenSettings: () => "Ouvrir les réglages du système",
+	settingsPushStatusLabel: () => "Enregistrement push",
+	settingsPushStatusRegistered: () => "Cet appareil est enregistré pour les notifications push.",
+	settingsPushStatusRegistering: () => "Enregistrement de cet appareil pour les notifications push…",
+	settingsPushStatusPermissionDenied: () =>
+		"Les notifications push ne peuvent pas arriver : l'autorisation a été refusée. Autorisez les notifications dans les réglages du système, puis réessayez.",
+	settingsPushStatusUnsupported: () =>
+		"Les notifications push ne peuvent pas arriver sur cet appareil : cette version n'a aucun service push configuré.",
+	settingsPushStatusRefusedDisabled: () =>
+		"Le serveur a refusé cet appareil car les notifications push sont désactivées sur le serveur. Activez-les sur le serveur, puis réessayez.",
+	settingsPushStatusRefusedLimit: () =>
+		"Le serveur a refusé cet appareil car le compte a déjà le nombre maximal d'appareils push. Supprimez un ancien appareil sur le serveur, puis réessayez.",
+	settingsPushStatusRefused: (code: string) => `Le serveur a refusé l'enregistrement de cet appareil (${code}). Réessayez plus tard.`,
+	settingsPushStatusError: () =>
+		"L'enregistrement a échoué, les notifications push n'arriveront donc pas. Vérifiez la connexion et réessayez.",
+	settingsPushRetry: () => "Réessayer l'enregistrement",
 	libraryTypeLocalVideos: () => "Vidéos locales",
 	profileSwitchLocked: () => "Pour quitter un profil restreint, choisissez un profil protégé par PIN.",
 	connectInvalidAddress: () => "Saisissez une adresse de serveur valide, p. ex. http://192.168.1.10:3030",

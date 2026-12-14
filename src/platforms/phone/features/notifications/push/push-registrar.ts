@@ -1,4 +1,5 @@
 import type { PushDeviceRegistration, RegisterPushDeviceRequest } from "@reelvault/sdk/common";
+import type { PushStatus } from "./push-status";
 
 export type PushPlatform = "android" | "ios";
 
@@ -20,6 +21,11 @@ export interface PushTarget {
 	readonly wanted: boolean;
 }
 
+export type PushTokenResult =
+	| { readonly kind: "token"; readonly token: string }
+	| { readonly kind: "unsupported" }
+	| { readonly kind: "error" };
+
 export interface PushRegistrationPorts {
 	readonly platform: PushPlatform | undefined;
 	readonly appVersion: string | undefined;
@@ -30,11 +36,12 @@ export interface PushRegistrationPorts {
 	loadPendingRemovals(): Promise<PendingPushRemoval[]>;
 	savePendingRemovals(removals: readonly PendingPushRemoval[]): Promise<void>;
 	requestPermission(): Promise<boolean>;
-	fetchToken(): Promise<string | undefined>;
+	fetchToken(): Promise<PushTokenResult>;
 	registerDevice(request: RegisterPushDeviceRequest): Promise<PushDeviceRegistration>;
 	unregisterDevice(deviceId: string): Promise<unknown>;
 	subscribeToTokenChanges(listener: () => void): () => void;
 	now?: () => number;
+	publishStatus?: (status: PushStatus) => void;
 }
 
 interface PushRegistrar {
@@ -42,6 +49,7 @@ interface PushRegistrar {
 	refresh(): Promise<void>;
 	/** A final release ends the session for good and forgets the target; a provisional one (before an identity action that may fail and roll back) keeps it for `restore`. */
 	release(activeServerId: string, final?: boolean): Promise<void>;
+	retry(): Promise<void>;
 	restore(): Promise<void>;
 }
 
@@ -99,6 +107,8 @@ interface SettledRegistration {
 	readonly key: string;
 	// When the server quietly refused this registration; undefined once actually registered.
 	readonly quietAt: number | undefined;
+	readonly refusalCode: string | undefined;
+	readonly deviceId: string | undefined;
 }
 
 export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar {
@@ -118,6 +128,14 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 		})();
 		queue = run;
 		return run;
+	}
+
+	function publish(status: PushStatus): void {
+		try {
+			ports.publishStatus?.(status);
+		} catch {
+			return;
+		}
 	}
 
 	async function queueRemoval(removal: PendingPushRemoval): Promise<void> {
@@ -147,6 +165,7 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 
 	async function releaseFor(serverId: string): Promise<void> {
 		settled = undefined;
+		publish({ kind: "idle" });
 		await flushRemovals(serverId);
 		const current = await ports.loadRegistration();
 		if (current === undefined || current.serverId !== serverId) return;
@@ -155,29 +174,76 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 	}
 
 	async function registerFor(next: PushTarget): Promise<void> {
-		await flushRemovals(next.serverId);
-		const platform = ports.platform;
-		if (platform === undefined || !(await ports.requestPermission())) return;
-		const token = await ports.fetchToken();
-		if (token === undefined) return;
-		const key = registrationKey(next, token);
-		if (settled?.key === key && (settled.quietAt === undefined || clockNow() - settled.quietAt < QUIET_REGISTRATION_RETRY_MS)) return;
-
-		let registration: PushDeviceRegistration;
 		try {
-			registration = await ports.registerDevice(requestFor(ports, platform, token, next.profileId));
-		} catch (error) {
-			const code = errorCodeOf(error);
-			if (code !== undefined && QUIET_REGISTRATION_CODES.has(code)) settled = { key, quietAt: clockNow() };
-			return;
-		}
+			await flushRemovals(next.serverId);
+			const platform = ports.platform;
+			if (platform === undefined) {
+				publish({ kind: "unsupported" });
+				return;
+			}
+			let granted: boolean;
+			try {
+				granted = await ports.requestPermission();
+			} catch {
+				publish({ kind: "error" });
+				return;
+			}
+			if (!granted) {
+				publish({ kind: "permissionDenied" });
+				return;
+			}
+			let tokenResult: PushTokenResult;
+			try {
+				tokenResult = await ports.fetchToken();
+			} catch {
+				publish({ kind: "error" });
+				return;
+			}
+			if (tokenResult.kind === "unsupported") {
+				publish({ kind: "unsupported" });
+				return;
+			}
+			if (tokenResult.kind === "error") {
+				publish({ kind: "error" });
+				return;
+			}
+			const token = tokenResult.token;
+			const key = registrationKey(next, token);
+			if (settled?.key === key && (settled.quietAt === undefined || clockNow() - settled.quietAt < QUIET_REGISTRATION_RETRY_MS)) {
+				if (settled.refusalCode !== undefined) publish({ kind: "refused", code: settled.refusalCode });
+				else if (settled.deviceId !== undefined) {
+					publish({ kind: "registered", serverId: next.serverId, profileId: next.profileId, deviceId: settled.deviceId });
+				}
+				return;
+			}
 
-		const previous = await ports.loadRegistration();
-		if (previous !== undefined && previous.deviceId !== registration.device.id) {
-			await removeDevice({ serverId: previous.serverId, deviceId: previous.deviceId });
+			publish({ kind: "registering" });
+			let registration: PushDeviceRegistration;
+			try {
+				registration = await ports.registerDevice(requestFor(ports, platform, token, next.profileId));
+			} catch (error) {
+				const code = errorCodeOf(error);
+				if (code === undefined) {
+					publish({ kind: "error" });
+				} else {
+					publish({ kind: "refused", code });
+					if (QUIET_REGISTRATION_CODES.has(code)) {
+						settled = { key, quietAt: clockNow(), refusalCode: code, deviceId: undefined };
+					}
+				}
+				return;
+			}
+
+			const previous = await ports.loadRegistration();
+			if (previous !== undefined && previous.deviceId !== registration.device.id) {
+				await removeDevice({ serverId: previous.serverId, deviceId: previous.deviceId });
+			}
+			await ports.saveRegistration({ serverId: next.serverId, profileId: next.profileId, token, deviceId: registration.device.id });
+			settled = { key, quietAt: undefined, refusalCode: undefined, deviceId: registration.device.id };
+			publish({ kind: "registered", serverId: next.serverId, profileId: next.profileId, deviceId: registration.device.id });
+		} catch {
+			publish({ kind: "error" });
 		}
-		await ports.saveRegistration({ serverId: next.serverId, profileId: next.profileId, token, deviceId: registration.device.id });
-		settled = { key, quietAt: undefined };
 	}
 
 	function runTarget(next: PushTarget): Promise<void> {
@@ -193,6 +259,15 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 		refresh() {
 			const current = target;
 			return current === undefined ? Promise.resolve() : enqueue(() => runTarget(current));
+		},
+		retry() {
+			const current = target;
+			return current === undefined
+				? Promise.resolve()
+				: enqueue(async () => {
+						settled = undefined;
+						await runTarget(current);
+					});
 		},
 		release(activeServerId, final = false) {
 			if (final) releasedTarget = undefined;
@@ -241,6 +316,11 @@ export function releasePushRegistration(activeServerId: string | undefined, opti
 export function restorePushRegistration(waitMs: number = RELEASE_WAIT_MS): Promise<void> {
 	if (attachedRegistrar === undefined) return Promise.resolve();
 	return settleWithin(attachedRegistrar.restore(), waitMs);
+}
+
+export function retryPushRegistration(): Promise<void> {
+	if (attachedRegistrar === undefined) return Promise.resolve();
+	return attachedRegistrar.retry();
 }
 
 function isText(value: unknown): value is string {

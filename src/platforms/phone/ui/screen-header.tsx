@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { fontFamily } from "@/common/lib/fonts";
-import { layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
 import { BrandLogo } from "@/common/ui/brand-logo";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { layout, spacing, typography } from "@/platforms/phone/ui/tokens";
 import { BackButton } from "./icon-button";
 
 const styles = StyleSheet.create({

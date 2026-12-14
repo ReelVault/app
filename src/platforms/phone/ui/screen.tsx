@@ -10,9 +10,9 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { type Edge, SafeAreaView } from "react-native-safe-area-context";
-import { layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { useTabBarVisible } from "@/platforms/phone/ui/main-tab-bar";
+import { layout, spacing } from "@/platforms/phone/ui/tokens";
 
 const TAB_BAR_EDGES: readonly Edge[] = ["top", "left", "right"];
 

@@ -13,7 +13,7 @@ const PAGE_SIZE = 30;
 type NotificationPage = Awaited<ReturnType<typeof fetchNotificationsPage>>;
 
 function fetchNotificationsPage(page: number, unreadOnly: boolean) {
-	return reelvault.notifications.getPage({ page, limit: PAGE_SIZE, unreadOnly });
+	return reelvault.notifications.list({ page, limit: PAGE_SIZE, unreadOnly });
 }
 
 function invalidateNotifications(): void {
@@ -56,8 +56,8 @@ export function useUnreadDownloadCount(enabled = true) {
 	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: [...queryKeys.notifications, "unread-downloads"],
-		queryFn: () => reelvault.notifications.getPage({ page: 1, limit: 1, unreadOnly: true, type: "download_completed" }),
-		select: (page) => page.total,
+		queryFn: () => reelvault.notifications.list({ page: 1, limit: 1, unreadOnly: true, type: "download_completed" }),
+		select: (page) => page.total ?? 0,
 		staleTime: 30_000,
 		enabled: enabled && ready,
 	});

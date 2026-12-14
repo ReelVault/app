@@ -1,9 +1,9 @@
 import { memo, useCallback } from "react";
 import { FlatList, type ListRenderItem, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
+import { tvMetrics } from "./tokens";
 import { TvCard, type TvCardShape } from "./tv-card";
 import { TvText } from "./tv-text";
-import { tvMetrics } from "./tv-theme";
 
 export interface TvShelfProps {
 	title: string;

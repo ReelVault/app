@@ -23,12 +23,12 @@ import {
 import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const HERO_HEIGHT_RATIO = 0.62;
 const DIM_DISTANCE = 320;
@@ -92,8 +92,9 @@ const HomeShelfRow = memo(function HomeShelfRow({ shelf, index, onFocusCard, onS
 
 export default function TvHomeScreen() {
 	const router = useRouter();
-	const status = useSessionStore((state) => state.status);
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
+	const identity = useSessionStore((state) => state.identity);
+	const expiry = useSessionStore((state) => state.expiry);
 	const serverUrl = useServerUrl();
 	const discover = useDiscover();
 	const continueWatching = useContinueWatching();
@@ -276,7 +277,7 @@ export default function TvHomeScreen() {
 		detach(popular.refetch());
 	}, [continueWatching, discover, popular]);
 
-	if (status !== "ready") return null;
+	if (identity !== "ready" || expiry !== "valid") return null;
 	if (loading && !showRetry) return <TvHomeSkeleton heroHeight={heroHeight} />;
 	if (showRetry) {
 		return <TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={refreshAll} />;

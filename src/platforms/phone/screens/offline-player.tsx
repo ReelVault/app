@@ -8,6 +8,7 @@ import X from "lucide-react-native/icons/x";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { queuePlaybackProgress } from "@/common/api/outbox-runtime";
 import {
 	clearOfflinePosition,
 	listOfflineCopies,
@@ -22,15 +23,17 @@ import { activateKeepAwakeSafely, deactivateKeepAwakeSafely } from "@/common/fea
 import { VideoEngine } from "@/common/features/player/video-engine";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { t } from "@/common/i18n/messages";
+import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
-import { iconSize, overlay, radius, spacing } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 // Stable reference: a fresh object per render would make VideoEngine reload the source on every progress tick.
 const NO_HEADERS: Record<string, string> = {};
@@ -134,6 +137,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const pausedRef = useRef(false);
 	const savedPositionRef = useRef<number | undefined>(undefined);
+	const [mediaFileId, setMediaFileId] = useState<string | undefined>();
 	const restoreAppliedRef = useRef(false);
 	const lastPositionSaveRef = useRef(0);
 
@@ -152,10 +156,12 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 				try {
 					const copies = await listOfflineCopies();
 					if (isCancelled()) return;
-					if (!copies.some((copy) => copy.jobId === id)) {
+					const copy = copies.find((entry) => entry.jobId === id);
+					if (copy === undefined) {
 						setAvailability("missing");
 						return;
 					}
+					setMediaFileId(copy.mediaFileId);
 					savedPositionRef.current = await loadOfflinePosition(id);
 					if (isCancelled()) return;
 					setUri(offlineFileFor(id).uri);
@@ -212,6 +218,16 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 		return clearHideTimer;
 	}, [availability, clearHideTimer, ended, engineError, paused, scheduleHide]);
 
+	// The furthest offline position queues for upload; copies saved before the media
+	// file id was recorded keep their position local only.
+	const queueProgress = useCallback(
+		(position: number) => {
+			if (mediaFileId === undefined || position <= 0) return;
+			detach(queuePlaybackProgress({ mediaFileId, position }));
+		},
+		[mediaFileId],
+	);
+
 	const savePositionNow = useCallback(() => {
 		if (!isSafeOfflineJobId(id)) return;
 		// Before the first load the clock holds no position; saving its zero would
@@ -221,7 +237,8 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 		const duration = clock.getDuration();
 		if (duration > 0 && position >= duration) return;
 		detach(saveOfflinePosition(id, position));
-	}, [clock, id]);
+		queueProgress(position);
+	}, [clock, id, queueProgress]);
 
 	useEffect(() => {
 		const subscription = AppState.addEventListener("change", (next) => {
@@ -248,8 +265,9 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 			lastPositionSaveRef.current = now;
 			if (!isSafeOfflineJobId(id)) return;
 			detach(saveOfflinePosition(id, position));
+			queueProgress(position);
 		},
-		[id],
+		[id, queueProgress],
 	);
 
 	const handleLoad = useCallback(
@@ -279,7 +297,9 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 		setControlsVisible(true);
 		clearHideTimer();
 		if (isSafeOfflineJobId(id)) detach(clearOfflinePosition(id));
-	}, [clearHideTimer, id]);
+		const duration = clock.getDuration();
+		if (duration > 0) queueProgress(duration);
+	}, [clearHideTimer, clock, id, queueProgress]);
 	const handleError = useCallback(() => setEngineError(t().offlinePlayerError()), []);
 
 	// Remount the engine and resume where it failed: reloading seeks to the saved position on load.
@@ -334,7 +354,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 
 	const goBack = (): void => {
 		savePositionNow();
-		router.back();
+		backOr(router, "/downloads");
 	};
 
 	const renderMessage = (text: string): ReactNode => (

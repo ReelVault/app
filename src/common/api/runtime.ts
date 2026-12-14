@@ -11,26 +11,128 @@ const sessionFetcher = createSessionFetcher({ controller: sessionController });
 
 let unauthorizedHandler: ((requestUrl: string) => void) | undefined;
 
-const getServerUrl = (): string => sessionController.serverUrl ?? "";
+const onUnauthorized = (requestUrl: string): void => unauthorizedHandler?.(requestUrl);
 
-export const reelvault = createReelVaultClient({
-	fetcher: sessionFetcher,
-	getServerUrl,
-	credentials: "omit",
-	timeout: 15_000,
-	maxRetries: 1,
-	onUnauthorized: (requestUrl) => unauthorizedHandler?.(requestUrl),
-});
+type ClientVariant = "standard" | "boot";
 
-/** Boot probe: the first `me` read gets a shorter ceiling so an unreachable server shows its screen sooner. */
-export const bootClient = createReelVaultClient({
-	fetcher: sessionFetcher,
-	getServerUrl,
-	credentials: "omit",
-	timeout: 8_000,
-	maxRetries: 1,
-	onUnauthorized: (requestUrl) => unauthorizedHandler?.(requestUrl),
-});
+interface IdentityClients {
+	serverUrl: string;
+	standard: ReelVaultClient;
+	boot: ReelVaultClient;
+}
+
+const clientsByServerId = new Map<string, IdentityClients>();
+
+function createIdentityClients(serverId: string, serverUrl: string): IdentityClients {
+	const fetcher = createSessionFetcher({ controller: sessionController, serverId });
+	return {
+		serverUrl,
+		standard: createReelVaultClient({
+			fetcher,
+			getServerUrl: serverUrl,
+			credentials: "omit",
+			timeout: 15_000,
+			maxRetries: 1,
+			onUnauthorized,
+		}),
+		// Boot probe: the first `me` read gets a shorter ceiling so an unreachable server shows its screen sooner.
+		boot: createReelVaultClient({
+			fetcher,
+			getServerUrl: serverUrl,
+			credentials: "omit",
+			timeout: 8_000,
+			maxRetries: 1,
+			onUnauthorized,
+		}),
+	};
+}
+
+/**
+ * The SDK client bound to one server: the base URL is frozen at creation and
+ * the fetcher reads only that server's cookie jar, so a request captured
+ * under one identity (including SDK retries) can never land on the server
+ * switched to meanwhile.
+ */
+export function clientForServerId(serverId: string): ReelVaultClient | undefined {
+	const serverUrl = sessionController.serverUrlForId(serverId);
+	if (serverUrl === undefined) return undefined;
+	const cached = clientsByServerId.get(serverId);
+	if (cached?.serverUrl === serverUrl) return cached.standard;
+	const created = createIdentityClients(serverId, serverUrl);
+	clientsByServerId.set(serverId, created);
+	return created.standard;
+}
+
+function bootClientForServerId(serverId: string): ReelVaultClient | undefined {
+	const standard = clientForServerId(serverId);
+	if (standard === undefined) return undefined;
+	const entry = clientsByServerId.get(serverId);
+	return entry === undefined ? standard : entry.boot;
+}
+
+export function dropServerClient(serverId: string): void {
+	clientsByServerId.delete(serverId);
+}
+
+// Only reachable before any server is configured, when no query is enabled.
+const fallbackClients: IdentityClients = {
+	serverUrl: "",
+	standard: createReelVaultClient({
+		fetcher: sessionFetcher,
+		getServerUrl: () => sessionController.serverUrl ?? "",
+		credentials: "omit",
+		timeout: 15_000,
+		maxRetries: 1,
+		onUnauthorized,
+	}),
+	boot: createReelVaultClient({
+		fetcher: sessionFetcher,
+		getServerUrl: () => sessionController.serverUrl ?? "",
+		credentials: "omit",
+		timeout: 8_000,
+		maxRetries: 1,
+		onUnauthorized,
+	}),
+};
+
+function resolveIdentityClient(variant: ClientVariant): ReelVaultClient {
+	const serverId = sessionController.activeServer()?.id;
+	if (serverId === undefined) return variant === "boot" ? fallbackClients.boot : fallbackClients.standard;
+	const client = clientForServerId(serverId);
+	if (client === undefined) return variant === "boot" ? fallbackClients.boot : fallbackClients.standard;
+	return variant === "boot" ? (bootClientForServerId(serverId) ?? client) : client;
+}
+
+/**
+ * Resolves the per-identity client when a resource is touched, so the
+ * long-lived `reelvault`/`bootClient` imports keep working while every call
+ * is stamped with the identity active at call time.
+ */
+function identityClientProxy(variant: ClientVariant): ReelVaultClient {
+	const target = variant === "boot" ? fallbackClients.boot : fallbackClients.standard;
+	return new Proxy(target, {
+		get(_target, property) {
+			const client = resolveIdentityClient(variant);
+			const value: unknown = Reflect.get(client, property, client);
+			if (typeof value !== "function") return value;
+			const forwarded = (...args: unknown[]): unknown => Reflect.apply(value, client, args);
+			return forwarded;
+		},
+		has(_target, property) {
+			return Reflect.has(resolveIdentityClient(variant), property);
+		},
+		ownKeys() {
+			return Reflect.ownKeys(resolveIdentityClient(variant));
+		},
+		getOwnPropertyDescriptor(_target, property) {
+			return Reflect.getOwnPropertyDescriptor(resolveIdentityClient(variant), property);
+		},
+	});
+}
+
+export const reelvault: ReelVaultClient = identityClientProxy("standard");
+
+export const bootClient: ReelVaultClient = identityClientProxy("boot");
 
 export function setUnauthorizedHandler(handler: ((requestUrl: string) => void) | undefined): void {
 	unauthorizedHandler = handler;
@@ -41,7 +143,7 @@ const PROBE_TIMEOUT_MS = 8_000;
 export function createProbeClient(serverUrl: string): ReelVaultClient {
 	return createReelVaultClient({
 		fetcher: sessionFetcher,
-		getServerUrl: () => serverUrl,
+		getServerUrl: serverUrl,
 		credentials: "omit",
 		timeout: PROBE_TIMEOUT_MS,
 		enableRetry: false,

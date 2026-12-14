@@ -1,7 +1,7 @@
 import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ImagePickerAsset, launchImageLibraryAsync } from "expo-image-picker";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import LogOut from "lucide-react-native/icons/log-out";
 import Pencil from "lucide-react-native/icons/pencil";
 import Users from "lucide-react-native/icons/users";
@@ -19,24 +19,25 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { fetchBlob } from "@/common/lib/http";
+import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import type { ThemeColors } from "@/common/lib/theme";
-import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { Avatar } from "@/platforms/phone/ui/avatar";
 import { ChoiceRow } from "@/platforms/phone/ui/choice-row";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { Dialog } from "@/platforms/phone/ui/dialog";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Screen } from "@/platforms/phone/ui/screen";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const NO_POLICY = "";
 
@@ -307,7 +308,7 @@ function EditProfileDialog({
 		let cancelled = false;
 		const loadPinStatus = async (): Promise<void> => {
 			try {
-				const { hasPin: pinSet } = await reelvault.profiles.getById(profile.id, { fields: "hasPin" });
+				const { hasPin: pinSet } = await reelvault.profiles.get(profile.id, { fields: "hasPin" });
 				if (!cancelled) setHasPin(pinSet);
 			} catch {
 				if (!cancelled) showToast(t().errorGeneric(), "error");
@@ -479,15 +480,18 @@ export default function ProfilesScreen() {
 	const [createVisible, setCreateVisible] = useState(false);
 	const [editTarget, setEditTarget] = useState<Profile | undefined>();
 
+	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
+	const returnTo = safeReturnTo(returnToParam, "phone");
+
 	useEffect(() => {
-		if (status === "anonymous") router.replace("/auth/login");
-	}, [status, router]);
+		if (status === "anonymous") router.replace(hrefWithReturnTo("/auth/login", returnTo));
+	}, [status, router, returnTo]);
 
 	const sessionReady = status === "profileRequired" || status === "ready";
 	const { profilesQuery, profiles, policiesQuery, policies } = useProfilesQueries(sessionReady);
 	const retryPolicies = (): void => detach(policiesQuery.refetch());
 	const selectAndOpenHome = (): void => {
-		router.replace("/(main)/home");
+		router.replace(returnTo ?? "/(main)/home");
 	};
 
 	return (

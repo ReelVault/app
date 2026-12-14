@@ -1,6 +1,6 @@
 import type { Announcement, ContinueWatchingItem } from "@reelvault/sdk/common";
 import { FlashList } from "@shopify/flash-list";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { BlurTargetView } from "expo-blur";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -10,7 +10,6 @@ import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Clock from "lucide-react-native/icons/clock";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Info from "lucide-react-native/icons/info";
-import Pin from "lucide-react-native/icons/pin";
 import Play from "lucide-react-native/icons/play";
 import Popcorn from "lucide-react-native/icons/popcorn";
 import Shuffle from "lucide-react-native/icons/shuffle";
@@ -18,8 +17,10 @@ import Star from "lucide-react-native/icons/star";
 import X from "lucide-react-native/icons/x";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { continueWatchingOperationKey } from "@/common/api/mutation-outbox";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { useAppMutation } from "@/common/api/use-app-mutation";
 import { useAnnouncement } from "@/common/features/announcement/use-announcement";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import {
@@ -39,15 +40,12 @@ import { fontFamily } from "@/common/lib/fonts";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { iconSize, layout, overlay, radius, spacing, typography } from "@/common/lib/theme";
+import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Row } from "@/common/ui/row";
-import { rowStyle } from "@/common/ui/row-style";
-import { Stack } from "@/common/ui/stack";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { MediaRow } from "@/platforms/phone/ui/browse/media-row";
 import { useHeroRotation } from "@/platforms/phone/ui/browse/use-hero-rotation";
 import { Chip } from "@/platforms/phone/ui/chip";
@@ -55,26 +53,28 @@ import { Dialog } from "@/platforms/phone/ui/dialog";
 import { PagerDots } from "@/platforms/phone/ui/pager-dots";
 import { ProgressBar } from "@/platforms/phone/ui/progress-bar";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { Row } from "@/platforms/phone/ui/row";
+import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { ScreenHeader } from "@/platforms/phone/ui/screen-header";
 import { SkeletonHero, SkeletonRail } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
+import { iconSize, layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
 
 const HERO_SLIDES_MAX = 5;
 const CW_CARD_WIDTH = 210;
 const HTTP_URL_REGEX = /^https?:\/\//i;
 const TRAILING_SLASH_REGEX = /\/+$/;
 
-type CwActionKind = "pin" | "unpin" | "watched" | "reset" | "dismiss";
+type CwActionKind = "watched" | "reset" | "dismiss";
 
 type CwActionRunner = (item: ContinueWatchingItem) => Promise<unknown>;
 
 const cwActions: Record<CwActionKind, CwActionRunner> = {
-	pin: (item) => reelvault.me.pinContinueWatching(item.metadata.id),
-	unpin: (item) => reelvault.me.unpinContinueWatching(item.metadata.id),
 	watched: (item) =>
 		reelvault.me.updatePlaybackProgress(item.mediaFileId, { position: item.duration > 0 ? item.duration : Number.MAX_SAFE_INTEGER }),
 	reset: (item) => reelvault.me.resetPlaybackProgress(item.mediaFileId),
-	dismiss: (item) => reelvault.me.dismissContinueWatching(item.metadata.id),
+	dismiss: (item) => reelvault.me.updateContinueWatchingState(item.metadata.id, { dismissed: true }),
 };
 
 interface HeroSlide {
@@ -191,11 +191,6 @@ const styles = StyleSheet.create({
 		overflow: "hidden",
 		justifyContent: "center",
 		alignItems: "center",
-	},
-	cwPin: {
-		position: "absolute",
-		top: spacing.sm,
-		right: spacing.sm,
 	},
 	playCircle: {
 		width: layout.touchTarget,
@@ -367,11 +362,6 @@ function ContinueCard({
 				<View style={styles.playCircle}>
 					<View style={styles.playTriangle} />
 				</View>
-				{item.pinned ? (
-					<View style={styles.cwPin}>
-						<Pin size={iconSize.xs} color={colors.accent} />
-					</View>
-				) : null}
 			</View>
 			<View style={styles.cwProgress}>
 				<ProgressBar percent={item.progressPercent} height={layout.progressHeight} />
@@ -434,12 +424,6 @@ function CwActionsDialog({
 			<AppText variant="heading" numberOfLines={1}>
 				{item.metadata.title}
 			</AppText>
-			<AppButton
-				label={item.pinned ? t().cwUnpin() : t().cwPin()}
-				variant="ghost"
-				disabled={busy}
-				onPress={() => onPick(item.pinned ? "unpin" : "pin")}
-			/>
 			<AppButton label={t().cwMarkWatched()} variant="ghost" disabled={busy} onPress={() => onPick("watched")} />
 			<AppButton label={t().cwResetProgress()} variant="ghost" disabled={busy} onPress={() => onPick("reset")} />
 			<AppButton label={t().cwDismiss()} variant="ghost" disabled={busy} onPress={() => onPick("dismiss")} />
@@ -593,9 +577,13 @@ export default function HomeScreen() {
 	const failed = discover.isError && slides.length === 0 && cwItems.length === 0;
 	const empty = !discover.isLoading && slides.length === 0 && (recommendations.length > 0 || !continueWatching.isLoading);
 
-	const cwMutation = useMutation({
+	const cwMutation = useAppMutation({
 		mutationFn: ({ item, kind }: { item: ContinueWatchingItem; kind: CwActionKind }) => cwActions[kind](item),
-		onError: () => showToast(t().errorGeneric(), "error"),
+		outbox: ({ item, kind }) => ({
+			key: continueWatchingOperationKey(kind, item.metadata.id),
+			kind: "continue-watching",
+			payload: { action: kind, metadataId: item.metadata.id, mediaFileId: item.mediaFileId, duration: item.duration },
+		}),
 		onSuccess: (_result, { item }) => {
 			setCwMenuItem(null);
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));

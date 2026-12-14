@@ -15,10 +15,10 @@ import { detach } from "@/common/lib/detach";
 import { shareExternal } from "@/common/lib/open-external";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { showToast } from "@/common/lib/toast-store";
-import { AppText } from "@/common/ui/app-text";
-import { Stack } from "@/common/ui/stack";
+import { useBackOr } from "@/common/lib/use-back-or";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
+import { AppText } from "@/platforms/phone/ui/app-text";
 import { AddToPlaylistSheet } from "@/platforms/phone/ui/details/add-to-playlist";
 import { CastSection } from "@/platforms/phone/ui/details/cast-section";
 import { DetailsActions } from "@/platforms/phone/ui/details/details-actions";
@@ -33,6 +33,7 @@ import { WatchedToggle } from "@/platforms/phone/ui/details/watched-toggle";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
+import { Stack } from "@/platforms/phone/ui/stack";
 
 export default function DetailsScreen() {
 	const {
@@ -45,7 +46,7 @@ export default function DetailsScreen() {
 		smartPlay,
 		rating,
 		isWatched,
-		inWatchlist,
+		inDefaultList,
 		similar,
 		cast: castEntries,
 		seasons,
@@ -65,10 +66,11 @@ export default function DetailsScreen() {
 		selectedSeasonIndex,
 		setSelectedSeasonIndex,
 	} = useDetailsScreen();
+	const goBack = useBackOr("/(main)/home");
 	const { data, isLoading, isError, refetch } = details;
 	const downloadMutation = useMutation({
 		mutationFn: async (mediaFileId: string) => {
-			await reelvault.downloads.prepare({ mediaFileId, quality: "720p-mobile" });
+			await reelvault.downloads.create({ mediaFileId, quality: "720p-mobile" });
 		},
 		onSuccess: () => {
 			showToast(t().downloadsQueued(), "info");
@@ -84,7 +86,7 @@ export default function DetailsScreen() {
 	if (data === undefined) {
 		return (
 			<Screen scroll>
-				<AppBar title={isError ? t().errorGeneric() : t().loadingGeneric()} onBack={() => router.back()} />
+				<AppBar title={isError ? t().errorGeneric() : t().loadingGeneric()} onBack={goBack} />
 				<QueryState
 					loading={isLoading}
 					failed={isError}
@@ -128,15 +130,15 @@ export default function DetailsScreen() {
 				backdropUrl={hero.backdropUrl}
 				posterUrl={hero.posterUrl}
 				windowHeight={windowHeight}
-				onBack={() => router.back()}
+				onBack={goBack}
 			/>
 			<DetailsActions
 				resumeAvailable={playTarget.resumeFileId !== undefined}
 				playDisabled={playTarget.mediaFileId === undefined}
 				onPlay={play}
-				inWatchlist={inWatchlist}
+				inWatchlist={inDefaultList}
 				watchlistPending={toggleWatchlist.isPending}
-				onToggleWatchlist={() => toggleWatchlist.mutate(inWatchlist)}
+				onToggleWatchlist={() => toggleWatchlist.mutate(inDefaultList)}
 				rating={rating}
 				onOpenRate={() => setRatePickerOpen(true)}
 				onShare={shareTitle}

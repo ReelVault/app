@@ -1,5 +1,7 @@
 import { useRouter } from "expo-router";
+import Activity from "lucide-react-native/icons/activity";
 import Bell from "lucide-react-native/icons/bell";
+import Clapperboard from "lucide-react-native/icons/clapperboard";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
 import History from "lucide-react-native/icons/history";
@@ -13,11 +15,11 @@ import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/common/fea
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
 import { t } from "@/common/i18n/messages";
+import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const AVATAR_SIZE = 160;
 const HEADER_WIDTH = 300;
@@ -47,6 +49,8 @@ export default function TvProfileScreen() {
 		},
 		{ key: "history", label: t().settingsHistory(), icon: History, path: "/history", value: undefined },
 		{ key: "playlists", label: t().playlistsTitle(), icon: ListVideo, path: "/playlists", value: undefined },
+		{ key: "companies", label: t().companiesTitle(), icon: Clapperboard, path: "/companies", value: undefined },
+		{ key: "insights", label: t().insightsTitle(), icon: Activity, path: "/insights", value: undefined },
 		{
 			key: "downloads",
 			label: t().downloadsTitle(),

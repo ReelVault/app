@@ -1,10 +1,10 @@
 import { memo } from "react";
 import { View } from "react-native";
 import { AppRoot, AppStack } from "@/common/ui/app-root";
-import { OfflineBanner } from "@/common/ui/offline-banner";
 import { registerPhoneDeviceNotifications } from "@/platforms/phone/features/notifications/device/bridge";
 import { DeviceNotificationHost } from "@/platforms/phone/features/notifications/device/notification-host";
 import { PhoneTabBar, TabBarVisibilityProvider, useTabBarShown } from "@/platforms/phone/ui/main-tab-bar";
+import { OfflineBanner } from "@/platforms/phone/ui/offline-banner";
 import { ToastHost } from "@/platforms/phone/ui/toast";
 import { UpdateBanner } from "@/platforms/phone/ui/update-banner";
 
@@ -18,6 +18,7 @@ const PhoneStack = memo(function PhoneStack() {
 	return (
 		<View style={{ flex: 1 }}>
 			<AppStack
+				surface="phone"
 				extras={
 					<>
 						<OfflineBanner />

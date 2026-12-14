@@ -2,6 +2,8 @@ export interface OfflineCopy {
 	jobId: string;
 	title: string;
 	quality: string;
+	/** The media file the copy was downloaded from; absent on copies saved before it was recorded. */
+	mediaFileId?: string | undefined;
 }
 
 function isOfflineCopy(value: unknown): value is OfflineCopy {
@@ -13,7 +15,8 @@ function isOfflineCopy(value: unknown): value is OfflineCopy {
 		"title" in value &&
 		typeof value.title === "string" &&
 		"quality" in value &&
-		typeof value.quality === "string"
+		typeof value.quality === "string" &&
+		(!("mediaFileId" in value) || value.mediaFileId === undefined || typeof value.mediaFileId === "string")
 	);
 }
 

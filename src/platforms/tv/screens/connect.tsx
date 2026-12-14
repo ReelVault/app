@@ -3,11 +3,11 @@ import { useConnectScreen } from "@/common/features/session/use-connect-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { BrandLogo } from "@/common/ui/brand-logo";
+import { tvColors } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvSplitLayout } from "@/platforms/tv/ui/tv-split-layout";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
-import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 export default function TvConnectScreen() {
 	const { router, status, errorMessage, url, setUrl, connecting, discovery, hasSavedServers, submit } = useConnectScreen();

@@ -12,10 +12,10 @@ import { t } from "@/common/i18n/messages";
 import { formatMinutes } from "@/common/lib/duration";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type SeasonEntry = DetailsSeasons[number];
 type EpisodeEntry = SeasonEntry["episodes"][number];

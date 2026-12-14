@@ -18,12 +18,12 @@ import { TvDetailsActions } from "@/platforms/tv/screens/details/tv-details-acti
 import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
 import { TvDetailsHero } from "@/platforms/tv/screens/details/tv-details-hero";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf, type TvShelfProps } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 type TvDetailsSection = "episodes" | "cast" | "similar";
 type DetailsScreen = ReturnType<typeof useDetailsScreen>;
@@ -92,7 +92,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		smartPlay,
 		rating,
 		isWatched,
-		inWatchlist,
+		inDefaultList,
 		similar,
 		cast: castEntries,
 		seasons,
@@ -263,9 +263,9 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 						onPlay={() => {
 							if (hero.playTarget.mediaFileId !== undefined) router.push(`/player/${hero.playTarget.mediaFileId}`);
 						}}
-						inWatchlist={inWatchlist}
+						inWatchlist={inDefaultList}
 						watchlistPending={toggleWatchlist.isPending}
-						onToggleWatchlist={() => toggleWatchlist.mutate(inWatchlist)}
+						onToggleWatchlist={() => toggleWatchlist.mutate(inDefaultList)}
 						rating={rating}
 						ratingPending={ratingMutation.isPending}
 						onPickRating={(value) => ratingMutation.mutate({ rating: value, current: rating })}

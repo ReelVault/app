@@ -1,6 +1,8 @@
 import type { PlaybackSession, PlaybackViewResponse } from "@reelvault/sdk/common";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { isTransientMutationError, type PlaybackProgressOperationPayload } from "@/common/api/mutation-outbox";
+import { queuePlaybackProgress } from "@/common/api/outbox-runtime";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -12,7 +14,9 @@ import { parseSubtitleTrack, type SubtitleCue } from "@/common/lib/srt";
 import { safeUuid } from "@/common/lib/uuid";
 import { classifyPlaybackFailure } from "./native-capabilities";
 import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
+import { type PlaybackState, transitionPlayback } from "./playback-machine";
 import { pickHttpStatus, releasePlaybackSession, subtitleContentId } from "./player-logic";
+import { createSeekCommandQueue } from "./seek-queue";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 // Resume inside the closing seconds restarts from zero — same rule as the web player.
@@ -21,8 +25,6 @@ const WATCHED_FALLBACK_POSITION = Number.MAX_SAFE_INTEGER;
 // The server frees a session slot only after ffmpeg teardown finishes, so a
 // create racing a fresh release (next-episode, quality change) can 409.
 const CREATE_RETRY_DELAYS_MS = [300, 600, 900, 1200];
-// A session the server keeps dropping must not be re-created in a loop; past this the error screen takes over.
-const MAX_SESSION_REVIVALS = 2;
 const NO_CUES: SubtitleCue[] = [];
 
 function isConflict(error: unknown): boolean {
@@ -76,20 +78,22 @@ function reportedDuration(fullSeconds: number, engineSeconds: number): number | 
 	return engineSeconds > 0 ? engineSeconds : null;
 }
 
-/** Resolves once `task` is done, whether it succeeded or failed, so a chain never stalls on a rejection. */
-async function settled(task: Promise<unknown>): Promise<void> {
-	try {
-		await task;
-	} catch {
-		noop();
-	}
-}
-
 async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
 	try {
 		await reelvault.me.updatePlaybackProgress(mediaFileId, body);
-	} catch {
-		noop();
+	} catch (error: unknown) {
+		// A transient failure queues the furthest position for replay on reconnect; a
+		// definitive refusal is dropped, matching the best-effort saves during playback.
+		if (isTransientMutationError(error) && typeof body.position === "number") {
+			const payload: PlaybackProgressOperationPayload = { mediaFileId, position: body.position };
+			if (body.audioStreamIndex !== undefined && body.audioStreamIndex !== null) payload.audioStreamIndex = body.audioStreamIndex;
+			if (body.subtitleId !== undefined) payload.subtitleId = body.subtitleId;
+			try {
+				await queuePlaybackProgress(payload);
+			} catch {
+				noop();
+			}
+		}
 	}
 }
 
@@ -103,6 +107,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const [seekTarget, setSeekTarget] = useState(0);
 	const [streamStartTime, setStreamStartTime] = useState(0);
 	const [playlistRevision, setPlaylistRevision] = useState(0);
+	// Server seeks run one after another so a second seek issued mid-flight is applied, not dropped.
+	const [seekCommandQueue] = useState(createSeekCommandQueue);
 	const positionRef = useRef(0);
 	const durationRef = useRef(0);
 	const pausedRef = useRef(false);
@@ -112,8 +118,6 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const endedRef = useRef(false);
 	const streamStartRef = useRef(0);
 	const pendingSeekRef = useRef<number | null>(null);
-	// Server seeks run one after another so a second seek issued mid-flight is applied, not dropped.
-	const seekChainRef = useRef<Promise<unknown> | null>(null);
 	const fullDurationRef = useRef(0);
 	const createdOnceRef = useRef(false);
 	const revivalsRef = useRef(0);
@@ -258,11 +262,20 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				});
 			} catch (keepAliveError: unknown) {
 				if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === current.sessionId) {
-					if (revivalsRef.current < MAX_SESSION_REVIVALS) {
-						revivalsRef.current += 1;
-						setView((latest) => (latest === undefined ? latest : { ...latest }));
-					} else {
+					// The machine owns the revival cap; revivalsRef remains the hook's record of it.
+					// setView stays the executor: it is what re-runs the session effect below.
+					const readyState: PlaybackState = {
+						phase: "ready",
+						paused: pausedRef.current,
+						revivals: revivalsRef.current,
+						decodeRecoveryAttempted: recoveringRef.current,
+					};
+					const { state: next } = transitionPlayback(readyState, { type: "SESSION_LOST", positionSeconds: positionRef.current });
+					if (next.phase === "failed") {
 						setError(t().playerStartFailed());
+					} else if (next.phase === "recovering") {
+						revivalsRef.current = next.revivals;
+						setView((latest) => (latest === undefined ? latest : { ...latest }));
 					}
 				}
 			}
@@ -317,39 +330,45 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		[mediaFileId],
 	);
 
-	const seekAbsolute = useCallback((targetSeconds: number): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
-		const run = async (): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
-			const sessionId = sessionIdRef.current;
-			if (sessionId === null) return { reusedBuffer: true, localOffset: Math.max(0, targetSeconds - streamStartRef.current) };
-			const response = await reelvault.playbackSessions.seek(sessionId, targetSeconds);
-			streamStartRef.current = response.startTime;
-			setStreamStartTime(response.startTime);
-			if (response.reusedBuffer) {
-				const localOffset = Math.max(0, response.position - response.startTime);
-				positionRef.current = targetSeconds;
-				return { reusedBuffer: true, localOffset };
-			}
-			pendingSeekRef.current = response.position;
-			positionRef.current = response.position;
-			setPlaylistRevision((revision) => revision + 1);
-			return { reusedBuffer: false, localOffset: Math.max(0, response.position - response.startTime) };
-		};
-		const runAfterPrevious = async (): Promise<{ reusedBuffer: boolean; localOffset: number }> => {
-			await seekChainRef.current;
-			return run();
-		};
-		const result = runAfterPrevious();
-		seekChainRef.current = settled(result);
-
-		return result;
-	}, []);
+	const seekAbsolute = useCallback(
+		(targetSeconds: number): Promise<{ reusedBuffer: boolean; localOffset: number }> =>
+			seekCommandQueue.enqueueSeek(targetSeconds, async (target) => {
+				const sessionId = sessionIdRef.current;
+				if (sessionId === null) return { reusedBuffer: true, localOffset: Math.max(0, target - streamStartRef.current) };
+				const response = await reelvault.playbackSessions.seek(sessionId, target);
+				streamStartRef.current = response.startTime;
+				setStreamStartTime(response.startTime);
+				if (response.reusedBuffer) {
+					const localOffset = Math.max(0, response.position - response.startTime);
+					positionRef.current = target;
+					return { reusedBuffer: true, localOffset };
+				}
+				pendingSeekRef.current = response.position;
+				positionRef.current = response.position;
+				setPlaylistRevision((revision) => revision + 1);
+				return { reusedBuffer: false, localOffset: Math.max(0, response.position - response.startTime) };
+			}),
+		[seekCommandQueue],
+	);
 
 	const recoverFromDecodeFailure = useCallback(
 		(engineMessage: string): boolean => {
 			// A transcode already outputs the safest format; failing there is not a capability problem.
 			if (recoveringRef.current) return true;
-			if (sessionModeRef.current !== "direct-stream" || !escalateCompatibility(mediaFileId, classifyPlaybackFailure(engineMessage)))
-				return false;
+			const canRecover =
+				sessionModeRef.current === "direct-stream" && escalateCompatibility(mediaFileId, classifyPlaybackFailure(engineMessage));
+			const readyState: PlaybackState = {
+				phase: "ready",
+				paused: pausedRef.current,
+				revivals: revivalsRef.current,
+				decodeRecoveryAttempted: recoveringRef.current,
+			};
+			const { commands } = transitionPlayback(readyState, {
+				type: "DECODE_FAILED",
+				canRecover,
+				positionSeconds: positionRef.current,
+			});
+			if (!commands.some((command) => command.type === "retryDecode")) return false;
 			recoveringRef.current = true;
 			setView((latest) => (latest === undefined ? latest : { ...latest }));
 

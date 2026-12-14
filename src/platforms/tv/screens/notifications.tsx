@@ -11,6 +11,7 @@ import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { translateNotificationText } from "@/common/lib/notification-text";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -19,7 +20,6 @@ import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const DETAIL_WIDTH = 340;
 const DOT_SIZE = 10;
@@ -193,7 +193,10 @@ export default function TvNotificationsScreen() {
 	const messages = t();
 	const [selectedId, setSelectedId] = useState<string>();
 	const { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove } = useNotificationsScreen();
-	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
+	const rows = useMemo(
+		() => buildNotificationRows(items, messages, (timestamp) => DATE_FORMAT.format(new Date(timestamp))),
+		[items, messages],
+	);
 	const selected = items.find((item) => item.id === selectedId);
 	const handleRowFocus = useCallback((id: string) => setSelectedId(id), []);
 	const handleRowPress = useCallback(
