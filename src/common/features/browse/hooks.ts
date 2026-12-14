@@ -21,9 +21,11 @@ import { reelvault } from "@/common/api/runtime";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { findRowInListQueries } from "@/common/features/browse/infinite-list";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { t } from "@/common/i18n/messages";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+import { showToast } from "@/common/lib/toast-store";
 
 export function useServerUrl(): string | undefined {
 	return useSessionStore((state) => state.serverUrl);
@@ -559,5 +561,6 @@ export function useToggleWatchlist(metadataId: string) {
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(metadataId), exact: true }));
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.watchlist }));
 		},
+		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 }
