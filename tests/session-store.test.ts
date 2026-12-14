@@ -76,7 +76,7 @@ await mock.module("expo-localization", () => ({
 const { reelvault, sessionController } = await import("@/common/api/runtime");
 const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/common/features/session/session-store");
 const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/common/features/session/quick-connect-payload");
-const { attachPushRegistrar, releasePushRegistration, restorePushRegistration } = await import(
+const { attachPushRegistrar, createPushRegistrar, releasePushRegistration, restorePushRegistration } = await import(
 	"@/platforms/phone/features/notifications/push/push-registrar"
 );
 const { registerDeviceNotificationBridge } = await import("@/common/features/notifications/device-bridge");
@@ -817,7 +817,7 @@ describe("quick connect code fallback", () => {
 });
 
 describe("push registration release", () => {
-	let released: Array<{ serverId: string; requestsBefore: number }> = [];
+	let released: Array<{ serverId: string; requestsBefore: number; final: boolean }> = [];
 	let restored = 0;
 	let detachRegistrar: (() => void) | undefined;
 	// When set, the next release waits on this gate instead of resolving at once.
@@ -831,8 +831,8 @@ describe("push registration release", () => {
 		detachRegistrar = attachPushRegistrar({
 			sync: () => Promise.resolve(),
 			refresh: () => Promise.resolve(),
-			release: (serverId) => {
-				released.push({ serverId, requestsBefore: requests.length });
+			release: (serverId, final) => {
+				released.push({ serverId, requestsBefore: requests.length, final: final ?? false });
 				const gate = stalledRelease;
 				stalledRelease = undefined;
 				return gate === undefined ? Promise.resolve() : gate.promise;
@@ -1079,6 +1079,79 @@ describe("push registration release", () => {
 		expect(useSessionStore.getState().status).toBe("ready");
 	});
 
+	test("a logout whose server call succeeded does not restore push registration when the save fails", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+
+		// Swap the counting fake for the real registrar on fake ports: a restore would issue a
+		// real registerDevice request with the cookies the server already ended.
+		detachRegistrar?.();
+		const registerRequests: unknown[] = [];
+		let savedRegistration: { serverId: string; profileId: string | undefined; token: string; deviceId: string } | undefined;
+		const registrar = createPushRegistrar({
+			platform: "android",
+			appVersion: undefined,
+			activeServerId: () => sessionController.activeServer()?.id,
+			loadRegistration: () => Promise.resolve(savedRegistration),
+			saveRegistration: (registration) => {
+				savedRegistration = registration;
+				return Promise.resolve();
+			},
+			clearRegistration: () => {
+				savedRegistration = undefined;
+				return Promise.resolve();
+			},
+			loadPendingRemovals: () => Promise.resolve([]),
+			savePendingRemovals: () => Promise.resolve(),
+			requestPermission: () => Promise.resolve(true),
+			fetchToken: () => Promise.resolve("device-token"),
+			registerDevice: (request) => {
+				registerRequests.push(request);
+				return Promise.reject(
+					new ReelVaultError(401, "Unauthorized", { code: "auth.session_invalid" }, `${SERVER_A}/v1/notifications/devices`),
+				);
+			},
+			unregisterDevice: () => Promise.resolve(undefined),
+			subscribeToTokenChanges: () => () => undefined,
+		});
+		detachRegistrar = attachPushRegistrar(registrar);
+		await registrar.sync({ serverId: idA, profileId: "profile-a", wanted: true });
+		registerRequests.length = 0;
+
+		respond = answering({ [`${SERVER_A}/v1/auth/logout`]: { success: true } });
+		failSecureStoreWrites = true;
+		await expect(useSessionStore.getState().logout()).rejects.toThrow("secure store locked");
+		failSecureStoreWrites = false;
+
+		// No restore request went out with the dead session, and the store did not revoke itself.
+		expect(registerRequests).toEqual([]);
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-a");
+		expect(useSessionStore.getState().status).toBe("ready");
+	});
+
+	test("a switch whose target vanished while its push release was pending restores the released registration", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().switchServer(idA);
+		released = [];
+		restored = 0;
+
+		const gate = deferredVoid();
+		stalledRelease = gate;
+		const switching = useSessionStore.getState().switchServer(idB);
+		await waitUntil(() => released.length > 0, "push release for switch");
+		await sessionController.removeServer(idB);
+
+		gate.resolve();
+		await switching;
+
+		expect(restored).toBe(1);
+		expect(sessionController.activeServer()?.id).toBe(idA);
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().errorMessage).toBe(t().serverSwitchFailed());
+	});
+
 	test("a revoked session keeps the jar cleared even when the save fails", async () => {
 		await signIn(SERVER_A, "tok-a");
 		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
@@ -1094,6 +1167,8 @@ describe("push registration release", () => {
 		expect(useSessionStore.getState().status).toBe("sessionExpired");
 		expect(sessionController.getCookieHeader()).toBeUndefined();
 		expect(released.map((entry) => entry.serverId)).toEqual([SERVER_A]);
+		// The revocation release is final: no later failed save may restore this target.
+		expect(released.map((entry) => entry.final)).toEqual([true]);
 	});
 });
 

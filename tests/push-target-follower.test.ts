@@ -33,7 +33,7 @@ function settableSource(initial: PushTarget | undefined) {
 
 function recordingDriver(): {
 	calls: string[];
-	driver: { sync(target: PushTarget): Promise<void>; release(serverId: string): Promise<void> };
+	driver: { sync(target: PushTarget): Promise<void>; release(serverId: string, final?: boolean): Promise<void> };
 } {
 	const calls: string[] = [];
 	return {
@@ -43,8 +43,8 @@ function recordingDriver(): {
 				calls.push(`sync:${target.serverId}`);
 				return Promise.resolve();
 			},
-			release: (serverId) => {
-				calls.push(`release:${serverId}`);
+			release: (serverId, final) => {
+				calls.push(`release:${serverId}:${final === true}`);
 				return Promise.resolve();
 			},
 		},
@@ -68,7 +68,7 @@ describe("following push targets", () => {
 
 		sessionSource.set(undefined);
 
-		expect(calls).toEqual([`sync:${SERVER}`, `release:${SERVER}`]);
+		expect(calls).toEqual([`sync:${SERVER}`, `release:${SERVER}:true`]);
 	});
 
 	test("does nothing when the target is unchanged and releases nothing before any target was seen", () => {

@@ -41,20 +41,34 @@ interface StoredServers {
 	activeId: string | undefined;
 }
 
+/** One cookie name from a Set-Cookie rotation; `null` means the server expired that cookie. */
+type CookieDelta = Map<string, string | null>;
+
 interface IdentitySnapshot {
 	servers: StoredServer[];
 	activeId: string | undefined;
 	currentId: string | undefined;
 	jar: CookieJar;
-	rotatedJars: Map<string, Record<string, string>>;
+	rotatedDeltas: Map<string, CookieDelta>;
 }
 
-function cookieRecordsEqual(left: Record<string, string> | undefined, right: Record<string, string> | undefined): boolean {
+function cookieDeltasEqual(left: CookieDelta | undefined, right: CookieDelta | undefined): boolean {
 	if (left === right) return true;
 	if (left === undefined || right === undefined) return false;
-	const leftKeys = Object.keys(left);
-	if (leftKeys.length !== Object.keys(right).length) return false;
-	return leftKeys.every((key) => left[key] === right[key]);
+	if (left.size !== right.size) return false;
+	for (const [name, value] of left) {
+		if (!right.has(name) || right.get(name) !== value) return false;
+	}
+	return true;
+}
+
+function applyDeltaToJar(jar: CookieJar, delta: CookieDelta): CookieJar {
+	const next = new Map(jar);
+	for (const [name, value] of delta) {
+		if (value === null) next.delete(name);
+		else next.set(name, value);
+	}
+	return next;
 }
 
 function isStoredServers(value: unknown): value is StoredServers {
@@ -96,10 +110,11 @@ export class SessionController {
 	private readonly store: PersistentStore;
 	private readonly listeners = new Set<() => void>();
 	private persistTail: Promise<void> = Promise.resolve();
-	// The latest jar each server got from a Set-Cookie rotation. A rollback must not lose a
-	// rotation that landed while the rolled-back write was queued, so restore re-applies any
-	// rotation newer than the snapshot's copy of this map.
-	private readonly rotatedJars = new Map<string, Record<string, string>>();
+	// The Set-Cookie delta each server last rotated in. A rollback must not lose a rotation that
+	// landed while the rolled-back write was queued, but it must also undo the rolled-back action:
+	// storing only the delta (not the whole jar the rotation was applied to) lets restore merge the
+	// fresh server cookies onto the snapshot while the action's own jar mutation is reverted.
+	private readonly rotatedDeltas = new Map<string, CookieDelta>();
 	private restoreGeneration = 0;
 
 	constructor(store: PersistentStore) {
@@ -314,14 +329,28 @@ export class SessionController {
 		for (const parsed of parsedCookies) next = mergeParsedSetCookie(next, parsed);
 		const applied = parsedCookies.length;
 		if (applied === 0 || cookieJarsEqual(baseJar, next)) return applied;
-		this.rotatedJars.set(target.id, serializeJar(next));
-		if (isActive) {
-			this.jar = next;
-			this.invalidateOriginAndCookieHeader();
-			await this.persistCurrent();
-		} else {
-			target.cookieJar = serializeJar(next);
-			await this.persist();
+		// Keep only what the server sent, merged over any rotation already recorded: the live jar
+		// may carry a not-yet-saved identity mutation (a new profile, a cleared session) that a
+		// rollback of that mutation must still undo when it re-applies this rotation.
+		const delta: CookieDelta = new Map(this.rotatedDeltas.get(target.id));
+		for (const parsed of parsedCookies) {
+			delta.set(parsed.name, parsed.expired || parsed.value.length === 0 ? null : parsed.value);
+		}
+		this.rotatedDeltas.set(target.id, delta);
+		try {
+			if (isActive) {
+				this.jar = next;
+				this.invalidateOriginAndCookieHeader();
+				await this.persistCurrent();
+			} else {
+				target.cookieJar = serializeJar(next);
+				await this.persist();
+			}
+		} catch (error) {
+			// The rotation stays in the in-memory jar, so listeners must hear about it even though
+			// the write failed; otherwise the player keeps sending the pre-rotation header.
+			this.notifyListeners();
+			throw error;
 		}
 		return applied;
 	}
@@ -335,7 +364,13 @@ export class SessionController {
 			this.current.cookieJar = {};
 			this.jar = new Map();
 			this.invalidateOriginAndCookieHeader();
-			await this.persist();
+			try {
+				await this.persist();
+			} catch (error) {
+				// The jar stays cleared in memory, so listeners must hear about it despite the failed write.
+				this.notifyListeners();
+				throw error;
+			}
 			return;
 		}
 		const rollback = this.captureIdentity();
@@ -366,24 +401,25 @@ export class SessionController {
 			activeId: this.activeId,
 			currentId: this.current?.id,
 			jar: new Map(this.jar),
-			rotatedJars: new Map(Array.from(this.rotatedJars, ([id, jar]) => [id, { ...jar }] as const)),
+			rotatedDeltas: new Map(Array.from(this.rotatedDeltas, ([id, delta]) => [id, new Map(delta)] as const)),
 		};
 	}
 
 	private restoreIdentity(snapshot: IdentitySnapshot): void {
 		// Rotations that landed after the snapshot was taken belong to responses already in
-		// flight, not to the failed action: keep their jars instead of the snapshot's copies.
-		let currentRotatedJar: Record<string, string> | undefined;
+		// flight, not to the failed action: merge their deltas onto the snapshot instead of
+		// taking their jars wholesale, so the action's own jar mutation still rolls back.
+		let currentDelta: CookieDelta | undefined;
 		for (const server of snapshot.servers) {
-			const rotated = this.rotatedJars.get(server.id);
-			if (rotated === undefined || cookieRecordsEqual(rotated, snapshot.rotatedJars.get(server.id))) continue;
-			server.cookieJar = { ...rotated };
-			if (server.id === snapshot.currentId) currentRotatedJar = rotated;
+			const delta = this.rotatedDeltas.get(server.id);
+			if (delta === undefined || cookieDeltasEqual(delta, snapshot.rotatedDeltas.get(server.id))) continue;
+			server.cookieJar = serializeJar(applyDeltaToJar(deserializeJar(server.cookieJar), delta));
+			if (server.id === snapshot.currentId) currentDelta = delta;
 		}
 		this.servers = snapshot.servers;
 		this.activeId = snapshot.activeId;
 		this.current = snapshot.currentId === undefined ? undefined : this.servers.find((server) => server.id === snapshot.currentId);
-		this.jar = currentRotatedJar === undefined ? new Map(snapshot.jar) : deserializeJar(currentRotatedJar);
+		this.jar = currentDelta === undefined ? new Map(snapshot.jar) : applyDeltaToJar(snapshot.jar, currentDelta);
 		this.restoreGeneration += 1;
 		this.invalidateOriginAndCookieHeader();
 	}
@@ -413,8 +449,9 @@ export class SessionController {
 	 * persist() is called, so an older queued write cannot serialize the state a later identity
 	 * action mutated while it waited. A write queued before a rollback is the exception: the
 	 * restored identity replaces its payload when it runs, so it cannot resurrect the state the
-	 * rollback just undid. Listeners are notified only after a successful write; a failed
-	 * identity write notifies from persistOrRollback, after the restore.
+	 * rollback just undid. Listeners are notified after a successful write; a failed identity
+	 * write notifies from persistOrRollback after the restore, and a failed rotation write
+	 * notifies from applySetCookies because the rotation stays in the in-memory jar.
 	 */
 	private persist(): Promise<void> {
 		const generationAtCall = this.restoreGeneration;

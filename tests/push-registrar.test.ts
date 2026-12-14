@@ -432,6 +432,21 @@ describe("push registration", () => {
 		expect(state.registerRequests).toEqual([]);
 	});
 
+	test("a final release forgets the target, so restoring it registers nothing", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+
+		await registrar.release(SERVER, true);
+		expect(state.saved).toBeUndefined();
+
+		await registrar.restore();
+		await registrar.refresh();
+
+		expect(state.registerRequests).toHaveLength(1);
+		expect(state.saved).toBeUndefined();
+	});
+
 	test("a sync after a release supersedes the released target, so restoring it registers nothing extra", async () => {
 		const { state, ports } = fakePorts();
 		const registrar = createPushRegistrar(ports);
@@ -458,7 +473,7 @@ describe("releasing the registration", () => {
 		const detach = attachPushRegistrar(registrar);
 		try {
 			const started = Date.now();
-			await releasePushRegistration(SERVER, 20);
+			await releasePushRegistration(SERVER, { waitMs: 20 });
 			expect(Date.now() - started).toBeLessThan(1000);
 		} finally {
 			detach();

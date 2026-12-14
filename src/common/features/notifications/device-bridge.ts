@@ -3,7 +3,8 @@
  * them through this bridge so `common` never imports a platform module.
  */
 export interface DeviceNotificationBridge {
-	releasePushRegistration: (activeServerId: string | undefined) => Promise<void>;
+	/** `final` ends the session for good (revocation, a confirmed sign-out): nothing may restore this release later. */
+	releasePushRegistration: (activeServerId: string | undefined, options?: { final?: boolean }) => Promise<void>;
 	restorePushRegistration: () => Promise<void>;
 	handleServerNotification: (data: unknown) => Promise<void>;
 	notifyUpdateReady: (version: string) => Promise<boolean>;

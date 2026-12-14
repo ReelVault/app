@@ -1,6 +1,6 @@
 import type { SearchResult } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { type ReactElement, useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
@@ -26,6 +26,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -316,16 +317,19 @@ export default function TvSearchScreen() {
 		</View>
 	);
 
-	let resultsFooter = search.isFetchingNextPage ? (
-		<View style={styles.footer}>
-			<TvText variant="caption">{t().loadingGeneric()}</TvText>
-		</View>
-	) : undefined;
-	if (!search.isFetchingNextPage && search.isError && gridItems.length > 0) {
+	const showRetryMore = useRetryAfterFailure(search.isFetchingNextPage, search.isError && gridItems.length > 0, query);
+	let resultsFooter: ReactElement | undefined;
+	if (showRetryMore) {
 		resultsFooter = (
 			<View style={styles.footer}>
 				<TvText variant="caption">{t().errorGeneric()}</TvText>
 				<TvButton label={t().retryButton()} primary onPress={() => retryLoadedPages(search)} />
+			</View>
+		);
+	} else if (search.isFetchingNextPage) {
+		resultsFooter = (
+			<View style={styles.footer}>
+				<TvText variant="caption">{t().loadingGeneric()}</TvText>
 			</View>
 		);
 	}

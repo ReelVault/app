@@ -14,6 +14,7 @@ import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -212,11 +213,12 @@ export default function TvNotificationsScreen() {
 		[markRead, router],
 	);
 
+	const showRetryMore = useRetryAfterFailure(query.isFetchingNextPage, query.isError && items.length > 0, String(unreadOnly));
 	let listFooter: ReactElement | undefined;
-	if (query.isFetchingNextPage) {
-		listFooter = <TvText variant="caption">{messages.loadingGeneric()}</TvText>;
-	} else if (query.isError && items.length > 0) {
+	if (showRetryMore) {
 		listFooter = <TvButton label={messages.retryButton()} onPress={() => retryLoadedPages(query)} />;
+	} else if (query.isFetchingNextPage) {
+		listFooter = <TvText variant="caption">{messages.loadingGeneric()}</TvText>;
 	}
 
 	return (
@@ -245,6 +247,7 @@ export default function TvNotificationsScreen() {
 								failed={query.isError}
 								emptyMessage={messages.notificationsEmpty()}
 								onRetry={() => detach(query.refetch())}
+								retryResetKey={String(unreadOnly)}
 							/>
 						}
 						ListFooterComponent={listFooter}

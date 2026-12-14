@@ -15,6 +15,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors } from "@/platforms/tv/ui/tv-theme";
@@ -110,16 +111,17 @@ export default function TvPersonScreen() {
 	const person = personQuery.data;
 	const items = flattenPages(credits.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 
+	const showRetryMore = useRetryAfterFailure(credits.isFetchingNextPage, credits.isError && items.length > 0, personId);
 	let footer: ReactElement | undefined;
-	if (credits.isFetchingNextPage) {
-		footer = <TvText variant="caption">{t().loadingGeneric()}</TvText>;
-	} else if (credits.isError && items.length > 0) {
+	if (showRetryMore) {
 		footer = (
 			<View style={styles.footer}>
 				<TvText variant="caption">{t().errorGeneric()}</TvText>
 				<TvButton label={t().retryButton()} primary onPress={() => retryLoadedPages(credits)} />
 			</View>
 		);
+	} else if (credits.isFetchingNextPage) {
+		footer = <TvText variant="caption">{t().loadingGeneric()}</TvText>;
 	}
 
 	return (

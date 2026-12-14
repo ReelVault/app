@@ -8,7 +8,8 @@ export interface PushTargetSource {
 
 interface PushTargetDriver {
 	sync(target: PushTarget): Promise<void>;
-	release(serverId: string): Promise<void>;
+	/** `final` forgets the target for good: the session behind it has ended, so no later restore may revive it. */
+	release(serverId: string, final?: boolean): Promise<void>;
 }
 
 export function followPushTargets(driver: PushTargetDriver, source: PushTargetSource): () => void {
@@ -19,7 +20,7 @@ export function followPushTargets(driver: PushTargetDriver, source: PushTargetSo
 		const previous = last;
 		last = next;
 		if (next !== undefined) detach(driver.sync(next));
-		else if (previous !== undefined) detach(driver.release(previous.serverId));
+		else if (previous !== undefined) detach(driver.release(previous.serverId, true));
 	};
 	const unsubscribe = source.subscribe(sync);
 	sync();

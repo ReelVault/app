@@ -390,6 +390,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		}
 		if (!isCurrentIdentity(epoch)) return;
 		if (!switched) {
+			await restorePushAfterFailedSave(epoch);
 			set({ errorMessage: t().serverSwitchFailed() });
 			return;
 		}
@@ -431,18 +432,29 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 
 	logout: async () => {
 		const epoch = bumpIdentityEpoch();
-		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
+		const activeServerId = sessionController.activeServer()?.id;
+		await deviceNotificationBridge().releasePushRegistration(activeServerId);
 		if (!isCurrentIdentity(epoch)) return;
+		let serverLogoutFailed = false;
 		try {
 			await reelvault.auth.logout();
 		} catch {
+			serverLogoutFailed = true;
 			noop();
 		}
 		if (!isCurrentIdentity(epoch)) return;
 		try {
 			await sessionController.clearSession();
 		} catch (error) {
-			await restorePushAfterFailedSave(epoch);
+			if (serverLogoutFailed) {
+				// The server session may still live, so restoring its push registration is meaningful.
+				await restorePushAfterFailedSave(epoch);
+			} else if (isCurrentIdentity(epoch)) {
+				// The server already ended this session: restoring would register the device with
+				// dead cookies (and its 401 would revoke the session mid-action). The release is
+				// final instead, so no later failed save can revive the retired target either.
+				await deviceNotificationBridge().releasePushRegistration(activeServerId, { final: true });
+			}
 			throw error;
 		}
 		if (!isCurrentIdentity(epoch)) return;
@@ -473,7 +485,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		);
 		resetQueryCache();
 		if (status === "sessionExpired" && serverId !== undefined) {
-			detach(deviceNotificationBridge().releasePushRegistration(serverId));
+			detach(deviceNotificationBridge().releasePushRegistration(serverId, { final: true }));
 		}
 	},
 

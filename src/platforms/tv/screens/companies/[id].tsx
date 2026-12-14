@@ -6,7 +6,7 @@ import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 
 export default function TvCompanyScreen() {
-	const { router, serverUrl, title, query } = useCompanyMetadataScreen();
+	const { router, serverUrl, title, query, companyId } = useCompanyMetadataScreen();
 	const items = flattenPages(query.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 
 	return (
@@ -23,6 +23,7 @@ export default function TvCompanyScreen() {
 			onRetryMore={() => retryLoadedPages(query)}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
+			retryResetKey={companyId}
 			emptyMessage={t().emptyGeneric()}
 		/>
 	);

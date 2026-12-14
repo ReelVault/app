@@ -683,4 +683,121 @@ describe("SessionController", () => {
 		expect(restored.serverUrl).toBe("http://a:1");
 		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA-rotated");
 	});
+
+	test("a rotation during a failed setProfile keeps the old profile and the rotated token", async () => {
+		const store = new DeferredStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await settleOperation(store, controller.addServer("http://a:1"));
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokA; Path=/"));
+		await settleOperation(store, controller.applySetCookie("current_profile_id=p0; Path=/"));
+		await settleOperation(store, controller.applySetCookie("profile_unlock=u0; Path=/"));
+
+		const selecting = controller.setProfile("p1", "u1");
+		selecting.catch(() => undefined);
+		await waitForPendingWrites(store, 1);
+
+		// The server rotates the session cookie while the profile write is still queued.
+		const rotation = controller.applySetCookie("better-auth.session_token=tokA2; Path=/");
+		rotation.catch(() => undefined);
+
+		expect(store.rejectOldest()).toBe(true);
+		await expect(selecting).rejects.toThrow("secure store locked");
+
+		// The rollback undoes the profile change but keeps the fresh token from the rotation.
+		expect(controller.currentProfileId).toBe("p0");
+		expect(controller.getCookieHeader()).toContain("better-auth.session_token=tokA2");
+		expect(controller.getCookieHeader()).toContain("profile_unlock=u0");
+		expect(controller.getCookieHeader()).not.toContain("current_profile_id=p1");
+		expect(controller.getCookieHeader()).not.toContain("profile_unlock=u1");
+
+		await waitForPendingWrites(store, 1);
+		expect(store.settleOldest()).toBe(true);
+		await rotation;
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.currentProfileId).toBe("p0");
+		expect(restored.getCookieHeader()).toContain("better-auth.session_token=tokA2");
+		expect(restored.getCookieHeader()).toContain("profile_unlock=u0");
+		expect(restored.getCookieHeader()).not.toContain("current_profile_id=p1");
+	});
+
+	test("a rotation during a failed clearSession restores the full jar with the rotated token", async () => {
+		const store = new DeferredStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await settleOperation(store, controller.addServer("http://a:1"));
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokA; Path=/"));
+		await settleOperation(store, controller.applySetCookie("current_profile_id=p0; Path=/"));
+		await settleOperation(store, controller.applySetCookie("profile_unlock=u0; Path=/"));
+
+		const clearing = controller.clearSession();
+		clearing.catch(() => undefined);
+		await waitForPendingWrites(store, 1);
+
+		const rotation = controller.applySetCookie("better-auth.session_token=tokA2; Path=/");
+		rotation.catch(() => undefined);
+
+		expect(store.rejectOldest()).toBe(true);
+		await expect(clearing).rejects.toThrow("secure store locked");
+
+		// The rollback brings back the whole pre-clear jar, with only the token rotated.
+		expect(controller.getCookieHeader()).toContain("better-auth.session_token=tokA2");
+		expect(controller.getCookieHeader()).toContain("current_profile_id=p0");
+		expect(controller.getCookieHeader()).toContain("profile_unlock=u0");
+
+		await waitForPendingWrites(store, 1);
+		expect(store.settleOldest()).toBe(true);
+		await rotation;
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.getCookieHeader()).toContain("better-auth.session_token=tokA2");
+		expect(restored.getCookieHeader()).toContain("current_profile_id=p0");
+		expect(restored.getCookieHeader()).toContain("profile_unlock=u0");
+	});
+
+	test("a failed rotation write still notifies listeners with the rotated header", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+
+		const seen: Array<string | undefined> = [];
+		controller.subscribe(() => {
+			seen.push(controller.getCookieHeader());
+		});
+
+		store.failWrites = true;
+		await expect(controller.applySetCookie("better-auth.session_token=tokA2; Path=/")).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		// The in-memory jar kept the rotation, so the listener sees the new header exactly once.
+		expect(seen).toEqual(["better-auth.session_token=tokA2"]);
+
+		await controller.applySetCookie("better-auth.session_token=tokA3; Path=/");
+		expect(seen).toEqual(["better-auth.session_token=tokA2", "better-auth.session_token=tokA3"]);
+	});
+
+	test("a failed no-rollback clearSession write still notifies listeners with the cleared header", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+
+		const seen: Array<string | undefined> = [];
+		controller.subscribe(() => {
+			seen.push(controller.getCookieHeader());
+		});
+
+		store.failWrites = true;
+		await expect(controller.clearSession({ rollbackOnFailure: false })).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(seen).toEqual([undefined]);
+		expect(controller.getCookieHeader()).toBeUndefined();
+	});
 });

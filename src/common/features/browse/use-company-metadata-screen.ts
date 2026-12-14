@@ -44,5 +44,5 @@ export function useCompanyMetadataScreen() {
 		staleTime: 60_000,
 	});
 
-	return { router, serverUrl, title, query };
+	return { router, serverUrl, title, query, companyId };
 }

@@ -4,7 +4,6 @@ import Play from "lucide-react-native/icons/play";
 import { ScrollView, View } from "react-native";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";
-import { downloadsStaleErrorVisible } from "@/common/features/downloads/downloads-view";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -59,11 +58,9 @@ function JobCard({ job, busy, onPlay, onRetry, onCancel, onRemove }: JobCardProp
 export default function TvDownloadsScreen() {
 	const router = useRouter();
 	const { query, jobs, busyJobId, runServerAction, removeJobId, requestRemove, confirmRemove, cancelRemove } = useDownloadsScreenCore();
-	const staleError = downloadsStaleErrorVisible({
-		queryFailed: query.isError,
-		jobCount: jobs.length,
-		isFetchingNextPage: query.isFetchingNextPage,
-	});
+	// The stale-list retry stays mounted while its refetch runs: `isFetching` (not next-page
+	// fetching) is the loading signal, because the retry refetches the loaded pages.
+	const showStaleRetry = useRetryAfterFailure(query.isFetching, query.isError && jobs.length > 0);
 	const showRetry = useRetryAfterFailure(query.isLoading, query.isError && jobs.length === 0);
 
 	const renderList = () => {
@@ -98,13 +95,13 @@ export default function TvDownloadsScreen() {
 					/>
 				))}
 				{query.isFetchingNextPage ? <TvText variant="body">{t().loadingGeneric()}</TvText> : null}
-				{staleError ? (
+				{showStaleRetry ? (
 					<View style={{ gap: 12, alignItems: "flex-start" }}>
 						<TvText variant="body">{t().errorGeneric()}</TvText>
 						<TvButton primary label={t().retryButton()} onPress={() => detach(query.refetch())} />
 					</View>
 				) : null}
-				{!staleError && query.hasNextPage && !query.isFetchingNextPage ? (
+				{!showStaleRetry && query.hasNextPage && !query.isFetchingNextPage ? (
 					<TvButton label={t().searchLoadMore()} onPress={() => loadNextPage(query)} />
 				) : null}
 			</>

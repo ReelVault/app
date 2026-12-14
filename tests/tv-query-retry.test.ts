@@ -78,6 +78,44 @@ describe("retryVisibleAfterFailure", () => {
 		expect(render({ loading: false, failed: true }, reset.failedBefore)).toEqual({ visible: true, failedBefore: true });
 	});
 
+	test("a list footer keeps its retry mounted while the next-page retry refetch is in flight", () => {
+		// Notifications, filmography, search and downloads footers: the failed next page latches
+		// the retry, and pressing it refetches with fetching-next-page back on.
+		let failedBefore = false;
+		const visible: boolean[] = [];
+		for (const step of [
+			{ loading: false, failed: false },
+			{ loading: true, failed: false },
+			{ loading: false, failed: true },
+			{ loading: true, failed: false },
+			{ loading: false, failed: false },
+		] as const) {
+			const result = render(step, failedBefore);
+			visible.push(result.visible);
+			failedBefore = result.failedBefore;
+		}
+		expect(visible).toEqual([false, false, true, true, false]);
+	});
+
+	test("the downloads stale retry stays mounted through its refetch of the loaded pages", () => {
+		// The downloads retry refetches in place (fetching, not fetching-next-page), so the latch
+		// follows the general fetching signal while the raw error clears during the refetch.
+		let failedBefore = false;
+		const visible: boolean[] = [];
+		for (const step of [
+			{ loading: false, failed: true },
+			{ loading: true, failed: false },
+			{ loading: false, failed: true },
+			{ loading: true, failed: false },
+			{ loading: false, failed: false },
+		] as const) {
+			const result = render(step, failedBefore);
+			visible.push(result.visible);
+			failedBefore = result.failedBefore;
+		}
+		expect(visible).toEqual([true, true, true, true, false]);
+	});
+
 	test("the identity change sequence ends unlatched once the new query settles", () => {
 		let failedBefore = false;
 		const visible: boolean[] = [];
