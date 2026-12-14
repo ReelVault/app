@@ -18,12 +18,12 @@ export function useProfilesQueries(sessionReady: boolean) {
 		queryFn: () => reelvault.profiles.getAll(),
 		enabled: sessionReady,
 	});
-	const { data: policyData } = useQuery({
+	const policiesQuery = useQuery({
 		queryKey: queryKeys.profilePolicies,
 		queryFn: () => reelvault.profiles.listPolicies(),
 		enabled: sessionReady,
 	});
-	return { profilesQuery, profiles: profilesQuery.data?.data ?? [], policies: policyData ?? [] };
+	return { profilesQuery, profiles: profilesQuery.data?.data ?? [], policiesQuery, policies: policiesQuery.data ?? [] };
 }
 
 export function usePinUnlock(profile: Profile | undefined, onSelected: () => void) {
@@ -98,8 +98,13 @@ export function useProfileSelection(options: {
 	return { choose, error };
 }
 
-export function useCreateProfile(options: { onCreated: () => void; clearSessionError?: boolean; fallbackToSessionError?: boolean }) {
-	const { onCreated, clearSessionError = false, fallbackToSessionError = false } = options;
+export function useCreateProfile(options: {
+	onCreated: () => void;
+	clearSessionError?: boolean;
+	fallbackToSessionError?: boolean;
+	policiesLoadFailed?: boolean;
+}) {
+	const { onCreated, clearSessionError = false, fallbackToSessionError = false, policiesLoadFailed = false } = options;
 	const queryClient = useQueryClient();
 	const clearError = useSessionStore((state) => state.clearError);
 	const sessionErrorMessage = useSessionStore((state) => state.errorMessage);
@@ -118,6 +123,11 @@ export function useCreateProfile(options: { onCreated: () => void; clearSessionE
 		if (trimmedName.length === 0 || creating) return;
 		if (!isValidPin(pin)) {
 			setError(t().pinHint());
+			return;
+		}
+		// Without the policies list the picker is hidden; creating anyway would silently send policyId: null.
+		if (policiesLoadFailed) {
+			setError(t().errorGeneric());
 			return;
 		}
 		setError(undefined);

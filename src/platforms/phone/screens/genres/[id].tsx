@@ -13,6 +13,7 @@ import { iconSize, layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { rowStyle } from "@/common/ui/row-style";
+import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
@@ -78,17 +79,25 @@ export default function GenreScreen() {
 					onPressItem={(itemId) => router.push(`/details/${itemId}`)}
 					onEndReached={loadMore}
 					ListHeaderComponent={
-						<AppPressable
-							style={styles.sortRow}
-							onPress={() => setSort(sort === "createdAt" ? "sortTitle" : "createdAt")}
-							pressedOpacity={0.6}
-						>
-							<AppText variant="body">{sortPrefix}</AppText>
-							<AppText variant="body" color={colors.accent}>
-								{sortLabel(sort)}
-							</AppText>
-							<ChevronDown size={iconSize.md} color={colors.textPrimary} />
-						</AppPressable>
+						<>
+							{genreQuery.isError ? (
+								<Stack gap="sm">
+									<AppText variant="caption">{t().errorGeneric()}</AppText>
+									<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(genreQuery.refetch())} />
+								</Stack>
+							) : null}
+							<AppPressable
+								style={styles.sortRow}
+								onPress={() => setSort(sort === "createdAt" ? "sortTitle" : "createdAt")}
+								pressedOpacity={0.6}
+							>
+								<AppText variant="body">{sortPrefix}</AppText>
+								<AppText variant="body" color={colors.accent}>
+									{sortLabel(sort)}
+								</AppText>
+								<ChevronDown size={iconSize.md} color={colors.textPrimary} />
+							</AppPressable>
+						</>
 					}
 					ListFooterComponent={listFooter}
 				/>

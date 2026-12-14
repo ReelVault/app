@@ -55,20 +55,40 @@ function PinEntry({ profile, onCancel, onSelected }: { profile: Profile; onCance
 
 function CreateProfileForm({
 	policies,
+	policiesFailed,
+	onRetryPolicies,
 	onDone,
 	onCancel,
 }: {
 	policies: readonly ProfilePolicy[];
+	policiesFailed: boolean;
+	onRetryPolicies: () => void;
 	onDone: () => void;
 	onCancel: () => void;
 }): ReactNode {
-	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, create } = useCreateProfile({ onCreated: onDone });
+	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, create } = useCreateProfile({
+		onCreated: onDone,
+		policiesLoadFailed: policiesFailed,
+	});
 	const policyChoices = [NO_POLICY, ...policies.map((policy) => policy.id)];
 	const policyLabel = policies.find((policy) => policy.id === policyId)?.name ?? t().profilePolicyNone();
 	const cyclePolicy = (): void => {
 		const index = policyChoices.indexOf(policyId);
 		setPolicyId(policyChoices[(index + 1) % policyChoices.length] ?? NO_POLICY);
 	};
+	let policySection: ReactNode = null;
+	if (policiesFailed) {
+		policySection = (
+			<View style={{ gap: 12, alignItems: "flex-start" }}>
+				<TvText variant="caption" color={tvColors.danger}>
+					{t().errorGeneric()}
+				</TvText>
+				<TvButton label={t().retryButton()} onPress={onRetryPolicies} />
+			</View>
+		);
+	} else if (policies.length > 0) {
+		policySection = <TvListRow label={t().profilePolicyLabel()} value={policyLabel} onPress={cyclePolicy} />;
+	}
 	return (
 		<View style={{ width: FORM_WIDTH, gap: 16 }}>
 			<TvText variant="heading">{t().addProfile()}</TvText>
@@ -84,13 +104,13 @@ function CreateProfileForm({
 				onSubmitEditing={create}
 			/>
 			<TvText variant="caption">{t().pinHint()}</TvText>
-			{policies.length > 0 ? <TvListRow label={t().profilePolicyLabel()} value={policyLabel} onPress={cyclePolicy} /> : null}
+			{policySection}
 			{displayedError ? (
 				<TvText variant="caption" color={tvColors.danger}>
 					{displayedError}
 				</TvText>
 			) : null}
-			<TvButton primary label={t().createProfileButton()} disabled={creating} onPress={create} />
+			<TvButton primary label={t().createProfileButton()} disabled={creating || policiesFailed} onPress={create} />
 			<TvButton label={t().confirmCancel()} onPress={onCancel} />
 		</View>
 	);
@@ -157,7 +177,7 @@ export default function TvProfilesScreen() {
 	}, [status, router]);
 
 	const sessionReady = status === "profileRequired" || status === "ready";
-	const { profilesQuery, profiles, policies } = useProfilesQueries(sessionReady);
+	const { profilesQuery, profiles, policiesQuery, policies } = useProfilesQueries(sessionReady);
 
 	const pickView = (
 		<View style={{ alignItems: "center", gap: 40, width: "100%" }}>
@@ -216,7 +236,15 @@ export default function TvProfilesScreen() {
 			);
 		}
 		if (mode === "create") {
-			return <CreateProfileForm policies={policies} onDone={() => setMode("pick")} onCancel={() => setMode("pick")} />;
+			return (
+				<CreateProfileForm
+					policies={policies}
+					policiesFailed={policiesQuery.isError}
+					onRetryPolicies={() => detach(policiesQuery.refetch())}
+					onDone={() => setMode("pick")}
+					onCancel={() => setMode("pick")}
+				/>
+			);
 		}
 		return pickView;
 	})();

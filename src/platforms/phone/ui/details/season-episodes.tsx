@@ -12,6 +12,7 @@ import {
 } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -74,6 +75,12 @@ export function SeasonEpisodes({
 	return (
 		<View style={detailsStyles.season}>
 			<AppText variant="heading">{t().detailsEpisodes()}</AppText>
+			{staleErrorVisible({ queryFailed: loadFailed, hasData: seasons.length > 0 }) ? (
+				<View style={detailsStyles.season}>
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={onRetry} />
+				</View>
+			) : null}
 			{seasons.length > 1 ? (
 				<FlashList
 					horizontal

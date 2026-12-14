@@ -8,11 +8,12 @@ import { useWindowDimensions, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { castMembers, detailsHeroModel, isPlayBlockedByLoadFailure, watchableFileIds } from "@/common/features/details/details-logic";
+import { castMembers, detailsHeroModel, playbackLoadFailure, watchableFileIds } from "@/common/features/details/details-logic";
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { shareExternal } from "@/common/lib/open-external";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { showToast } from "@/common/lib/toast-store";
 import { AppText } from "@/common/ui/app-text";
 import { Stack } from "@/common/ui/stack";
@@ -107,6 +108,8 @@ export default function DetailsScreen() {
 		{ value: 2, Icon: Heart, label: t().ratingLove() },
 	];
 
+	const playFailure = playbackLoadFailure(playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed);
+
 	const play = (): void => {
 		if (playTarget.mediaFileId !== undefined) router.push(`/player/${playTarget.mediaFileId}`);
 	};
@@ -146,9 +149,15 @@ export default function DetailsScreen() {
 				}
 			/>
 			<View style={detailsStyles.body}>
-				{isPlayBlockedByLoadFailure(playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed) ? (
+				{staleErrorVisible({ queryFailed: isError, hasData: true }) ? (
 					<Stack gap="sm">
-						<AppText variant="error">{t().detailsPlayLoadFailed()}</AppText>
+						<AppText variant="caption">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetch())} />
+					</Stack>
+				) : null}
+				{playFailure !== null ? (
+					<Stack gap="sm">
+						<AppText variant="error">{playFailure === "blocked" ? t().detailsPlayLoadFailed() : t().errorGeneric()}</AppText>
 						<AppButton
 							label={t().retryButton()}
 							variant="ghost"
@@ -163,7 +172,7 @@ export default function DetailsScreen() {
 					metadata={metadata}
 					expanded={overviewExpanded}
 					onToggle={() => setOverviewExpanded((expanded) => !expanded)}
-					onOpenGenre={(genreId) => router.push(`/genres/${genreId}`)}
+					onOpenGenre={(genre) => router.push({ pathname: `/genres/${genre.id}`, params: { name: genre.name } })}
 				/>
 				<SeasonEpisodes
 					metadataType={metadata.type}

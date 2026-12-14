@@ -113,11 +113,23 @@ function PolicyPicker({
 	policies,
 	value,
 	onChange,
+	policiesFailed,
+	onRetryPolicies,
 }: {
 	policies: readonly ProfilePolicy[];
 	value: string;
 	onChange: (next: string) => void;
+	policiesFailed: boolean;
+	onRetryPolicies: () => void;
 }): ReactNode {
+	if (policiesFailed) {
+		return (
+			<Stack gap="sm">
+				<AppText variant="caption">{t().errorGeneric()}</AppText>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={onRetryPolicies} />
+			</Stack>
+		);
+	}
 	if (policies.length === 0) return null;
 	const options = [
 		{ key: NO_POLICY, label: t().profilePolicyNone() },
@@ -218,11 +230,22 @@ function ProfileCard({
 	);
 }
 
-function CreateProfileDialog({ policies, onClose }: { policies: readonly ProfilePolicy[]; onClose: () => void }): ReactNode {
+function CreateProfileDialog({
+	policies,
+	policiesFailed,
+	onRetryPolicies,
+	onClose,
+}: {
+	policies: readonly ProfilePolicy[];
+	policiesFailed: boolean;
+	onRetryPolicies: () => void;
+	onClose: () => void;
+}): ReactNode {
 	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, create } = useCreateProfile({
 		onCreated: onClose,
 		clearSessionError: true,
 		fallbackToSessionError: true,
+		policiesLoadFailed: policiesFailed,
 	});
 
 	return (
@@ -238,9 +261,15 @@ function CreateProfileDialog({ policies, onClose }: { policies: readonly Profile
 				maxLength={PIN_MAX_LENGTH}
 			/>
 			<AppText variant="caption">{t().pinHint()}</AppText>
-			<PolicyPicker policies={policies} value={policyId} onChange={setPolicyId} />
+			<PolicyPicker
+				policies={policies}
+				value={policyId}
+				onChange={setPolicyId}
+				policiesFailed={policiesFailed}
+				onRetryPolicies={onRetryPolicies}
+			/>
 			{displayedError ? <AppText variant="error">{displayedError}</AppText> : null}
-			<AppButton label={t().createProfileButton()} loading={creating} disabled={creating} onPress={create} />
+			<AppButton label={t().createProfileButton()} loading={creating} disabled={creating || policiesFailed} onPress={create} />
 		</Dialog>
 	);
 }
@@ -248,11 +277,15 @@ function CreateProfileDialog({ policies, onClose }: { policies: readonly Profile
 function EditProfileDialog({
 	profile,
 	policies,
+	policiesFailed,
+	onRetryPolicies,
 	serverUrl,
 	onClose,
 }: {
 	profile: Profile;
 	policies: readonly ProfilePolicy[];
+	policiesFailed: boolean;
+	onRetryPolicies: () => void;
 	serverUrl: string | undefined;
 	onClose: () => void;
 }): ReactNode {
@@ -396,7 +429,13 @@ function EditProfileDialog({
 						}}
 					/>
 				) : null}
-				<PolicyPicker policies={policies} value={policyId} onChange={setPolicyId} />
+				<PolicyPicker
+					policies={policies}
+					value={policyId}
+					onChange={setPolicyId}
+					policiesFailed={policiesFailed}
+					onRetryPolicies={onRetryPolicies}
+				/>
 				{error ? <AppText variant="error">{error}</AppText> : null}
 				{deleteError ? <AppText variant="error">{deleteError}</AppText> : null}
 				<AppButton label={t().saveButton()} loading={saving} disabled={saving} onPress={saveProfile} />
@@ -445,7 +484,8 @@ export default function ProfilesScreen() {
 	}, [status, router]);
 
 	const sessionReady = status === "profileRequired" || status === "ready";
-	const { profilesQuery, profiles, policies } = useProfilesQueries(sessionReady);
+	const { profilesQuery, profiles, policiesQuery, policies } = useProfilesQueries(sessionReady);
+	const retryPolicies = (): void => detach(policiesQuery.refetch());
 	const selectAndOpenHome = (): void => {
 		router.replace("/(main)/home");
 	};
@@ -501,9 +541,23 @@ export default function ProfilesScreen() {
 					onPress={logoutConfirm.request}
 				/>
 			</Stack>
-			{createVisible ? <CreateProfileDialog policies={policies} onClose={() => setCreateVisible(false)} /> : null}
+			{createVisible ? (
+				<CreateProfileDialog
+					policies={policies}
+					policiesFailed={policiesQuery.isError}
+					onRetryPolicies={retryPolicies}
+					onClose={() => setCreateVisible(false)}
+				/>
+			) : null}
 			{editTarget !== undefined ? (
-				<EditProfileDialog profile={editTarget} policies={policies} serverUrl={serverUrl} onClose={() => setEditTarget(undefined)} />
+				<EditProfileDialog
+					profile={editTarget}
+					policies={policies}
+					policiesFailed={policiesQuery.isError}
+					onRetryPolicies={retryPolicies}
+					serverUrl={serverUrl}
+					onClose={() => setEditTarget(undefined)}
+				/>
 			) : null}
 			<ConfirmDialog
 				visible={logoutConfirm.visible}

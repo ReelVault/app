@@ -29,6 +29,11 @@ function isLocalHost(value: string): boolean {
 	);
 }
 
+/** True when the server is gone from the saved list — the only proof a removal really happened. */
+export function serverWasRemoved(servers: ReadonlyArray<{ id: string }>, serverId: string): boolean {
+	return !servers.some((server) => server.id === serverId);
+}
+
 export function serverHost(value: string | undefined): string {
 	if (value === undefined || value.length === 0) return "—";
 	try {

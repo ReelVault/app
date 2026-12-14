@@ -4,7 +4,7 @@ import { useCollection, useCollectionItems, useCollectionPreview, useServerUrl }
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { staleErrorVisible } from "@/common/lib/stale-error";
+import { headerFailureVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
@@ -31,7 +31,9 @@ export default function TvCollectionScreen() {
 	};
 
 	const failed = (collectionQuery.isError && collection === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
-	const collectionStale = !failed && staleErrorVisible({ queryFailed: collectionQuery.isError, hasData: collection !== undefined });
+	const collectionStale =
+		!failed &&
+		headerFailureVisible({ queryFailed: collectionQuery.isError, hasHeaderData: collection !== undefined, itemCount: items.length });
 
 	return (
 		<TvGridScreen

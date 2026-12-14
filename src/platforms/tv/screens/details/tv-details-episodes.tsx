@@ -11,6 +11,7 @@ import {
 import { t } from "@/common/i18n/messages";
 import { formatMinutes } from "@/common/lib/duration";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -174,6 +175,14 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 			<TvText variant="heading" style={{ paddingLeft: tvMetrics.contentX }}>
 				{t().detailsEpisodes()}
 			</TvText>
+			{staleErrorVisible({ queryFailed: loadFailed, hasData: seasons.length > 0 }) ? (
+				<View style={{ gap: tvMetrics.gap, paddingLeft: tvMetrics.contentX, alignItems: "flex-start" }}>
+					<TvText variant="caption" color={tvColors.danger}>
+						{t().errorGeneric()}
+					</TvText>
+					<TvButton label={t().retryButton()} onPress={onRetry} />
+				</View>
+			) : null}
 			{seasons.length > 1 ? (
 				<FlatList
 					removeClippedSubviews={false}

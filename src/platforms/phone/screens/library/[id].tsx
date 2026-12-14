@@ -11,7 +11,7 @@ import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } fr
 import { sortLabel, useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
-import { LIBRARY_SORTS, type LibrarySort, useLibraryQuery } from "@/common/features/browse/library-hooks";
+import { LIBRARY_SORTS, type LibrarySort, selectedGenreLabel, useLibraryQuery } from "@/common/features/browse/library-hooks";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
@@ -90,6 +90,7 @@ interface LibraryHeaderProps {
 	sort: LibrarySort;
 	genres: readonly Genre[];
 	genreId: string | undefined;
+	selectedGenreName: string | undefined;
 	onGenrePress: () => void;
 	onSortPress: () => void;
 	onSlidePress: (metadataId: string) => void;
@@ -127,7 +128,16 @@ function LibraryHeroSlide({ slide, width, onPress }: { slide: MediaCardItem; wid
 	);
 }
 
-function LibraryHeader({ slides, sort, genres, genreId, onGenrePress, onSortPress, onSlidePress }: LibraryHeaderProps): ReactNode {
+function LibraryHeader({
+	slides,
+	sort,
+	genres,
+	genreId,
+	selectedGenreName,
+	onGenrePress,
+	onSortPress,
+	onSlidePress,
+}: LibraryHeaderProps): ReactNode {
 	const { colors } = useTheme();
 	const { width: windowWidth } = useWindowDimensions();
 	const heroWidth = windowWidth - layout.screenX * 2;
@@ -137,7 +147,7 @@ function LibraryHeader({ slides, sort, genres, genreId, onGenrePress, onSortPres
 		pageWidth: heroWidth,
 		listRef: heroRef,
 	});
-	const selectedGenre = genres.find((genre) => genre.id === genreId);
+	const genreLabel = selectedGenreLabel(genres, genreId, selectedGenreName);
 
 	return (
 		<View>
@@ -170,9 +180,9 @@ function LibraryHeader({ slides, sort, genres, genreId, onGenrePress, onSortPres
 			<Row gap="xl" align="center" justify="center" style={styles.filterRow}>
 				<AppPressable style={styles.filterItem} onPress={onGenrePress} accessibilityRole="button">
 					<AppText variant="body">{t().genresTitle()}</AppText>
-					{selectedGenre !== undefined ? (
+					{genreLabel !== undefined ? (
 						<AppText variant="body" color={colors.accent}>
-							{selectedGenre.name}
+							{genreLabel}
 						</AppText>
 					) : null}
 					<ChevronDown size={iconSize.md} color={colors.textPrimary} />
@@ -191,6 +201,8 @@ function LibraryHeader({ slides, sort, genres, genreId, onGenrePress, onSortPres
 interface FilterSheetProps {
 	kind: FilterKind;
 	genres: readonly Genre[];
+	genresLoadFailed: boolean;
+	onRetryGenres: () => void;
 	genreId: string | undefined;
 	sort: LibrarySort;
 	onGenre: (genreId?: string) => void;
@@ -198,7 +210,17 @@ interface FilterSheetProps {
 	onClose: () => void;
 }
 
-function FilterSheet({ kind, genres, genreId, sort, onGenre, onSort, onClose }: FilterSheetProps): ReactNode {
+function FilterSheet({
+	kind,
+	genres,
+	genresLoadFailed,
+	onRetryGenres,
+	genreId,
+	sort,
+	onGenre,
+	onSort,
+	onClose,
+}: FilterSheetProps): ReactNode {
 	const options: SheetOption[] =
 		kind === "genre"
 			? [
@@ -230,7 +252,21 @@ function FilterSheet({ kind, genres, genreId, sort, onGenre, onSort, onClose }: 
 						onClose();
 					},
 				}));
-	return <OptionSheet title={kind === "genre" ? t().genresTitle() : t().filterSort()} options={options} onClose={onClose} />;
+	return (
+		<OptionSheet
+			title={kind === "genre" ? t().genresTitle() : t().filterSort()}
+			options={options}
+			onClose={onClose}
+			header={
+				kind === "genre" && genresLoadFailed ? (
+					<Stack gap="sm">
+						<AppText variant="caption">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={onRetryGenres} />
+					</Stack>
+				) : undefined
+			}
+		/>
+	);
 }
 
 export default function LibraryScreen() {
@@ -242,8 +278,13 @@ export default function LibraryScreen() {
 	const serverUrl = useServerUrl();
 	const [sort, setSort] = useState<LibrarySort>("createdAt");
 	const [genreId, setGenreId] = useState<string | undefined>();
+	const [selectedGenreName, setSelectedGenreName] = useState<string | undefined>();
 	const [sheet, setSheet] = useState<FilterKind | null>(null);
 	const genresQuery = useGenres();
+	const pickGenre = (nextGenreId?: string): void => {
+		setGenreId(nextGenreId);
+		setSelectedGenreName(nextGenreId === undefined ? undefined : genresQuery.data?.data.find((genre) => genre.id === nextGenreId)?.name);
+	};
 	const query = useLibraryQuery(libraryId, sort, { genreId });
 
 	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
@@ -278,6 +319,7 @@ export default function LibraryScreen() {
 							sort={sort}
 							genres={genresQuery.data?.data ?? []}
 							genreId={genreId}
+							selectedGenreName={selectedGenreName}
 							onGenrePress={() => setSheet("genre")}
 							onSortPress={() => setSheet("sort")}
 							onSlidePress={(metadataId) => router.push(`/details/${metadataId}`)}
@@ -303,9 +345,11 @@ export default function LibraryScreen() {
 				<FilterSheet
 					kind={sheet}
 					genres={genresQuery.data?.data ?? []}
+					genresLoadFailed={genresQuery.isError}
+					onRetryGenres={() => detach(genresQuery.refetch())}
 					genreId={genreId}
 					sort={sort}
-					onGenre={(genre) => setGenreId(genre)}
+					onGenre={pickGenre}
 					onSort={setSort}
 					onClose={() => setSheet(null)}
 				/>

@@ -69,6 +69,7 @@ export default function ServersScreen() {
 		reachability,
 		removalTarget,
 		switchingId,
+		removingId,
 		errorMessage,
 		activeServerUrl,
 		goBack,
@@ -122,7 +123,7 @@ export default function ServersScreen() {
 								style={styles.remove}
 								hitSlop={8}
 								accessibilityLabel={t().serversRemove()}
-								disabled={switchingId !== undefined}
+								disabled={switchingId !== undefined || removingId !== undefined}
 								onPress={() => requestRemoval(server)}
 							>
 								<Trash2 size={iconSize.md} color={colors.textMuted} />
@@ -137,7 +138,7 @@ export default function ServersScreen() {
 					onPress={() => router.push("/connect")}
 				/>
 				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
-				{switchingId !== undefined ? <AppText variant="caption">{t().loadingGeneric()}</AppText> : null}
+				{switchingId !== undefined || removingId !== undefined ? <AppText variant="caption">{t().loadingGeneric()}</AppText> : null}
 			</Stack>
 			<ConfirmDialog
 				visible={removalTarget !== undefined}

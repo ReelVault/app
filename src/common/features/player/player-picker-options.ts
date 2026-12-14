@@ -31,6 +31,8 @@ export function audioPickerOptions(playback: PlaybackController, onDone: () => v
 	});
 }
 
+export const SUBTITLE_RETRY_OPTION_KEY = "__retry_subtitles";
+
 export function subtitlePickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
 	const trackOptions = (playback.view?.subtitles ?? []).map((track) => {
 		const tags = [
@@ -49,6 +51,19 @@ export function subtitlePickerOptions(playback: PlaybackController, onDone: () =
 			},
 		};
 	});
+	const retryOption: PickerOption[] = playback.subtitlesLoadFailed
+		? [
+				{
+					key: SUBTITLE_RETRY_OPTION_KEY,
+					label: t().retryButton(),
+					selected: false,
+					onSelect: () => {
+						playback.retrySubtitles();
+						onDone();
+					},
+				},
+			]
+		: [];
 	return [
 		{
 			key: "off",
@@ -60,5 +75,6 @@ export function subtitlePickerOptions(playback: PlaybackController, onDone: () =
 			},
 		},
 		...trackOptions,
+		...retryOption,
 	];
 }

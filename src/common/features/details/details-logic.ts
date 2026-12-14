@@ -101,9 +101,15 @@ interface PlayTarget {
 	resumeFileId: string | undefined;
 }
 
-/** Play stays disabled while the playback queries load; only a failure needs a visible reason. */
-export function isPlayBlockedByLoadFailure(playDisabled: boolean, progressFailed: boolean, mediaFilesFailed: boolean): boolean {
-	return playDisabled && (progressFailed || mediaFilesFailed);
+export type PlaybackLoadFailure = "blocked" | "stale";
+
+/**
+ * A failed playback query needs a visible reason either way: it explains a disabled Play
+ * (`blocked`), or warns that the retained rating/progress data is stale (`stale`).
+ */
+export function playbackLoadFailure(playDisabled: boolean, progressFailed: boolean, mediaFilesFailed: boolean): PlaybackLoadFailure | null {
+	if (!(progressFailed || mediaFilesFailed)) return null;
+	return playDisabled ? "blocked" : "stale";
 }
 
 function resolvePlayTarget(files: readonly DetailsMediaFile[], smartPlay: SmartPlaySuggestion | null | undefined): PlayTarget {

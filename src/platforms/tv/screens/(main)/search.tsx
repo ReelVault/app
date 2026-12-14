@@ -167,12 +167,16 @@ function QuerySidebar({
 	total,
 	groups,
 	collections,
+	collectionsFailed,
+	onRetryCollections,
 	onOpen,
 	onOpenCollection,
 }: {
 	total: number | undefined;
 	groups: SearchResultGroups;
 	collections: readonly ResultItem[];
+	collectionsFailed: boolean;
+	onRetryCollections: () => void;
 	onOpen: (result: SearchResult) => void;
 	onOpenCollection: (collection: ResultItem) => void;
 }) {
@@ -180,6 +184,14 @@ function QuerySidebar({
 		<>
 			{total !== undefined ? <TvText variant="body">{t().searchResultsCount(total)}</TvText> : null}
 			<ResultSection title={t().searchCollections()} results={collections} onOpen={onOpenCollection} />
+			{collectionsFailed ? (
+				<View style={styles.section}>
+					<TvText variant="caption" color={tvColors.danger}>
+						{t().errorGeneric()}
+					</TvText>
+					<TvButton label={t().retryButton()} onPress={onRetryCollections} />
+				</View>
+			) : null}
 			<ResultSection title={t().searchPeople()} results={groups.people} onOpen={onOpen} />
 			<ResultSection title={t().searchGenres()} results={groups.genres} onOpen={onOpen} />
 		</>
@@ -276,12 +288,18 @@ export default function TvSearchScreen() {
 		[router, addToHistory, query],
 	);
 
+	const searchFailed = search.isError || (hasQuery && collectionSearch.isError);
+	const retrySearch = (): void => {
+		detach(search.refetch());
+		detach(collectionSearch.refetch());
+	};
+
 	const resultsEmpty = (
 		<View style={styles.state}>
 			<TvText variant="body" style={styles.centered}>
-				{emptyMessage({ hasQuery, loading: search.isLoading, failed: search.isError })}
+				{emptyMessage({ hasQuery, loading: search.isLoading, failed: searchFailed })}
 			</TvText>
-			{hasQuery && search.isError ? <TvButton label={t().retryButton()} primary onPress={() => detach(search.refetch())} /> : null}
+			{hasQuery && searchFailed ? <TvButton label={t().retryButton()} primary onPress={retrySearch} /> : null}
 		</View>
 	);
 
@@ -312,6 +330,8 @@ export default function TvSearchScreen() {
 						total={search.data?.pages[0]?.total}
 						groups={groups}
 						collections={collectionItems}
+						collectionsFailed={collectionSearch.isError}
+						onRetryCollections={() => detach(collectionSearch.refetch())}
 						onOpen={openResult}
 						onOpenCollection={openCollection}
 					/>

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { FlatList, StyleSheet } from "react-native";
 import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
@@ -35,14 +35,16 @@ interface OptionSheetProps {
 	options: readonly SheetOption[];
 	onClose: () => void;
 	initialIndex?: number;
+	header?: ReactNode;
 }
 
-export function OptionSheet({ title, options, onClose, initialIndex }: OptionSheetProps) {
+export function OptionSheet({ title, options, onClose, initialIndex, header }: OptionSheetProps) {
 	const { colors } = useTheme();
 	const listRef = useRef<FlatList<SheetOption>>(null);
 	return (
 		<Dialog onClose={onClose}>
 			<AppText variant="heading">{title}</AppText>
+			{header}
 			<FlatList
 				ref={listRef}
 				data={options}

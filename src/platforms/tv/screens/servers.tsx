@@ -96,6 +96,7 @@ export default function TvServersScreen() {
 		reachability,
 		removalTarget,
 		switchingId,
+		removingId,
 		errorMessage,
 		activeServerUrl,
 		pick,
@@ -114,7 +115,7 @@ export default function TvServersScreen() {
 						server={server}
 						state={reachability[server.id] ?? "checking"}
 						active={server.serverUrl === activeServerUrl}
-						removeDisabled={switchingId !== undefined}
+						removeDisabled={switchingId !== undefined || removingId !== undefined}
 						onPick={() => pick(server)}
 						onRemove={() => requestRemoval(server)}
 					/>
@@ -127,7 +128,7 @@ export default function TvServersScreen() {
 						{errorMessage}
 					</TvText>
 				) : null}
-				{switchingId !== undefined ? <TvText variant="caption">{t().loadingGeneric()}</TvText> : null}
+				{switchingId !== undefined || removingId !== undefined ? <TvText variant="caption">{t().loadingGeneric()}</TvText> : null}
 			</ScrollView>
 			{removalTarget !== undefined ? (
 				<TvConfirmDialog

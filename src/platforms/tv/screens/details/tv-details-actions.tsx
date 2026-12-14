@@ -9,6 +9,7 @@ import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { View } from "react-native";
+import type { PlaybackLoadFailure } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { TvAddToPlaylist } from "@/platforms/tv/screens/details/tv-add-to-playlist";
 import { nextOpenPanel, type TvDetailsPanel } from "@/platforms/tv/screens/details/tv-details-panels";
@@ -32,7 +33,7 @@ export interface TvDetailsActionsProps {
 	isWatched: boolean | undefined;
 	resumeAvailable: boolean;
 	playDisabled: boolean;
-	playLoadFailed?: boolean;
+	playbackFailure?: PlaybackLoadFailure | null;
 	onRetryPlay?: () => void;
 	progressPercent: number;
 	onPlay: () => void;
@@ -50,7 +51,7 @@ export function TvDetailsActions({
 	isWatched,
 	resumeAvailable,
 	playDisabled,
-	playLoadFailed = false,
+	playbackFailure = null,
 	onRetryPlay,
 	progressPercent,
 	onPlay,
@@ -105,9 +106,9 @@ export function TvDetailsActions({
 					onPress={() => setOpenPanel((current) => nextOpenPanel(current, "playlist"))}
 				/>
 			</View>
-			{playLoadFailed && onRetryPlay !== undefined ? (
+			{playbackFailure !== null && onRetryPlay !== undefined ? (
 				<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
-					<TvText variant="caption">{t().detailsPlayLoadFailed()}</TvText>
+					<TvText variant="caption">{playbackFailure === "blocked" ? t().detailsPlayLoadFailed() : t().errorGeneric()}</TvText>
 					<TvButton label={t().retryButton()} onPress={onRetryPlay} />
 				</View>
 			) : null}

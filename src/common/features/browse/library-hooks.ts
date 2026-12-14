@@ -33,6 +33,19 @@ interface LibraryQueryOptions {
 	genreId?: string;
 }
 
+/**
+ * The label of the active genre filter: the loaded list wins, and the name captured when the
+ * genre was picked survives a failed genres refetch, so an active filter never loses its label.
+ */
+export function selectedGenreLabel(
+	genres: ReadonlyArray<{ id: string; name: string }>,
+	genreId: string | undefined,
+	capturedName: string | undefined,
+): string | undefined {
+	if (genreId === undefined) return undefined;
+	return genres.find((genre) => genre.id === genreId)?.name ?? capturedName;
+}
+
 export function useLibraryQuery(libraryId: string, sort: LibrarySort, options?: LibraryQueryOptions) {
 	const ready = useSessionStore((state) => state.status === "ready");
 	const genreId = options?.genreId;

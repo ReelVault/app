@@ -79,6 +79,20 @@ export function usePlayerScreen(fileId: string) {
 		};
 	}, []);
 
+	// The selected subtitle track failed to load: say so once per track instead of showing nothing.
+	const subtitleFailureToastRef = useRef<string | null>(null);
+	useEffect(() => {
+		if (!playback.subtitlesLoadFailed) {
+			subtitleFailureToastRef.current = null;
+			return;
+		}
+		const failedId = playback.activeSubtitleId;
+		if (failedId !== null && subtitleFailureToastRef.current !== failedId) {
+			subtitleFailureToastRef.current = failedId;
+			showToast(t().errorGeneric(), "error");
+		}
+	}, [playback.subtitlesLoadFailed, playback.activeSubtitleId]);
+
 	useEffect(() => {
 		pausedRef.current = paused;
 	}, [paused]);

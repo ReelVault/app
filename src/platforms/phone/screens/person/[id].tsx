@@ -11,7 +11,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { formatBirthday } from "@/common/lib/format";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
-import { staleErrorVisible } from "@/common/lib/stale-error";
+import { headerFailureVisible, staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -172,12 +172,35 @@ export default function PersonScreen(): ReactNode {
 		);
 	}
 
+	let personHeader: ReactElement | null = null;
+	if (person !== undefined) {
+		personHeader = (
+			<View style={styles.headerInset}>
+				<PersonHeader
+					person={person}
+					serverUrl={serverUrl}
+					staleFailed={staleErrorVisible({ queryFailed: personQuery.isError, hasData: true })}
+					onRetry={() => detach(personQuery.refetch())}
+				/>
+			</View>
+		);
+	} else if (headerFailureVisible({ queryFailed: personQuery.isError, hasHeaderData: false, itemCount: items.length })) {
+		personHeader = (
+			<View style={styles.headerInset}>
+				<Stack gap="sm">
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(personQuery.refetch())} />
+				</Stack>
+			</View>
+		);
+	}
+
 	return (
 		<Screen>
 			<AppBar title={person?.name ?? paramName} onBack={() => router.back()} />
 			<QueryState
 				loading={personQuery.isLoading}
-				failed={personQuery.isError && person === undefined}
+				failed={personQuery.isError && person === undefined && items.length === 0}
 				onRetry={() => detach(personQuery.refetch())}
 				empty={false}
 				icon={CloudOff}
@@ -187,18 +210,7 @@ export default function PersonScreen(): ReactNode {
 					items={items}
 					onPressItem={(metadataId) => router.push(`/details/${metadataId}`)}
 					onEndReached={loadMore}
-					ListHeaderComponent={
-						person === undefined ? null : (
-							<View style={styles.headerInset}>
-								<PersonHeader
-									person={person}
-									serverUrl={serverUrl}
-									staleFailed={staleErrorVisible({ queryFailed: personQuery.isError, hasData: true })}
-									onRetry={() => detach(personQuery.refetch())}
-								/>
-							</View>
-						)
-					}
+					ListHeaderComponent={personHeader}
 					ListFooterComponent={listFooter}
 					ListEmptyComponent={<CreditsEmptyState credits={credits} />}
 				/>

@@ -20,6 +20,7 @@ import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { findRowInListQueries } from "@/common/features/browse/infinite-list";
+import { anyHomeShelfFailed } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
@@ -85,6 +86,13 @@ export function useDiscover() {
 			},
 			isLoading: recommendations.isLoading,
 			isError: recommendations.isError,
+			anyShelfFailed: anyHomeShelfFailed([
+				recommendations.isError,
+				recentlyAddedMovies.isError,
+				recentlyAddedShows.isError,
+				trending.isError,
+				top10.isError,
+			]),
 			isRefetching:
 				recommendations.isRefetching ||
 				recentlyAddedMovies.isRefetching ||

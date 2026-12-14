@@ -10,7 +10,7 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
-import { staleErrorVisible } from "@/common/lib/stale-error";
+import { headerFailureVisible } from "@/common/lib/stale-error";
 import { layout, spacing, typography } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -108,6 +108,10 @@ export default function CollectionScreen() {
 		serverUrl,
 	);
 	const collection = collectionQuery.data;
+	const headerFailed = collectionQuery.isError && collection === undefined && items.length === 0;
+	const collectionStale =
+		!headerFailed &&
+		headerFailureVisible({ queryFailed: collectionQuery.isError, hasHeaderData: collection !== undefined, itemCount: items.length });
 
 	let listFooter: ReactElement | null = null;
 	if (itemsQuery.isFetchingNextPage) {
@@ -137,10 +141,12 @@ export default function CollectionScreen() {
 					onPressItem={(metadataId) => router.push(`/details/${metadataId}`)}
 					onEndReached={loadMore}
 					ListHeaderComponent={
-						collection === undefined || metadataCount === undefined ? null : (
+						collection === undefined && !collectionStale ? null : (
 							<>
-								<CollectionHero name={collection.name} count={t().collectionItemsCount(metadataCount)} posterUrl={heroPosterUrl} />
-								{staleErrorVisible({ queryFailed: collectionQuery.isError, hasData: true }) ? (
+								{collection !== undefined && metadataCount !== undefined ? (
+									<CollectionHero name={collection.name} count={t().collectionItemsCount(metadataCount)} posterUrl={heroPosterUrl} />
+								) : null}
+								{collectionStale ? (
 									<Stack gap="sm" style={styles.staleRow}>
 										<AppText variant="caption">{t().errorGeneric()}</AppText>
 										<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(collectionQuery.refetch())} />

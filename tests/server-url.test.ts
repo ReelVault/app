@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeServerUrl, serverHost } from "@/common/lib/server-url";
+import { normalizeServerUrl, serverHost, serverWasRemoved } from "@/common/lib/server-url";
 
 describe("normalizeServerUrl", () => {
 	test("adds https scheme when missing", () => {
@@ -60,5 +60,16 @@ describe("serverHost", () => {
 		expect(serverHost("")).toBe("—");
 		expect(serverHost("not a url at all??")).toBe("—");
 		expect(serverHost("example.com")).toBe("—");
+	});
+});
+
+describe("serverWasRemoved", () => {
+	test("a server still on the list was not removed, however the removal ended", () => {
+		expect(serverWasRemoved([{ id: "a" }, { id: "b" }], "a")).toBe(false);
+	});
+
+	test("a server gone from the list was removed", () => {
+		expect(serverWasRemoved([{ id: "b" }], "a")).toBe(true);
+		expect(serverWasRemoved([], "a")).toBe(true);
 	});
 });

@@ -7,7 +7,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
-import { serverHost } from "@/common/lib/server-url";
+import { serverHost, serverWasRemoved } from "@/common/lib/server-url";
 import { showToast } from "@/common/lib/toast-store";
 
 export type Reachability = "checking" | "online" | "offline";
@@ -46,6 +46,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 	const [reachability, setReachability] = useState<Record<string, Reachability>>({});
 	const [removalTarget, setRemovalTarget] = useState<ServerSummary | undefined>();
 	const [switchingId, setSwitchingId] = useState<string | undefined>();
+	const [removingId, setRemovingId] = useState<string | undefined>();
 	const router = useRouter();
 
 	// The unreachable and expired-session screens replace themselves with this one, leaving nothing to go back to.
@@ -93,7 +94,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 	);
 
 	const pick = (server: ServerSummary): void => {
-		if (switchingId !== undefined) return;
+		if (switchingId !== undefined || removingId !== undefined) return;
 		if (server.id === sessionController.activeServer()?.id) return;
 		setSwitchingId(server.id);
 		detach(
@@ -109,7 +110,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 	};
 
 	const requestRemoval = (server: ServerSummary): void => {
-		if (switchingId !== undefined) return;
+		if (switchingId !== undefined || removingId !== undefined) return;
 		setRemovalTarget(server);
 	};
 
@@ -118,16 +119,24 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 	};
 
 	const confirmRemoval = (): void => {
-		if (removalTarget === undefined) return;
+		if (removalTarget === undefined || removingId !== undefined) return;
 		const target = removalTarget;
 		setRemovalTarget(undefined);
+		setRemovingId(target.id);
 		detach(
-			(async () => {
-				await removeServer(target.id);
-				setServers(sessionController.listServers());
-				showToast(t().serversRemoved(), "info");
-				options.onAfterRemoval?.();
-			})(),
+			withCleanup(
+				async () => {
+					await removeServer(target.id);
+					setServers(sessionController.listServers());
+					// A server switch during the removal aborts it in the store (epoch changed), so the
+					// server can still be on the list: only claim success when it is actually gone.
+					if (serverWasRemoved(sessionController.listServers(), target.id)) {
+						showToast(t().serversRemoved(), "info");
+						options.onAfterRemoval?.();
+					}
+				},
+				() => setRemovingId(undefined),
+			),
 		);
 	};
 
@@ -136,6 +145,7 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 		reachability,
 		removalTarget,
 		switchingId,
+		removingId,
 		errorMessage,
 		activeServerUrl,
 		goBack,

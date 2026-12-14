@@ -41,6 +41,9 @@ export interface PlaybackSessionController {
 	playlistUrl: string | undefined;
 	requestHeaders: Record<string, string>;
 	cues: SubtitleCue[];
+	/** The selected subtitle track's text could not be loaded; `cues` is empty, not "no subtitles". */
+	subtitlesLoadFailed: boolean;
+	retrySubtitles: () => void;
 	subtitleDelayMs: number;
 	subtitlesVisible: boolean;
 	activeSubtitleId: string | null;
@@ -237,6 +240,10 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		enabled: ready && contentSubtitleId !== undefined,
 	});
 	const cues = useMemo(() => parseSubtitleTrack(subtitlesQuery.data ?? ""), [subtitlesQuery.data]);
+	const { refetch: refetchSubtitles } = subtitlesQuery;
+	const retrySubtitles = useCallback((): void => {
+		detach(refetchSubtitles());
+	}, [refetchSubtitles]);
 
 	useEffect(() => {
 		const current = session;
@@ -371,6 +378,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		return headers;
 	}, [cookieHeader]);
 	const subtitlesVisible = subtitleOverride !== undefined ? subtitleOverride !== null : session?.subtitlesEnabled === true;
+	const subtitlesLoadFailed = subtitlesVisible && contentSubtitleId !== undefined && subtitlesQuery.isError;
 	const subtitleDelayMs = view?.subtitleDelayMs ?? 0;
 
 	return {
@@ -379,6 +387,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		playlistUrl: livePlaylistUrl,
 		requestHeaders,
 		cues: subtitlesVisible ? cues : NO_CUES,
+		subtitlesLoadFailed,
+		retrySubtitles,
 		subtitleDelayMs,
 		subtitlesVisible,
 		activeSubtitleId,

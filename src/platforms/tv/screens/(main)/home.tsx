@@ -5,7 +5,7 @@ import { type FlatList, type LayoutChangeEvent, type ListRenderItem, StyleSheet,
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { playMetadata } from "@/common/features/home/home-model";
+import { anyHomeShelfFailed, playMetadata } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -266,19 +266,31 @@ export default function TvHomeScreen() {
 
 	const loading = discover.isLoading || continueWatching.isLoading;
 	const failed = discover.isError && shelves.length === 0;
+	const anyShelfFailed = anyHomeShelfFailed([discover.anyShelfFailed, continueWatching.isError, popular.isError]);
+	const refreshAll = useCallback(() => {
+		detach(discover.refetch());
+		detach(continueWatching.refetch());
+		detach(popular.refetch());
+	}, [continueWatching, discover, popular]);
 
 	if (status !== "ready") return null;
 	if (loading) return <TvHomeSkeleton heroHeight={heroHeight} />;
 	if (failed) {
-		return <TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={() => detach(discover.refetch())} />;
+		return <TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={refreshAll} />;
 	}
-	if (shelves.length === 0) return <TvHomeMessage text={t().homeEmpty()} />;
+	if (shelves.length === 0) {
+		return anyShelfFailed ? (
+			<TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={refreshAll} />
+		) : (
+			<TvHomeMessage text={t().homeEmpty()} />
+		);
+	}
 
 	return (
 		<View style={styles.root}>
 			<TvHomeBackdrop slides={slides} />
 			<TvUpdateNotice />
-			{staleErrorVisible({ queryFailed: discover.isError, hasData: shelves.length > 0 }) ? (
+			{staleErrorVisible({ queryFailed: anyShelfFailed, hasData: shelves.length > 0 }) ? (
 				<View
 					style={{
 						position: "absolute",
@@ -293,7 +305,7 @@ export default function TvHomeScreen() {
 					<TvText variant="caption" color={tvColors.danger}>
 						{t().errorGeneric()}
 					</TvText>
-					<TvButton label={t().retryButton()} onPress={() => detach(discover.refetch())} />
+					<TvButton label={t().retryButton()} onPress={refreshAll} />
 				</View>
 			) : null}
 			<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />

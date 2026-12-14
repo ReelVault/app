@@ -41,6 +41,11 @@ export interface ContinueWatchingHeroMetaOptions {
 
 export type HomeShelfKey = "continue" | "recentMovies" | "recentShows" | "recommended" | "popular" | "trending" | "top10";
 
+/** True when any shelf behind the home screen failed, so a missing shelf is an error, not an empty one. */
+export function anyHomeShelfFailed(flags: readonly boolean[]): boolean {
+	return flags.some((flag) => flag);
+}
+
 /** One Top 10 entry: the server's rank beside the title it describes. */
 interface RankedHomeMetadataSource {
 	rank: number;

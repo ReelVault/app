@@ -21,7 +21,7 @@ export function DetailsOverview({
 	metadata: DetailsMetadata;
 	expanded: boolean;
 	onToggle: () => void;
-	onOpenGenre: (id: string) => void;
+	onOpenGenre: (genre: { id: string; name: string }) => void;
 }): ReactNode {
 	const { colors } = useTheme();
 	return (
@@ -35,7 +35,7 @@ export function DetailsOverview({
 					<AppText variant="heading">{t().filterGenre()}</AppText>
 					<View style={detailsStyles.chipRow}>
 						{metadata.genres.map((genre) => (
-							<Chip key={genre.id} label={genre.name} onPress={() => onOpenGenre(genre.id)} />
+							<Chip key={genre.id} label={genre.name} onPress={() => onOpenGenre(genre)} />
 						))}
 					</View>
 				</View>

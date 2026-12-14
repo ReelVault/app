@@ -1,12 +1,16 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
+import { View } from "react-native";
 import { type GenreSort, sortLabel, useGenre, useGenreItems } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen, TvSortChips } from "@/platforms/tv/ui/tv-grid-screen";
+import { TvText } from "@/platforms/tv/ui/tv-text";
+import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
 const SORTS: readonly GenreSort[] = ["createdAt", "sortTitle"];
 
@@ -28,12 +32,22 @@ export default function TvGenreScreen() {
 			items={items}
 			onSelect={(item) => router.push(`/details/${item.id}`)}
 			header={
-				<TvSortChips<GenreSort>
-					label={t().filterSort()}
-					options={SORTS.map((value) => ({ value, label: sortLabel(value) }))}
-					value={sort}
-					onChange={setSort}
-				/>
+				<View>
+					{genreQuery.isError ? (
+						<View style={{ gap: tvMetrics.gap, alignItems: "flex-start", paddingBottom: tvMetrics.gap }}>
+							<TvText variant="caption" color={tvColors.danger}>
+								{t().errorGeneric()}
+							</TvText>
+							<TvButton label={t().retryButton()} onPress={() => detach(genreQuery.refetch())} />
+						</View>
+					) : null}
+					<TvSortChips<GenreSort>
+						label={t().filterSort()}
+						options={SORTS.map((value) => ({ value, label: sortLabel(value) }))}
+						value={sort}
+						onChange={setSort}
+					/>
+				</View>
 			}
 			loading={query.isLoading}
 			failed={query.isError}

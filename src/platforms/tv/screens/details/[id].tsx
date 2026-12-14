@@ -4,7 +4,7 @@ import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import {
 	castMembers,
 	detailsHeroModel,
-	isPlayBlockedByLoadFailure,
+	playbackLoadFailure,
 	resumePercent,
 	watchableFileIds,
 } from "@/common/features/details/details-logic";
@@ -141,6 +141,8 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		detach(retryProgress());
 		detach(retryMediaFiles());
 	}, [retryProgress, retryMediaFiles]);
+	const refetchDetails = screen.details.refetch;
+	const onRetryDetails = useCallback(() => detach(refetchDetails()), [refetchDetails]);
 	const onOpenPerson = useCallback((personId: string) => router.push(`/person/${personId}`), [router]);
 	const onFocusEpisodes = useCallback(() => focusSection("episodes"), [focusSection]);
 	const onFocusCast = useCallback(() => focusSection("cast"), [focusSection]);
@@ -235,13 +237,21 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 					metaParts={hero.metaParts}
 					overview={metadata.overview ?? t().detailsNoDescription()}
 				>
+					{staleErrorVisible({ queryFailed: screen.details.isError, hasData: true }) ? (
+						<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
+							<TvText variant="caption" color={tvColors.danger}>
+								{t().errorGeneric()}
+							</TvText>
+							<TvButton label={t().retryButton()} onPress={onRetryDetails} />
+						</View>
+					) : null}
 					<TvDetailsActions
 						metadataId={metadataId}
 						watchableFileIds={watchableIds}
 						isWatched={isWatched}
 						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
 						playDisabled={hero.playTarget.mediaFileId === undefined}
-						playLoadFailed={isPlayBlockedByLoadFailure(hero.playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed)}
+						playbackFailure={playbackLoadFailure(hero.playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed)}
 						onRetryPlay={onRetryPlay}
 						progressPercent={
 							hero.playTarget.resumeFileId !== undefined && progress !== undefined

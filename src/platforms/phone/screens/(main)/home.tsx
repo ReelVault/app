@@ -23,6 +23,7 @@ import { reelvault } from "@/common/api/runtime";
 import { useAnnouncement } from "@/common/features/announcement/use-announcement";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import {
+	anyHomeShelfFailed,
 	continueWatchingEpisodeLabel,
 	continueWatchingHeroMeta,
 	homeShelfDescriptors,
@@ -585,6 +586,7 @@ export default function HomeScreen() {
 	}, []);
 
 	const cwItems = useMemo(() => continueWatching.data?.data ?? [], [continueWatching.data]);
+	const anyShelfFailed = anyHomeShelfFailed([discover.anyShelfFailed, continueWatching.isError, popular.isError]);
 	const slides = useMemo(() => buildHeroSlides(serverUrl, discover.data, cwItems), [serverUrl, discover.data, cwItems]);
 	const recommendations = discover.data.recommendations;
 	const loading = discover.isLoading || (recommendations.length === 0 && continueWatching.isLoading);
@@ -698,6 +700,8 @@ export default function HomeScreen() {
 				icon={Popcorn}
 				errorIcon={CloudOff}
 				emptyTitle={t().homeEmpty()}
+				emptyActionLabel={anyShelfFailed ? t().retryButton() : undefined}
+				onEmptyAction={refreshAll}
 				skeleton={
 					<View style={styles.section}>
 						<SkeletonHero />
@@ -706,7 +710,10 @@ export default function HomeScreen() {
 				}
 			>
 				<HomeHero slides={slides} onOpenDetails={openDetails} onPlay={(metadataId) => detach(playMetadata(router, metadataId))} />
-				{staleErrorVisible({ queryFailed: discover.isError, hasData: slides.length > 0 || cwItems.length > 0 }) ? (
+				{staleErrorVisible({
+					queryFailed: anyShelfFailed,
+					hasData: slides.length > 0 || cwItems.length > 0 || (popular.data?.data.length ?? 0) > 0,
+				}) ? (
 					<Stack gap="sm" style={styles.staleError}>
 						<AppText variant="caption">{t().errorGeneric()}</AppText>
 						<AppButton label={t().retryButton()} variant="ghost" onPress={refreshAll} />

@@ -141,6 +141,8 @@ function BrowseGenres({ genreList }: { genreList: Array<{ id: string; name: stri
 function SearchResultSections({
 	results,
 	collections,
+	collectionsFailed,
+	onRetryCollections,
 	serverUrl,
 	hasNextPage,
 	isFetchingNextPage,
@@ -151,6 +153,8 @@ function SearchResultSections({
 }: {
 	results: SearchResult[];
 	collections: readonly ChipItem[];
+	collectionsFailed: boolean;
+	onRetryCollections: () => void;
 	serverUrl: string | undefined;
 	hasNextPage: boolean | undefined;
 	isFetchingNextPage: boolean;
@@ -187,6 +191,12 @@ function SearchResultSections({
 					router.push({ pathname: `/collections/${collection.id}`, params: { name: collection.title } });
 				}}
 			/>
+			{collectionsFailed ? (
+				<View style={styles.section}>
+					<AppText variant="error">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={onRetryCollections} style={styles.loadMore} />
+				</View>
+			) : null}
 			<ChipSection title={t().searchPeople()} results={people} onOpen={openResult} />
 			<ChipSection title={t().searchGenres()} results={genres} onOpen={openResult} />
 			{staleError ? (
@@ -217,6 +227,10 @@ export default function SearchScreen() {
 	const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useUniversalSearch(debounced);
 	const collectionSearch = useCollectionSearch(debounced);
 	const collectionItems = (collectionSearch.data?.data ?? []).map((collection) => ({ id: collection.id, title: collection.name }));
+	const retrySearch = (): void => {
+		detach(refetch());
+		detach(collectionSearch.refetch());
+	};
 	const [genresEnabled, setGenresEnabled] = useState(false);
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => setGenresEnabled(true));
@@ -256,9 +270,9 @@ export default function SearchScreen() {
 				{hasQuery ? (
 					<QueryState
 						loading={isLoading}
-						failed={isError && results.length === 0 && collectionItems.length === 0}
-						onRetry={() => detach(refetch())}
-						empty={total === 0 && collectionItems.length === 0}
+						failed={(isError || collectionSearch.isError) && results.length === 0 && collectionItems.length === 0}
+						onRetry={retrySearch}
+						empty={total === 0 && collectionItems.length === 0 && !collectionSearch.isError}
 						icon={SearchX}
 						errorIcon={CloudOff}
 						emptyTitle={t().searchNoResults()}
@@ -272,6 +286,8 @@ export default function SearchScreen() {
 						<SearchResultSections
 							results={results}
 							collections={collectionItems}
+							collectionsFailed={collectionSearch.isError}
+							onRetryCollections={() => detach(collectionSearch.refetch())}
 							serverUrl={serverUrl}
 							hasNextPage={hasNextPage}
 							isFetchingNextPage={isFetchingNextPage}
