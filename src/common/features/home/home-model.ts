@@ -5,6 +5,7 @@ import { firstPlayableFile } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { yearOf } from "@/common/lib/format";
 import { type MediaCardLike, pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
+import { showToast } from "@/common/lib/toast-store";
 
 export interface HomeHeroMeta {
 	metadataId: string;
@@ -209,7 +210,9 @@ export async function openRandomPick(router: ReturnType<typeof useRouter>): Prom
 		}
 		const file = (await reelvault.media.getAll({ episodeId: pick.id, fields: "id,metadataId", limit: 1 })).data.at(0);
 		if (file !== undefined) router.push(`/details/${file.metadataId}`);
+		else showToast(t().errorGeneric(), "error");
 	} catch {
 		// No candidates or offline: stay on home instead of navigating nowhere.
+		showToast(t().errorGeneric(), "error");
 	}
 }
