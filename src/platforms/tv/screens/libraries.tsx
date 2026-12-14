@@ -5,8 +5,10 @@ import Layers from "lucide-react-native/icons/layers";
 import ListVideo from "lucide-react-native/icons/list-video";
 import { StyleSheet, View } from "react-native";
 import { useLibraries } from "@/common/features/browse/hooks";
+import { retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 
@@ -54,6 +56,8 @@ export default function TvLibrariesScreen() {
 			loading={query.isLoading}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
+			moreFailed={staleErrorVisible({ queryFailed: query.isError, hasData: items.length > 0 })}
+			onRetryMore={() => retryLoadedPages(query)}
 			emptyMessage={t().libraryEmpty()}
 		/>
 	);

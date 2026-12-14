@@ -12,6 +12,20 @@ export function loadNextPage(query: PageLoader): void {
 	detach(query.fetchNextPage());
 }
 
+interface PageRefetcher {
+	refetch: () => Promise<unknown>;
+}
+
+/**
+ * Footer retry for a loaded list. A failed refetch leaves every loaded page stale, and a failed
+ * next page was never appended — refetching the loaded pages closes both failures, while
+ * loadNextPage would do nothing once every page is loaded and would only append a page
+ * otherwise, leaving the stale first page unrefreshed.
+ */
+export function retryLoadedPages(query: PageRefetcher): void {
+	detach(query.refetch());
+}
+
 // TanStack replaces the pages array on append (never mutates it), so identity implies same rows.
 const flattenedPagesCache = new WeakMap<object, unknown[]>();
 

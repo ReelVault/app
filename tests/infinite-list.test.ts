@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findRowInListQueries, flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { findRowInListQueries, flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 
 function makeLoader(hasNextPage: boolean | undefined, isFetchingNextPage: boolean) {
 	let calls = 0;
@@ -94,5 +94,46 @@ describe("loadNextPage", () => {
 		const { query, calls } = makeLoader(true, false);
 		loadNextPage(query);
 		expect(calls()).toBe(1);
+	});
+});
+
+function makeRetryLoader(hasNextPage: boolean | undefined, isFetchingNextPage: boolean) {
+	let refetches = 0;
+	let nextPages = 0;
+	const query = {
+		hasNextPage,
+		isFetchingNextPage,
+		fetchNextPage: (): Promise<unknown> => {
+			nextPages += 1;
+			return Promise.resolve();
+		},
+		refetch: (): Promise<unknown> => {
+			refetches += 1;
+			return Promise.resolve();
+		},
+	};
+	return { query, refetches: () => refetches, nextPages: () => nextPages };
+}
+
+describe("retryLoadedPages", () => {
+	test("refetches the loaded pages when every page is already loaded, instead of doing nothing", () => {
+		const { query, refetches, nextPages } = makeRetryLoader(false, false);
+		retryLoadedPages(query);
+		expect(refetches()).toBe(1);
+		expect(nextPages()).toBe(0);
+	});
+
+	test("refetches instead of appending another page when a next page exists", () => {
+		const { query, refetches, nextPages } = makeRetryLoader(true, false);
+		retryLoadedPages(query);
+		expect(refetches()).toBe(1);
+		expect(nextPages()).toBe(0);
+	});
+
+	test("refetches when hasNextPage is undefined", () => {
+		const { query, refetches, nextPages } = makeRetryLoader(undefined, false);
+		retryLoadedPages(query);
+		expect(refetches()).toBe(1);
+		expect(nextPages()).toBe(0);
 	});
 });

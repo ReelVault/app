@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCompanies } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
@@ -25,9 +25,7 @@ export default function TvCompaniesScreen() {
 				loadNextPage(query);
 			}}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => {
-				loadNextPage(query);
-			}}
+			onRetryMore={() => retryLoadedPages(query)}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().companiesEmpty()}

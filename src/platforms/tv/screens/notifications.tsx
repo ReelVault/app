@@ -2,7 +2,7 @@ import type { Notification } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import { memo, type ReactElement, useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
-import { loadNextPage } from "@/common/features/browse/infinite-list";
+import { loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
@@ -216,7 +216,7 @@ export default function TvNotificationsScreen() {
 	if (query.isFetchingNextPage) {
 		listFooter = <TvText variant="caption">{messages.loadingGeneric()}</TvText>;
 	} else if (query.isError && items.length > 0) {
-		listFooter = <TvButton label={messages.retryButton()} onPress={() => loadNextPage(query)} />;
+		listFooter = <TvButton label={messages.retryButton()} onPress={() => retryLoadedPages(query)} />;
 	}
 
 	return (

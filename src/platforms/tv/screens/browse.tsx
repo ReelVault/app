@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { type BrowseType, useBrowseScreen } from "@/common/features/browse/catalog-filter-hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { TvChipRail } from "@/platforms/tv/screens/browse/tv-chip-rail";
@@ -74,9 +74,7 @@ export default function TvBrowseScreen() {
 				loadNextPage(query);
 			}}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => {
-				loadNextPage(query);
-			}}
+			onRetryMore={() => retryLoadedPages(query)}
 		/>
 	);
 }

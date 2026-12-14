@@ -12,9 +12,12 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { AppText } from "@/common/ui/app-text";
 import { Row } from "@/common/ui/row";
+import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { ListCard } from "@/platforms/phone/ui/list-card";
@@ -86,6 +89,12 @@ export default function LibrariesScreen() {
 					emptyTitle={t().libraryEmpty()}
 				>
 					<View style={styles.list}>
+						{staleErrorVisible({ queryFailed: query.isError, hasData: libraries.length > 0 }) ? (
+							<Stack gap="sm">
+								<AppText variant="caption">{t().errorGeneric()}</AppText>
+								<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(query.refetch())} />
+							</Stack>
+						) : null}
 						{libraries.map((library) => (
 							<ListCard
 								key={library.id}

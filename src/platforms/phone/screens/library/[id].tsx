@@ -10,7 +10,7 @@ import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { sortLabel, useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { LIBRARY_SORTS, type LibrarySort, useLibraryQuery } from "@/common/features/browse/library-hooks";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -256,7 +256,7 @@ export default function LibraryScreen() {
 	} else if (query.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
 			</View>
 		);
 	}

@@ -5,7 +5,7 @@ import Layers from "lucide-react-native/icons/layers";
 import { type ReactElement, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useCollections, useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { SEARCH_DEBOUNCE_MS } from "@/common/features/browse/search-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -91,7 +91,7 @@ export default function CollectionsScreen() {
 	} else if (query.isError && collections.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
 			</View>
 		);
 	}

@@ -9,6 +9,7 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist } from "@/common/features/playlists/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
@@ -165,6 +166,12 @@ export default function TvPlaylistsScreen() {
 				{editor === undefined && playlists.length > 0 ? (
 					<View>
 						<TvButton primary label={t().playlistCreate()} icon={Plus} onPress={openCreate} />
+					</View>
+				) : null}
+				{editor === undefined && staleErrorVisible({ queryFailed: query.isError, hasData: playlists.length > 0 }) ? (
+					<View style={{ gap: 12, alignItems: "flex-start" }}>
+						<TvText variant="body">{t().errorGeneric()}</TvText>
+						<TvButton primary label={t().retryButton()} onPress={() => detach(query.refetch())} />
 					</View>
 				) : null}
 				{body}

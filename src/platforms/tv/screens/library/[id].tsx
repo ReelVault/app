@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { sortLabel } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { LIBRARY_SORTS, type LibrarySort, useLibraryQuery } from "@/common/features/browse/library-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -39,9 +39,7 @@ export default function TvLibraryScreen() {
 				loadNextPage(query);
 			}}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => {
-				loadNextPage(query);
-			}}
+			onRetryMore={() => retryLoadedPages(query)}
 		/>
 	);
 }

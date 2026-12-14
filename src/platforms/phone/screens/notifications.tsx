@@ -8,7 +8,7 @@ import Trash2 from "lucide-react-native/icons/trash-2";
 import type { ReactElement } from "react";
 import { useCallback, useMemo, useRef } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { loadNextPage } from "@/common/features/browse/infinite-list";
+import { loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
@@ -174,7 +174,7 @@ export default function NotificationsScreen() {
 	} else if (query.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
 			</View>
 		);
 	}

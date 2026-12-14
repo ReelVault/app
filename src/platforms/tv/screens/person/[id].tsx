@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/common/features/browse/person-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -104,7 +104,7 @@ export default function TvPersonScreen() {
 		footer = (
 			<View style={styles.footer}>
 				<TvText variant="caption">{t().errorGeneric()}</TvText>
-				<TvButton label={t().retryButton()} primary onPress={() => loadNextPage(credits)} />
+				<TvButton label={t().retryButton()} primary onPress={() => retryLoadedPages(credits)} />
 			</View>
 		);
 	}

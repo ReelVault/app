@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages } from "@/common/features/browse/infinite-list";
+import { flattenPages, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import {
 	groupResults,
 	MIN_QUERY_LENGTH,
@@ -21,6 +21,7 @@ import { useSearchHistory } from "@/common/features/search/search-history-store"
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
@@ -161,7 +162,7 @@ function SearchResultSections({
 	const router = useRouter();
 	const { titles, people, genres } = groupResults(results);
 	const openResult = (result: SearchResult): void => openSearchResult(router, result, onOpened);
-	const loadMoreLabel = isError && results.length > 0 && !isFetchingNextPage ? t().retryButton() : t().searchLoadMore();
+	const staleError = staleErrorVisible({ queryFailed: isError, hasData: results.length > 0 }) && !isFetchingNextPage;
 	return (
 		<>
 			<TitleResults
@@ -188,9 +189,15 @@ function SearchResultSections({
 			/>
 			<ChipSection title={t().searchPeople()} results={people} onOpen={openResult} />
 			<ChipSection title={t().searchGenres()} results={genres} onOpen={openResult} />
-			{hasNextPage ? (
+			{staleError ? (
+				<View style={styles.section}>
+					<AppText variant="error">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages({ refetch })} style={styles.loadMore} />
+				</View>
+			) : null}
+			{!staleError && hasNextPage ? (
 				<AppButton
-					label={loadMoreLabel}
+					label={t().searchLoadMore()}
 					variant="ghost"
 					loading={isFetchingNextPage}
 					onPress={() => detach(fetchNextPage())}

@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -84,9 +84,7 @@ export default function TvHistoryScreen() {
 				loadNextPage(query);
 			}}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => {
-				loadNextPage(query);
-			}}
+			onRetryMore={() => retryLoadedPages(query)}
 		/>
 	);
 }

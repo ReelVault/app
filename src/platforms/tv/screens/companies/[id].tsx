@@ -1,4 +1,4 @@
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { useCompanyMetadataScreen } from "@/common/features/browse/use-company-metadata-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -20,9 +20,7 @@ export default function TvCompanyScreen() {
 				loadNextPage(query);
 			}}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => {
-				loadNextPage(query);
-			}}
+			onRetryMore={() => retryLoadedPages(query)}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().emptyGeneric()}

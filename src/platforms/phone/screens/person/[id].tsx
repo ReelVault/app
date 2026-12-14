@@ -5,7 +5,7 @@ import Film from "lucide-react-native/icons/film";
 import type { ReactElement, ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/common/features/browse/person-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -158,7 +158,7 @@ export default function PersonScreen(): ReactNode {
 	} else if (credits.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={loadMore} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(credits)} />
 			</View>
 		);
 	}

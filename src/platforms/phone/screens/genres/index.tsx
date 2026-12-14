@@ -4,9 +4,12 @@ import { StyleSheet } from "react-native";
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { spacing } from "@/common/lib/theme";
+import { AppText } from "@/common/ui/app-text";
 import { Stack } from "@/common/ui/stack";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { ListCard } from "@/platforms/phone/ui/list-card";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
@@ -35,6 +38,12 @@ export default function GenresScreen() {
 				emptyTitle={t().genresEmpty()}
 			>
 				<Stack gap="md" style={styles.list}>
+					{staleErrorVisible({ queryFailed: query.isError, hasData: genres.length > 0 }) ? (
+						<Stack gap="sm">
+							<AppText variant="caption">{t().errorGeneric()}</AppText>
+							<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(query.refetch())} />
+						</Stack>
+					) : null}
 					{genres.map((genre) => (
 						<ListCard
 							key={genre.id}

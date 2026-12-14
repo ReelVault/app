@@ -5,7 +5,7 @@ import History from "lucide-react-native/icons/history";
 import { type ReactElement, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -66,7 +66,7 @@ export default function HistoryScreen() {
 	} else if (query.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
 			</View>
 		);
 	}

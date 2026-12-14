@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import {
 	groupResults,
 	MIN_QUERY_LENGTH,
@@ -294,7 +294,7 @@ export default function TvSearchScreen() {
 		resultsFooter = (
 			<View style={styles.footer}>
 				<TvText variant="caption">{t().errorGeneric()}</TvText>
-				<TvButton label={t().retryButton()} primary onPress={() => loadNextPage(search)} />
+				<TvButton label={t().retryButton()} primary onPress={() => retryLoadedPages(search)} />
 			</View>
 		);
 	}

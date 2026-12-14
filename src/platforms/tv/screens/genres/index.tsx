@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
 import { useGenres } from "@/common/features/browse/genre-hooks";
+import { retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 
 export default function TvGenresScreen() {
@@ -18,6 +20,8 @@ export default function TvGenresScreen() {
 			loading={query.isLoading}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
+			moreFailed={staleErrorVisible({ queryFailed: query.isError, hasData: items.length > 0 })}
+			onRetryMore={() => retryLoadedPages(query)}
 			emptyMessage={t().genresEmpty()}
 		/>
 	);

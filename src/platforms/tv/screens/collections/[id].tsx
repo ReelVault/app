@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCollection, useCollectionItems, useCollectionPreview, useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
@@ -40,9 +40,7 @@ export default function TvCollectionScreen() {
 				loadNextPage(itemsQuery);
 			}}
 			moreFailed={itemsQuery.isError && items.length > 0}
-			onRetryMore={() => {
-				loadNextPage(itemsQuery);
-			}}
+			onRetryMore={() => retryLoadedPages(itemsQuery)}
 		/>
 	);
 }

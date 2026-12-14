@@ -10,6 +10,7 @@ import { StyleSheet, View } from "react-native";
 import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist } from "@/common/features/playlists/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
@@ -165,6 +166,12 @@ export default function PlaylistsScreen() {
 			<View style={styles.createRow}>
 				<AppButton label={t().playlistCreate()} icon={<Plus size={iconSize.md} color={colors.textPrimary} />} onPress={openCreate} />
 			</View>
+			{staleErrorVisible({ queryFailed: query.isError, hasData: playlists.length > 0 }) ? (
+				<Stack gap="sm" style={styles.createRow}>
+					<AppText variant="caption">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(query.refetch())} />
+				</Stack>
+			) : null}
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError && playlists.length === 0}

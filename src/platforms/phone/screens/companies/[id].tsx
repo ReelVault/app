@@ -1,7 +1,7 @@
 import Clapperboard from "lucide-react-native/icons/clapperboard";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
+import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { useCompanyMetadataScreen } from "@/common/features/browse/use-company-metadata-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -32,7 +32,7 @@ export default function CompanyScreen() {
 	} else if (query.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
 			</View>
 		);
 	}
