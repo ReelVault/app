@@ -41,6 +41,7 @@ interface PushRegistrar {
 	sync(target: PushTarget): Promise<void>;
 	refresh(): Promise<void>;
 	release(activeServerId: string): Promise<void>;
+	restore(): Promise<void>;
 }
 
 const QUIET_REGISTRATION_CODES: ReadonlySet<string> = new Set(["notifications.push_disabled", "notifications.push_device_limit"]);
@@ -101,6 +102,10 @@ interface SettledRegistration {
 
 export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar {
 	let target: PushTarget | undefined;
+	// The target a release removed, kept only so a failed identity save can undo that release.
+	// A plain sync supersedes it, and refresh() never uses it: after a real release the target
+	// stays gone until the follower syncs again.
+	let releasedTarget: PushTarget | undefined;
 	let settled: SettledRegistration | undefined;
 	let queue: Promise<void> = Promise.resolve();
 	const clockNow = ports.now ?? ((): number => Date.now());
@@ -181,6 +186,7 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 	return {
 		sync(next) {
 			target = next;
+			releasedTarget = undefined;
 			return enqueue(() => runTarget(next));
 		},
 		refresh() {
@@ -188,8 +194,16 @@ export function createPushRegistrar(ports: PushRegistrationPorts): PushRegistrar
 			return current === undefined ? Promise.resolve() : enqueue(() => runTarget(current));
 		},
 		release(activeServerId) {
+			if (target?.serverId === activeServerId) releasedTarget = target;
 			target = undefined;
 			return enqueue(() => releaseFor(activeServerId));
+		},
+		restore() {
+			const current = releasedTarget;
+			if (current === undefined) return Promise.resolve();
+			releasedTarget = undefined;
+			target = current;
+			return enqueue(() => runTarget(current));
 		},
 	};
 }
@@ -220,6 +234,11 @@ async function settleWithin(task: Promise<void>, waitMs: number): Promise<void> 
 export function releasePushRegistration(activeServerId: string | undefined, waitMs: number = RELEASE_WAIT_MS): Promise<void> {
 	if (attachedRegistrar === undefined || activeServerId === undefined) return Promise.resolve();
 	return settleWithin(attachedRegistrar.release(activeServerId), waitMs);
+}
+
+export function restorePushRegistration(waitMs: number = RELEASE_WAIT_MS): Promise<void> {
+	if (attachedRegistrar === undefined) return Promise.resolve();
+	return settleWithin(attachedRegistrar.restore(), waitMs);
 }
 
 function isText(value: unknown): value is string {

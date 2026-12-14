@@ -82,18 +82,19 @@ function PersonProfile({ person, serverUrl, staleFailed, onRetry }: PersonProfil
 
 interface PersonPlaceholderProps {
 	name: string;
+	personId: string;
 	loading: boolean;
 	failed: boolean;
 	onRetry: () => void;
 }
 
-function PersonPlaceholder({ name, loading, failed, onRetry }: PersonPlaceholderProps) {
+function PersonPlaceholder({ name, personId, loading, failed, onRetry }: PersonPlaceholderProps) {
 	return (
 		<View style={styles.sidebar}>
 			<TvText variant="title" numberOfLines={2}>
 				{name}
 			</TvText>
-			<TvQueryStatus loading={loading} failed={failed} emptyMessage={t().emptyGeneric()} onRetry={onRetry} />
+			<TvQueryStatus loading={loading} failed={failed} emptyMessage={t().emptyGeneric()} onRetry={onRetry} retryResetKey={personId} />
 		</View>
 	);
 }
@@ -134,6 +135,7 @@ export default function TvPersonScreen() {
 				) : (
 					<PersonPlaceholder
 						name={paramName}
+						personId={personId}
 						loading={personQuery.isLoading}
 						failed={personQuery.isError}
 						onRetry={() => detach(personQuery.refetch())}
@@ -159,6 +161,7 @@ export default function TvPersonScreen() {
 								failed={credits.isError}
 								emptyMessage={t().emptyGeneric()}
 								onRetry={() => detach(credits.refetch())}
+								retryResetKey={personId}
 							/>
 						}
 					/>

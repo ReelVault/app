@@ -403,6 +403,48 @@ describe("push registration", () => {
 
 		expect(state.registerRequests).toHaveLength(1);
 	});
+
+	test("restoring after a release registers the released target again, exactly once", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+		await registrar.release(SERVER);
+		expect(state.saved).toBeUndefined();
+
+		await registrar.restore();
+		await registrar.restore();
+
+		expect(state.registerRequests).toHaveLength(2);
+		expect(state.saved).toEqual({ serverId: SERVER, profileId: "profile-a", token: "token-1", deviceId: "device-2" });
+
+		// The restored target is the live one again, so a refresh re-runs it (and the settled
+		// registration dedupes instead of registering a third time).
+		await registrar.refresh();
+		expect(state.registerRequests).toHaveLength(2);
+	});
+
+	test("restoring without a release registers nothing", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+
+		await registrar.restore();
+
+		expect(state.registerRequests).toEqual([]);
+	});
+
+	test("a sync after a release supersedes the released target, so restoring it registers nothing extra", async () => {
+		const { state, ports } = fakePorts();
+		const registrar = createPushRegistrar(ports);
+		await registrar.sync(TARGET);
+		await registrar.release(SERVER);
+
+		state.activeServerId = OTHER_SERVER;
+		await registrar.sync(OTHER_TARGET);
+		await registrar.restore();
+
+		expect(state.registerRequests).toHaveLength(2);
+		expect(state.saved?.serverId).toBe(OTHER_SERVER);
+	});
 });
 
 describe("releasing the registration", () => {
@@ -411,6 +453,7 @@ describe("releasing the registration", () => {
 			sync: () => Promise.resolve(),
 			refresh: () => Promise.resolve(),
 			release: () => new Promise<void>(noop),
+			restore: () => Promise.resolve(),
 		};
 		const detach = attachPushRegistrar(registrar);
 		try {

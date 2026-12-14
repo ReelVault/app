@@ -6,6 +6,7 @@ interface PendingWrite {
 	value: string;
 	settled: boolean;
 	settle: () => void;
+	rejectPending: (error: Error) => void;
 }
 
 /** A store whose writes complete only when the test settles them. */
@@ -13,20 +14,44 @@ class DeferredStore implements PersistentStore {
 	private readonly entries = new Map<string, string>();
 	private readonly pendingWrites: PendingWrite[] = [];
 
+	get pendingCount(): number {
+		return this.pendingWrites.filter((entry) => !entry.settled).length;
+	}
+
 	get(key: string): Promise<string | undefined> {
 		return Promise.resolve(this.entries.get(key));
 	}
 
 	set(key: string, value: string): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const pending: PendingWrite = { value, settled: false, settle: () => undefined };
+		return new Promise<void>((resolve, reject) => {
+			const pending: PendingWrite = { value, settled: false, settle: () => undefined, rejectPending: () => undefined };
 			pending.settle = () => {
 				pending.settled = true;
 				this.entries.set(key, value);
 				resolve();
 			};
+			pending.rejectPending = (error) => {
+				pending.settled = true;
+				reject(error);
+			};
 			this.pendingWrites.push(pending);
 		});
+	}
+
+	/** Settles the oldest unsettled write successfully, as a secure store completing in order would. */
+	settleOldest(): boolean {
+		const pending = this.pendingWrites.find((entry) => !entry.settled);
+		if (pending === undefined) return false;
+		pending.settle();
+		return true;
+	}
+
+	/** Rejects the oldest unsettled write, like a single locked secure-store write. */
+	rejectOldest(): boolean {
+		const pending = this.pendingWrites.find((entry) => !entry.settled);
+		if (pending === undefined) return false;
+		pending.rejectPending(new Error("secure store locked"));
+		return true;
 	}
 
 	remove(key: string): Promise<void> {
@@ -52,6 +77,21 @@ class DeferredStore implements PersistentStore {
 		}
 		throw new Error("writes never drained");
 	}
+}
+
+async function waitForPendingWrites(store: DeferredStore, count: number): Promise<void> {
+	for (let attempt = 0; attempt < 200; attempt += 1) {
+		if (store.pendingCount >= count) return;
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 0);
+		});
+	}
+	throw new Error(`pending writes never reached ${count}`);
+}
+
+async function settleOperation(store: DeferredStore, operation: Promise<unknown>): Promise<void> {
+	await store.drainWritesInReverse();
+	await operation;
 }
 
 /** A store whose writes reject while `failWrites` is set, like a locked secure store. */
@@ -468,5 +508,179 @@ describe("SessionController", () => {
 		const restored = new SessionController(store);
 		await restored.hydrate();
 		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA");
+	});
+
+	test("a rejected persist rolls ensureSessionToken back and a retry then stores the token", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.ensureSessionToken("tok")).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.getCookieHeader()).toBeUndefined();
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+
+		await controller.ensureSessionToken("tok");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok; __Secure-better-auth.session_token=tok");
+	});
+
+	test("a rejected persist rolls setSessionToken back to the kept token", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.setSessionToken("tokB")).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+	});
+
+	test("a rejected persist rolls setProfile back to the kept profile", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("current_profile_id=p0; Path=/");
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.setProfile("p1", "unlock1")).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.currentProfileId).toBe("p0");
+		expect(controller.getCookieHeader()).toBe("current_profile_id=p0");
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+	});
+
+	test("a rejected persist rolls setUserLabel back to the kept label", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.setUserLabel("old@example.test");
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.setUserLabel("new@example.test")).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.listServers()[0]?.userLabel).toBe("old@example.test");
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+	});
+
+	test("clearSession without rollback keeps the jar cleared when the write fails", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.clearSession({ rollbackOnFailure: false })).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.getCookieHeader()).toBeUndefined();
+		expect(controller.listServers()).toHaveLength(1);
+		// The disk still holds the old cookies until the next successful write.
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+
+		await controller.applySetCookie("better-auth.session_token=tokB; Path=/");
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokB");
+	});
+
+	test("a queued write from before a switch does not serialize the new server when the switch write fails", async () => {
+		const store = new DeferredStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await settleOperation(store, controller.addServer("http://a:1"));
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokA; Path=/"));
+		const idB = await (async () => {
+			const added = controller.addServer("http://b:2");
+			await settleOperation(store, added);
+			return added;
+		})();
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokB; Path=/"));
+		const idA = controller.listServers().find((server) => server.serverUrl === "http://a:1")?.id;
+		if (idA === undefined || idB === undefined) throw new Error("addServer failed");
+		await settleOperation(store, controller.switchServer(idA));
+
+		// A blocker write stays pending while a rotation and then the switch queue behind it.
+		const blocker = controller.applySetCookie("better-auth.session_token=tokA-blocker; Path=/");
+		blocker.catch(() => undefined);
+		await waitForPendingWrites(store, 1);
+		const rotation = controller.applySetCookie("better-auth.session_token=tokA2; Path=/");
+		rotation.catch(() => undefined);
+		const switching = controller.switchServer(idB);
+		switching.catch(() => undefined);
+
+		expect(store.settleOldest()).toBe(true);
+		await waitForPendingWrites(store, 1);
+		expect(store.settleOldest()).toBe(true);
+		await waitForPendingWrites(store, 1);
+		expect(store.rejectOldest()).toBe(true);
+
+		await expect(switching).rejects.toThrow("secure store locked");
+		await rotation;
+		await blocker;
+
+		expect(controller.activeServer()?.id).toBe(idA);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA2");
+		const disk: unknown = JSON.parse((await store.get("servers.v2")) ?? "{}");
+		expect(disk).toMatchObject({ activeId: idA });
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.serverUrl).toBe("http://a:1");
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA2");
+	});
+
+	test("a rotation from the switched-away server during a failed switch survives the rollback", async () => {
+		const store = new DeferredStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await settleOperation(store, controller.addServer("http://a:1"));
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokA; Path=/"));
+		const addedB = controller.addServer("http://b:2");
+		await settleOperation(store, addedB);
+		const idB = await addedB;
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokB; Path=/"));
+		const idA = controller.listServers().find((server) => server.serverUrl === "http://a:1")?.id;
+		if (idA === undefined || idB === undefined) throw new Error("addServer failed");
+		await settleOperation(store, controller.switchServer(idA));
+
+		const switching = controller.switchServer(idB);
+		switching.catch(() => undefined);
+		await waitForPendingWrites(store, 1);
+
+		// A response from the old server lands while the switch write is still queued.
+		const rotation = controller.applySetCookies(["better-auth.session_token=tokA-rotated; Path=/"], { fromServerId: idA });
+		rotation.catch(() => undefined);
+
+		expect(store.rejectOldest()).toBe(true);
+		await expect(switching).rejects.toThrow("secure store locked");
+
+		// The rollback kept the rotation in memory; its queued write then persists the restored identity.
+		expect(controller.activeServer()?.id).toBe(idA);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA-rotated");
+
+		await waitForPendingWrites(store, 1);
+		expect(store.settleOldest()).toBe(true);
+		await rotation;
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.serverUrl).toBe("http://a:1");
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA-rotated");
 	});
 });

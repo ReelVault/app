@@ -76,7 +76,9 @@ await mock.module("expo-localization", () => ({
 const { reelvault, sessionController } = await import("@/common/api/runtime");
 const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/common/features/session/session-store");
 const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/common/features/session/quick-connect-payload");
-const { attachPushRegistrar, releasePushRegistration } = await import("@/platforms/phone/features/notifications/push/push-registrar");
+const { attachPushRegistrar, releasePushRegistration, restorePushRegistration } = await import(
+	"@/platforms/phone/features/notifications/push/push-registrar"
+);
 const { registerDeviceNotificationBridge } = await import("@/common/features/notifications/device-bridge");
 const { t } = await import("@/common/i18n/messages");
 
@@ -816,14 +818,16 @@ describe("quick connect code fallback", () => {
 
 describe("push registration release", () => {
 	let released: Array<{ serverId: string; requestsBefore: number }> = [];
+	let restored = 0;
 	let detachRegistrar: (() => void) | undefined;
 	// When set, the next release waits on this gate instead of resolving at once.
 	let stalledRelease: ReturnType<typeof deferredVoid> | undefined;
 
 	beforeEach(() => {
 		released = [];
+		restored = 0;
 		stalledRelease = undefined;
-		registerDeviceNotificationBridge({ releasePushRegistration });
+		registerDeviceNotificationBridge({ releasePushRegistration, restorePushRegistration });
 		detachRegistrar = attachPushRegistrar({
 			sync: () => Promise.resolve(),
 			refresh: () => Promise.resolve(),
@@ -832,6 +836,10 @@ describe("push registration release", () => {
 				const gate = stalledRelease;
 				stalledRelease = undefined;
 				return gate === undefined ? Promise.resolve() : gate.promise;
+			},
+			restore: () => {
+				restored += 1;
+				return Promise.resolve();
 			},
 		});
 	});
@@ -1030,6 +1038,62 @@ describe("push registration release", () => {
 		).toEqual([SERVER_A, SERVER_B]);
 		expect(sessionController.serverUrl).toBe(SERVER_A);
 		expect(sessionController.getCookieHeader()).toBeUndefined();
+	});
+
+	test("a switch whose save fails restores the released push registration and stays on the old server", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		const idB = await signIn(SERVER_B, "tok-b");
+		respond = answering({
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+			[`${SERVER_B}/v1/me`]: sessionFor("user-b", "profile-b", "Bo"),
+		});
+		await useSessionStore.getState().switchServer(idA);
+		released = [];
+		restored = 0;
+
+		failSecureStoreWrites = true;
+		await expect(useSessionStore.getState().switchServer(idB)).rejects.toThrow("secure store locked");
+		failSecureStoreWrites = false;
+
+		expect(released.map((entry) => entry.serverId)).toEqual([idA]);
+		expect(restored).toBe(1);
+		expect(sessionController.activeServer()?.id).toBe(idA);
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-a");
+		expect(useSessionStore.getState().status).toBe("ready");
+		expect(useSessionStore.getState().serverUrl).toBe(SERVER_A);
+	});
+
+	test("a logout whose save fails restores the released push registration and keeps the session cookies", async () => {
+		await signIn(SERVER_A, "tok-a");
+		useSessionStore.setState({ status: "ready", serverUrl: SERVER_A });
+		released = [];
+		restored = 0;
+
+		failSecureStoreWrites = true;
+		await expect(useSessionStore.getState().logout()).rejects.toThrow("secure store locked");
+		failSecureStoreWrites = false;
+
+		expect(released.map((entry) => entry.serverId)).toEqual([SERVER_A]);
+		expect(restored).toBe(1);
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-a");
+		expect(useSessionStore.getState().status).toBe("ready");
+	});
+
+	test("a revoked session keeps the jar cleared even when the save fails", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		expect(useSessionStore.getState().status).toBe("ready");
+		released = [];
+		respond = () => Response.json({ code: "auth.session_invalid", message: "Session invalid" }, { status: 401 });
+
+		failSecureStoreWrites = true;
+		await reelvault.me.get().catch(() => undefined);
+		failSecureStoreWrites = false;
+
+		expect(useSessionStore.getState().status).toBe("sessionExpired");
+		expect(sessionController.getCookieHeader()).toBeUndefined();
+		expect(released.map((entry) => entry.serverId)).toEqual([SERVER_A]);
 	});
 });
 

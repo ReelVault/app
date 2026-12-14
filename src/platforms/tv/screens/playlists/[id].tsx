@@ -16,6 +16,7 @@ import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -78,11 +79,6 @@ export default function TvPlaylistScreen() {
 	const items = itemsQuery.data?.data ?? [];
 	const title = playlist?.name ?? name ?? t().playlistsTitle();
 
-	const retry = (): void => {
-		if (playlistQuery.isError) detach(playlistQuery.refetch());
-		if (itemsQuery.isError) detach(itemsQuery.refetch());
-	};
-
 	const moveItem = (itemId: string, direction: -1 | 1): void => {
 		const itemIds = movedPlaylistItemIds(
 			items.map((item) => item.id),
@@ -105,6 +101,11 @@ export default function TvPlaylistScreen() {
 
 	const loading = playlistQuery.isLoading || itemsQuery.isLoading;
 	const failed = (playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
+	const showRetry = useRetryAfterFailure(loading, failed, playlistId);
+	const retry = (): void => {
+		if (playlistQuery.isError || showRetry) detach(playlistQuery.refetch());
+		if (itemsQuery.isError || showRetry) detach(itemsQuery.refetch());
+	};
 	const staleError =
 		!failed &&
 		(staleErrorVisible({ queryFailed: playlistQuery.isError, hasData: playlist !== undefined || items.length > 0 }) ||
@@ -112,15 +113,15 @@ export default function TvPlaylistScreen() {
 	const busy = removeItem.isPending || reorderItems.isPending;
 
 	let body: React.ReactNode;
-	if (loading) {
-		body = <TvText variant="body">{t().loadingGeneric()}</TvText>;
-	} else if (failed) {
+	if (showRetry) {
 		body = (
 			<View style={styles.state}>
 				<TvText variant="body">{t().errorGeneric()}</TvText>
 				<TvButton primary label={t().retryButton()} onPress={retry} />
 			</View>
 		);
+	} else if (loading) {
+		body = <TvText variant="body">{t().loadingGeneric()}</TvText>;
 	} else if (items.length === 0) {
 		body = <TvText variant="body">{t().playlistEmptyItems()}</TvText>;
 	} else {

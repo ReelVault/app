@@ -24,6 +24,7 @@ import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-home-states";
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -266,6 +267,7 @@ export default function TvHomeScreen() {
 
 	const loading = discover.isLoading || continueWatching.isLoading;
 	const failed = discover.isError && shelves.length === 0;
+	const showRetry = useRetryAfterFailure(loading, failed, serverUrl);
 	const anyShelfFailed = anyHomeShelfFailed([discover.anyShelfFailed, continueWatching.isError, popular.isError]);
 	const refreshAll = useCallback(() => {
 		detach(discover.refetch());
@@ -274,8 +276,8 @@ export default function TvHomeScreen() {
 	}, [continueWatching, discover, popular]);
 
 	if (status !== "ready") return null;
-	if (loading) return <TvHomeSkeleton heroHeight={heroHeight} />;
-	if (failed) {
+	if (loading && !showRetry) return <TvHomeSkeleton heroHeight={heroHeight} />;
+	if (showRetry) {
 		return <TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={refreshAll} />;
 	}
 	if (shelves.length === 0) {

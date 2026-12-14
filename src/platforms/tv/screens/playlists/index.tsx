@@ -16,6 +16,7 @@ import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -48,6 +49,7 @@ export default function TvPlaylistsScreen() {
 	const [editor, setEditor] = useState<PlaylistEditor>();
 	const [name, setName] = useState("");
 	const [deleting, setDeleting] = useState<Playlist>();
+	const showRetry = useRetryAfterFailure(query.isLoading, query.isError && playlists.length === 0);
 
 	const openCreate = (): void => {
 		setName("");
@@ -118,15 +120,15 @@ export default function TvPlaylistsScreen() {
 				</View>
 			</View>
 		);
-	} else if (query.isLoading) {
-		body = <TvText variant="body">{t().loadingGeneric()}</TvText>;
-	} else if (query.isError && playlists.length === 0) {
+	} else if (showRetry) {
 		body = (
 			<View style={{ gap: 16, alignItems: "flex-start" }}>
 				<TvText variant="body">{t().errorGeneric()}</TvText>
 				<TvButton primary label={t().retryButton()} onPress={() => detach(query.refetch())} />
 			</View>
 		);
+	} else if (query.isLoading) {
+		body = <TvText variant="body">{t().loadingGeneric()}</TvText>;
 	} else if (playlists.length === 0) {
 		body = (
 			<View style={{ gap: 16, alignItems: "flex-start" }}>

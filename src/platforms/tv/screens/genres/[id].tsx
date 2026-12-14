@@ -52,6 +52,7 @@ export default function TvGenreScreen() {
 			loading={query.isLoading}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
+			retryResetKey={`${genreId}|${sort}`}
 			emptyMessage={t().genresEmpty()}
 			loadingMore={query.isFetchingNextPage}
 			onEndReached={() => {

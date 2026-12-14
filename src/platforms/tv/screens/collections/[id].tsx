@@ -54,6 +54,7 @@ export default function TvCollectionScreen() {
 			loading={collectionQuery.isLoading || itemsQuery.isLoading}
 			failed={failed}
 			onRetry={retry}
+			retryResetKey={`${collectionId}|${sortMode ?? ""}`}
 			emptyMessage={t().emptyGeneric()}
 			loadingMore={itemsQuery.isFetchingNextPage}
 			onEndReached={() => {

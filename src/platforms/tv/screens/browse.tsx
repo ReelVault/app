@@ -68,6 +68,7 @@ export default function TvBrowseScreen() {
 			loading={query.isLoading}
 			failed={query.isError && items.length === 0}
 			onRetry={() => detach(query.refetch())}
+			retryResetKey={`${typeValue}|${genreValue}|${decadeValue}`}
 			emptyMessage={t().browseEmpty()}
 			loadingMore={query.isFetchingNextPage}
 			onEndReached={() => {

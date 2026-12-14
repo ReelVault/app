@@ -11,6 +11,7 @@ import { detach } from "@/common/lib/detach";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -63,10 +64,10 @@ export default function TvDownloadsScreen() {
 		jobCount: jobs.length,
 		isFetchingNextPage: query.isFetchingNextPage,
 	});
+	const showRetry = useRetryAfterFailure(query.isLoading, query.isError && jobs.length === 0);
 
 	const renderList = () => {
-		if (query.isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
-		if (query.isError && jobs.length === 0) {
+		if (showRetry) {
 			return (
 				<View style={{ gap: 12, alignItems: "flex-start" }}>
 					<TvText variant="body">{t().errorGeneric()}</TvText>
@@ -74,6 +75,7 @@ export default function TvDownloadsScreen() {
 				</View>
 			);
 		}
+		if (query.isLoading) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
 		if (jobs.length === 0) {
 			return (
 				<View style={{ gap: 8 }}>

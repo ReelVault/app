@@ -33,6 +33,7 @@ export default function TvLibraryScreen() {
 			loading={query.isLoading}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
+			retryResetKey={`${libraryId}|${sort}`}
 			emptyMessage={t().libraryEmpty()}
 			loadingMore={query.isFetchingNextPage}
 			onEndReached={() => {

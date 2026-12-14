@@ -4,12 +4,14 @@
  */
 export interface DeviceNotificationBridge {
 	releasePushRegistration: (activeServerId: string | undefined) => Promise<void>;
+	restorePushRegistration: () => Promise<void>;
 	handleServerNotification: (data: unknown) => Promise<void>;
 	notifyUpdateReady: (version: string) => Promise<boolean>;
 }
 
 const noopBridge: DeviceNotificationBridge = {
 	releasePushRegistration: () => Promise.resolve(),
+	restorePushRegistration: () => Promise.resolve(),
 	handleServerNotification: () => Promise.resolve(),
 	notifyUpdateReady: () => Promise.resolve(false),
 };

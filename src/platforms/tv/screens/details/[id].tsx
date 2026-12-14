@@ -18,6 +18,7 @@ import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
 import { TvDetailsHero } from "@/platforms/tv/screens/details/tv-details-hero";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf, type TvShelfProps } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -283,13 +284,14 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 
 export default function TvDetailsScreen() {
 	const screen = useDetailsScreen();
-	const { data, isError, refetch } = screen.details;
+	const { data, isLoading, isError, refetch } = screen.details;
+	const showRetry = useRetryAfterFailure(isLoading, isError && data === undefined, screen.metadataId);
 
 	if (data === undefined) {
 		return (
 			<View style={styles.message}>
-				<TvText variant="heading">{isError ? t().errorGeneric() : t().loadingGeneric()}</TvText>
-				{isError ? <TvButton label={t().retryButton()} primary onPress={() => detach(refetch())} /> : null}
+				<TvText variant="heading">{showRetry ? t().errorGeneric() : t().loadingGeneric()}</TvText>
+				{showRetry ? <TvButton label={t().retryButton()} primary onPress={() => detach(refetch())} /> : null}
 			</View>
 		);
 	}

@@ -126,6 +126,16 @@ function isCurrentIdentity(epoch: number): boolean {
 	return epoch === identityEpoch;
 }
 
+/**
+ * A failed identity save rolls the controller back, but the push release that ran before the save
+ * already unregistered this device. Restoring re-syncs the released target; it is a no-op when
+ * nothing was released or a newer identity already superseded the release.
+ */
+async function restorePushAfterFailedSave(epoch: number): Promise<void> {
+	if (!isCurrentIdentity(epoch)) return;
+	await deviceNotificationBridge().restorePushRegistration();
+}
+
 let hydrateInFlight: Promise<void> | undefined;
 
 export const useSessionStore = create<SessionState>()((set, get) => ({
@@ -221,8 +231,12 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 			return true;
 		} catch {
 			// A failure after the probe answered (for example the local save in addServer) is not an
-			// unreachable server; only a failed probe earns the unreachable message.
-			if (isCurrentIdentity(epoch)) set({ errorMessage: serverAnswered ? t().errorGeneric() : t().connectUnreachable() });
+			// unreachable server; only a failed probe earns the unreachable message. The release
+			// runs after the probe, so only then is there a registration to restore.
+			if (isCurrentIdentity(epoch)) {
+				if (serverAnswered) await restorePushAfterFailedSave(epoch);
+				set({ errorMessage: serverAnswered ? t().errorGeneric() : t().connectUnreachable() });
+			}
 			return false;
 		}
 	},
@@ -367,7 +381,13 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		const epoch = bumpIdentityEpoch();
 		await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
 		if (!isCurrentIdentity(epoch)) return;
-		const switched = await sessionController.switchServer(serverId);
+		let switched: boolean;
+		try {
+			switched = await sessionController.switchServer(serverId);
+		} catch (error) {
+			await restorePushAfterFailedSave(epoch);
+			throw error;
+		}
 		if (!isCurrentIdentity(epoch)) return;
 		if (!switched) {
 			set({ errorMessage: t().serverSwitchFailed() });
@@ -384,7 +404,12 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		const epoch = removesActive ? bumpIdentityEpoch() : identityEpoch;
 		if (removesActive) await deviceNotificationBridge().releasePushRegistration(serverId);
 		if (removesActive && !isCurrentIdentity(epoch)) return;
-		await sessionController.removeServer(serverId);
+		try {
+			await sessionController.removeServer(serverId);
+		} catch (error) {
+			if (removesActive) await restorePushAfterFailedSave(epoch);
+			throw error;
+		}
 		if (!removesActive) return;
 		if (!isCurrentIdentity(epoch)) return;
 		resetQueryCache();
@@ -414,7 +439,12 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 			noop();
 		}
 		if (!isCurrentIdentity(epoch)) return;
-		await sessionController.clearSession();
+		try {
+			await sessionController.clearSession();
+		} catch (error) {
+			await restorePushAfterFailedSave(epoch);
+			throw error;
+		}
 		if (!isCurrentIdentity(epoch)) return;
 		resetQueryCache();
 		set({ status: "anonymous", user: undefined, activeProfile: undefined, profiles: [], totpRequired: false, errorMessage: undefined });
@@ -429,7 +459,18 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		} else {
 			set({ status, user: undefined, activeProfile: undefined, profiles: [], totpRequired: false });
 		}
-		detach(sessionController.clearSession());
+		// The session is already announced as ended, so a failed write must not roll the jar back.
+		// The await attaches at once: a locked secure store rejects within microtasks, before
+		// detach would get to report it.
+		detach(
+			(async (): Promise<void> => {
+				try {
+					await sessionController.clearSession({ rollbackOnFailure: false });
+				} catch (error: unknown) {
+					console.warn("Failed to clear the revoked session", error);
+				}
+			})(),
+		);
 		resetQueryCache();
 		if (status === "sessionExpired" && serverId !== undefined) {
 			detach(deviceNotificationBridge().releasePushRegistration(serverId));
