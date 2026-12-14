@@ -102,7 +102,7 @@ export default function NotificationsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const messages = t();
-	const { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove } = useNotificationsScreen();
+	const { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove } = useNotificationsScreen();
 	const rows = useMemo(() => buildNotificationRows(items, messages, (date) => DATE_FORMAT.format(date)), [items, messages]);
 	const notificationsById = useMemo(() => new Map(items.map((notification) => [notification.id, notification])), [items]);
 	const listRef = useRef<FlashListRef<NotificationRowModel>>(null);
@@ -188,7 +188,7 @@ export default function NotificationsScreen() {
 					label={t().notificationsMarkAllRead()}
 					variant="ghost"
 					style={styles.markAllButton}
-					disabled={markAllRead.isPending}
+					disabled={markAllRead.isPending || unreadCount?.count === 0}
 					onPress={() => markAllRead.mutate()}
 				/>
 			</Stack>

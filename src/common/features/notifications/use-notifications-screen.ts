@@ -5,6 +5,7 @@ import {
 	useMarkAllNotificationsRead,
 	useMarkNotificationRead,
 	useNotificationsPage,
+	useUnreadNotificationCount,
 } from "@/common/features/notifications/hooks";
 
 /**
@@ -18,7 +19,8 @@ export function useNotificationsScreen() {
 	const { mutate: markRead } = useMarkNotificationRead();
 	const markAllRead = useMarkAllNotificationsRead();
 	const { mutate: remove } = useDeleteNotification();
+	const { data: unreadCount } = useUnreadNotificationCount();
 	const items = useMemo(() => flattenPages(query.data?.pages), [query.data?.pages]);
 
-	return { unreadOnly, setUnreadOnly, query, items, markRead, markAllRead, remove };
+	return { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove };
 }
