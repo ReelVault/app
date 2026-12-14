@@ -1,5 +1,4 @@
 import { QueryClient } from "@tanstack/react-query";
-import { clearPersistedQueries, queryPersister } from "./query-persister";
 
 export const queryClient = new QueryClient({
 	defaultOptions: {
@@ -8,12 +7,10 @@ export const queryClient = new QueryClient({
 			gcTime: 5 * 60_000,
 			retry: 1,
 			refetchOnWindowFocus: false,
-			persister: queryPersister.persisterFn,
 		},
 	},
 });
 
 export function resetQueryCache(): void {
 	queryClient.clear();
-	clearPersistedQueries();
 }

@@ -4,9 +4,6 @@ import { type ReactNode, useEffect } from "react";
 import { Animated, StyleSheet, useAnimatedValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
-import { hasSavedLibrary } from "@/common/api/queries/query-persister";
-import { offlineBannerVisible } from "@/common/features/session/offline-view";
-import { useSessionStore } from "@/common/features/session/session-store";
 import { useOnline } from "@/common/features/session/use-online";
 import { t } from "@/common/i18n/messages";
 import { fontFamily } from "@/common/lib/fonts";
@@ -86,9 +83,7 @@ function OfflineNotice(): ReactNode {
 function useOfflineBaseVisible(): boolean {
 	const pathname = usePathname();
 	const online = useOnline();
-	const serverUnreachable = useSessionStore((state) => state.status === "serverUnreachable");
-	const visible = offlineBannerVisible({ online, serverUnreachable, savedLibrary: serverUnreachable && hasSavedLibrary() });
-	return visible && !PLAYER_ROUTES.some((route) => pathname.startsWith(route));
+	return !(online || PLAYER_ROUTES.some((route) => pathname.startsWith(route)));
 }
 
 export function useOfflineBannerVisible(): boolean {

@@ -1,6 +1,5 @@
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import { StyleSheet, View } from "react-native";
-import { hasSavedLibrary } from "@/common/api/queries/query-persister";
 import { useServerUnreachableScreen } from "@/common/features/session/use-server-unreachable-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -22,7 +21,6 @@ const styles = StyleSheet.create({
 
 export default function ServerUnreachableScreen() {
 	const { router, validating, retry } = useServerUnreachableScreen();
-	const savedLibrary = hasSavedLibrary();
 
 	return (
 		<Screen>
@@ -31,9 +29,6 @@ export default function ServerUnreachableScreen() {
 				<View style={styles.buttons}>
 					<AppButton label={t().retryButton()} loading={validating} onPress={() => detach(retry())} />
 					<AppButton label={t().serverUnreachableDownloads()} variant="tonal" onPress={() => router.push("/downloads")} />
-					{savedLibrary ? (
-						<AppButton label={t().serverUnreachableLibrary()} variant="tonal" onPress={() => router.replace("/(main)/home")} />
-					) : null}
 					<AppButton label={t().sessionExpiredServers()} variant="ghost" onPress={() => router.replace("/servers")} />
 				</View>
 			</Stack>

@@ -23,7 +23,7 @@ function fetchLibraryPage(libraryId: string, sort: LibrarySort, cursor: string |
 
 type LibraryPage = Awaited<ReturnType<typeof fetchLibraryPage>>;
 
-// A restored cache hands back null for the first page's param, so only a string counts as a cursor.
+// Only a string counts as a cursor; the first page has none.
 // Keyset paging reads a library of any size; offset pages stop at the server's 10,000-row ceiling.
 function getNextPageParam(last: LibraryPage) {
 	return last.nextCursor;
@@ -36,7 +36,7 @@ interface LibraryQueryOptions {
 export function useLibraryQuery(libraryId: string, sort: LibrarySort, options?: LibraryQueryOptions) {
 	const ready = useSessionStore((state) => state.status === "ready");
 	const genreId = options?.genreId;
-	// Phone keys carry a trailing genre slot even when unset; TV keys omit it. Both are persisted cache keys.
+	// Phone keys carry a trailing genre slot even when unset; TV keys omit it.
 	const queryKey =
 		options === undefined
 			? (["metadata", "library", libraryId, sort] as const)
