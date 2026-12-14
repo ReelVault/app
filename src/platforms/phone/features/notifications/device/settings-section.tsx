@@ -13,7 +13,6 @@ export function NotificationSettingsSection(): ReactNode {
 	const settings = useDeviceNotificationSettings();
 	const [permission, setPermission] = useState<NotificationPermissionStatus>("undetermined");
 	const isAndroid = Platform.OS === "android";
-	const disabled = permission !== "granted";
 
 	useEffect(() => {
 		detach(
@@ -74,33 +73,20 @@ export function NotificationSettingsSection(): ReactNode {
 				<SwitchRow
 					label={t().settingsNotificationsUpdates()}
 					value={settings.updates}
-					disabled={disabled}
 					onChange={(next) => detach(enable("updates", next))}
 				/>
 			) : null}
-			<SwitchRow
-				label={t().settingsNotificationsLibrary()}
-				value={settings.library}
-				disabled={disabled}
-				onChange={(next) => detach(enable("library", next))}
-			/>
-			<SwitchRow
-				label={t().settingsNotificationsSystem()}
-				value={settings.system}
-				disabled={disabled}
-				onChange={(next) => detach(enable("system", next))}
-			/>
+			<SwitchRow label={t().settingsNotificationsLibrary()} value={settings.library} onChange={(next) => detach(enable("library", next))} />
+			<SwitchRow label={t().settingsNotificationsSystem()} value={settings.system} onChange={(next) => detach(enable("system", next))} />
 			<SwitchRow
 				label={t().settingsNotificationsSecurity()}
 				value={settings.security}
-				disabled={disabled}
 				onChange={(next) => detach(enable("security", next))}
 			/>
 			{isAndroid ? (
 				<SwitchRow
 					label={t().settingsNotificationsBackground()}
 					value={settings.backgroundChecks}
-					disabled={disabled}
 					onChange={(next) => detach(enable("backgroundChecks", next))}
 				/>
 			) : null}
