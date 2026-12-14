@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **A failed server switch or removal now really does not happen** — when saving the session on the phone fails (for example a locked secure store), switching servers, removing one, signing out or connecting now rolls back to the previous server in memory as well, so the active-server marker, the data on screen and the server after a restart all agree; the error toast no longer reports a failure for a switch that quietly happened anyway. Connecting to a server that answered but could not be saved reports a generic failure instead of claiming the server is unreachable.
 - **Details says when its refresh fails with the page still open** — a failed background refresh of the title itself, its seasons or its playback details (rating, watched state, resume) now shows an error with a retry next to the loaded content instead of quietly reverting to the old values, on the phone and on TV.
 - **Home says when a shelf fails to load** — Continue Watching, Popular and the other home shelves no longer just vanish when their request fails: the error offers a retry, and on TV an empty home caused by a failed shelf says so instead of looking empty, with a retry button.
 - **Collections and people keep their grid when the header fails** — when a collection's details fail but its titles load, the grid now shows the error with a retry instead of silently losing the hero and title count, and on the phone a failed person no longer replaces the whole filmography with an error screen.
@@ -48,6 +49,7 @@
 
 ### TV fixes
 
+- **[tv] Retry stays reachable while it reloads** — pressing Retry on a failed list (grids, status screens and the add-to-playlist sheet) no longer removes the button for the whole refetch: it stays focusable until the server answers, so the remote keeps its place instead of landing nowhere until the response arrives.
 - **[tv] Toasts show on TV** — confirmations and errors from actions (clearing watch history, playlist edits, adding to a playlist, settings changes) now appear at the top of the screen for a few seconds instead of never being shown. When the offline notice is showing, toasts sit below it instead of covering it.
 - **[tv] The home hero watchlist offers a retry when its state fails to load** — if a hero slide's watchlist state cannot be loaded, its button is no longer silently unreachable for the whole slide: it becomes a Retry button that loads the state again, while the other hero actions keep working.
 - **[tv] The subtitle and audio picker keeps the focused track in view** — with many tracks the panel now scrolls to the option under the focus (including the currently playing one when it opens) instead of leaving it off-screen while the arrows move through it blind.

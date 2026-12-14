@@ -54,6 +54,16 @@ class DeferredStore implements PersistentStore {
 	}
 }
 
+/** A store whose writes reject while `failWrites` is set, like a locked secure store. */
+class FlakyWriteStore extends InMemoryPersistentStore {
+	failWrites = false;
+
+	override set(key: string, value: string): Promise<void> {
+		if (this.failWrites) return Promise.reject(new Error("secure store locked"));
+		return super.set(key, value);
+	}
+}
+
 describe("SessionController", () => {
 	test("starts empty", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
@@ -355,5 +365,108 @@ describe("SessionController", () => {
 		const controller = new SessionController(store);
 		await controller.hydrate();
 		expect(controller.listServers().map((server) => server.serverUrl)).toEqual(["http://b:1", "http://c:1", "http://d:1", "http://a:1"]);
+	});
+
+	test("a rejected persist rolls switchServer back to the previous identity", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		const idA = await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const idB = await controller.addServer("http://b:2");
+		await controller.applySetCookie("better-auth.session_token=tokB; Path=/");
+		if (idA === undefined || idB === undefined) throw new Error("addServer failed");
+		await controller.switchServer(idA);
+		// Prime the origin and cookie-header caches for server A.
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		expect(controller.isSameOrigin("http://a:1/v1/me")).toBe(true);
+		const orderBefore = controller.listServers().map((server) => server.id);
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.switchServer(idB)).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.activeServer()?.id).toBe(idA);
+		expect(controller.serverUrl).toBe("http://a:1");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		expect(controller.isSameOrigin("http://a:1/v1/me")).toBe(true);
+		expect(controller.isSameOrigin("http://b:2/v1/me")).toBe(false);
+		expect(controller.listServers().map((server) => server.id)).toEqual(orderBefore);
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.serverUrl).toBe("http://a:1");
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA");
+	});
+
+	test("a rejected persist rolls removeServer of the active server back", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		const idA = await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const idB = await controller.addServer("http://b:2");
+		if (idA === undefined || idB === undefined) throw new Error("addServer failed");
+		await controller.switchServer(idA);
+		const orderBefore = controller.listServers().map((server) => server.id);
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.removeServer(idA)).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.listServers().map((server) => server.id)).toEqual(orderBefore);
+		expect(controller.activeServer()?.id).toBe(idA);
+		expect(controller.serverUrl).toBe("http://a:1");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.serverUrl).toBe("http://a:1");
+		expect(restored.listServers()).toHaveLength(2);
+	});
+
+	test("a rejected persist rolls addServer of a new server back", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		const idA = await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		if (idA === undefined) throw new Error("addServer failed");
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.addServer("http://b:2")).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.listServers().map((server) => server.id)).toEqual([idA]);
+		expect(controller.activeServer()?.id).toBe(idA);
+		expect(controller.serverUrl).toBe("http://a:1");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+	});
+
+	test("a rejected persist rolls clearSession back to the kept cookies", async () => {
+		const store = new FlakyWriteStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=tokA; Path=/");
+		const diskBefore = await store.get("servers.v2");
+
+		store.failWrites = true;
+		await expect(controller.clearSession()).rejects.toThrow("secure store locked");
+		store.failWrites = false;
+
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
+		expect(controller.listServers()).toHaveLength(1);
+		expect(await store.get("servers.v2")).toBe(diskBefore);
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.getCookieHeader()).toBe("better-auth.session_token=tokA");
 	});
 });

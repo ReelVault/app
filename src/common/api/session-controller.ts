@@ -41,6 +41,13 @@ interface StoredServers {
 	activeId: string | undefined;
 }
 
+interface IdentitySnapshot {
+	servers: StoredServer[];
+	activeId: string | undefined;
+	currentId: string | undefined;
+	jar: CookieJar;
+}
+
 function isStoredServers(value: unknown): value is StoredServers {
 	if (typeof value !== "object" || value === null) return false;
 	if (!("servers" in value)) return false;
@@ -185,6 +192,7 @@ export class SessionController {
 		const serverUrl = normalizeServerUrl(rawUrl);
 		if (serverUrl === undefined) return undefined;
 		const id = originOf(serverUrl) ?? serverUrl;
+		const rollback = this.captureIdentity();
 		const existing = this.servers.find((server) => server.id === id);
 		if (existing) {
 			existing.lastUsedAt = new Date().toISOString();
@@ -192,7 +200,7 @@ export class SessionController {
 			this.jar = deserializeJar(existing.cookieJar);
 			this.activeId = id;
 			this.invalidateOriginAndCookieHeader();
-			await this.persist();
+			await this.persistOrRollback(rollback);
 			return id;
 		}
 		const entry: StoredServer = { id, serverUrl, userLabel: undefined, cookieJar: {}, lastUsedAt: new Date().toISOString() };
@@ -201,23 +209,25 @@ export class SessionController {
 		this.jar = new Map();
 		this.activeId = id;
 		this.invalidateOriginAndCookieHeader();
-		await this.persist();
+		await this.persistOrRollback(rollback);
 		return id;
 	}
 
 	async switchServer(id: string): Promise<boolean> {
 		const target = this.servers.find((server) => server.id === id);
 		if (target === undefined) return false;
+		const rollback = this.captureIdentity();
 		target.lastUsedAt = new Date().toISOString();
 		this.current = target;
 		this.activeId = id;
 		this.jar = deserializeJar(target.cookieJar);
 		this.invalidateOriginAndCookieHeader();
-		await this.persist();
+		await this.persistOrRollback(rollback);
 		return true;
 	}
 
 	async removeServer(id: string): Promise<void> {
+		const rollback = this.captureIdentity();
 		this.servers = this.servers.filter((server) => server.id !== id);
 		if (this.activeId === id) {
 			this.activeId = this.servers[0]?.id;
@@ -226,7 +236,7 @@ export class SessionController {
 			this.jar = active !== undefined ? deserializeJar(active.cookieJar) : new Map();
 			this.invalidateOriginAndCookieHeader();
 		}
-		await this.persist();
+		await this.persistOrRollback(rollback);
 	}
 
 	async setSessionToken(token: string): Promise<void> {
@@ -299,16 +309,47 @@ export class SessionController {
 
 	async clearSession(): Promise<void> {
 		if (!this.current) return;
+		const rollback = this.captureIdentity();
 		this.current.cookieJar = {};
 		this.jar = new Map();
 		this.invalidateOriginAndCookieHeader();
-		await this.persist();
+		await this.persistOrRollback(rollback);
 	}
 
 	private async persistCurrent(): Promise<void> {
 		if (!this.current) return;
 		this.current.cookieJar = serializeJar(this.jar);
 		await this.persist();
+	}
+
+	// Identity actions mutate the server list, the active server and the jar before persisting.
+	// If the write fails, the in-memory identity must go back to the pre-action snapshot: the disk
+	// still holds it, and the caller reports the failure, so memory, UI badges and disk stay aligned.
+	private captureIdentity(): IdentitySnapshot {
+		return {
+			servers: this.servers.map((server) => ({ ...server, cookieJar: { ...server.cookieJar } })),
+			activeId: this.activeId,
+			currentId: this.current?.id,
+			jar: new Map(this.jar),
+		};
+	}
+
+	private restoreIdentity(snapshot: IdentitySnapshot): void {
+		this.servers = snapshot.servers;
+		this.activeId = snapshot.activeId;
+		this.current = snapshot.currentId === undefined ? undefined : this.servers.find((server) => server.id === snapshot.currentId);
+		this.jar = new Map(snapshot.jar);
+		this.invalidateOriginAndCookieHeader();
+	}
+
+	private async persistOrRollback(rollback: IdentitySnapshot): Promise<void> {
+		try {
+			await this.persist();
+		} catch (error) {
+			this.restoreIdentity(rollback);
+			this.notifyListeners();
+			throw error;
+		}
 	}
 
 	private notifyListeners(): void {

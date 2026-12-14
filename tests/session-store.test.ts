@@ -14,6 +14,7 @@ const requests: RecordedRequest[] = [];
 const requestBodies: string[] = [];
 let respond: (request: RecordedRequest) => Response | Promise<Response> = () => Response.json({ code: "not.found" }, { status: 404 });
 let stalled = false;
+let failSecureStoreWrites = false;
 
 function urlOf(input: RequestInfo | URL): string {
 	if (typeof input === "string") return input;
@@ -45,6 +46,7 @@ await mock.module("expo-secure-store", () => ({
 	WHEN_UNLOCKED_THIS_DEVICE_ONLY: "whenUnlockedThisDeviceOnly",
 	getItemAsync: (key: string) => Promise.resolve(keychain.get(key) ?? null),
 	setItemAsync: (key: string, value: string) => {
+		if (failSecureStoreWrites) return Promise.reject(new Error("secure store locked"));
 		keychain.set(key, value);
 		return Promise.resolve();
 	},
@@ -159,6 +161,7 @@ async function resetAll(): Promise<void> {
 	requestBodies.length = 0;
 	respond = () => Response.json({ code: "not.found" }, { status: 404 });
 	stalled = false;
+	failSecureStoreWrites = false;
 	useSessionStore.setState({
 		status: "boot",
 		hydrated: false,
@@ -590,6 +593,21 @@ describe("connect to an address that does not answer", () => {
 		expect(useSessionStore.getState().status).toBe("anonymous");
 		expect(useSessionStore.getState().errorMessage).toBeUndefined();
 	}, 20_000);
+
+	test("a server that answered but could not be saved reports a generic failure and keeps the previous server", async () => {
+		const idA = await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_B}/v1/setup`]: { required: false } });
+
+		failSecureStoreWrites = true;
+		const connected = await useSessionStore.getState().connect(SERVER_B);
+		failSecureStoreWrites = false;
+
+		expect(connected).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe(t().errorGeneric());
+		expect(sessionController.listServers().map((server) => server.id)).toEqual([idA]);
+		expect(sessionController.serverUrl).toBe(SERVER_A);
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-a");
+	});
 });
 
 describe("login with the server unreachable", () => {

@@ -201,9 +201,11 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 		}
 		set({ errorMessage: undefined });
 		const epoch = bumpIdentityEpoch();
+		let serverAnswered = false;
 		try {
 			const probe = createProbeClient(url);
 			const setup = await probe.setup.get();
+			serverAnswered = true;
 			if (!isCurrentIdentity(epoch)) return false;
 			await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
 			if (!isCurrentIdentity(epoch)) return false;
@@ -218,7 +220,9 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 			});
 			return true;
 		} catch {
-			if (isCurrentIdentity(epoch)) set({ errorMessage: t().connectUnreachable() });
+			// A failure after the probe answered (for example the local save in addServer) is not an
+			// unreachable server; only a failed probe earns the unreachable message.
+			if (isCurrentIdentity(epoch)) set({ errorMessage: serverAnswered ? t().errorGeneric() : t().connectUnreachable() });
 			return false;
 		}
 	},
