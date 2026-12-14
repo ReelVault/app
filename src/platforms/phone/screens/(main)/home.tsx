@@ -255,7 +255,7 @@ function AnnouncementBanner({
 		try {
 			await openURL(url);
 		} catch {
-			return;
+			showToast(t().errorGeneric(), "error");
 		}
 	}, [url]);
 

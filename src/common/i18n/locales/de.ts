@@ -335,6 +335,7 @@ export const de: AppMessages = {
 	playerPauseLabel: () => "Pausieren",
 	playerSeekBack: () => "−10 s",
 	playerSeekForward: () => "+10 s",
+	playerToggleControls: () => "Steuerung ein- oder ausblenden",
 	settingsTitle: () => "Einstellungen",
 	collectionsTitle: () => "Sammlungen",
 	collectionsFilterPlaceholder: () => "Sammlungen filtern…",

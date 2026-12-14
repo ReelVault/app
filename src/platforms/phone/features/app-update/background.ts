@@ -22,6 +22,7 @@ async function checkForUpdateInBackground(): Promise<BackgroundTaskResult> {
 		if ((await getNotificationPermissionStatus()) !== "granted") return BackgroundTaskResult.Success;
 		const release = toAppRelease(await fetchLatestRelease(), APP_PLATFORM);
 		if (release === null || !isUpdateAvailable(release, installedAppVersion())) return BackgroundTaskResult.Success;
+		// The dismissed version is compared against the fetched release, so this read cannot move before the fetch.
 		if ((await localStore.get(DISMISSED_UPDATE_KEY)) === release.version) return BackgroundTaskResult.Success;
 		await notifyUpdateAvailable(release.version);
 		return BackgroundTaskResult.Success;

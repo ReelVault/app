@@ -227,7 +227,12 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				onEnd={onVideoEnd}
 				onError={onVideoError}
 			/>
-			<AppPressable style={playerStyles.tapLayer} pressedScale={1} onPress={(event) => handleTapLayer(event.nativeEvent.locationX)} />
+			<AppPressable
+				style={playerStyles.tapLayer}
+				pressedScale={1}
+				onPress={(event) => handleTapLayer(event.nativeEvent.locationX)}
+				accessibilityLabel={t().playerToggleControls()}
+			/>
 			{controlsVisible ? (
 				<PlayerControls
 					chapters={chapters}

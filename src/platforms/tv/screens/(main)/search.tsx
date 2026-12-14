@@ -90,6 +90,7 @@ const styles = StyleSheet.create({
 	},
 	footer: {
 		alignItems: "center",
+		gap: 12,
 		paddingVertical: 16,
 	},
 });

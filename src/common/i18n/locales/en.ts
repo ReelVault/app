@@ -332,6 +332,7 @@ export const en = {
 	playerPauseLabel: () => "Pause",
 	playerSeekBack: () => "−10 s",
 	playerSeekForward: () => "+10 s",
+	playerToggleControls: () => "Show or hide controls",
 	settingsTitle: () => "Settings",
 	collectionsTitle: () => "Collections",
 	collectionsFilterPlaceholder: () => "Filter collections…",

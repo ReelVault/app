@@ -378,7 +378,13 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 					onError={handleError}
 				/>
 			</View>
-			<AppPressable style={styles.fill} pressedScale={1} onPress={handleBackgroundPress} accessibilityRole="button" />
+			<AppPressable
+				style={styles.fill}
+				pressedScale={1}
+				onPress={handleBackgroundPress}
+				accessibilityRole="button"
+				accessibilityLabel={t().playerToggleControls()}
+			/>
 			{controlsVisible ? (
 				<>
 					<Row
