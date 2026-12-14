@@ -7,11 +7,14 @@ import { StyleSheet } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { iconSize, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
+import { AppText } from "@/common/ui/app-text";
 import { Stack } from "@/common/ui/stack";
 import { useReleaseAllSessions, useRemoteCommand, useRemoteSessions } from "@/platforms/phone/features/remote/use-remote";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { ConfirmDialog } from "@/platforms/phone/ui/confirm-dialog";
 import { IconButton } from "@/platforms/phone/ui/icon-button";
 import { QueryState } from "@/platforms/phone/ui/query-state";
@@ -69,6 +72,12 @@ export default function RemoteScreen() {
 				skeleton={<SkeletonGrid rows={1} />}
 			>
 				<Stack gap="lg" style={styles.content}>
+					{staleErrorVisible({ queryFailed: query.isError, hasData: sessions.length > 0 }) ? (
+						<Stack gap="sm">
+							<AppText variant="caption">{t().errorGeneric()}</AppText>
+							<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(query.refetch())} />
+						</Stack>
+					) : null}
 					{sessions.map((session) => (
 						<RemoteSessionCard
 							key={session.sessionId}

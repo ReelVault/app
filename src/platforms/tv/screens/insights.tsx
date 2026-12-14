@@ -15,6 +15,7 @@ import {
 import { useInsights, useWrappedInsights } from "@/common/features/insights/use-insights";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
@@ -83,6 +84,14 @@ function WrappedSummary() {
 			</TvText>
 			<TvText variant="body">{t().insightsWrappedSummary(data.titlesWatched, Math.round(data.totalDays))}</TvText>
 			{data.topMovie !== null ? <TvText variant="caption">{t().insightsWrappedTopMovie(data.topMovie.title)}</TvText> : null}
+			{staleErrorVisible({ queryFailed: wrapped.isError, hasData: true }) ? (
+				<>
+					<TvText variant="caption" color={tvColors.danger}>
+						{t().errorGeneric()}
+					</TvText>
+					<TvButton label={t().retryButton()} onPress={() => detach(wrapped.refetch())} />
+				</>
+			) : null}
 		</View>
 	);
 }
@@ -106,6 +115,12 @@ export default function TvInsightsScreen() {
 		const genres = visibleGenres(insights.genresDistribution, { limit: GENRE_LIMIT });
 		return (
 			<>
+				{staleErrorVisible({ queryFailed: query.isError, hasData: true }) ? (
+					<View style={{ gap: 12, alignItems: "flex-start" }}>
+						<TvText variant="body">{t().errorGeneric()}</TvText>
+						<TvButton primary label={t().retryButton()} onPress={() => detach(query.refetch())} />
+					</View>
+				) : null}
 				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: STAT_GRID_GAP }}>
 					{stats.map((stat) => (
 						<StatCard key={stat.label} label={stat.label} value={stat.value} />

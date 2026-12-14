@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **Genres, libraries, playlists, remote and insights say when their refresh fails** — when a background refresh fails but the loaded list or stats stay on screen, those screens (phone and TV) now show the error with a retry instead of presenting the old data as fresh.
 - **Update links and sharing say when they fail** — the manual-download and release buttons on the updates screen, sharing a title, and sharing the playback-capabilities report now show an error instead of doing nothing when the device cannot open or share them.
 - **Playback errors speak your language** — when the video engine itself fails, the online, TV and offline players now show the app's own failure message instead of the raw engine text in English.
 - **The surprise pick says when it fails** — tapping it offline, or when the randomly picked episode has no file to open, now shows an error instead of looking like a dead button.

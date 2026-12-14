@@ -22,6 +22,7 @@ import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { formatMinutes } from "@/common/lib/duration";
+import { staleErrorVisible } from "@/common/lib/stale-error";
 import { layout, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -129,6 +130,12 @@ function WrappedCard(): ReactNode {
 				{t().insightsWrappedSummary(data.titlesWatched, Math.round(data.totalDays))}
 			</AppText>
 			{data.topMovie !== null ? <AppText variant="body">{t().insightsWrappedTopMovie(data.topMovie.title)}</AppText> : null}
+			{staleErrorVisible({ queryFailed: wrapped.isError, hasData: true }) ? (
+				<>
+					<AppText variant="error">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(wrapped.refetch())} />
+				</>
+			) : null}
 		</Stack>
 	);
 }
@@ -150,6 +157,12 @@ export default function InsightsScreen() {
 		const genres = visibleGenres(insights.genresDistribution);
 		return (
 			<>
+				{staleErrorVisible({ queryFailed: query.isError, hasData: true }) ? (
+					<Stack gap="sm">
+						<AppText variant="caption">{t().errorGeneric()}</AppText>
+						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(query.refetch())} />
+					</Stack>
+				) : null}
 				<Row gap="md" wrap>
 					{stats.map((stat) => (
 						<StatCard key={stat.label} label={stat.label} value={stat.value} color={colors.textMuted} background={colors.surface} />
