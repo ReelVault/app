@@ -145,6 +145,7 @@ function SearchResultSections({
 	isFetchingNextPage,
 	isError,
 	fetchNextPage,
+	refetch,
 	onOpened,
 }: {
 	results: SearchResult[];
@@ -154,6 +155,7 @@ function SearchResultSections({
 	isFetchingNextPage: boolean;
 	isError: boolean;
 	fetchNextPage: () => Promise<unknown>;
+	refetch: () => Promise<unknown>;
 	onOpened: () => void;
 }): ReactNode {
 	const router = useRouter();
@@ -170,6 +172,12 @@ function SearchResultSections({
 					router.push(`/details/${id}`);
 				}}
 			/>
+			{isError && results.length === 0 ? (
+				<View style={styles.section}>
+					<AppText variant="error">{t().errorGeneric()}</AppText>
+					<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetch())} style={styles.loadMore} />
+				</View>
+			) : null}
 			<ChipSection
 				title={t().searchCollections()}
 				results={collections}
@@ -262,6 +270,7 @@ export default function SearchScreen() {
 							isFetchingNextPage={isFetchingNextPage}
 							isError={isError}
 							fetchNextPage={fetchNextPage}
+							refetch={refetch}
 							onOpened={() => searchHistory.add(debounced)}
 						/>
 					</QueryState>
