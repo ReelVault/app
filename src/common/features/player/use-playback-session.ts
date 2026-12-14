@@ -14,7 +14,13 @@ import { parseSubtitleTrack, type SubtitleCue } from "@/common/lib/srt";
 import { safeUuid } from "@/common/lib/uuid";
 import { classifyPlaybackFailure } from "./native-capabilities";
 import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
-import { type PlaybackState, transitionPlayback } from "./playback-machine";
+import {
+	initialPlaybackState,
+	type PlaybackEvent,
+	type PlaybackState,
+	type PlaybackTransition,
+	transitionPlayback,
+} from "./playback-machine";
 import { pickHttpStatus, releasePlaybackSession, subtitleContentId } from "./player-logic";
 import { createSeekCommandQueue } from "./seek-queue";
 
@@ -29,6 +35,12 @@ const NO_CUES: SubtitleCue[] = [];
 
 function isConflict(error: unknown): boolean {
 	return pickHttpStatus(error) === 409;
+}
+
+function dispatchPlayback(stateRef: { current: PlaybackState }, event: PlaybackEvent): PlaybackTransition {
+	const transition = transitionPlayback(stateRef.current, event);
+	stateRef.current = transition.state;
+	return transition;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -115,15 +127,13 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const audioIndexRef = useRef<number | null>(null);
 	const subtitleOverrideRef = useRef<{ value: string | null | undefined }>({ value: undefined });
 	const sessionIdRef = useRef<string | null>(null);
-	const endedRef = useRef(false);
+	const playbackStateRef = useRef<PlaybackState>(initialPlaybackState);
+	const unmountingRef = useRef(false);
 	const streamStartRef = useRef(0);
 	const pendingSeekRef = useRef<number | null>(null);
 	const fullDurationRef = useRef(0);
 	const createdOnceRef = useRef(false);
-	const revivalsRef = useRef(0);
 	const sessionModeRef = useRef<PlaybackSession["mode"] | null>(null);
-	// The failing engine can report several errors before the replacement session mounts; they are one failure.
-	const recoveringRef = useRef(false);
 
 	const livePlaylistUrl = session
 		? `${reelvault.playbackSessions.getPlaylistUrl(session.sessionId)}?revision=${playlistRevision}`
@@ -147,6 +157,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				});
 				if (flags.cancelled) return;
 				setView(viewData);
+				dispatchPlayback(playbackStateRef, { type: "VIEW_LOADED" });
 				const progress = viewData.progress;
 				if (
 					progress !== null &&
@@ -160,6 +171,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				if (typeof progress?.audioStreamIndex === "number") setAudioStreamIndex(progress.audioStreamIndex);
 			} catch (viewError: unknown) {
 				if (!flags.cancelled) {
+					dispatchPlayback(playbackStateRef, { type: "VIEW_FAILED" });
 					setError(translateError(viewError, t().playerStartFailed()));
 				}
 			}
@@ -171,6 +183,14 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	}, [mediaFileId]);
 
 	const subtitlesEnabledForCreate = subtitleOverride === undefined ? null : subtitleOverride !== null;
+
+	// Runs before the session effect cleanup below so it can tell an unmount apart from a dependency-driven session swap.
+	useEffect(() => {
+		unmountingRef.current = false;
+		return () => {
+			unmountingRef.current = true;
+		};
+	}, []);
 
 	useEffect(() => {
 		if (view === undefined) return noop;
@@ -184,6 +204,13 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		const release = (sessionId: string): void => {
 			detach(releasePlaybackSession(() => reelvault.playbackSessions.release(sessionId)));
 		};
+		const releaseLiveSession = (): void => {
+			const sessionId = sessionIdRef.current;
+			sessionIdRef.current = null;
+			if (sessionId !== null) release(sessionId);
+		};
+		const playbackEnded = (): boolean => playbackStateRef.current.phase === "ended";
+		const isUnmounting = (): boolean => unmountingRef.current;
 		const createWithRetry = async (): Promise<PlaybackSession> => {
 			let lastError: unknown = null;
 			for (let attempt = 0; attempt <= CREATE_RETRY_DELAYS_MS.length; attempt += 1) {
@@ -215,10 +242,11 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				createdOnceRef.current = true;
 				sessionIdRef.current = created.sessionId;
 				sessionModeRef.current = created.mode;
-				recoveringRef.current = false;
+				dispatchPlayback(playbackStateRef, { type: "SESSION_CREATED" });
 				setSession(created);
 			} catch (createError: unknown) {
 				if (!flags.cancelled) {
+					dispatchPlayback(playbackStateRef, { type: "SESSION_CREATE_FAILED" });
 					setError(translateError(createError, t().playerStartFailed()));
 				}
 			}
@@ -226,13 +254,18 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		detach(startSession());
 		return () => {
 			flags.cancelled = true;
-			const currentSessionId = sessionIdRef.current;
-			sessionIdRef.current = null;
 			setSession(undefined);
-			if (!endedRef.current) {
+			if (!playbackEnded()) {
 				detach(savePlaybackProgress(mediaFileId, { position: positionRef.current }));
 			}
-			if (currentSessionId !== null) release(currentSessionId);
+			if (isUnmounting()) {
+				const { commands } = dispatchPlayback(playbackStateRef, { type: "TEARDOWN" });
+				for (const command of commands) {
+					if (command.type === "release") releaseLiveSession();
+				}
+			}
+			// Terminal phases ignore TEARDOWN; their last session id must still be released.
+			releaseLiveSession();
 		};
 	}, [view, mediaFileId, audioStreamIndex, subtitlesEnabledForCreate]);
 
@@ -262,26 +295,21 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				});
 			} catch (keepAliveError: unknown) {
 				if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === current.sessionId) {
-					// The machine owns the revival cap; revivalsRef remains the hook's record of it.
-					// setView stays the executor: it is what re-runs the session effect below.
-					const readyState: PlaybackState = {
-						phase: "ready",
-						paused: pausedRef.current,
-						revivals: revivalsRef.current,
-						decodeRecoveryAttempted: recoveringRef.current,
-					};
-					const { state: next } = transitionPlayback(readyState, { type: "SESSION_LOST", positionSeconds: positionRef.current });
+					// The machine owns the revival cap; setView stays the executor: it is what re-runs the session effect.
+					const { state: next } = dispatchPlayback(playbackStateRef, {
+						type: "SESSION_LOST",
+						positionSeconds: positionRef.current,
+					});
 					if (next.phase === "failed") {
 						setError(t().playerStartFailed());
 					} else if (next.phase === "recovering") {
-						revivalsRef.current = next.revivals;
 						setView((latest) => (latest === undefined ? latest : { ...latest }));
 					}
 				}
 			}
 		};
 		const timer = setInterval(() => {
-			if (endedRef.current) return;
+			if (playbackStateRef.current.phase === "ended") return;
 			detach(beat());
 		}, current.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
 		return () => {
@@ -290,7 +318,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	}, [session]);
 
 	const flushProgress = useCallback((): void => {
-		if (endedRef.current) return;
+		if (playbackStateRef.current.phase === "ended") return;
 		const body: { position: number; audioStreamIndex?: number; subtitleId?: string | null } = { position: positionRef.current };
 		const audio = audioIndexRef.current;
 		if (audio !== null) body.audioStreamIndex = audio;
@@ -304,7 +332,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		fullDurationRef.current = fullDuration;
 	}, [fullDuration]);
 	const completePlayback = useCallback((): void => {
-		endedRef.current = true;
+		dispatchPlayback(playbackStateRef, { type: "ENDED" });
 		const duration = fullDuration > 0 ? fullDuration : durationRef.current;
 		const finalPosition = duration > 0 ? duration : WATCHED_FALLBACK_POSITION;
 		detach(savePlaybackProgress(mediaFileId, { position: finalPosition }));
@@ -353,23 +381,21 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 
 	const recoverFromDecodeFailure = useCallback(
 		(engineMessage: string): boolean => {
+			const current = playbackStateRef.current;
+			// The failing engine can report several errors before the replacement session mounts; they are one failure.
+			if (current.phase === "recovering" && current.reason === "decode-failure") return true;
 			// A transcode already outputs the safest format; failing there is not a capability problem.
-			if (recoveringRef.current) return true;
 			const canRecover =
-				sessionModeRef.current === "direct-stream" && escalateCompatibility(mediaFileId, classifyPlaybackFailure(engineMessage));
-			const readyState: PlaybackState = {
-				phase: "ready",
-				paused: pausedRef.current,
-				revivals: revivalsRef.current,
-				decodeRecoveryAttempted: recoveringRef.current,
-			};
-			const { commands } = transitionPlayback(readyState, {
+				current.phase === "ready" &&
+				!current.decodeRecoveryAttempted &&
+				sessionModeRef.current === "direct-stream" &&
+				escalateCompatibility(mediaFileId, classifyPlaybackFailure(engineMessage));
+			const { commands } = dispatchPlayback(playbackStateRef, {
 				type: "DECODE_FAILED",
 				canRecover,
 				positionSeconds: positionRef.current,
 			});
 			if (!commands.some((command) => command.type === "retryDecode")) return false;
-			recoveringRef.current = true;
 			setView((latest) => (latest === undefined ? latest : { ...latest }));
 
 			return true;
@@ -388,6 +414,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		positionRef.current = positionSeconds;
 		if (durationSeconds > 0) durationRef.current = durationSeconds;
 		pausedRef.current = paused;
+		dispatchPlayback(playbackStateRef, { type: "SET_PAUSED", paused });
 	}, []);
 
 	const cookieHeader = useSyncExternalStore(sessionController.subscribe, () => sessionController.getCookieHeader());
