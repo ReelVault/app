@@ -4,6 +4,7 @@ import { sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
+import { serverHost } from "@/common/lib/server-url";
 
 interface LoginScreenOptions {
 	onServerConnected?: (host: string) => void;
@@ -55,7 +56,7 @@ export function useLoginScreen(options: LoginScreenOptions = {}) {
 			const connected = await connect(serverUrl);
 			if (!connected) return;
 			setServerVisible(false);
-			if (options.onServerConnected) options.onServerConnected(new URL(useSessionStore.getState().serverUrl ?? serverUrl).host);
+			if (options.onServerConnected) options.onServerConnected(serverHost(useSessionStore.getState().serverUrl ?? serverUrl));
 		});
 
 	return {

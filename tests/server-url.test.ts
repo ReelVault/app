@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeServerUrl } from "@/common/lib/server-url";
+import { normalizeServerUrl, serverHost } from "@/common/lib/server-url";
 
 describe("normalizeServerUrl", () => {
 	test("adds https scheme when missing", () => {
@@ -46,5 +46,19 @@ describe("normalizeServerUrl", () => {
 
 	test("keeps explicit https on a private IP", () => {
 		expect(normalizeServerUrl("https://192.168.1.20:3030")).toBe("https://192.168.1.20:3030");
+	});
+});
+
+describe("serverHost", () => {
+	test("returns the host with its port for a valid URL", () => {
+		expect(serverHost("http://192.168.1.10:3030")).toBe("192.168.1.10:3030");
+		expect(serverHost("https://media.example.com")).toBe("media.example.com");
+	});
+
+	test("falls back to a dash for missing or malformed values instead of throwing", () => {
+		expect(serverHost(undefined)).toBe("—");
+		expect(serverHost("")).toBe("—");
+		expect(serverHost("not a url at all??")).toBe("—");
+		expect(serverHost("example.com")).toBe("—");
 	});
 });
