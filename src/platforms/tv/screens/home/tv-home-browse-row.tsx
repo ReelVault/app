@@ -28,7 +28,7 @@ async function prefetchBrowseTile(key: BrowseTileKey): Promise<void> {
 				await queryClient.infiniteQuery(collectionsQueryOptions());
 				break;
 			case "upcoming":
-				await queryClient.query(upcomingQueryOptions());
+				await queryClient.infiniteQuery(upcomingQueryOptions());
 				break;
 			default:
 				break;

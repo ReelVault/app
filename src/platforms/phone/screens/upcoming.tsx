@@ -2,8 +2,10 @@ import { FlashList } from "@shopify/flash-list";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import { StyleSheet, View } from "react-native";
+import type { ReactElement } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useServerUrl, useUpcoming } from "@/common/features/browse/hooks";
+import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
@@ -11,6 +13,7 @@ import { radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
+import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { QueryState } from "@/platforms/phone/ui/query-state";
 import { Screen } from "@/platforms/phone/ui/screen";
@@ -45,6 +48,9 @@ const styles = StyleSheet.create({
 		paddingVertical: spacing.xs,
 		borderRadius: radius.sm,
 	},
+	footer: {
+		paddingVertical: spacing.lg,
+	},
 });
 
 export default function UpcomingScreen() {
@@ -52,14 +58,25 @@ export default function UpcomingScreen() {
 	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
 	const query = useUpcoming(40);
-	const items = query.data?.data ?? [];
+	const items = flattenPages(query.data?.pages);
+
+	let listFooter: ReactElement | null = null;
+	if (query.isFetchingNextPage) {
+		listFooter = <ActivityIndicator color={colors.accent} style={styles.footer} />;
+	} else if (query.isError && items.length > 0) {
+		listFooter = (
+			<View style={styles.footer}>
+				<AppButton label={t().retryButton()} variant="ghost" onPress={() => loadNextPage(query)} />
+			</View>
+		);
+	}
 
 	return (
 		<Screen>
 			<AppBar title={t().upcomingTitle()} onBack={() => router.back()} />
 			<QueryState
 				loading={query.isLoading}
-				failed={query.isError}
+				failed={query.isError && items.length === 0}
 				onRetry={() => detach(query.refetch())}
 				empty={items.length === 0}
 				icon={CalendarClock}
@@ -72,6 +89,11 @@ export default function UpcomingScreen() {
 					keyExtractor={(item) => `${item.type}-${item.id}`}
 					getItemType={(item) => item.type}
 					contentContainerStyle={styles.list}
+					onEndReachedThreshold={0.5}
+					onEndReached={() => {
+						loadNextPage(query);
+					}}
+					ListFooterComponent={listFooter}
 					renderItem={({ item }) => {
 						const imageUrl = resolveAssetUrl(serverUrl, item.imagePath);
 						const dateLabel = item.airDate ?? (item.year !== null ? String(item.year) : undefined);

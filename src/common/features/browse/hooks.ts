@@ -101,18 +101,26 @@ export function useDiscover() {
 	});
 }
 
+function fetchUpcomingPage(page: number, limit: number) {
+	return reelvault.discover.getUpcoming({ type: "any", page, limit });
+}
+
+type UpcomingPage = Awaited<ReturnType<typeof fetchUpcomingPage>>;
+
 /** Upcoming options, shared by the hook and prefetchers so a landed prefetch is the same cache entry. */
 export function upcomingQueryOptions(limit = 40) {
 	return {
 		queryKey: ["upcoming", limit],
-		queryFn: () => reelvault.discover.getUpcoming({ type: "any", limit }),
+		initialPageParam: 1,
+		getNextPageParam: (last: UpcomingPage) => (last.page < last.totalPages ? last.page + 1 : undefined),
+		queryFn: ({ pageParam }: { pageParam: number }) => fetchUpcomingPage(pageParam, limit),
 		staleTime: 300_000,
 	};
 }
 
 export function useUpcoming(limit = 40) {
 	const ready = useSessionReady();
-	return useQuery({
+	return useInfiniteQuery({
 		...upcomingQueryOptions(limit),
 		enabled: ready,
 	});
