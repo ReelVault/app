@@ -6,7 +6,7 @@ import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import X from "lucide-react-native/icons/x";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
 	clearOfflinePosition,
@@ -223,6 +223,16 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 		detach(saveOfflinePosition(id, position));
 	}, [clock, id]);
 
+	useEffect(() => {
+		const subscription = AppState.addEventListener("change", (next) => {
+			if (next !== "active") {
+				setPaused(true);
+				savePositionNow();
+			}
+		});
+		return () => subscription.remove();
+	}, [savePositionNow]);
+
 	// Leaving the player (button, hardware back, unmount) keeps the place; playback saves are throttled.
 	useEffect(() => {
 		return () => {
@@ -388,7 +398,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 							style={styles.round}
 							onPress={() => seekBy(-SEEK_STEP_SECONDS)}
 							accessibilityRole="button"
-							accessibilityLabel={`-${SEEK_STEP_SECONDS}s`}
+							accessibilityLabel={t().playerSeekBack()}
 						>
 							<RotateCcw size={iconSize.lg} color={colors.textPrimary} />
 						</AppPressable>
@@ -399,7 +409,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 							style={styles.round}
 							onPress={() => seekBy(SEEK_STEP_SECONDS)}
 							accessibilityRole="button"
-							accessibilityLabel={`+${SEEK_STEP_SECONDS}s`}
+							accessibilityLabel={t().playerSeekForward()}
 						>
 							<RotateCw size={iconSize.lg} color={colors.textPrimary} />
 						</AppPressable>
