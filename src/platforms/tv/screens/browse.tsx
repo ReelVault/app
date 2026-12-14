@@ -5,12 +5,20 @@ import { flattenPages, loadNextPage } from "@/common/features/browse/infinite-li
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { TvChipRail } from "@/platforms/tv/screens/browse/tv-chip-rail";
+import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem, type TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
+import { TvText } from "@/platforms/tv/ui/tv-text";
+import { tvColors } from "@/platforms/tv/ui/tv-theme";
 
 const styles = StyleSheet.create({
 	filters: {
 		paddingBottom: 4,
+	},
+	optionsError: {
+		gap: 8,
+		alignItems: "flex-start",
+		paddingTop: 8,
 	},
 });
 
@@ -19,6 +27,8 @@ export default function TvBrowseScreen() {
 		router,
 		serverUrl,
 		query,
+		optionsIsError,
+		refetchOptions,
 		typeOptions,
 		genreOptions,
 		decadeOptions,
@@ -44,6 +54,14 @@ export default function TvBrowseScreen() {
 					<TvChipRail<BrowseType> label={t().browseType()} options={typeOptions} value={typeValue} onChange={selectType} />
 					<TvChipRail<string> label={t().browseGenre()} options={genreOptions} value={genreValue} onChange={selectGenre} />
 					<TvChipRail<string> label={t().browseDecade()} options={decadeOptions} value={decadeValue} onChange={selectDecade} />
+					{optionsIsError ? (
+						<View style={styles.optionsError}>
+							<TvText variant="caption" color={tvColors.danger}>
+								{t().errorGeneric()}
+							</TvText>
+							<TvButton label={t().retryButton()} onPress={() => detach(refetchOptions())} />
+						</View>
+					) : null}
 				</View>
 			}
 			onSelect={handleSelect}
