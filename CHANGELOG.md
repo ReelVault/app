@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **The offline player pauses in the background** — leaving the app or locking the screen now pauses offline playback and saves the position right away instead of playing on or losing a few seconds; the seek buttons also announce themselves in the current language.
+- **Continue Watching actions on the home screen say when they fail** — pinning, marking watched, resetting progress or dismissing now shows an error instead of silently leaving the dialog unchanged.
+- **TV person and search offer a retry when more items fail to load** — a failed next page in a filmography or in search results keeps the loaded grid and shows a retry button instead of ending the list silently.
 - **TV lists offer a retry when more items fail to load** — a failed next page keeps the loaded grid and shows a retry button instead of ending the list silently.
 - **A failed watchlist toggle says so** instead of failing silently.
 - **Notification categories can be turned off before notifications are granted** — the switches are no longer disabled while the permission is missing.
@@ -21,6 +24,7 @@
 
 ### TV fixes
 
+- **[tv] Upcoming episodes are not focusable** — episode cards still show when they air, but the remote skips them like on the phone; only movies open, so pressing OK on an episode no longer does nothing.
 - **[tv] Hold to seek faster** — holding left or right (or rewind, fast-forward, the 10-second buttons) moves a marker along the progress bar in steps that grow from 10 seconds to 2 minutes, and playback jumps once when you let go.
 - **[tv] A wide tile with the logo on the TV home screen** — the app now ships a launcher banner instead of showing up as a small icon with its name under it.
 - **[tv] Opening a series no longer crashes the app** — episode requests now include their media files, which the server omits otherwise (the phone app used the same request).
