@@ -141,7 +141,7 @@ export function usePlayerScreen(fileId: string) {
 	const handleEngineError = useCallback(
 		(message: string) => {
 			if (recoverFromDecodeFailure(message)) return;
-			setEngineError(message);
+			setEngineError(t().playerStartFailed());
 		},
 		[recoverFromDecodeFailure],
 	);

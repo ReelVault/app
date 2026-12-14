@@ -17,12 +17,12 @@ import {
 } from "@/common/features/downloads/offline-files";
 import { isSafeOfflineJobId, restoreOfflinePosition } from "@/common/features/downloads/offline-index";
 import { createPlaybackClock, type PlaybackClock, usePlaybackDuration, usePlaybackPosition } from "@/common/features/player/playback-clock";
+import { formatTime } from "@/common/features/player/player-logic";
 import { activateKeepAwakeSafely, deactivateKeepAwakeSafely } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { formatClock } from "@/common/lib/duration";
 import { iconSize, overlay, radius, spacing } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/common/ui/app-text";
@@ -42,7 +42,7 @@ const POSITION_SAVE_INTERVAL_MS = 5_000;
 type Availability = "checking" | "ready" | "missing";
 
 function clockLabel(current: number, total: number): string {
-	return `${formatClock(current)} / ${formatClock(total)}`;
+	return `${formatTime(current)} / ${formatTime(total)}`;
 }
 
 /** The only subscriber to the position tick, so playback re-renders this label and not the screen. */
@@ -280,7 +280,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 		clearHideTimer();
 		if (isSafeOfflineJobId(id)) detach(clearOfflinePosition(id));
 	}, [clearHideTimer, id]);
-	const handleError = useCallback((message: string) => setEngineError(message || t().offlinePlayerError()), []);
+	const handleError = useCallback(() => setEngineError(t().offlinePlayerError()), []);
 
 	// Remount the engine and resume where it failed: reloading seeks to the saved position on load.
 	// Until the first load applies the restore, the clock has no position to capture,
