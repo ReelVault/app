@@ -11,6 +11,10 @@
 - **Unknown links open the app** — an old or mistyped `reelvault://` link now lands on the app's start screen for your session instead of the router's unmatched-route page.
 - **"Saved on this phone" matches what can be played offline** — a file left without an entry in the downloads index (for example after the index was damaged) no longer reads as saved with a Play button that ends at a missing-copy screen; it can be saved again instead.
 - **Removing a copy saved on the phone reports failures** — a failed removal now shows an error instead of silently leaving the list unchanged, and one job's server action no longer disables the buttons of every other download card.
+- **Player controls stay while you scrub or pick audio/subtitles** — scrubbing the timeline, an open audio or subtitle picker, or the chapter list no longer lets the controls fade and cut the gesture short after a few seconds.
+- **Seeking on the phone tells you where you landed** — double-tapping to skip 10 seconds now shows the target time, and a seek that fails shows an error instead of silently snapping back.
+- **Screen readers can use the player controls** — the play/pause button announces its action, and the timeline reads as a slider you can adjust in 10-second steps.
+- **Chapters open at the chapter you are in** — the highlighted chapter follows playback while the list is open, and the list starts scrolled to it.
 
 ### TV fixes
 
