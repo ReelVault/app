@@ -6,6 +6,7 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { ensureNotificationSettingsLoaded, useDeviceNotificationSettings } from "@/platforms/phone/features/notifications/device/settings";
 import { attachPushRegistrar, createPushRegistrar, type PushRegistrationPorts, type PushTarget } from "./push-registrar";
+import { ensurePushStatusLoaded, usePushStatusStore } from "./push-status-store";
 import { followPushTargets, type PushTargetSource } from "./push-target-follower";
 
 function currentTarget(): PushTarget | undefined {
@@ -33,7 +34,10 @@ const targetSource: PushTargetSource = {
 };
 
 function startPushRegistration(ports: PushRegistrationPorts): () => void {
-	const registrar = createPushRegistrar(ports);
+	const registrar = createPushRegistrar({
+		...ports,
+		publishStatus: (status) => usePushStatusStore.getState().setStatus(status),
+	});
 	const detachRegistrar = attachPushRegistrar(registrar);
 	const stopFollowing = followPushTargets(registrar, targetSource);
 	const unsubscribeTokens = ports.subscribeToTokenChanges(() => detach(registrar.refresh()));
@@ -58,6 +62,7 @@ async function loadExpoPushPorts(): Promise<PushRegistrationPorts> {
 
 async function startWhenReady(signal: AbortSignal): Promise<() => void> {
 	await ensureNotificationSettingsLoaded();
+	await ensurePushStatusLoaded();
 	const ports = await loadExpoPushPorts();
 	if (signal.aborted) return noop;
 	return startPushRegistration(ports);

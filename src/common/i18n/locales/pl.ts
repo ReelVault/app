@@ -523,6 +523,20 @@ export const pl = {
 	settingsNotificationsEnableHint: () => "Włącz powiadomienia, aby dowiadywać się o nowej wersji i ważnych zdarzeniach.",
 	settingsNotificationsBlocked: () => "Powiadomienia są zablokowane w systemie.",
 	settingsNotificationsOpenSettings: () => "Otwórz ustawienia systemowe",
+	settingsPushStatusLabel: () => "Rejestracja push",
+	settingsPushStatusRegistered: () => "To urządzenie jest zarejestrowane do powiadomień push.",
+	settingsPushStatusRegistering: () => "Rejestrowanie tego urządzenia do powiadomień push…",
+	settingsPushStatusPermissionDenied: () =>
+		"Powiadomienia push nie mogą dotrzeć: brak zgody. Zezwól na powiadomienia w ustawieniach systemu i spróbuj ponownie.",
+	settingsPushStatusUnsupported: () =>
+		"Powiadomienia push nie mogą dotrzeć na to urządzenie: ta wersja aplikacji nie ma skonfigurowanej usługi push.",
+	settingsPushStatusRefusedDisabled: () =>
+		"Serwer odmówił rejestracji tego urządzenia, ponieważ powiadomienia push są wyłączone na serwerze. Włącz je na serwerze i spróbuj ponownie.",
+	settingsPushStatusRefusedLimit: () =>
+		"Serwer odmówił rejestracji tego urządzenia, ponieważ konto ma już maksymalną liczbę urządzeń push. Usuń stare urządzenie na serwerze i spróbuj ponownie.",
+	settingsPushStatusRefused: (code: string) => `Serwer odmówił rejestracji tego urządzenia (${code}). Spróbuj ponownie później.`,
+	settingsPushStatusError: () => "Rejestracja nie powiodła się, więc powiadomienia push nie dotrą. Sprawdź połączenie i spróbuj ponownie.",
+	settingsPushRetry: () => "Ponów rejestrację",
 	libraryTypeLocalVideos: () => "Filmy lokalne",
 	profileSwitchLocked: () => "Aby opuścić zablokowany profil, wybierz profil chroniony PIN-em.",
 	connectInvalidAddress: () => "Podaj poprawny adres serwera, np. http://192.168.1.10:3030",
