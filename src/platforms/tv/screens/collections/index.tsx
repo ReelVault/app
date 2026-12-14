@@ -18,7 +18,8 @@ export default function TvCollectionsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const [filter, setFilter] = useState("");
-	const query = useCollections(useDebouncedValue(filter, SEARCH_DEBOUNCE_MS));
+	const debouncedFilter = useDebouncedValue(filter, SEARCH_DEBOUNCE_MS);
+	const query = useCollections(debouncedFilter);
 	const collections = flattenPages(query.data?.pages);
 	const items = collections.map((collection) => {
 		const cover = collection.posterImages.at(0);
@@ -54,6 +55,7 @@ export default function TvCollectionsScreen() {
 			focusFirstItem={false}
 			onSelect={(item) => router.push({ pathname: `/collections/${item.id}`, params: { name: item.title } })}
 			loading={query.isLoading}
+			retryResetKey={debouncedFilter.trim()}
 			failed={query.isError && collections.length === 0}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().collectionsEmpty()}

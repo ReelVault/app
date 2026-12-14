@@ -15,7 +15,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors } from "@/platforms/tv/ui/tv-theme";
@@ -111,7 +111,11 @@ export default function TvPersonScreen() {
 	const person = personQuery.data;
 	const items = flattenPages(credits.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
 
-	const showRetryMore = useRetryAfterFailure(credits.isFetchingNextPage, credits.isError && items.length > 0, personId);
+	const showRetryMore = useRetryAfterFailure(
+		credits.isFetchingNextPage,
+		credits.isError && items.length > 0,
+		retryResetKeyWithServer(serverUrl, personId),
+	);
 	let footer: ReactElement | undefined;
 	if (showRetryMore) {
 		footer = (

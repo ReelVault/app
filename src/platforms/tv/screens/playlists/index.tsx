@@ -6,6 +6,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+import { useServerUrl } from "@/common/features/browse/hooks";
 import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist } from "@/common/features/playlists/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -16,7 +17,7 @@ import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -41,6 +42,7 @@ function onSaveError(): void {
 
 export default function TvPlaylistsScreen() {
 	const router = useRouter();
+	const serverUrl = useServerUrl();
 	const query = usePlaylists();
 	const createPlaylist = useCreatePlaylist();
 	const renamePlaylist = useRenamePlaylist();
@@ -49,7 +51,7 @@ export default function TvPlaylistsScreen() {
 	const [editor, setEditor] = useState<PlaylistEditor>();
 	const [name, setName] = useState("");
 	const [deleting, setDeleting] = useState<Playlist>();
-	const showRetry = useRetryAfterFailure(query.isLoading, query.isError && playlists.length === 0);
+	const showRetry = useRetryAfterFailure(query.isLoading, query.isError && playlists.length === 0, retryResetKeyWithServer(serverUrl));
 
 	const openCreate = (): void => {
 		setName("");

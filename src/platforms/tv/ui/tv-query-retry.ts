@@ -25,6 +25,15 @@ export function retryVisibleAfterFailure(input: QueryRetryLatchInput): boolean {
 }
 
 /**
+ * Scopes a reset key to the active server. Switching servers clears the query cache but keeps the
+ * same query keys, so a failure latched on the previous server would otherwise show as a retry
+ * during the new server's first load of the same query.
+ */
+export function retryResetKeyWithServer(serverUrl: string | undefined, resetKey?: string): string {
+	return `${serverUrl ?? ""}|${resetKey ?? ""}`;
+}
+
+/**
  * Keeps the error state's retry button mounted (and focusable) while its refetch is in flight:
  * the button the user just pressed must not unmount under the D-pad until the server answers.
  * `resetKey` is the query's identity (its key, serialized by the consumer): changing it drops a

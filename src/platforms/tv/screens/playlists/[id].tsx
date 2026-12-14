@@ -16,7 +16,7 @@ import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -101,7 +101,7 @@ export default function TvPlaylistScreen() {
 
 	const loading = playlistQuery.isLoading || itemsQuery.isLoading;
 	const failed = (playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
-	const showRetry = useRetryAfterFailure(loading, failed, playlistId);
+	const showRetry = useRetryAfterFailure(loading, failed, retryResetKeyWithServer(serverUrl, playlistId));
 	const retry = (): void => {
 		if (playlistQuery.isError || showRetry) detach(playlistQuery.refetch());
 		if (itemsQuery.isError || showRetry) detach(itemsQuery.refetch());

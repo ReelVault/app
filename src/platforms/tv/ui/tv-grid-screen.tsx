@@ -1,13 +1,14 @@
 import { Image } from "expo-image";
 import { memo, type ReactElement, type ReactNode, useCallback, useMemo } from "react";
 import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useServerUrl } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { firstEnabledIndex, type TvGridItem } from "./tv-grid-item";
-import { useRetryAfterFailure } from "./tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "./tv-query-retry";
 import { TvText } from "./tv-text";
 import { tvColors, tvMetrics } from "./tv-theme";
 
@@ -386,8 +387,10 @@ export function TvGridScreen<T extends TvGridItem>({
 	moreFailed = false,
 	onRetryMore,
 }: TvGridScreenProps<T>) {
-	const showRetry = useRetryAfterFailure(loading, failed, retryResetKey);
-	const showRetryMore = useRetryAfterFailure(loadingMore, moreFailed, retryResetKey);
+	const serverUrl = useServerUrl();
+	const resetKey = retryResetKeyWithServer(serverUrl, retryResetKey);
+	const showRetry = useRetryAfterFailure(loading, failed, resetKey);
+	const showRetryMore = useRetryAfterFailure(loadingMore, moreFailed, resetKey);
 	let stateMessage = emptyMessage;
 	if (failed) stateMessage = t().errorGeneric();
 	if (loading) stateMessage = t().loadingGeneric();

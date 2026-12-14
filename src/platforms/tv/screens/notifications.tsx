@@ -2,6 +2,7 @@ import type { Notification } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import { memo, type ReactElement, useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+import { useServerUrl } from "@/common/features/browse/hooks";
 import { loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
@@ -14,7 +15,7 @@ import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -186,6 +187,7 @@ function NotificationDetail({ notification, onMarkRead, onOpen, onDelete }: Noti
 
 export default function TvNotificationsScreen() {
 	const router = useRouter();
+	const serverUrl = useServerUrl();
 	const messages = t();
 	const [selectedId, setSelectedId] = useState<string>();
 	const { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove } = useNotificationsScreen();
@@ -213,7 +215,11 @@ export default function TvNotificationsScreen() {
 		[markRead, router],
 	);
 
-	const showRetryMore = useRetryAfterFailure(query.isFetchingNextPage, query.isError && items.length > 0, String(unreadOnly));
+	const showRetryMore = useRetryAfterFailure(
+		query.isFetchingNextPage,
+		query.isError && items.length > 0,
+		retryResetKeyWithServer(serverUrl, String(unreadOnly)),
+	);
 	let listFooter: ReactElement | undefined;
 	if (showRetryMore) {
 		listFooter = <TvButton label={messages.retryButton()} onPress={() => retryLoadedPages(query)} />;

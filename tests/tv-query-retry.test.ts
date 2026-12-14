@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { type QueryRetryLatchInput, retryLatchAfter, retryVisibleAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import {
+	type QueryRetryLatchInput,
+	retryLatchAfter,
+	retryResetKeyWithServer,
+	retryVisibleAfterFailure,
+} from "@/platforms/tv/ui/tv-query-retry";
 
 function render(input: Omit<QueryRetryLatchInput, "failedBefore">, failedBefore: boolean): { visible: boolean; failedBefore: boolean } {
 	const full = { ...input, failedBefore };
@@ -114,6 +119,45 @@ describe("retryVisibleAfterFailure", () => {
 			failedBefore = result.failedBefore;
 		}
 		expect(visible).toEqual([true, true, true, true, false]);
+	});
+
+	test("the server-scoped reset key is stable for one server's query and differs across servers", () => {
+		expect(retryResetKeyWithServer("http://a:1", "a")).toBe(retryResetKeyWithServer("http://a:1", "a"));
+		expect(retryResetKeyWithServer("http://a:1", "a")).not.toBe(retryResetKeyWithServer("http://b:2", "a"));
+		expect(retryResetKeyWithServer("http://a:1")).not.toBe(retryResetKeyWithServer(undefined));
+		expect(retryResetKeyWithServer(undefined, "a")).toBe(retryResetKeyWithServer(undefined, "a"));
+	});
+
+	test("a server switch drops the latch left by the previous server's failure", () => {
+		// After switching servers the same query key loads from the new server: its first load is
+		// not a retry of the old server's failure, even though the screen stayed mounted.
+		const failed = render({ loading: false, failed: true }, false);
+		const before = retryResetKeyWithServer("http://a:1", "browse");
+		const after = retryResetKeyWithServer("http://b:2", "browse");
+		expect(render({ loading: true, failed: false, resetKeyChanged: before !== after }, failed.failedBefore)).toEqual({
+			visible: false,
+			failedBefore: false,
+		});
+		// The same server refetching keeps its latched retry.
+		const sameServer = retryResetKeyWithServer("http://a:1", "browse");
+		expect(render({ loading: true, failed: false, resetKeyChanged: before !== sameServer }, failed.failedBefore)).toEqual({
+			visible: true,
+			failedBefore: true,
+		});
+	});
+
+	test("a collections filter change drops the latch left by the previous filter's failure", () => {
+		// The collections screen resets on its debounced, trimmed filter text: "a" failing must not
+		// light the retry during the first load of "ab", and surrounding spaces change no query.
+		const server = "http://a:1";
+		const keyFor = (debounced: string): string => retryResetKeyWithServer(server, debounced.trim());
+		expect(keyFor(" a ")).toBe(keyFor("a"));
+		expect(keyFor("ab")).not.toBe(keyFor("a"));
+		const failed = render({ loading: false, failed: true }, false);
+		expect(render({ loading: true, failed: false, resetKeyChanged: keyFor("a") !== keyFor("ab") }, failed.failedBefore)).toEqual({
+			visible: false,
+			failedBefore: false,
+		});
 	});
 
 	test("the identity change sequence ends unlatched once the new query settles", () => {

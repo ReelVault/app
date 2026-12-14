@@ -2,6 +2,7 @@ import Plus from "lucide-react-native/icons/plus";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+import { useServerUrl } from "@/common/features/browse/hooks";
 import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/features/playlists/hooks";
 import { playlistListErrorFocus } from "@/common/features/playlists/playlist-logic";
 import { t } from "@/common/i18n/messages";
@@ -10,7 +11,7 @@ import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
@@ -37,13 +38,14 @@ interface TvAddToPlaylistProps {
 }
 
 export function TvAddToPlaylist({ metadataId, onClose }: TvAddToPlaylistProps) {
+	const serverUrl = useServerUrl();
 	const query = usePlaylists();
 	const createPlaylist = useCreatePlaylist();
 	const addItem = useAddPlaylistItem();
 	const playlists = query.data?.data ?? [];
 	// A refetch after a failure with no data reads as loading again; the latch keeps the error
 	// branch (with its autofocused retry) mounted until the refetch settles.
-	const listFailed = useRetryAfterFailure(query.isLoading, query.isError);
+	const listFailed = useRetryAfterFailure(query.isLoading, query.isError, retryResetKeyWithServer(serverUrl));
 	const [creating, setCreating] = useState(false);
 	const [name, setName] = useState("");
 	const busy = createPlaylist.isPending || addItem.isPending;

@@ -758,6 +758,86 @@ describe("SessionController", () => {
 		expect(restored.getCookieHeader()).toContain("profile_unlock=u0");
 	});
 
+	test("a rotation during a failed save after re-login does not revive the previous user's profile cookies", async () => {
+		const store = new DeferredStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await settleOperation(store, controller.addServer("http://a:1"));
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokA; Path=/"));
+		await settleOperation(store, controller.applySetCookie("current_profile_id=pA; Path=/"));
+		await settleOperation(store, controller.applySetCookie("profile_unlock=uA; Path=/"));
+		await settleOperation(store, controller.clearSession());
+		await settleOperation(store, controller.ensureSessionToken("tokB"));
+		expect(controller.currentProfileId).toBeUndefined();
+
+		const labeling = controller.setUserLabel("userB@example.test");
+		labeling.catch(() => undefined);
+		await waitForPendingWrites(store, 1);
+
+		// Only the token rotates while the label write is still queued.
+		const rotation = controller.applySetCookie("better-auth.session_token=tokB2; Path=/");
+		rotation.catch(() => undefined);
+
+		expect(store.rejectOldest()).toBe(true);
+		await expect(labeling).rejects.toThrow("secure store locked");
+
+		// The rollback keeps the rotated token but must not resurrect user A's profile cookies.
+		expect(controller.currentProfileId).toBeUndefined();
+		expect(controller.getCookieHeader()).toContain("better-auth.session_token=tokB2");
+		expect(controller.getCookieHeader()).not.toContain("current_profile_id=pA");
+		expect(controller.getCookieHeader()).not.toContain("profile_unlock=uA");
+
+		await waitForPendingWrites(store, 1);
+		expect(store.settleOldest()).toBe(true);
+		await rotation;
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.currentProfileId).toBeUndefined();
+		expect(restored.getCookieHeader()).toContain("better-auth.session_token=tokB2");
+		expect(restored.getCookieHeader()).not.toContain("current_profile_id=pA");
+		expect(restored.getCookieHeader()).not.toContain("profile_unlock=uA");
+	});
+
+	test("a token rotation during a failed save keeps the profile an earlier successful pick stored", async () => {
+		const store = new DeferredStore();
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		await settleOperation(store, controller.addServer("http://a:1"));
+		await settleOperation(store, controller.applySetCookie("better-auth.session_token=tokA; Path=/"));
+		await settleOperation(store, controller.applySetCookie("current_profile_id=p0; Path=/"));
+		await settleOperation(store, controller.applySetCookie("profile_unlock=u0; Path=/"));
+		await settleOperation(store, controller.setProfile("p1", "u1"));
+
+		const labeling = controller.setUserLabel("user@example.test");
+		labeling.catch(() => undefined);
+		await waitForPendingWrites(store, 1);
+
+		const rotation = controller.applySetCookie("better-auth.session_token=tokA2; Path=/");
+		rotation.catch(() => undefined);
+
+		expect(store.rejectOldest()).toBe(true);
+		await expect(labeling).rejects.toThrow("secure store locked");
+
+		// Only the token changed in the rotation delta, so the snapshot's p1/u1 win over the stale p0/u0 entries.
+		expect(controller.currentProfileId).toBe("p1");
+		expect(controller.getCookieHeader()).toContain("better-auth.session_token=tokA2");
+		expect(controller.getCookieHeader()).toContain("current_profile_id=p1");
+		expect(controller.getCookieHeader()).toContain("profile_unlock=u1");
+		expect(controller.getCookieHeader()).not.toContain("current_profile_id=p0");
+		expect(controller.getCookieHeader()).not.toContain("profile_unlock=u0");
+
+		await waitForPendingWrites(store, 1);
+		expect(store.settleOldest()).toBe(true);
+		await rotation;
+
+		const restored = new SessionController(store);
+		await restored.hydrate();
+		expect(restored.currentProfileId).toBe("p1");
+		expect(restored.getCookieHeader()).toContain("better-auth.session_token=tokA2");
+		expect(restored.getCookieHeader()).not.toContain("current_profile_id=p0");
+	});
+
 	test("a failed rotation write still notifies listeners with the rotated header", async () => {
 		const store = new FlakyWriteStore();
 		const controller = new SessionController(store);

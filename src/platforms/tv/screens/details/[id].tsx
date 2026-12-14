@@ -18,7 +18,7 @@ import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
 import { TvDetailsHero } from "@/platforms/tv/screens/details/tv-details-hero";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf, type TvShelfProps } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -285,7 +285,11 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 export default function TvDetailsScreen() {
 	const screen = useDetailsScreen();
 	const { data, isLoading, isError, refetch } = screen.details;
-	const showRetry = useRetryAfterFailure(isLoading, isError && data === undefined, screen.metadataId);
+	const showRetry = useRetryAfterFailure(
+		isLoading,
+		isError && data === undefined,
+		retryResetKeyWithServer(screen.serverUrl, screen.metadataId),
+	);
 
 	if (data === undefined) {
 		return (

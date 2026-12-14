@@ -62,6 +62,14 @@ function cookieDeltasEqual(left: CookieDelta | undefined, right: CookieDelta | u
 	return true;
 }
 
+function changedCookieDelta(live: CookieDelta, snapshot: CookieDelta | undefined): CookieDelta {
+	const changed: CookieDelta = new Map();
+	for (const [name, value] of live) {
+		if (snapshot?.get(name) !== value) changed.set(name, value);
+	}
+	return changed;
+}
+
 function applyDeltaToJar(jar: CookieJar, delta: CookieDelta): CookieJar {
 	const next = new Map(jar);
 	for (const [name, value] of delta) {
@@ -408,13 +416,18 @@ export class SessionController {
 	private restoreIdentity(snapshot: IdentitySnapshot): void {
 		// Rotations that landed after the snapshot was taken belong to responses already in
 		// flight, not to the failed action: merge their deltas onto the snapshot instead of
-		// taking their jars wholesale, so the action's own jar mutation still rolls back.
+		// taking their jars wholesale, so the action's own jar mutation still rolls back. Only
+		// entries changed since the snapshot merge: the cumulative delta may hold cookies the
+		// jar legitimately moved past (sign-out, sign-in, profile pick) before the snapshot,
+		// and re-applying those would resurrect them over the snapshot's jar.
 		let currentDelta: CookieDelta | undefined;
 		for (const server of snapshot.servers) {
 			const delta = this.rotatedDeltas.get(server.id);
 			if (delta === undefined || cookieDeltasEqual(delta, snapshot.rotatedDeltas.get(server.id))) continue;
-			server.cookieJar = serializeJar(applyDeltaToJar(deserializeJar(server.cookieJar), delta));
-			if (server.id === snapshot.currentId) currentDelta = delta;
+			const changed = changedCookieDelta(delta, snapshot.rotatedDeltas.get(server.id));
+			if (changed.size === 0) continue;
+			server.cookieJar = serializeJar(applyDeltaToJar(deserializeJar(server.cookieJar), changed));
+			if (server.id === snapshot.currentId) currentDelta = changed;
 		}
 		this.servers = snapshot.servers;
 		this.activeId = snapshot.activeId;

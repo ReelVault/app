@@ -1,7 +1,8 @@
 import { StyleSheet, View } from "react-native";
+import { useServerUrl } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
 import { TvButton } from "./tv-button";
-import { useRetryAfterFailure } from "./tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "./tv-query-retry";
 import { TvText } from "./tv-text";
 
 const styles = StyleSheet.create({
@@ -28,7 +29,8 @@ function statusMessage(loading: boolean, failed: boolean, emptyMessage: string):
 }
 
 export function TvQueryStatus({ loading, failed, emptyMessage, onRetry, retryResetKey }: TvQueryStatusProps) {
-	const showRetry = useRetryAfterFailure(loading, failed, retryResetKey);
+	const serverUrl = useServerUrl();
+	const showRetry = useRetryAfterFailure(loading, failed, retryResetKeyWithServer(serverUrl, retryResetKey));
 	return (
 		<View style={styles.state}>
 			<TvText variant="body">{statusMessage(loading, failed, emptyMessage)}</TvText>

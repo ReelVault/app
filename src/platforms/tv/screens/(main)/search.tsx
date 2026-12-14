@@ -26,7 +26,7 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
-import { useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
+import { retryResetKeyWithServer, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 
@@ -317,7 +317,11 @@ export default function TvSearchScreen() {
 		</View>
 	);
 
-	const showRetryMore = useRetryAfterFailure(search.isFetchingNextPage, search.isError && gridItems.length > 0, query);
+	const showRetryMore = useRetryAfterFailure(
+		search.isFetchingNextPage,
+		search.isError && gridItems.length > 0,
+		retryResetKeyWithServer(serverUrl, query),
+	);
 	let resultsFooter: ReactElement | undefined;
 	if (showRetryMore) {
 		resultsFooter = (
