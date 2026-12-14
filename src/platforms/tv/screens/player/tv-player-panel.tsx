@@ -4,11 +4,14 @@ import { FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
 import { optionFocusId } from "./tv-player-focus";
+import { panelScrollOffset } from "./tv-player-panel-scroll";
 
 const PANEL_WIDTH = 340;
 const PANEL_BACKGROUND = "rgba(13,13,13,0.97)";
 const ROW_MIN_HEIGHT = 56;
 const CHECK_SIZE = 22;
+const LIST_PADDING_TOP = 6;
+const MAX_PANEL_SCROLL_RETRIES = 5;
 
 export interface TvPlayerPanelOption {
 	key: string;
@@ -42,7 +45,7 @@ const styles = StyleSheet.create({
 		gap: tvMetrics.gap,
 		paddingBottom: tvMetrics.safeBottom,
 		paddingHorizontal: 12,
-		paddingTop: 6,
+		paddingTop: LIST_PADDING_TOP,
 	},
 	row: {
 		flexDirection: "row",
@@ -91,6 +94,9 @@ function optionKey(option: TvPlayerPanelOption): string {
 export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps): ReactNode {
 	const listRef = useRef<FlatList<TvPlayerPanelOption>>(null);
 	const scrolledToRef = useRef<string | null>(null);
+	const scrollRetryRef = useRef<{ index: number; attempts: number } | null>(null);
+	// The index a scheduled animation frame may still retry; a new focus target cancels it.
+	const pendingRetryIndexRef = useRef<number | null>(null);
 	const renderItem = useCallback<ListRenderItem<TvPlayerPanelOption>>(
 		({ item }) => <PanelRow label={item.label} selected={item.selected} focused={focusedId === optionFocusId(item.key)} />,
 		[focusedId],
@@ -100,6 +106,8 @@ export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps)
 		const index = options.findIndex((option) => optionFocusId(option.key) === focusedId);
 		if (index < 0) return;
 		scrolledToRef.current = focusedId;
+		scrollRetryRef.current = null;
+		pendingRetryIndexRef.current = null;
 		listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
 	}, [focusedId, options]);
 	return (
@@ -115,7 +123,19 @@ export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps)
 				windowSize={3}
 				updateCellsBatchingPeriod={50}
 				onScrollToIndexFailed={({ averageItemLength, index }) => {
-					listRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
+					const retry = scrollRetryRef.current;
+					const attempts = retry?.index === index ? retry.attempts : 0;
+					if (attempts >= MAX_PANEL_SCROLL_RETRIES) return;
+					scrollRetryRef.current = { index, attempts: attempts + 1 };
+					const offset = panelScrollOffset(index, averageItemLength, tvMetrics.gap, LIST_PADDING_TOP);
+					listRef.current?.scrollToOffset({ offset, animated: true });
+					// The offset scroll brings the target into the render window; retry once it has laid out.
+					pendingRetryIndexRef.current = index;
+					requestAnimationFrame(() => {
+						if (pendingRetryIndexRef.current !== index) return;
+						pendingRetryIndexRef.current = null;
+						listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+					});
 				}}
 				contentContainerStyle={styles.list}
 				renderItem={renderItem}
