@@ -12,11 +12,13 @@ import { refetchAppUpdate } from "@/common/features/app-update/use-app-update";
 import { useRealtime } from "@/common/features/realtime/use-realtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useAppRevalidation } from "@/common/features/session/use-app-revalidation";
+import { useProfilePreferences } from "@/common/features/settings/hooks";
 import { SplashHost } from "@/common/features/splash/splash-overlay";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { ThemeProvider, useTheme } from "@/common/lib/theme-context";
+import { themeStore } from "@/common/lib/theme-store";
 
 const styles = StyleSheet.create({
 	flex: {
@@ -47,6 +49,31 @@ function UpdateRuntime(): null {
 	return null;
 }
 
+/**
+ * Mirrors the active profile's server theme preference into the boot store whenever the
+ * preferences query resolves, resets it on identity change and clears it without a ready
+ * session (logout, expiry), so a previous profile's theme can never leak across profiles.
+ */
+function ThemePreferenceSync(): null {
+	const ready = useSessionStore((state) => state.status === "ready");
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
+	const { data: preferences } = useProfilePreferences();
+	const serverPreference = preferences?.theme;
+	useEffect(() => {
+		if (!ready || activeProfileId === undefined) {
+			themeStore.getState().clearPreference();
+			return;
+		}
+		if (serverPreference !== undefined) {
+			themeStore.getState().setPreference(serverPreference, activeProfileId);
+			return;
+		}
+		const storedProfileId = themeStore.getState().profileId;
+		if (storedProfileId !== undefined && storedProfileId !== activeProfileId) themeStore.getState().clearPreference();
+	}, [ready, activeProfileId, serverPreference]);
+	return null;
+}
+
 interface AppRootProps {
 	children: ReactNode;
 }
@@ -54,16 +81,21 @@ interface AppRootProps {
 /** Providers, fonts, session hydration and splash shared by every surface. */
 export function AppRoot({ children }: AppRootProps) {
 	const hydrated = useSessionStore((state) => state.hydrated);
+	const sessionReady = useSessionStore((state) => state.status === "ready");
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const ready = hydrated;
 	useRealtime();
 
 	return (
 		<View style={styles.flex}>
 			{ready ? (
-				<ThemeProvider>
+				<ThemeProvider profileId={sessionReady ? activeProfileId : undefined}>
 					<GestureHandlerRootView style={styles.flex}>
 						<SafeAreaProvider initialMetrics={initialWindowMetrics}>
-							<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+							<QueryClientProvider client={queryClient}>
+								<ThemePreferenceSync />
+								{children}
+							</QueryClientProvider>
 						</SafeAreaProvider>
 					</GestureHandlerRootView>
 				</ThemeProvider>

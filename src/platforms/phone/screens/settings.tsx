@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
@@ -30,7 +30,6 @@ import { fetchBlob } from "@/common/lib/http";
 import { shareExternal } from "@/common/lib/open-external";
 import type { ThemePreference } from "@/common/lib/theme";
 import { spacing } from "@/common/lib/theme";
-import { themeStore } from "@/common/lib/theme-store";
 import { showToast } from "@/common/lib/toast-store";
 import { AppText } from "@/common/ui/app-text";
 import { Row } from "@/common/ui/row";
@@ -139,10 +138,6 @@ export default function SettingsScreen() {
 		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 	const [uploadingAvatar, setUploadingAvatar] = useState(false);
-	const preferencesTheme = preferences?.theme;
-	useEffect(() => {
-		if (preferencesTheme !== undefined) themeStore.getState().setPreference(preferencesTheme);
-	}, [preferencesTheme]);
 
 	const themeOptions: ReadonlyArray<{ value: ThemePreference; label: string }> = [
 		{ value: "system", label: t().themeSystem() },
@@ -325,16 +320,7 @@ export default function SettingsScreen() {
 								label={t().prefsTheme()}
 								value={preferences.theme}
 								options={themeOptions}
-								onChange={(next) => {
-									const previous = preferences.theme;
-									themeStore.getState().setPreference(next);
-									update.mutate(
-										{ theme: next },
-										{
-											onError: () => themeStore.getState().setPreference(previous),
-										},
-									);
-								}}
+								onChange={(next) => update.mutate({ theme: next })}
 							/>
 						</SettingsSection>
 						<SettingsSection title={t().settingsVideoSection()}>
