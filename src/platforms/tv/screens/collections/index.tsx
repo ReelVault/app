@@ -61,6 +61,10 @@ export default function TvCollectionsScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
+			moreFailed={query.isError && items.length > 0}
+			onRetryMore={() => {
+				loadNextPage(query);
+			}}
 		/>
 	);
 }

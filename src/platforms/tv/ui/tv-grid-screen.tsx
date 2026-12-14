@@ -121,6 +121,7 @@ const styles = StyleSheet.create({
 	},
 	footer: {
 		alignItems: "center",
+		gap: 12,
 		paddingVertical: 16,
 	},
 });
@@ -353,6 +354,9 @@ export interface TvGridScreenProps<T extends TvGridItem> {
 	emptyAction?: { label: string; onPress: () => void };
 	loadingMore?: boolean;
 	onEndReached?: () => void;
+	/** A failed later page while earlier rows stay on screen: offer a retry in the footer. */
+	moreFailed?: boolean;
+	onRetryMore?: () => void;
 }
 
 export function TvGridScreen<T extends TvGridItem>({
@@ -372,6 +376,8 @@ export function TvGridScreen<T extends TvGridItem>({
 	emptyAction,
 	loadingMore = false,
 	onEndReached,
+	moreFailed = false,
+	onRetryMore,
 }: TvGridScreenProps<T>) {
 	let stateMessage = emptyMessage;
 	if (failed) stateMessage = t().errorGeneric();
@@ -385,11 +391,21 @@ export function TvGridScreen<T extends TvGridItem>({
 			{!(failed || loading) && emptyAction !== undefined ? <TvButton label={emptyAction.label} onPress={emptyAction.onPress} /> : null}
 		</View>
 	);
-	const footer = loadingMore ? (
-		<View style={styles.footer}>
-			<TvText variant="caption">{t().loadingGeneric()}</TvText>
-		</View>
-	) : undefined;
+	let footer: ReactElement | undefined;
+	if (loadingMore) {
+		footer = (
+			<View style={styles.footer}>
+				<TvText variant="caption">{t().loadingGeneric()}</TvText>
+			</View>
+		);
+	} else if (moreFailed && onRetryMore !== undefined) {
+		footer = (
+			<View style={styles.footer}>
+				<TvText variant="caption">{t().errorGeneric()}</TvText>
+				<TvButton label={t().retryButton()} primary onPress={onRetryMore} />
+			</View>
+		);
+	}
 	const grid = { items, onSelect, onEndReached, header, footer, empty, columns, focusFirstItem };
 	return (
 		<View style={styles.screen}>

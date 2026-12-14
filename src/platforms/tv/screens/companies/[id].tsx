@@ -19,6 +19,10 @@ export default function TvCompanyScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
+			moreFailed={query.isError && items.length > 0}
+			onRetryMore={() => {
+				loadNextPage(query);
+			}}
 			failed={query.isError}
 			onRetry={() => detach(query.refetch())}
 			emptyMessage={t().emptyGeneric()}

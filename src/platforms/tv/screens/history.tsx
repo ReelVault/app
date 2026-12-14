@@ -80,6 +80,10 @@ export default function TvHistoryScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
+			moreFailed={query.isError && items.length > 0}
+			onRetryMore={() => {
+				loadNextPage(query);
+			}}
 		/>
 	);
 }

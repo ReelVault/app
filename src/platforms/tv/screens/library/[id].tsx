@@ -38,6 +38,10 @@ export default function TvLibraryScreen() {
 			onEndReached={() => {
 				loadNextPage(query);
 			}}
+			moreFailed={query.isError && items.length > 0}
+			onRetryMore={() => {
+				loadNextPage(query);
+			}}
 		/>
 	);
 }
