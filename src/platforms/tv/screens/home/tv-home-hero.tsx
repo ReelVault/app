@@ -13,6 +13,7 @@ import { withAlpha } from "@/common/lib/color";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { noop } from "@/common/lib/noop";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tv-theme";
@@ -124,7 +125,9 @@ function TvHomeHero({
 						</TvText>
 					)}
 					<View style={{ flexDirection: "row", gap: tvMetrics.gap, marginTop: 14 }}>
-						<TvActionPill label={t().heroPlay()} icon={Play} primary onPress={onPlay} onFocus={onActionsFocus} />
+						<TvAutoFocus initial>
+							<TvActionPill label={t().heroPlay()} icon={Play} primary onPress={onPlay} onFocus={onActionsFocus} />
+						</TvAutoFocus>
 						<TvActionPill compact label={t().detailsButton()} icon={Info} onPress={onDetails} onFocus={onActionsFocus} />
 						<TvActionPill
 							compact

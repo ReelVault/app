@@ -12,6 +12,7 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
@@ -98,35 +99,39 @@ function CreateProfileForm({
 function ProfileCard({
 	profile,
 	avatarUri,
+	preferredFocus = false,
 	onChoose,
 }: {
 	profile: Profile;
 	avatarUri: string | undefined;
+	preferredFocus?: boolean;
 	onChoose: () => void;
 }): ReactNode {
 	return (
-		<TvFocusable
-			ring
-			scale={1.08}
-			borderRadius={tvMetrics.radiusLg}
-			accessibilityLabel={profile.name}
-			onPress={onChoose}
-			style={{ width: CARD_WIDTH, alignItems: "center", gap: 14, paddingVertical: 16 }}
-		>
-			{({ focused }) => (
-				<>
-					<TvAvatar uri={avatarUri} name={profile.name} size={AVATAR_SIZE} recyclingKey={profile.id} />
-					<TvText
-						variant="label"
-						numberOfLines={1}
-						color={focused ? tvColors.textPrimary : tvColors.textSecondary}
-						style={{ maxWidth: CARD_WIDTH - 24, textAlign: "center" }}
-					>
-						{profile.name}
-					</TvText>
-				</>
-			)}
-		</TvFocusable>
+		<TvAutoFocus initial={preferredFocus}>
+			<TvFocusable
+				ring
+				scale={1.08}
+				borderRadius={tvMetrics.radiusLg}
+				accessibilityLabel={profile.name}
+				onPress={onChoose}
+				style={{ width: CARD_WIDTH, alignItems: "center", gap: 14, paddingVertical: 16 }}
+			>
+				{({ focused }) => (
+					<>
+						<TvAvatar uri={avatarUri} name={profile.name} size={AVATAR_SIZE} recyclingKey={profile.id} />
+						<TvText
+							variant="label"
+							numberOfLines={1}
+							color={focused ? tvColors.textPrimary : tvColors.textSecondary}
+							style={{ maxWidth: CARD_WIDTH - 24, textAlign: "center" }}
+						>
+							{profile.name}
+						</TvText>
+					</>
+				)}
+			</TvFocusable>
+		</TvAutoFocus>
 	);
 }
 
@@ -175,8 +180,13 @@ export default function TvProfilesScreen() {
 					updateCellsBatchingPeriod={50}
 					showsHorizontalScrollIndicator={false}
 					contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "flex-start", gap: 24, paddingVertical: 24 }}
-					renderItem={({ item }) => (
-						<ProfileCard profile={item} avatarUri={resolveAssetUrl(serverUrl, item.avatarUrl)} onChoose={() => detach(choose(item))} />
+					renderItem={({ item, index }) => (
+						<ProfileCard
+							profile={item}
+							avatarUri={resolveAssetUrl(serverUrl, item.avatarUrl)}
+							preferredFocus={index === 0}
+							onChoose={() => detach(choose(item))}
+						/>
 					)}
 				/>
 			) : null}

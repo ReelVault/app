@@ -22,6 +22,7 @@ import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
+import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -292,7 +293,9 @@ export default function TvSearchScreen() {
 	return (
 		<View style={styles.screen}>
 			<ScrollView fadingEdgeLength={tvMetrics.safeX} style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
-				<SearchField value={input} onChangeText={setInput} onSubmit={() => addToHistory(input)} />
+				<TvAutoFocus initial>
+					<SearchField value={input} onChangeText={setInput} onSubmit={() => addToHistory(input)} />
+				</TvAutoFocus>
 				{hasQuery ? (
 					// Keyed by the query so each section's chip window restarts at the first page for a new query.
 					<QuerySidebar
