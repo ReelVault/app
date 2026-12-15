@@ -5,7 +5,7 @@ import {
 	type DetailsSeasons,
 	type DetailsUserProgress,
 	episodeProgress,
-	firstPlayableFile,
+	preferredPlayableFile,
 	runtimeMinutesFromSeconds,
 } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
@@ -79,8 +79,8 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 	onOpen: (mediaFileId: string) => void;
 	onFocus: () => void;
 }): ReactNode {
-	const defaultFile = firstPlayableFile(episode.mediaFiles);
-	const runtimeMinutes = runtimeMinutesFromSeconds(defaultFile?.duration ?? null);
+	const preferredFile = preferredPlayableFile(episode.mediaFiles, episode.preferredMediaFileId);
+	const runtimeMinutes = runtimeMinutesFromSeconds(preferredFile?.duration ?? null);
 	const runtimeLabel = runtimeMinutes === null ? "" : formatMinutes(runtimeMinutes);
 	const label = t().detailsEpisodeLabel(episode.episodeNumber, episode.title);
 	const imageUrl = episode.imageId !== null ? resolveImageUrl(serverUrl, episode.imageId, { width: 560 }) : undefined;
@@ -89,11 +89,11 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 			<TvFocusable
 				borderRadius={tvMetrics.radius}
 				scale={1.05}
-				disabled={defaultFile === undefined}
+				disabled={preferredFile === undefined}
 				accessibilityLabel={label}
 				onFocus={onFocus}
 				onPress={() => {
-					if (defaultFile !== undefined) onOpen(defaultFile.id);
+					if (preferredFile !== undefined) onOpen(preferredFile.id);
 				}}
 			>
 				<View

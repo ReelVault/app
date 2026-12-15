@@ -33,7 +33,6 @@ import {
 	type PlaybackNextEpisode,
 	playbackProgressQuery,
 	playbackTitleQuery,
-	resumeTargetFor,
 	subtitleListQuery,
 } from "./playback-resources";
 import { pickHttpStatus, releasePlaybackSession, retryOnConflict } from "./player-logic";
@@ -201,8 +200,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				if (flags.cancelled) return;
 				setEssentials(loaded);
 				dispatchPlayback(playbackStateRef, { type: "VIEW_LOADED" });
-				const resumeTarget = resumeTargetFor(loaded.progress);
-				if (resumeTarget > 0) setSeekTarget(resumeTarget);
+				if (loaded.resumePositionSeconds > 0) setSeekTarget(loaded.resumePositionSeconds);
 				const audioIndex = audioStreamIndexFor(loaded.progress);
 				if (audioIndex !== undefined) setAudioStreamIndex(audioIndex);
 			} catch (loadError: unknown) {

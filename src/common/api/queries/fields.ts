@@ -81,6 +81,7 @@ export const detailsEpisodeFields = defineFields<EpisodeWithRelations>()(
 	"mediaFiles.id",
 	"mediaFiles.isDefault",
 	"mediaFiles.duration",
+	"preferredMediaFileId",
 );
 
 export type DetailsEpisodeFields = typeof detailsEpisodeFields;

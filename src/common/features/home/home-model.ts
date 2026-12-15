@@ -1,7 +1,6 @@
 import type { ContinueWatchingItem } from "@reelvault/sdk/common";
 import type { useRouter } from "expo-router";
 import { reelvault } from "@/common/api/runtime";
-import { firstPlayableFile } from "@/common/features/details/details-logic";
 import { resolveAction } from "@/common/features/viewer/viewer-logic";
 import { translateActionCode } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
@@ -204,10 +203,9 @@ export async function playMetadata(router: ReturnType<typeof useRouter>, metadat
 	}
 	try {
 		const suggestions = await reelvault.me.getPlaybackSuggestions(metadataId);
-		// SmartPlay wins over the default file, mirroring the details hero's play target.
-		const mediaFileId =
-			suggestions.suggestion?.mediaFileId ??
-			firstPlayableFile((await reelvault.media.list({ metadataId, fields: "id,isDefault", limit: 500 })).data)?.id;
+		// The smart-play suggestion is the server's play target; a null suggestion
+		// means it resolved none, so details (not a locally guessed file) is next.
+		const mediaFileId = suggestions.suggestion?.mediaFileId;
 		if (mediaFileId === undefined) router.push(`/details/${metadataId}`);
 		else router.push(`/player/${mediaFileId}`);
 	} catch {

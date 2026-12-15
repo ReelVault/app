@@ -5,7 +5,9 @@ await mock.module("expo-constants", () => ({
 	expoConfig: null,
 }));
 
-const { episodeWindow, playbackLoadFailure, titleActionGates } = await import("@/common/features/details/details-logic");
+const { episodeWindow, playbackLoadFailure, preferredPlayableFile, resolvePlayTarget, titleActionGates } = await import(
+	"@/common/features/details/details-logic"
+);
 
 const episodes = Array.from({ length: 100 }, (_unused, index) => index + 1);
 
@@ -42,6 +44,88 @@ describe("playbackLoadFailure", () => {
 	test("healthy queries need no explanation, whatever the Play state", () => {
 		expect(playbackLoadFailure(true, false, false)).toBeNull();
 		expect(playbackLoadFailure(false, false, false)).toBeNull();
+	});
+});
+
+const files = [
+	{ id: "file-1", isDefault: false, duration: 100 },
+	{ id: "file-2", isDefault: true, duration: 200 },
+	{ id: "file-3", isDefault: false, duration: 300 },
+];
+
+describe("preferredPlayableFile", () => {
+	test("selects the server-preferred file ahead of a local default file", () => {
+		expect(preferredPlayableFile(files, "file-3")).toBe(files[2]);
+		expect(preferredPlayableFile(files, "file-1")).toBe(files[0]);
+	});
+
+	test("treats a null server preference as no playable file instead of guessing", () => {
+		expect(preferredPlayableFile(files, null)).toBeUndefined();
+		expect(preferredPlayableFile([], null)).toBeUndefined();
+	});
+
+	test("returns no file when the server-preferred id is not among the projected files", () => {
+		expect(preferredPlayableFile(files, "file-missing")).toBeUndefined();
+	});
+
+	test("falls back to the default, then the first file, only when the server field is absent", () => {
+		expect(preferredPlayableFile(files, undefined)).toBe(files[1]);
+		expect(
+			preferredPlayableFile(
+				files.filter((file) => !file.isDefault),
+				undefined,
+			),
+		).toBe(files[0]);
+		expect(preferredPlayableFile([], undefined)).toBeUndefined();
+	});
+});
+
+describe("resolvePlayTarget", () => {
+	test("keeps play disabled while the smart-play suggestion has not landed", () => {
+		expect(resolvePlayTarget(files, "file-3", undefined)).toEqual({ mediaFileId: undefined, resumeFileId: undefined });
+	});
+
+	test("lets the smart-play suggestion win over the episode preferred file", () => {
+		expect(resolvePlayTarget(files, "file-1", { type: "continue", mediaFileId: "file-3", resumePositionSeconds: 42 })).toEqual({
+			mediaFileId: "file-3",
+			resumeFileId: "file-3",
+		});
+	});
+
+	test("reads the Resume label from the server resume position when present", () => {
+		expect(resolvePlayTarget(files, undefined, { type: "continue", mediaFileId: "file-3", resumePositionSeconds: null })).toEqual({
+			mediaFileId: "file-3",
+			resumeFileId: undefined,
+		});
+		expect(resolvePlayTarget(files, undefined, { type: "next_episode", mediaFileId: "file-3", resumePositionSeconds: 0 })).toEqual({
+			mediaFileId: "file-3",
+			resumeFileId: undefined,
+		});
+		expect(resolvePlayTarget(files, undefined, { type: "next_episode", mediaFileId: "file-3", resumePositionSeconds: 12 })).toEqual({
+			mediaFileId: "file-3",
+			resumeFileId: "file-3",
+		});
+	});
+
+	test("keeps the type-based Resume label only when the server resume position is absent", () => {
+		expect(resolvePlayTarget(files, undefined, { type: "continue", mediaFileId: "file-3" })).toEqual({
+			mediaFileId: "file-3",
+			resumeFileId: "file-3",
+		});
+		expect(resolvePlayTarget(files, undefined, { type: "new", mediaFileId: "file-3" })).toEqual({
+			mediaFileId: "file-3",
+			resumeFileId: undefined,
+		});
+	});
+
+	test("uses the episode preferred file when there is no suggestion", () => {
+		expect(resolvePlayTarget(files, "file-3", null)).toEqual({ mediaFileId: "file-3", resumeFileId: undefined });
+	});
+
+	test("does not guess a file when the server resolves no suggestion and no preferred file", () => {
+		expect(resolvePlayTarget(files, null, null)).toEqual({ mediaFileId: undefined, resumeFileId: undefined });
+		// A movie has no episode preferred field: a null suggestion must not revive the old local default-file fallback.
+		expect(resolvePlayTarget(files, undefined, null)).toEqual({ mediaFileId: undefined, resumeFileId: undefined });
 	});
 });
 

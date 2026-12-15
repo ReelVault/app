@@ -55,12 +55,14 @@ export interface PlaybackMediaResource {
 }
 
 export type PlaybackTitleMetadata = Pick<MetadataByIdResponse<typeof playbackTitleFields>, "title">;
-export type PlaybackProgressAggregate = Pick<MetadataPlaybackProgressItem, "progress" | "fileProgress">;
+export type PlaybackProgressAggregate = Pick<MetadataPlaybackProgressItem, "progress" | "fileProgress" | "resumePositionSeconds">;
 
 export interface PlaybackEssentials {
 	mediaFile: PlaybackMediaResource;
 	title: string;
 	progress: PlaybackProgressItem | null;
+	/** Server-decided start position in seconds (0 = from the beginning), resolved by `resumeTargetFor`. */
+	resumePositionSeconds: number;
 }
 
 export interface PlaybackEssentialsSource {
@@ -136,11 +138,20 @@ export function selectPlaybackProgress(
 	return selectCompatibleProgress([progress.progress, progress.fileProgress?.[mediaFile.id]?.progress], mediaFile.duration);
 }
 
-const RESUME_TAIL_SECONDS = 5;
+// Only for servers that predate `resumePositionSeconds` (absent field): the
+// previous local rule, kept so an older server still resumes sensibly.
+const LEGACY_RESUME_TAIL_SECONDS = 5;
 
-export function resumeTargetFor(progress: PlaybackProgressItem | null): number {
+/**
+ * The start position for playback. A present server value is authoritative —
+ * a number (>= 0) seek target, null = start from the beginning — and never
+ * re-derived locally. An absent value falls back to the legacy local rule
+ * over the selected progress, solely for old servers during rollout.
+ */
+export function resumeTargetFor(serverResumePositionSeconds: number | null | undefined, progress: PlaybackProgressItem | null): number {
+	if (serverResumePositionSeconds !== undefined) return serverResumePositionSeconds ?? 0;
 	if (progress === null || progress.completed) return 0;
-	if (progress.position <= 1 || progress.duration <= progress.position + RESUME_TAIL_SECONDS) return 0;
+	if (progress.position <= 1 || progress.duration <= progress.position + LEGACY_RESUME_TAIL_SECONDS) return 0;
 	return progress.position;
 }
 
@@ -169,10 +180,18 @@ export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, m
 		source.getTitleMetadata(mediaFile.metadataId),
 		source.getPlaybackProgress(mediaFile.metadataId),
 	]);
+	const selectedProgress = selectPlaybackProgress(progress, mediaFile);
+	// The opened file's own server resume wins; the title-level value applies
+	// only to a movie (no episode), never across episodes of a series.
+	let serverResumePositionSeconds = progress.fileProgress?.[mediaFile.id]?.resumePositionSeconds;
+	if (serverResumePositionSeconds === undefined && mediaFile.episodeId === null) {
+		serverResumePositionSeconds = progress.resumePositionSeconds;
+	}
 	return {
 		mediaFile,
 		title: metadata.title,
-		progress: selectPlaybackProgress(progress, mediaFile),
+		progress: selectedProgress,
+		resumePositionSeconds: resumeTargetFor(serverResumePositionSeconds, selectedProgress),
 	};
 }
 

@@ -8,7 +8,7 @@ import {
 	type DetailsUserProgress,
 	episodeProgress,
 	episodeWindow,
-	firstPlayableFile,
+	preferredPlayableFile,
 } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";
@@ -105,16 +105,16 @@ export function SeasonEpisodes({
 				/>
 			) : null}
 			{visibleEpisodes.map((episode) => {
-				const defaultFile = firstPlayableFile(episode.mediaFiles);
+				const preferredFile = preferredPlayableFile(episode.mediaFiles, episode.preferredMediaFileId);
 				const progressInfo = progress === undefined ? null : episodeProgress(episode.id, progress);
 				const episodeLabel = `${episode.episodeNumber}. ${episode.title ?? t().detailsEpisodeLabel(episode.episodeNumber, null)}`;
 				return (
 					<AppPressable
 						key={episode.id}
 						style={detailsStyles.episode}
-						disabled={defaultFile === undefined}
+						disabled={preferredFile === undefined}
 						onPress={() => {
-							if (defaultFile !== undefined) onOpenEpisode(defaultFile.id);
+							if (preferredFile !== undefined) onOpenEpisode(preferredFile.id);
 						}}
 					>
 						<View style={[detailsStyles.episodeThumb, { backgroundColor: colors.surfaceElevated }]}>
@@ -126,7 +126,7 @@ export function SeasonEpisodes({
 									cachePolicy="memory-disk"
 								/>
 							) : null}
-							{defaultFile !== undefined ? (
+							{preferredFile !== undefined ? (
 								<View style={detailsStyles.playBadge}>
 									<Play size={iconSize.xs} color={overlay.white} />
 								</View>

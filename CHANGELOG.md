@@ -109,6 +109,7 @@
 
 ### Features
 
+- **Play targets and resume positions come from the server** — details, home and episode cards use the server's `preferredMediaFileId` and smart-play target instead of `isDefault ?? files[0]`, and the player starts from the server's `resumePositionSeconds` (null means from the beginning); the old local tail/default fallback remains only when those fields are absent.
 - **Downloads, remote and profile actions follow server navigation and policy** — phone and TV hide the Downloads and Remote entries when the server navigation does not offer them (TV never shows remote), and hide profile creation or refuse a locked profile switch according to the active profile's policy rules, falling back to the previous manifest behavior when navigation is unavailable offline.
 - **Playback and download actions follow server decisions** — the details Play and Download actions and the download-job controls now enable, disable and explain themselves from the server's action blocks and capabilities instead of local guesses; a blocked profile or missing capability gets the translated server reason.
 - **The app follows the server's navigation and permissions** — tabs, the TV rail, route guards, the start redirect and notification links now hide pages the server hides or does not offer, ignore admin pages, and fall back to the current manifest when navigation is unavailable; the TV never shows remote.

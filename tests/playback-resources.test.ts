@@ -229,20 +229,30 @@ describe("selectPlaybackProgress", () => {
 });
 
 describe("resumeTargetFor", () => {
-	test("returns a mid-title position that is not completed", () => {
-		expect(resumeTargetFor(progressItem({ position: 42, duration: 120 }))).toBe(42);
+	test("uses the server resume position verbatim, ahead of any local progress rule", () => {
+		expect(resumeTargetFor(42, progressItem({ position: 10, duration: 120 }))).toBe(42);
+		expect(resumeTargetFor(84, progressItem({ position: 115, duration: 120 }))).toBe(84);
+		expect(resumeTargetFor(7, null)).toBe(7);
+		expect(resumeTargetFor(0, progressItem({ position: 42, duration: 120 }))).toBe(0);
 	});
 
-	test("ignores completed progress and positions at or before one second", () => {
-		expect(resumeTargetFor(progressItem({ position: 42, duration: 120, completed: true }))).toBe(0);
-		expect(resumeTargetFor(progressItem({ position: 1, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(progressItem({ position: 0, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(null)).toBe(0);
+	test("maps a null server resume to the beginning instead of guessing from progress", () => {
+		expect(resumeTargetFor(null, progressItem({ position: 42, duration: 120 }))).toBe(0);
+		expect(resumeTargetFor(null, progressItem({ position: 114, duration: 120 }))).toBe(0);
+		expect(resumeTargetFor(null, null)).toBe(0);
 	});
 
-	test("ignores a position inside the five-second resume tail", () => {
-		expect(resumeTargetFor(progressItem({ position: 115, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(progressItem({ position: 114, duration: 120 }))).toBe(114);
+	test("falls back to the legacy local rule only when the server field is absent", () => {
+		expect(resumeTargetFor(undefined, progressItem({ position: 42, duration: 120 }))).toBe(42);
+		expect(resumeTargetFor(undefined, progressItem({ position: 42, duration: 120, completed: true }))).toBe(0);
+		expect(resumeTargetFor(undefined, progressItem({ position: 1, duration: 120 }))).toBe(0);
+		expect(resumeTargetFor(undefined, progressItem({ position: 0, duration: 120 }))).toBe(0);
+		expect(resumeTargetFor(undefined, null)).toBe(0);
+	});
+
+	test("the absent-field fallback ignores a position inside the five-second resume tail", () => {
+		expect(resumeTargetFor(undefined, progressItem({ position: 115, duration: 120 }))).toBe(0);
+		expect(resumeTargetFor(undefined, progressItem({ position: 114, duration: 120 }))).toBe(114);
 	});
 });
 
@@ -335,6 +345,93 @@ describe("loadPlaybackEssentials", () => {
 			audioStreams: [audioStream()],
 		});
 		expect(resolved?.progress).toBe(saved);
+		// No server resume field on this aggregate: the absent-field fallback reads saved progress.
+		expect(resolved?.resumePositionSeconds).toBe(30);
+	});
+
+	test("maps the opened file's server resume ahead of the title-level value for a movie", async () => {
+		const source: PlaybackEssentialsSource = {
+			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
+			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+			getPlaybackProgress: () =>
+				Promise.resolve({
+					progress: progressItem({ mediaFileId: "file-1", position: 10, duration: 120 }),
+					resumePositionSeconds: 99,
+					fileProgress: {
+						"file-1": { status: "in_progress", progress: progressItem({ position: 10, duration: 120 }), resumePositionSeconds: 33 },
+					},
+				}),
+		};
+
+		const loaded = await loadPlaybackEssentials(source, "file-1");
+
+		expect(loaded.resumePositionSeconds).toBe(33);
+	});
+
+	test("uses the title-level server resume for a movie without a per-file resume, and null as the beginning", async () => {
+		const withTitleResume = await loadPlaybackEssentials(
+			{
+				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
+				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+				getPlaybackProgress: () =>
+					Promise.resolve({
+						progress: progressItem({ mediaFileId: "file-1", position: 10, duration: 120 }),
+						resumePositionSeconds: 77,
+						fileProgress: {},
+					}),
+			},
+			"file-1",
+		);
+		expect(withTitleResume.resumePositionSeconds).toBe(77);
+
+		const withNullResume = await loadPlaybackEssentials(
+			{
+				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
+				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+				getPlaybackProgress: () =>
+					Promise.resolve({
+						progress: progressItem({ mediaFileId: "file-1", position: 42, duration: 120 }),
+						resumePositionSeconds: null,
+						fileProgress: {},
+					}),
+			},
+			"file-1",
+		);
+		expect(withNullResume.resumePositionSeconds).toBe(0);
+	});
+
+	test("does not borrow the title-level resume for an episode file", async () => {
+		const source: PlaybackEssentialsSource = {
+			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", episodeId: "episode-1", duration: 120 })),
+			getTitleMetadata: () => Promise.resolve({ title: "Series" }),
+			getPlaybackProgress: () =>
+				Promise.resolve({
+					progress: progressItem({ mediaFileId: "file-other", position: 42, duration: 300 }),
+					resumePositionSeconds: 77,
+					fileProgress: {
+						"file-1": { status: "unwatched", progress: null, resumePositionSeconds: null },
+					},
+				}),
+		};
+
+		const loaded = await loadPlaybackEssentials(source, "file-1");
+
+		expect(loaded.resumePositionSeconds).toBe(0);
+
+		// Even with the per-file field absent, an episode file must not take the title value.
+		const withoutFileResume = await loadPlaybackEssentials(
+			{
+				...source,
+				getPlaybackProgress: () =>
+					Promise.resolve({
+						progress: progressItem({ mediaFileId: "file-other", position: 42, duration: 300 }),
+						resumePositionSeconds: 77,
+						fileProgress: { "file-1": { status: "unwatched", progress: null } },
+					}),
+			},
+			"file-1",
+		);
+		expect(withoutFileResume.resumePositionSeconds).toBe(0);
 	});
 
 	test("rejects when an essential resource fails instead of substituting defaults", async () => {

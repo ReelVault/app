@@ -91,7 +91,21 @@ export function watchableFileIds(metadata: DetailsMetadata, files: readonly Deta
 	return files.map((file) => file.id);
 }
 
-export function firstPlayableFile<T extends { isDefault: boolean }>(files: readonly T[]): T | undefined {
+/**
+ * The server-chosen file among an episode's versions. A present
+ * `preferredMediaFileId` is authoritative: a string selects that file and
+ * null means no playable file, so neither case falls back to a local guess.
+ * Only an absent field (an older server, or a projection that did not ask
+ * for it) keeps the previous `isDefault ?? files[0]` selection.
+ */
+export function preferredPlayableFile<T extends { id: string; isDefault: boolean }>(
+	files: readonly T[],
+	preferredMediaFileId: string | null | undefined,
+): T | undefined {
+	if (preferredMediaFileId !== undefined) {
+		if (preferredMediaFileId === null) return undefined;
+		return files.find((file) => file.id === preferredMediaFileId);
+	}
 	return files.find((file) => file.isDefault) ?? files.at(0);
 }
 
@@ -116,15 +130,28 @@ export function playbackLoadFailure(playDisabled: boolean, progressFailed: boole
 	return playDisabled ? "blocked" : "stale";
 }
 
-function resolvePlayTarget(files: readonly DetailsMediaFile[], smartPlay: SmartPlaySuggestion | null | undefined): PlayTarget {
+export function resolvePlayTarget(
+	files: readonly DetailsMediaFile[],
+	preferredMediaFileId: string | null | undefined,
+	smartPlay: SmartPlaySuggestion | null | undefined,
+): PlayTarget {
 	// Undefined smartPlay means the suggestion request has not landed yet; play stays disabled
-	// until it does, so the fallback file never pre-empts a resume/next-episode target.
+	// until it does, so no file ever pre-empts a resume/next-episode target.
 	if (smartPlay === undefined) return { mediaFileId: undefined, resumeFileId: undefined };
-	const mediaFile = firstPlayableFile(files);
-	return {
-		mediaFileId: smartPlay?.mediaFileId ?? mediaFile?.id,
-		resumeFileId: smartPlay !== null && smartPlay.type !== "new" ? smartPlay.mediaFileId : undefined,
-	};
+	if (smartPlay !== null) {
+		// The server resume position decides the Resume label when present
+		// (null/0 = start from the beginning); absent keeps the type-based label.
+		const serverResume = smartPlay.resumePositionSeconds;
+		let resumeFileId: string | undefined;
+		if (serverResume === undefined) resumeFileId = smartPlay.type !== "new" ? smartPlay.mediaFileId : undefined;
+		else if (serverResume !== null && serverResume > 0) resumeFileId = smartPlay.mediaFileId;
+		return { mediaFileId: smartPlay.mediaFileId, resumeFileId };
+	}
+	// A null suggestion is the server saying there is no target; the only other
+	// server-provided target is an episode's preferred file. For a movie there
+	// is none, and an absent preferred field must not revive a local guess.
+	if (preferredMediaFileId === undefined) return { mediaFileId: undefined, resumeFileId: undefined };
+	return { mediaFileId: preferredPlayableFile(files, preferredMediaFileId)?.id, resumeFileId: undefined };
 }
 
 export interface TitleActionGates {
@@ -178,7 +205,8 @@ export function detailsHeroModel(
 	const posterUrl = pickImageUrl(serverUrl, metadata.images, ["poster", "primary"], { width: options.posterWidth });
 	const year = metadata.releaseDate.slice(0, 4);
 	// A series has no top-level files: its duration and play fallback come from the first episode.
-	const heroFiles = metadata.type === "tv_show" ? (seasons.at(0)?.episodes.at(0)?.mediaFiles ?? []) : files;
+	const heroEpisode = metadata.type === "tv_show" ? seasons.at(0)?.episodes.at(0) : undefined;
+	const heroFiles = heroEpisode?.mediaFiles ?? (metadata.type === "tv_show" ? [] : files);
 	const durationMinutes = runtimeMinutesFromSeconds(heroFiles.at(0)?.duration ?? null);
 	const durationLabel = durationMinutes === null ? "" : formatMinutes(durationMinutes);
 	const typeOrRuntime = metadata.type === "tv_show" ? (options.seriesLabel ?? "") : durationLabel;
@@ -190,6 +218,6 @@ export function detailsHeroModel(
 		durationMinutes,
 		durationLabel,
 		metaParts: [year, typeOrRuntime, genreSummary(metadata.genres ?? [])].filter((part) => part.length > 0),
-		playTarget: resolvePlayTarget(heroFiles, smartPlay),
+		playTarget: resolvePlayTarget(heroFiles, heroEpisode?.preferredMediaFileId, smartPlay),
 	};
 }
