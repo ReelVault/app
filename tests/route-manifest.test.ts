@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { deriveScreen, deriveStatus, type SessionFacts } from "@/common/features/session/session-facts";
 import {
 	canAccessProtectedRoutes,
@@ -203,6 +205,48 @@ describe("server navigation filtering", () => {
 		expect(isPathnameVisible("phone", "/downloads", null)).toBe(true);
 		expect(isPathnameVisible("phone", "/remote", null)).toBe(true);
 		expect(isPathnameVisible("tv", "/downloads", null)).toBe(true);
+	});
+
+	test("every profile-menu destination follows navigation on both surfaces, not only downloads and remote", () => {
+		// The server offers only home: every mapped profile destination must read
+		// as not offered, on phone and TV alike, while unmapped destinations
+		// (no server page id) stay offered under any navigation.
+		const homeOnly: RouteNavigation = { user: ["home"], hidden: [] };
+		for (const surface of ["phone", "tv"] as const) {
+			expect(isPathnameVisible(surface, "/history", homeOnly)).toBe(false);
+			expect(isPathnameVisible(surface, "/collections", homeOnly)).toBe(false);
+			expect(isPathnameVisible(surface, "/playlists", homeOnly)).toBe(false);
+			expect(isPathnameVisible(surface, "/settings", homeOnly)).toBe(false);
+			expect(isPathnameVisible(surface, "/security", homeOnly)).toBe(false);
+			expect(isPathnameVisible(surface, "/downloads", homeOnly)).toBe(false);
+			expect(isPathnameVisible(surface, "/notifications", homeOnly)).toBe(true);
+			expect(isPathnameVisible(surface, "/companies", homeOnly)).toBe(true);
+			expect(isPathnameVisible(surface, "/insights", homeOnly)).toBe(true);
+			expect(isPathnameVisible(surface, "/upcoming", homeOnly)).toBe(true);
+			expect(isPathnameVisible(surface, "/auth/quick-connect-scan", homeOnly)).toBe(true);
+			expect(isPathnameVisible(surface, "/auth/profiles", homeOnly)).toBe(true);
+		}
+		expect(isPathnameVisible("phone", "/remote", homeOnly)).toBe(false);
+
+		const offered: RouteNavigation = {
+			user: ["home", "history", "collections", "playlists", "settings", "downloads", "remote"],
+			hidden: [],
+		};
+		for (const path of ["/history", "/collections", "/playlists", "/settings", "/security", "/downloads"]) {
+			expect(isPathnameVisible("phone", path, offered)).toBe(true);
+			expect(isPathnameVisible("tv", path, offered)).toBe(true);
+		}
+	});
+
+	test("both profile screens filter every row through isPathnameVisible for their surface", () => {
+		const read = (relativePath: string) => readFileSync(join(import.meta.dir, "..", relativePath), "utf8").replace(/\s+/g, "");
+		const phone = read("src/platforms/phone/screens/(main)/profile.tsx");
+		const tv = read("src/platforms/tv/screens/(main)/profile.tsx");
+
+		expect(phone).toContain('isPathnameVisible("phone",item.path,navigation)');
+		expect(phone).not.toContain('path!=="/downloads"');
+		expect(tv).toContain('isPathnameVisible("tv",item.path,navigation)');
+		expect(tv).not.toContain('item.key!=="downloads"');
 	});
 
 	test("TV never offers remote, phone offers it only when the server does", () => {

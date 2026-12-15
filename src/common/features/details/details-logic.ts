@@ -78,6 +78,42 @@ export function episodeProgress(episodeId: string, progress: DetailsUserProgress
 /** The title progress the details screens read; the per-file and per-episode records are requested includes. */
 export type DetailsUserProgress = MetadataPlaybackProgressItem;
 
+/** The three auxiliary reads behind the details hero, already unwrapped to the values the screens draw. */
+export interface DetailsProgressSource {
+	getPlaybackProgress: (metadataId: string) => Promise<DetailsUserProgress>;
+	getSmartPlay: (metadataId: string) => Promise<SmartPlaySuggestion | null>;
+	listRating: (metadataId: string) => Promise<number | null>;
+}
+
+export interface DetailsProgressData {
+	progress: DetailsUserProgress | undefined;
+	smartPlay: SmartPlaySuggestion | null | undefined;
+	rating: number | null;
+	/** The progress or smart-play read failed; screens explain the disabled/stale Play from this. A failed rating read alone is not a playback failure. */
+	playbackFailed: boolean;
+}
+
+/**
+ * Loads playback progress, the smart-play suggestion and the rating bucket in
+ * parallel, settling each read on its own: a failed auxiliary read (the
+ * rating) degrades to its fallback instead of discarding a successful
+ * smart-play answer, and a failed progress/suggestion read is flagged in
+ * `playbackFailed` while the reads that landed keep their values.
+ */
+export async function loadDetailsProgress(source: DetailsProgressSource, metadataId: string): Promise<DetailsProgressData> {
+	const [progressResult, smartPlayResult, ratingResult] = await Promise.allSettled([
+		(async () => source.getPlaybackProgress(metadataId))(),
+		(async () => source.getSmartPlay(metadataId))(),
+		(async () => source.listRating(metadataId))(),
+	]);
+	return {
+		progress: progressResult.status === "fulfilled" ? progressResult.value : undefined,
+		smartPlay: smartPlayResult.status === "fulfilled" ? smartPlayResult.value : undefined,
+		rating: ratingResult.status === "fulfilled" ? ratingResult.value : null,
+		playbackFailed: progressResult.status === "rejected" || smartPlayResult.status === "rejected",
+	};
+}
+
 export function resumePercent(progress: DetailsUserProgress, mediaFileId: string | undefined): number {
 	if (mediaFileId === undefined) return 0;
 	const entry = progress.fileProgress?.[mediaFileId]?.progress ?? progress.progress;
@@ -206,15 +242,14 @@ export interface TitleActionGates {
 }
 
 /**
- * The hero gates from the title's server decisions. Download also needs the viewer's
- * `downloads` capability; the server decision already carries that refusal, so a
- * capability-only denial reads as `download.disabled`.
+ * The hero gates from the title's server decisions alone. The server's download
+ * decision already carries every refusal (including a disabled-downloads
+ * profile), so no client capability slice may veto it on top.
  */
-export function titleActionGates(actions: ResourceActions | undefined, downloadsCapabilityEnabled: boolean): TitleActionGates {
-	const download = resolveAction(actions, "download");
+export function titleActionGates(actions: ResourceActions | undefined): TitleActionGates {
 	return {
 		play: resolveAction(actions, "play"),
-		download: download.allowed && !downloadsCapabilityEnabled ? { allowed: false, code: "download.disabled" } : download,
+		download: resolveAction(actions, "download"),
 	};
 }
 

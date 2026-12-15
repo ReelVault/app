@@ -63,6 +63,32 @@ describe("translateKnownServerError", () => {
 		expect(translateKnownServerError(wrongPin)).toBe("Nieprawidłowy PIN. Pozostało prób: 2");
 	});
 
+	test("a locked PIN reports when to retry, from retryAfterSeconds", () => {
+		const locked = new ReelVaultError(
+			429,
+			"Too Many Requests",
+			{ code: "profile.pin_locked", params: { retryAfterSeconds: 900 } },
+			CALL_URL,
+		);
+
+		expect(translateKnownServerError(locked)).toBe("Za dużo nieprawidłowych prób PIN. Spróbuj ponownie za 900 s.");
+	});
+
+	test("a locked PIN without a retry hint still reads as locked, not generic", () => {
+		const locked = new ReelVaultError(429, "Too Many Requests", { code: "profile.pin_locked" }, CALL_URL);
+
+		expect(translateKnownServerError(locked)).toBe("Za dużo nieprawidłowych prób PIN. Spróbuj ponownie później.");
+	});
+
+	test("a profile that needs a PIN set reads as its own message", () => {
+		const required = new ReelVaultError(403, "Forbidden", { code: "profile.pin_required" }, CALL_URL);
+
+		expect(translateKnownServerError(required)).toBe(
+			"Ten profil musi mieć ustawiony PIN, aby można go było otworzyć z zablokowanego profilu.",
+		);
+		expect(translateError(required)).toBe("Ten profil musi mieć ustawiony PIN, aby można go było otworzyć z zablokowanego profilu.");
+	});
+
 	test("an expired or unknown login code and a used login code read as their own messages", () => {
 		const expired = new ReelVaultError(404, "Not Found", { code: "quick_connect.voucher_invalid" }, CALL_URL);
 		const used = new ReelVaultError(400, "Bad Request", { code: "quick_connect.voucher_already_used" }, CALL_URL);

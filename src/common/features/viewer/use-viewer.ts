@@ -114,12 +114,14 @@ export function useMeNavigation(): {
  * website viewer: no admin tree.
  */
 export function useViewer() {
-	const { publicEnabled, identityEnabled } = useViewerGates();
+	const { identityEnabled } = useViewerGates();
 	const user = useSessionStore((state) => state.user);
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const server = useServerInfo();
 	const setup = useSetupState();
-	const announcement = useQuery({ ...announcementQueryOptions(), enabled: publicEnabled });
+	// No announcement slice here: only the phone home renders announcements (via
+	// `useAnnouncement`, on `announcementQueryOptions`), so the composite viewer
+	// mounted at the root must not fetch a slice TV never renders.
 	const permissionsQuery = useQuery({ ...permissionsQueryOptions(), enabled: identityEnabled });
 	const { navigation } = useMeNavigation();
 	const session = viewerSessionFrom(user, activeProfile, permissionsQuery.data);
@@ -128,7 +130,6 @@ export function useViewer() {
 	return {
 		server: server.data ?? null,
 		setup: setup.data ?? null,
-		announcement: announcement.data ?? null,
 		session,
 		navigation,
 		permissions,

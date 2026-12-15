@@ -103,9 +103,7 @@ export default function ProfileScreen() {
 	const unreadDownloads = useUnreadDownloadCount(status === "ready");
 	const downloadsBadge = formatUnreadBadge(unreadDownloads.data);
 	const { navigation } = useMeNavigation();
-	// Device links follow the server's navigation offer (downloads/remote hide per profile policy).
-	const deviceLinkVisible = (path: string): boolean =>
-		path !== "/downloads" && path !== "/remote" ? true : isPathnameVisible("phone", path, navigation);
+	// Every menu row follows the server's navigation offer, like the tab bar does.
 
 	const sections: Array<{ title: string; items: Array<{ label: string; icon: ReactNode; path: string; badge?: string }> }> = [
 		{
@@ -171,7 +169,7 @@ export default function ProfileScreen() {
 					</Stack>
 				</View>
 				{sections.map((section) => {
-					const items = section.items.filter((item) => deviceLinkVisible(item.path));
+					const items = section.items.filter((item) => isPathnameVisible("phone", item.path, navigation));
 					if (items.length === 0) return null;
 					return (
 						<View key={section.title} style={styles.menu}>

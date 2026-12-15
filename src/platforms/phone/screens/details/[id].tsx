@@ -75,7 +75,8 @@ export default function DetailsScreen() {
 	const { data, isLoading, isError, refetch } = details;
 	const downloadMutation = useMutation({
 		mutationFn: async (mediaFileId: string) => {
-			await reelvault.downloads.create({ mediaFileId, quality: "720p-mobile" });
+			// No quality: the server owns the default preset.
+			await reelvault.downloads.create({ mediaFileId });
 		},
 		onSuccess: () => {
 			showToast(t().downloadsQueued(), "info");

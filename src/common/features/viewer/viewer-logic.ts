@@ -6,7 +6,6 @@ import {
 	type CorePolicyRuleKey,
 	type ErrorCode,
 	type MePermissions,
-	type Permission,
 	type Profile,
 	type ProfilePolicyRules,
 	type ResourceActions,
@@ -16,10 +15,6 @@ import {
 export interface ViewerSession extends MePermissions {
 	user: AuthUser;
 	profile: AuthProfile | null;
-}
-
-export function hasViewerPermission(permissions: readonly Permission[], permission: Permission): boolean {
-	return permissions.includes(permission);
 }
 
 // Core rule keys come from the SDK (`CORE_POLICY_RULE_KEYS`) so a server-side

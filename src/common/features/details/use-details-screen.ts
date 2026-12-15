@@ -7,7 +7,6 @@ import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
 import {
-	type DetailsProgressData,
 	useCast,
 	useDetails,
 	useDetailsMediaFiles,
@@ -17,9 +16,8 @@ import {
 	useSimilar,
 	useToggleWatchlist,
 } from "@/common/features/browse/hooks";
-import type { DetailsCast, DetailsMediaFile } from "@/common/features/details/details-logic";
+import type { DetailsCast, DetailsMediaFile, DetailsProgressData } from "@/common/features/details/details-logic";
 import { titleActionGates } from "@/common/features/details/details-logic";
-import { useViewer } from "@/common/features/viewer/use-viewer";
 import { translateActionCode } from "@/common/i18n/error-text";
 
 /**
@@ -93,8 +91,7 @@ export function useDetailsScreen() {
 		invalidateOnSettled: [progressKey],
 	});
 	const detailsState = details.data?.state;
-	const { capability } = useViewer();
-	const gates = titleActionGates(details.data?.actions, capability("downloads"));
+	const gates = titleActionGates(details.data?.actions);
 	return {
 		router,
 		metadataId,
@@ -116,7 +113,7 @@ export function useDetailsScreen() {
 		seasonsLoading: seasonsQuery.isLoading,
 		seasonsLoadFailed: seasonsQuery.isError,
 		retrySeasons,
-		progressLoadFailed: progressQuery.isError,
+		progressLoadFailed: progressQuery.isError || (progressQuery.data?.playbackFailed ?? false),
 		retryProgress,
 		mediaFilesLoadFailed: mediaFilesQuery.isError,
 		retryMediaFiles,

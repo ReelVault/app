@@ -20,7 +20,12 @@ import { useAppMutation } from "@/common/api/use-app-mutation";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { findRowInListQueries } from "@/common/features/browse/infinite-list";
 import { metadataStatesQuery } from "@/common/features/browse/metadata-states";
-import { groupEpisodesBySeason, selectedSeasonId } from "@/common/features/details/details-logic";
+import {
+	type DetailsProgressSource,
+	groupEpisodesBySeason,
+	loadDetailsProgress,
+	selectedSeasonId,
+} from "@/common/features/details/details-logic";
 import { DETAILS_QUERY_STALE_TIME, detailsSeasonEpisodesQuery, detailsSeasonsListQuery } from "@/common/features/details/season-queries";
 import { anyHomeShelfFailed } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -384,25 +389,21 @@ export function useDetails(metadataId: string | undefined) {
 	});
 }
 
+const detailsProgressSource: DetailsProgressSource = {
+	getPlaybackProgress: (metadataId) => reelvault.me.getPlaybackProgress({ metadataId, include: ["episodes", "fileProgress"] }),
+	getSmartPlay: async (metadataId) => (await reelvault.me.getPlaybackSuggestions(metadataId)).suggestion,
+	listRating: async (metadataId) => (await reelvault.me.listRatings({ metadataId, fields: "id,rating", limit: 1 })).data[0]?.rating ?? null,
+};
+
 /**
  * Playback progress, the smart-play suggestion and the user's rating bucket, in parallel so the
- * play button and the per-episode bars fill in together. Watch status comes from the title's
- * server aggregate (`state.status` on the details query), never from a local history read.
+ * play button and the per-episode bars fill in together; each read settles on its own (see
+ * `loadDetailsProgress`). Watch status comes from the title's server aggregate (`state.status`
+ * on the details query), never from a local history read.
  */
-async function fetchDetailsProgress(metadataId: string) {
-	const [progress, suggestions, ratings] = await Promise.all([
-		reelvault.me.getPlaybackProgress({ metadataId, include: ["episodes", "fileProgress"] }),
-		reelvault.me.getPlaybackSuggestions(metadataId),
-		reelvault.me.listRatings({ metadataId, fields: "id,rating", limit: 1 }),
-	]);
-	return {
-		progress,
-		smartPlay: suggestions.suggestion,
-		rating: ratings.data[0]?.rating ?? null,
-	};
+function fetchDetailsProgress(metadataId: string) {
+	return loadDetailsProgress(detailsProgressSource, metadataId);
 }
-
-export type DetailsProgressData = Awaited<ReturnType<typeof fetchDetailsProgress>>;
 
 export function useDetailsProgress(metadataId: string | undefined) {
 	const ready = useSessionReady();

@@ -115,6 +115,8 @@ export interface PlaybackBackgroundApply {
 export interface PlaybackBackgroundTarget {
 	mediaFile: PlaybackMediaResource;
 	isCancelled: () => boolean;
+	/** Only surfaces that render episode context (TV) opt into the episode read; the neighbors read is needed by every surface. */
+	includeEpisode: boolean;
 }
 
 export function toPlaybackMediaResource(mediaFile: PlaybackMediaFileResponse): PlaybackMediaResource {
@@ -251,14 +253,18 @@ export async function loadPlaybackBackground(
 	];
 	if (mediaFile.episodeId !== null) {
 		const episodeId = mediaFile.episodeId;
+		if (target.includeEpisode) {
+			tasks.push(
+				loadSection(
+					() => source.getEpisode(episodeId),
+					(episode) => {
+						apply.episode(toPlaybackEpisode(episode));
+					},
+					isCancelled,
+				),
+			);
+		}
 		tasks.push(
-			loadSection(
-				() => source.getEpisode(episodeId),
-				(episode) => {
-					apply.episode(toPlaybackEpisode(episode));
-				},
-				isCancelled,
-			),
 			loadSection(
 				() => source.getNeighbors(episodeId),
 				(neighbors) => {

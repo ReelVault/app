@@ -1,4 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 await mock.module("expo-constants", () => ({
 	default: { expoConfig: null },
@@ -8,6 +10,7 @@ await mock.module("expo-constants", () => ({
 const {
 	episodeWindow,
 	groupEpisodesBySeason,
+	loadDetailsProgress,
 	playbackLoadFailure,
 	preferredPlayableFile,
 	resolvePlayTarget,
@@ -223,37 +226,113 @@ describe("watchedToggleModel", () => {
 });
 
 describe("titleActionGates", () => {
-	test("server-allowed play and download pass when the downloads capability is on", () => {
-		expect(titleActionGates({ play: { allowed: true }, download: { allowed: true } }, true)).toEqual({
+	test("server-allowed play and download pass on the server's decision alone", () => {
+		expect(titleActionGates({ play: { allowed: true }, download: { allowed: true } })).toEqual({
 			play: { allowed: true, code: undefined },
 			download: { allowed: true, code: undefined },
 		});
 	});
 
 	test("a playback-blocked profile denies play and download with the server's code", () => {
-		const gates = titleActionGates(
-			{ play: { allowed: false, code: "profile.playback_blocked" }, download: { allowed: false, code: "profile.playback_blocked" } },
-			true,
-		);
+		const gates = titleActionGates({
+			play: { allowed: false, code: "profile.playback_blocked" },
+			download: { allowed: false, code: "profile.playback_blocked" },
+		});
 		expect(gates.play).toEqual({ allowed: false, code: "profile.playback_blocked" });
 		expect(gates.download).toEqual({ allowed: false, code: "profile.playback_blocked" });
 	});
 
 	test("a downloads-blocked profile denies only download, with the server's code", () => {
-		const gates = titleActionGates({ play: { allowed: true }, download: { allowed: false, code: "profile.downloads_blocked" } }, true);
+		const gates = titleActionGates({ play: { allowed: true }, download: { allowed: false, code: "profile.downloads_blocked" } });
 		expect(gates.play.allowed).toBe(true);
 		expect(gates.download).toEqual({ allowed: false, code: "profile.downloads_blocked" });
 	});
 
-	test("a missing downloads capability denies an otherwise allowed download", () => {
-		const gates = titleActionGates({ play: { allowed: true }, download: { allowed: true } }, false);
+	test("a server-disabled download stays denied with the server's code", () => {
+		const gates = titleActionGates({ play: { allowed: true }, download: { allowed: false, code: "download.disabled" } });
 		expect(gates.download).toEqual({ allowed: false, code: "download.disabled" });
 	});
 
 	test("missing server decisions deny both actions without a code", () => {
-		expect(titleActionGates(undefined, true)).toEqual({
+		expect(titleActionGates(undefined)).toEqual({
 			play: { allowed: false, code: undefined },
 			download: { allowed: false, code: undefined },
 		});
+	});
+});
+
+describe("loadDetailsProgress", () => {
+	const progress = { status: "in_progress" as const, progress: null, completedEpisodes: 1, totalEpisodes: 4 };
+	const suggestion = { type: "continue" as const, mediaFileId: "file-3", resumePositionSeconds: 42 };
+
+	test("keeps the smart-play answer when the rating read fails", async () => {
+		const loaded = await loadDetailsProgress(
+			{
+				getPlaybackProgress: () => Promise.resolve(progress),
+				getSmartPlay: () => Promise.resolve(suggestion),
+				listRating: () => Promise.reject(new Error("ratings down")),
+			},
+			"meta-1",
+		);
+
+		expect(loaded).toEqual({ progress, smartPlay: suggestion, rating: null, playbackFailed: false });
+	});
+
+	test("keeps the smart-play answer when the progress read fails and flags the failure", async () => {
+		const loaded = await loadDetailsProgress(
+			{
+				getPlaybackProgress: () => Promise.reject(new Error("progress down")),
+				getSmartPlay: () => Promise.resolve(suggestion),
+				listRating: () => Promise.resolve(2),
+			},
+			"meta-1",
+		);
+
+		expect(loaded.progress).toBeUndefined();
+		expect(loaded.smartPlay).toEqual(suggestion);
+		expect(loaded.rating).toBe(2);
+		expect(loaded.playbackFailed).toBe(true);
+	});
+
+	test("leaves smartPlay unresolved when the suggestion read fails, without losing rating or progress", async () => {
+		const loaded = await loadDetailsProgress(
+			{
+				getPlaybackProgress: () => Promise.resolve(progress),
+				getSmartPlay: () => Promise.reject(new Error("suggestions down")),
+				listRating: () => Promise.resolve(1),
+			},
+			"meta-1",
+		);
+
+		expect(loaded.progress).toEqual(progress);
+		expect(loaded.smartPlay).toBeUndefined();
+		expect(loaded.rating).toBe(1);
+		expect(loaded.playbackFailed).toBe(true);
+	});
+
+	test("a synchronously throwing read counts as that read failing, not as a thrown load", async () => {
+		const loaded = await loadDetailsProgress(
+			{
+				getPlaybackProgress: () => {
+					throw new Error("sync boom");
+				},
+				getSmartPlay: () => Promise.resolve(null),
+				listRating: () => Promise.resolve(null),
+			},
+			"meta-1",
+		);
+
+		expect(loaded.progress).toBeUndefined();
+		expect(loaded.smartPlay).toBeNull();
+		expect(loaded.playbackFailed).toBe(true);
+	});
+});
+
+describe("phone details download request", () => {
+	test("queues the download without a client-chosen quality so the server default decides", () => {
+		const source = readFileSync(join(import.meta.dir, "..", "src/platforms/phone/screens/details/[id].tsx"), "utf8").replace(/\s+/g, "");
+
+		expect(source).toContain("downloads.create({mediaFileId})");
+		expect(source).not.toContain("720p-mobile");
 	});
 });

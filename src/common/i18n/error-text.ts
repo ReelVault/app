@@ -7,6 +7,7 @@ const KNOWN_SERVER_ERROR_TEXT: Readonly<Record<string, () => string>> = {
 	"profile.downloads_blocked": () => t().profileDownloadsBlocked(),
 	"permission.denied": () => t().actionNotAllowed(),
 	"profile.switch_locked": () => t().profileSwitchLocked(),
+	"profile.pin_required": () => t().pinRequired(),
 	"profile.name_conflict": () => t().profileNameTaken(),
 	"auth.invalid_current_password": () => t().errorPasswordIncorrect(),
 	"auth.two_factor.invalid_password": () => t().errorPasswordIncorrect(),
@@ -25,6 +26,10 @@ export function translateKnownServerError(error: unknown): string | undefined {
 	if (error.code === "profile.pin_invalid") {
 		const attempts = error.params?.attemptsRemaining;
 		return typeof attempts === "number" ? t().pinIncorrectAttempts(attempts) : t().pinIncorrect();
+	}
+	if (error.code === "profile.pin_locked") {
+		const retryAfterSeconds = error.params?.retryAfterSeconds;
+		return typeof retryAfterSeconds === "number" ? t().pinLockedRetryAfter(retryAfterSeconds) : t().pinLocked();
 	}
 	return KNOWN_SERVER_ERROR_TEXT[error.code]?.();
 }

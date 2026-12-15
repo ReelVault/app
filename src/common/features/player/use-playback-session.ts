@@ -7,6 +7,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { preferencesQueryOptions } from "@/common/features/settings/hooks";
 import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
+import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import type { SubtitleCue } from "@/common/lib/srt";
@@ -320,7 +321,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		detach(
 			loadPlaybackBackground(
 				playbackBackgroundSource,
-				{ mediaFile, isCancelled: () => flags.cancelled },
+				// Only the TV player renders the episode label; the phone player never reads it.
+				{ mediaFile, isCancelled: () => flags.cancelled, includeEpisode: isTvBuild },
 				{
 					title: setTitle,
 					episode: setEpisode,

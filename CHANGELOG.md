@@ -2,6 +2,10 @@
 
 ### Fixes
 
+- **Play stays available when a side lookup fails** — on the title screen, a failed rating lookup no longer takes the server's play suggestion down with it: Play still starts, only the rating stays empty, and a failed progress lookup keeps its retry note instead of disabling everything.
+- **Downloads follow the server's decision** — the title screen no longer blocks downloading from an outdated on-device capability snapshot; the server's own download decision, which already refuses blocked profiles, is trusted.
+- **Profile menus only show places this profile can open** — the phone and TV profile lists now hide every entry the server's navigation hides for the profile, not just Downloads and Remote, instead of showing the entry and redirecting after the tap.
+- **Locked and PIN-less profiles say why** — too many wrong PIN attempts now explain when to try again, and a profile that has no PIN set explains that a PIN must be set first, instead of a generic error.
 - **Marking a partially watched series no longer clears its progress** — the watched action now follows the server's title status: a fully watched title offers unmark, while a partly watched series offers "Mark all watched" instead of removing its watched episodes.
 - **Playback no longer waits for the title name before starting** — the player starts as soon as the media file and progress load; the title loads in the background on TV and a failed title lookup no longer blocks or fails playback.
 - **Marking a long series watched works past 500 files** — bulk watched-history requests are split into contract-sized chunks and offline replays send each chunk too instead of dropping the queued change.

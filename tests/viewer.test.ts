@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type AuthProfile, type AuthUser, CORE_POLICY_RULE_KEYS, type CorePolicyRuleKey, type MePermissions } from "@reelvault/sdk/common";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import {
 	capabilityEnabled,
-	hasViewerPermission,
 	profileCreationBlocked,
 	profileSwitchNeedsPin,
 	resolveAction,
@@ -61,12 +62,6 @@ describe("viewer slice mapping", () => {
 			capabilities: {},
 			profileSelectionRequired: false,
 		});
-	});
-
-	test("permissions are read from the server list, never guessed", () => {
-		expect(hasViewerPermission(PERMISSIONS.permissions, "playback.play")).toBe(true);
-		expect(hasViewerPermission(PERMISSIONS.permissions, "admin.access")).toBe(false);
-		expect(hasViewerPermission([], "playback.play")).toBe(false);
 	});
 
 	test("a capability is enabled only when the server turns it on", () => {
@@ -149,6 +144,18 @@ describe("resolveAction", () => {
 		expect(resolveAction(undefined, "play")).toEqual({ allowed: false, code: undefined });
 		expect(resolveAction({}, "play")).toEqual({ allowed: false, code: undefined });
 		expect(resolveAction({ download: { allowed: true } }, "play")).toEqual({ allowed: false, code: undefined });
+	});
+});
+
+describe("announcement subscription", () => {
+	test("the composite viewer does not subscribe the announcement slice TV never renders", () => {
+		const source = readFileSync(join(import.meta.dir, "..", "src/common/features/viewer/use-viewer.ts"), "utf8");
+
+		// The phone-only announcement hook keeps its own query options; the
+		// composite viewer mounted at the app root must not fetch the slice.
+		expect(source).toContain("export function announcementQueryOptions()");
+		expect(source).not.toContain("const announcement = useQuery");
+		expect(source).not.toContain("announcement: announcement.data");
 	});
 });
 
