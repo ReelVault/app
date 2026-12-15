@@ -6,6 +6,8 @@ await mock.module("expo-constants", () => ({
 	expoConfig: null,
 }));
 
+const { imageUrl: sdkImageUrl } = await import("@reelvault/sdk/client");
+
 const { resolveAssetUrl } = await import("@/common/lib/asset-url");
 const { isTvBuild } = await import("@/common/lib/build-variant");
 const { pickImageUrl, resolveImageUrl, toCardItem } = await import("@/common/lib/media-images");
@@ -147,12 +149,27 @@ describe("resolveImageUrl path segment encoding", () => {
 		expect(resolveImageUrl(SERVER, "a/b", {})).toBe("http://media.example:3030/v1/images/a%2Fb");
 		expect(resolveImageUrl(SERVER, "a b", {})).toBe("http://media.example:3030/v1/images/a%20b");
 		expect(resolveImageUrl(SERVER, "a?x=1#frag", { width: 360 })).toBe("http://media.example:3030/v1/images/a%3Fx%3D1%23frag?width=360");
+		expect(resolveImageUrl(SERVER, "a+b&c", { height: 450, cacheKey: "v 1" })).toBe(
+			"http://media.example:3030/v1/images/a%2Bb%26c?height=450&v=v+1",
+		);
+	});
+
+	test("matches the SDK imageUrl path for valid ids and refuses the ids it refuses", () => {
+		for (const id of ["abc-123", "a/b", "a b", "a?x=1#frag", "a+b&c", "../escape"]) {
+			expect(resolveImageUrl(SERVER, id, { width: 360 })).toBe(`${SERVER}${sdkImageUrl(id)}?width=360`);
+		}
+		for (const id of ["", ".", "..", "%2e", "%2e%2e", ".%2e", "\uD800"]) {
+			expect(() => sdkImageUrl(id)).toThrow();
+			expect(resolveImageUrl(SERVER, id, {})).toBeUndefined();
+		}
 	});
 
 	test("refuses ids that cannot form one segment", () => {
 		expect(resolveImageUrl(SERVER, "..", {})).toBeUndefined();
 		expect(resolveImageUrl(SERVER, ".", {})).toBeUndefined();
 		expect(resolveImageUrl(SERVER, "%2e%2e", {})).toBeUndefined();
+		expect(resolveImageUrl(SERVER, "%2e", {})).toBeUndefined();
+		expect(resolveImageUrl(SERVER, ".%2e", {})).toBeUndefined();
 		expect(resolveImageUrl(SERVER, "", {})).toBeUndefined();
 		expect(resolveImageUrl(SERVER, "\uD800", {})).toBeUndefined();
 	});

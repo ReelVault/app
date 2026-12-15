@@ -1,4 +1,4 @@
-import { encodePathSegment } from "@reelvault/sdk/client/core/url";
+import { imageUrl, ReelVaultValidationError } from "@reelvault/sdk/client";
 import { resolveAssetUrl } from "./asset-url";
 import { isTvBuild } from "./build-variant";
 
@@ -15,9 +15,14 @@ export function resolveImageUrl(
 	imageId: string,
 	options: { width?: number; height?: number; cacheKey?: string | number | boolean | Date } = {},
 ): string | undefined {
-	const segment = encodePathSegment(imageId);
-	if (segment === "") return undefined;
-	const base = resolveAssetUrl(serverUrl, `/v1/images/${segment}`);
+	let path: string;
+	try {
+		path = imageUrl(imageId);
+	} catch (error) {
+		if (error instanceof ReelVaultValidationError) return undefined;
+		throw error;
+	}
+	const base = resolveAssetUrl(serverUrl, path);
 	if (!base) return undefined;
 	const params = new URLSearchParams();
 	if (options.width) params.set("width", String(options.width));
