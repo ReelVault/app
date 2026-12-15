@@ -28,6 +28,7 @@ export interface QueryKeys {
 	downloads: readonly string[];
 	playbackSessions: readonly string[];
 	nextUpRules: readonly string[];
+	seriesProgress: (metadataId: string) => readonly string[];
 	announcement: readonly string[];
 	navigation: readonly string[];
 }
@@ -67,6 +68,7 @@ export const queryKeys: QueryKeys = {
 	downloads: ["downloads", "mine"],
 	playbackSessions: ["playback", "mine"],
 	nextUpRules: ["next-up-rules"],
+	seriesProgress: (metadataId: string) => ["series-progress", metadataId],
 	announcement: ["announcement"],
 	navigation: ["me", "navigation"],
 };

@@ -5,10 +5,11 @@ import type {
 	MediaFileWithRelation,
 	MetadataByIdResponse,
 	MetadataWithRelation,
+	PersonByIdResponse,
 	Season,
 	WatchedHistoryWithRelations,
 } from "@reelvault/sdk/common";
-import { defineFields } from "@reelvault/sdk/common/fields";
+import { defineFields, type SelectFields } from "@reelvault/sdk/common/fields";
 
 export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 	"id",
@@ -45,7 +46,6 @@ export const metadataDetailsFields = defineFields<MetadataByIdResponse>()(
 	"releaseDate",
 	"state.inDefaultList",
 	"state.status",
-	"state.progressPercent",
 	"genres.id",
 	"genres.name",
 	"collection.id",
@@ -86,6 +86,11 @@ export type DetailsMediaFileFields = typeof detailsMediaFileFields;
 
 /** The cast list of a title, requested on its own so the details screen does not wait for it. */
 export const castFields = defineFields<MetadataByIdResponse>()("cast.character", "cast.data.id", "cast.data.name", "cast.data.imageId");
+
+/** The person header's own row: avatar, birthday, credits and biography, shared by both surfaces. */
+export const personFields = defineFields<PersonByIdResponse>()("imageId", "name", "birthday", "knownCredits", "biography");
+
+export type PersonProfile = SelectFields<PersonByIdResponse, typeof personFields>;
 
 export type CastFields = typeof castFields;
 

@@ -61,7 +61,14 @@ interface IdentitySnapshot {
 	activeId: string | undefined;
 	currentId: string | undefined;
 	jar: CookieJar;
+	outboxProfileId: string | undefined;
 	rotatedDeltas: Map<string, CookieDelta>;
+}
+
+interface ClearSessionOptions {
+	rollbackOnFailure?: boolean;
+	/** Keep the last profile for outbox ownership after a server-side expiry removed the jar. */
+	retainOutboxProfile?: boolean;
 }
 
 function cookieDeltasEqual(left: CookieDelta | undefined, right: CookieDelta | undefined): boolean {
@@ -216,6 +223,9 @@ export class SessionController {
 	// fresh server cookies onto the snapshot while the action's own jar mutation is reverted.
 	private readonly rotatedDeltas = new Map<string, CookieDelta>();
 	private restoreGeneration = 0;
+	// The profile an expired session belonged to. The jar is cleared on a 401, but a
+	// write queued afterwards still belongs to that profile and must replay for it.
+	private retainedOutboxProfileId: string | undefined;
 
 	constructor(store: PersistentStore) {
 		this.store = store;
@@ -343,6 +353,11 @@ export class SessionController {
 		return this.jar.get(PROFILE_COOKIE);
 	}
 
+	/** The profile outbox writes belong to: the live selection, or the one an expired session kept. */
+	get outboxProfileId(): string | undefined {
+		return this.currentProfileId ?? this.retainedOutboxProfileId;
+	}
+
 	/** The identity a request bound to the active server belongs to. */
 	get identity(): QueryIdentity {
 		return normalizeIdentity({ serverId: this.activeId, profileId: this.currentProfileId });
@@ -398,6 +413,7 @@ export class SessionController {
 		if (serverUrl === undefined) return undefined;
 		const id = originOf(serverUrl) ?? serverUrl;
 		const rollback = this.captureIdentity();
+		this.retainedOutboxProfileId = undefined;
 		const existing = this.servers.find((server) => server.id === id);
 		if (existing) {
 			existing.lastUsedAt = new Date().toISOString();
@@ -425,6 +441,7 @@ export class SessionController {
 		const target = this.servers.find((server) => server.id === id);
 		if (target === undefined) return false;
 		const rollback = this.captureIdentity();
+		this.retainedOutboxProfileId = undefined;
 		target.lastUsedAt = new Date().toISOString();
 		this.current = target;
 		this.activeId = id;
@@ -438,6 +455,7 @@ export class SessionController {
 	async removeServer(id: string): Promise<void> {
 		const existed = this.servers.some((server) => server.id === id);
 		const rollback = this.captureIdentity();
+		if (this.activeId === id) this.retainedOutboxProfileId = undefined;
 		this.servers = this.servers.filter((server) => server.id !== id);
 		if (existed) {
 			this.markIndexDirty();
@@ -477,6 +495,7 @@ export class SessionController {
 	async setProfile(profileId: string, unlockToken?: string): Promise<void> {
 		if (!this.current) return;
 		const rollback = this.captureIdentity();
+		this.retainedOutboxProfileId = undefined;
 		this.jar.set(PROFILE_COOKIE, profileId);
 		if (unlockToken !== undefined) this.jar.set(UNLOCK_COOKIE, unlockToken);
 		else this.jar.delete(UNLOCK_COOKIE);
@@ -513,7 +532,11 @@ export class SessionController {
 			return parsed === undefined ? [] : [parsed];
 		});
 		let next = baseJar;
-		for (const parsed of parsedCookies) next = mergeParsedSetCookie(next, parsed);
+		for (const parsed of parsedCookies) {
+			next = mergeParsedSetCookie(next, parsed);
+			// A profile cookie set or removed by the server supersedes the expired-session hint.
+			if (isActive && parsed.name === PROFILE_COOKIE) this.retainedOutboxProfileId = undefined;
+		}
 		const applied = parsedCookies.length;
 		if (applied === 0 || cookieJarsEqual(baseJar, next)) return applied;
 		const delta: CookieDelta = new Map(this.rotatedDeltas.get(target.id));
@@ -540,12 +563,14 @@ export class SessionController {
 		return applied;
 	}
 
-	async clearSession(options?: { rollbackOnFailure?: boolean }): Promise<void> {
+	async clearSession(options?: ClearSessionOptions): Promise<void> {
 		if (!this.current) return;
 		if (options?.rollbackOnFailure === false) {
 			// The caller has already announced the end of the session (a revoked session), so the
 			// in-memory jar stays cleared even when the write fails; the disk catches up on the
 			// next successful write, exactly like a cookie rotation.
+			this.retainedOutboxProfileId =
+				options.retainOutboxProfile === true ? (this.currentProfileId ?? this.retainedOutboxProfileId) : undefined;
 			this.current.cookieJar = {};
 			this.jar = new Map();
 			this.invalidateOriginAndCookieHeader();
@@ -560,6 +585,8 @@ export class SessionController {
 			return;
 		}
 		const rollback = this.captureIdentity();
+		this.retainedOutboxProfileId =
+			options?.retainOutboxProfile === true ? (this.currentProfileId ?? this.retainedOutboxProfileId) : undefined;
 		this.current.cookieJar = {};
 		this.jar = new Map();
 		this.invalidateOriginAndCookieHeader();
@@ -591,6 +618,7 @@ export class SessionController {
 			activeId: this.activeId,
 			currentId: this.current?.id,
 			jar: new Map(this.jar),
+			outboxProfileId: this.retainedOutboxProfileId,
 			rotatedDeltas: new Map(Array.from(this.rotatedDeltas, ([id, delta]) => [id, new Map(delta)] as const)),
 		};
 	}
@@ -615,6 +643,7 @@ export class SessionController {
 		this.activeId = snapshot.activeId;
 		this.current = snapshot.currentId === undefined ? undefined : this.servers.find((server) => server.id === snapshot.currentId);
 		this.jar = currentDelta === undefined ? new Map(snapshot.jar) : applyDeltaToJar(snapshot.jar, currentDelta);
+		this.retainedOutboxProfileId = snapshot.outboxProfileId;
 		this.restoreGeneration += 1;
 		this.invalidateOriginAndCookieHeader();
 		// Jars land before the index, so a failed index write can leave the disk holding the

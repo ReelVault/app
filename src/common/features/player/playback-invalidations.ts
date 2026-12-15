@@ -1,21 +1,19 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/common/api/queries/query-keys";
+import { invalidateWatchedStateCaches } from "@/common/features/details/watched-state-invalidations";
 import { isSpuriousEnd } from "./player-logic";
 
 /**
- * Refreshes what a playback finish or a saved position changed: Continue Watching
- * always, and the played title's progress, details row and card state when known.
+ * Refreshes what a playback finish or a saved position changed. With a title the
+ * watched-state invalidation covers details, cards, series progress and Continue
+ * Watching; before the title is known only Continue Watching can be refreshed.
  */
 export async function invalidatePlaybackCaches(client: QueryClient, metadataId: string | undefined): Promise<void> {
-	const invalidations = [client.invalidateQueries({ queryKey: queryKeys.continueWatching })];
-	if (metadataId !== undefined) {
-		invalidations.push(
-			client.invalidateQueries({ queryKey: [...queryKeys.details(metadataId), "progress"] }),
-			client.invalidateQueries({ queryKey: queryKeys.details(metadataId), exact: true }),
-			client.invalidateQueries({ queryKey: queryKeys.metadataStates }),
-		);
+	if (metadataId === undefined) {
+		await client.invalidateQueries({ queryKey: queryKeys.continueWatching });
+		return;
 	}
-	await Promise.all(invalidations);
+	await invalidateWatchedStateCaches(client, metadataId);
 }
 
 /** Refreshes the played title once its final position save has landed. */

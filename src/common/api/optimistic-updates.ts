@@ -13,7 +13,6 @@ export function withDefaultListState<T extends { state?: { inDefaultList: boolea
 
 interface WatchStateFields {
 	status: string;
-	progressPercent: number | null;
 }
 
 export function withWatchedState<T extends { state: WatchStateFields }>(
@@ -28,7 +27,7 @@ export function withWatchedState(
 	if (details?.state === undefined) return details;
 	return {
 		...details,
-		state: { ...details.state, status: watched ? "watched" : "unwatched", progressPercent: null },
+		state: { ...details.state, status: watched ? "watched" : "unwatched" },
 	};
 }
 

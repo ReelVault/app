@@ -1,9 +1,9 @@
-import type { PersonByIdResponse } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import Film from "lucide-react-native/icons/film";
 import type { ReactElement, ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import type { PersonProfile } from "@/common/api/queries/fields";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/common/features/browse/person-hooks";
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
 });
 
 interface PersonHeaderProps {
-	person: PersonByIdResponse;
+	person: PersonProfile;
 	serverUrl: string | undefined;
 	staleFailed: boolean;
 	onRetry: () => void;

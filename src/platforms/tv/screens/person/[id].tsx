@@ -1,7 +1,7 @@
-import type { PersonByIdResponse } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
+import type { PersonProfile as PersonProfileData } from "@/common/api/queries/fields";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { usePerson, usePersonCredits } from "@/common/features/browse/person-hooks";
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
 });
 
 interface PersonProfileProps {
-	person: PersonByIdResponse;
+	person: PersonProfileData;
 	serverUrl: string | undefined;
 	staleFailed: boolean;
 	onRetry: () => void;

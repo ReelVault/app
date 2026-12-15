@@ -2,6 +2,8 @@
 
 ### Fixes
 
+- **Progress saved after the session expired is sent once you sign back in** — a last position or watched mark written after the server ended the session was queued under no profile and never replayed; it now belongs to the profile that was active and is sent after signing back in to it.
+- **Series progress and title cards refresh after watched changes** — marking watched or unwatched, finishing playback, replaying a queued change and clearing history now refresh each affected title's series progress, card state and Up next state instead of keeping the old values.
 - **A title's details refresh after watching it** — finishing a title, closing the player or leaving it part-way now updates the title screen's progress and watched state and its cards right away instead of keeping the values from before playback.
 - **Deleting the active profile returns to the profile picker** — deleting the profile currently in use no longer leaves the app presenting the removed profile; it asks the server for the current session and shows the remaining profiles.
 - **Queued offline changes send after signing back in** — a change queued while the session was expired now reaches the server as soon as the same profile is selected again, instead of waiting for the next reconnect or app start.

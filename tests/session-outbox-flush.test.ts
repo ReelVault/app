@@ -87,6 +87,14 @@ function tick(): Promise<void> {
 	});
 }
 
+async function waitUntil(condition: () => boolean, what: string): Promise<void> {
+	for (let attempt = 0; attempt < 200; attempt += 1) {
+		if (condition()) return;
+		await tick();
+	}
+	throw new Error(`condition never met: ${what}`);
+}
+
 describe("outbox flush when the session becomes ready", () => {
 	test("one flush per ready transition, and a later re-authentication under the same owner flushes again", async () => {
 		await sessionController.addServer(SERVER);
@@ -126,6 +134,39 @@ describe("outbox flush when the session becomes ready", () => {
 
 		await waitForRequest(`${serverUrl}/v1/me/playback-progress/file-2`);
 		expect(requests).toHaveLength(2);
+
+		unsubscribe();
+	});
+
+	test("a change queued after the expired jar lost its profile replays after the same profile signs back in", async () => {
+		requests.length = 0;
+		for (const server of sessionController.listServers()) await sessionController.removeServer(server.id);
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok-a; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-a; Path=/");
+		const serverUrl = sessionController.serverUrl;
+		if (serverUrl === undefined) throw new Error("server was not added");
+		useSessionStore.setState({ status: "ready", identity: "ready", expiry: "valid", availability: "reachable" });
+
+		useSessionStore.getState().revokeSession("sessionExpired");
+		await waitUntil(() => sessionController.currentProfileId === undefined, "the revoked jar clears its profile");
+
+		const queued = await enqueueOperation({
+			key: playbackProgressOperationKey("file-expired"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-expired", position: 30 },
+		});
+		expect(queued.owner).toBe(`${serverUrl}#profile-a`);
+
+		const unsubscribe = subscribeOutboxFlushOnSessionReady();
+		await sessionController.applySetCookie("better-auth.session_token=tok-b; Path=/");
+		await sessionController.setProfile("profile-a");
+		useSessionStore.setState({ status: "ready", identity: "ready", expiry: "valid", availability: "reachable" });
+
+		await waitForRequest(`${serverUrl}/v1/me/playback-progress/file-expired`);
+		expect(requests).toHaveLength(1);
+		expect(requests[0]?.cookie).toContain("better-auth.session_token=tok-b");
+		expect(requests[0]?.cookie).toContain("current_profile_id=profile-a");
 
 		unsubscribe();
 	});

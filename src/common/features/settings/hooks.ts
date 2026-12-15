@@ -4,6 +4,7 @@ import { watchedHistoryFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
+import { invalidateWatchedStateCaches } from "@/common/features/details/watched-state-invalidations";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { maxAgeDaysForValue } from "@/common/features/settings/settings-options";
 import { t } from "@/common/i18n/messages";
@@ -104,7 +105,7 @@ export function useClearWatchedHistory() {
 		mutationFn: () => reelvault.me.clearWatchedHistory(),
 		onSuccess: () => {
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.me, "history"] }));
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
+			detach(invalidateWatchedStateCaches(queryClient));
 		},
 	});
 }

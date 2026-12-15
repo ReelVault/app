@@ -1,6 +1,7 @@
 import { type ReelVaultClient, ReelVaultError, type RequestOptions } from "@reelvault/sdk/client";
 import { onlineManager } from "@tanstack/react-query";
 import { chunkWatchableFileIds, fetchWatchableFileIds } from "@/common/features/details/watchable-files";
+import { invalidateWatchedStateCaches } from "@/common/features/details/watched-state-invalidations";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
@@ -24,7 +25,7 @@ const mutationOutbox = new MutationOutbox(new LocalKvPersistentStore());
 
 /** The server and profile an operation belongs to; a switch must not replay another identity's writes. */
 export function currentOutboxOwner(): string {
-	return `${sessionController.serverUrl ?? ""}#${sessionController.currentProfileId ?? ""}`;
+	return `${sessionController.serverUrl ?? ""}#${sessionController.outboxProfileId ?? ""}`;
 }
 
 export function enqueueOperation(draft: QueuedOperationDraft, owner: string = currentOutboxOwner()): Promise<QueuedOperation> {
@@ -113,22 +114,11 @@ function invalidateForOperation(operation: QueuedOperation): void {
 		case "rating":
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(operation.payload.metadataId), "progress"] }));
 			return;
-		case "watched": {
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.metadataStates }));
-			// A whole-series replay names its title: refresh its details row and progress
-			// (the watched toggle's own settle set), as the watchlist replay refreshes its row.
-			// An ids-only replay (player completion, a movie toggle) carries no title, so the
-			// whole details subtree must refresh instead.
-			const watchedMetadataId = operation.payload.metadataId;
-			if (watchedMetadataId !== undefined) {
-				detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(watchedMetadataId), exact: true }));
-				detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(watchedMetadataId), "progress"] }));
-			} else {
-				detach(queryClient.invalidateQueries({ queryKey: ["details"] }));
-			}
+		case "watched":
+			// A whole-series replay names its title; an ids-only replay (player completion,
+			// a movie toggle) carries none, so the watched-state helper refreshes all titles.
+			detach(invalidateWatchedStateCaches(queryClient, operation.payload.metadataId));
 			return;
-		}
 		case "playback-progress":
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
 			return;

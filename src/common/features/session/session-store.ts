@@ -662,7 +662,10 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 			detach(
 				(async (): Promise<void> => {
 					try {
-						await sessionController.clearSession({ rollbackOnFailure: false });
+						await sessionController.clearSession({
+							rollbackOnFailure: false,
+							retainOutboxProfile: status === "sessionExpired",
+						});
 					} catch (error: unknown) {
 						console.warn("Failed to clear the revoked session", error);
 					}

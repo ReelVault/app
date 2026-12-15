@@ -7,6 +7,7 @@ import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
 import { type DetailsMetadata, type WatchedToggleLabelKey, watchedToggleModel } from "@/common/features/details/details-logic";
 import { chunkWatchableFileIds, fetchWatchableFileIds } from "@/common/features/details/watchable-files";
+import { invalidateWatchedStateCaches } from "@/common/features/details/watched-state-invalidations";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 
@@ -34,7 +35,6 @@ export function useWatchedToggle(
 	// write and its rollback stay in that identity's cache across a switch.
 	const client = useQueryClient();
 	const detailsKey = queryKeys.details(metadataId);
-	const progressKey = [...detailsKey, "progress"];
 	const action = watchedToggleModel(watchStatus, wholeSeries);
 	const watchMutation = useAppMutation<void, boolean, { previousDetails: DetailsMetadata | undefined }>({
 		mutationFn: async (watched: boolean) => {
@@ -69,9 +69,8 @@ export function useWatchedToggle(
 		onError: (_error, _variables, context) => {
 			if (context?.previousDetails !== undefined) client.setQueryData(detailsKey, context.previousDetails);
 		},
-		invalidateOnSettled: [progressKey, queryKeys.continueWatching],
 		onSettled: () => {
-			detach(client.invalidateQueries({ queryKey: detailsKey, exact: true }));
+			detach(invalidateWatchedStateCaches(client, metadataId));
 		},
 	});
 	const watched = action?.active ?? null;

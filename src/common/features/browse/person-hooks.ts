@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { cardImagesInclude, metadataCardFields } from "@/common/api/queries/fields";
+import { cardImagesInclude, metadataCardFields, personFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 
@@ -10,7 +10,7 @@ export function usePerson(personId: string) {
 	const ready = useSessionStore((state) => state.status === "ready");
 	return useQuery({
 		queryKey: ["people", personId],
-		queryFn: () => reelvault.people.get(personId),
+		queryFn: () => reelvault.people.get(personId, { fields: personFields }),
 		enabled: ready && personId.length > 0,
 		staleTime: PERSON_STALE_TIME,
 	});
