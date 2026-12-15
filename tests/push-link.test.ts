@@ -73,11 +73,28 @@ describe("inAppRouteFromPushLink", () => {
 	});
 
 	test("the surface argument keeps remote phone-only", () => {
-		const offered = { user: ["home"], hidden: [] };
+		const offered = { user: ["home", "remote"], hidden: [] };
 		expect(inAppRouteFromPushLink("/remote", offered)).toBe("/remote");
 		expect(inAppRouteFromPushLink("/remote", offered, "tv")).toBeUndefined();
 		expect(inAppRouteFromPushLink("/home", offered, "tv")).toBe("/home");
 		expect(inAppRouteFromPushLink("/admin/users", offered, "tv")).toBeUndefined();
+	});
+
+	test("navigation filtering drops downloads and remote the server does not offer", () => {
+		const downloadsBlocked = { user: ["home", "remote"], hidden: ["downloads"] };
+		expect(inAppRouteFromPushLink("/downloads", downloadsBlocked)).toBeUndefined();
+		expect(inAppRouteFromPushLink("/downloads", downloadsBlocked, "tv")).toBeUndefined();
+		expect(inAppRouteFromPushLink("/remote", downloadsBlocked)).toBe("/remote");
+		const playbackBlocked = { user: ["home", "downloads"], hidden: ["remote"] };
+		expect(inAppRouteFromPushLink("/downloads", playbackBlocked)).toBe("/downloads");
+		expect(inAppRouteFromPushLink("/downloads", playbackBlocked, "tv")).toBe("/downloads");
+		expect(inAppRouteFromPushLink("/remote", playbackBlocked)).toBeUndefined();
+		// A server that simply does not offer remote keeps it closed on the phone too.
+		expect(inAppRouteFromPushLink("/remote", { user: ["home"], hidden: [] })).toBeUndefined();
+		// Without navigation (loading/offline) the manifest alone decides, as before.
+		expect(inAppRouteFromPushLink("/downloads", null)).toBe("/downloads");
+		expect(inAppRouteFromPushLink("/remote", null)).toBe("/remote");
+		expect(inAppRouteFromPushLink("/remote", null, "tv")).toBeUndefined();
 	});
 
 	test("ignores links that are not text", () => {

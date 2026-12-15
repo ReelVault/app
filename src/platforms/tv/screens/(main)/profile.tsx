@@ -14,7 +14,9 @@ import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/common/features/notifications/hooks";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { t } from "@/common/i18n/messages";
+import { isRouteVisible } from "@/common/lib/route-manifest";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
@@ -31,6 +33,8 @@ export default function TvProfileScreen() {
 	const { update } = useAppUpdate();
 	const { data: unreadCount } = useUnreadNotificationCount();
 	const { data: unreadDownloads } = useUnreadDownloadCount();
+	const { navigation } = useMeNavigation();
+	const downloadsVisible = isRouteVisible("tv", "downloads", navigation);
 
 	const menu = [
 		{
@@ -87,9 +91,11 @@ export default function TvProfileScreen() {
 				{identity.serverLabel ? <TvText variant="caption">{identity.serverLabel}</TvText> : null}
 			</View>
 			<ScrollView style={[{ flex: 1 }, tvBleed.outer]} contentContainerStyle={[tvBleed.inner, { gap: 10, justifyContent: "center" }]}>
-				{menu.map((item) => (
-					<TvListRow key={item.key} icon={item.icon} label={item.label} value={item.value} onPress={() => router.push(item.path)} />
-				))}
+				{menu
+					.filter((item) => item.key !== "downloads" || downloadsVisible)
+					.map((item) => (
+						<TvListRow key={item.key} icon={item.icon} label={item.label} value={item.value} onPress={() => router.push(item.path)} />
+					))}
 				<TvListRow icon={LogOut} label={t().logoutButton()} destructive onPress={logoutConfirm.request} />
 			</ScrollView>
 			{logoutConfirm.visible ? (

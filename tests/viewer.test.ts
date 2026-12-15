@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthProfile, AuthUser, MePermissions } from "@reelvault/sdk/common";
 import { createQueryKeys } from "@/common/api/queries/query-keys";
-import { capabilityEnabled, hasViewerPermission, resolveAction, viewerSessionFrom } from "@/common/features/viewer/viewer-logic";
+import {
+	capabilityEnabled,
+	hasViewerPermission,
+	profileCreationBlocked,
+	profileSwitchNeedsPin,
+	resolveAction,
+	viewerSessionFrom,
+} from "@/common/features/viewer/viewer-logic";
 
 const USER: AuthUser = {
 	id: "user-1",
@@ -68,6 +75,39 @@ describe("viewer slice mapping", () => {
 		expect(capabilityEnabled(PERMISSIONS.capabilities, "trickplay")).toBe(false);
 		expect(capabilityEnabled(undefined, "downloads")).toBe(false);
 		expect(capabilityEnabled({}, "downloads")).toBe(false);
+	});
+});
+
+describe("profile policy gates", () => {
+	const blockedCreation: AuthProfile = {
+		...PROFILE,
+		policy: { id: "policy-kids", name: "Kids", rules: { "profiles.blockCreation": true } },
+	};
+	const locked: AuthProfile = {
+		...PROFILE,
+		policyId: "policy-kids",
+		policy: { id: "policy-kids", name: "Kids", rules: { "profiles.lockSwitching": true } },
+	};
+
+	test("creation is blocked only by the active profile's profiles.blockCreation rule", () => {
+		expect(profileCreationBlocked(blockedCreation)).toBe(true);
+		expect(profileCreationBlocked(PROFILE)).toBe(false);
+		expect(profileCreationBlocked(locked)).toBe(false);
+		// No active profile (selection required) or an unresolved one stays unrestricted,
+		// matching the server, which resolves an absent profile to no policy.
+		expect(profileCreationBlocked(undefined)).toBe(false);
+		expect(profileCreationBlocked(null)).toBe(false);
+	});
+
+	test("a switch-locked profile needs the target PIN only across policies", () => {
+		const otherPolicy = { id: "profile-2", policyId: null };
+		const samePolicy = { id: "profile-3", policyId: "policy-kids" };
+		expect(profileSwitchNeedsPin(locked, otherPolicy)).toBe(true);
+		expect(profileSwitchNeedsPin(locked, samePolicy)).toBe(false);
+		expect(profileSwitchNeedsPin(locked, { id: locked.id, policyId: null })).toBe(false);
+		expect(profileSwitchNeedsPin(PROFILE, otherPolicy)).toBe(false);
+		expect(profileSwitchNeedsPin(undefined, otherPolicy)).toBe(false);
+		expect(profileSwitchNeedsPin(null, otherPolicy)).toBe(false);
 	});
 });
 

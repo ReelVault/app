@@ -5,6 +5,7 @@ import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { isValidPin, sanitizePin } from "@/common/features/session/pin-policy";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { profileSwitchNeedsPin } from "@/common/features/viewer/viewer-logic";
 import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { withBusy, withCleanup } from "@/common/lib/async";
@@ -78,6 +79,14 @@ export function useProfileSelection(options: {
 					const { hasPin } = await reelvault.profiles.get(profile.id, { fields: "hasPin" });
 					if (hasPin) {
 						onPinRequired(profile);
+						return;
+					}
+					// Leaving a switch-locked profile for a different policy needs the target
+					// PIN as proof; without one the server refuses, so say so here instead.
+					if (profileSwitchNeedsPin(useSessionStore.getState().activeProfile, profile)) {
+						const message = t().profileSwitchLocked();
+						setError(message);
+						onError?.(message);
 						return;
 					}
 					const switched = await selectProfile(profile.id);

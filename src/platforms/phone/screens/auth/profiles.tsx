@@ -14,6 +14,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
 import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries } from "@/common/features/session/use-profiles";
+import { profileCreationBlocked } from "@/common/features/viewer/viewer-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withCleanup } from "@/common/lib/async";
@@ -473,6 +474,7 @@ export default function ProfilesScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const status = useSessionStore((state) => state.status);
+	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const { serverUrl } = useProfileIdentity();
 	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const clearError = useSessionStore((state) => state.clearError);
@@ -527,15 +529,17 @@ export default function ProfilesScreen() {
 					</Row>
 				</QueryState>
 				{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
-				<AppButton
-					label={t().addProfile()}
-					variant="ghost"
-					style={styles.authButton}
-					onPress={() => {
-						clearError();
-						setCreateVisible(true);
-					}}
-				/>
+				{profileCreationBlocked(activeProfile) ? null : (
+					<AppButton
+						label={t().addProfile()}
+						variant="ghost"
+						style={styles.authButton}
+						onPress={() => {
+							clearError();
+							setCreateVisible(true);
+						}}
+					/>
+				)}
 				<AppButton
 					label={t().logoutButton()}
 					variant="ghost"

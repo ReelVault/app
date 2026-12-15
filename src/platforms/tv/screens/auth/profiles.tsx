@@ -7,6 +7,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
 import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries } from "@/common/features/session/use-profiles";
+import { profileCreationBlocked } from "@/common/features/viewer/viewer-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
@@ -159,6 +160,7 @@ function ProfileCard({
 export default function TvProfilesScreen() {
 	const router = useRouter();
 	const status = useSessionStore((state) => state.status);
+	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const { serverUrl } = useProfileIdentity();
 	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const logoutConfirm = useLogoutConfirm({ closeOnLogout: false });
@@ -219,7 +221,7 @@ export default function TvProfilesScreen() {
 				</TvText>
 			) : null}
 			<View style={{ flexDirection: "row", gap: 16 }}>
-				<TvButton label={t().addProfile()} onPress={() => setMode("create")} />
+				{profileCreationBlocked(activeProfile) ? null : <TvButton label={t().addProfile()} onPress={() => setMode("create")} />}
 				<TvButton label={t().logoutButton()} onPress={logoutConfirm.request} />
 			</View>
 		</View>

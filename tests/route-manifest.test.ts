@@ -107,10 +107,12 @@ describe("route manifest", () => {
 		expect(pageIdOf("phone", "/player/file-1")).toBe("player");
 		expect(pageIdOf("phone", "/settings")).toBe("settings");
 		expect(pageIdOf("tv", "/settings")).toBe("settings");
-		// Detail and unmapped pages have no server page id yet; the remote screen
+		expect(pageIdOf("phone", "/downloads")).toBe("downloads");
+		expect(pageIdOf("tv", "/downloads")).toBe("downloads");
+		expect(pageIdOf("phone", "/remote")).toBe("remote");
+		// Detail and other unmapped pages have no server page id; the remote screen
 		// is phone-only by surface, which the TV manifest omits entirely.
 		expect(pageIdOf("phone", "/details/42")).toBeUndefined();
-		expect(pageIdOf("phone", "/remote")).toBeUndefined();
 		expect(routeKeyForPathname("tv", "/remote")).toBeUndefined();
 	});
 
@@ -122,7 +124,7 @@ describe("route manifest", () => {
 
 describe("server navigation filtering", () => {
 	const FULL: RouteNavigation = {
-		user: ["home", "library", "search", "history", "collections", "playlists", "player", "settings", "my"],
+		user: ["home", "library", "search", "history", "collections", "playlists", "player", "settings", "my", "downloads", "remote"],
 		hidden: ["admin.dashboard"],
 	};
 
@@ -177,12 +179,33 @@ describe("server navigation filtering", () => {
 	test("unmapped routes stay visible under any navigation", () => {
 		const empty: RouteNavigation = { user: [], hidden: [] };
 		expect(isPathnameVisible("phone", "/details/42", empty)).toBe(true);
-		expect(isPathnameVisible("phone", "/downloads", empty)).toBe(true);
-		expect(isPathnameVisible("phone", "/remote", empty)).toBe(true);
 		expect(isPathnameVisible("phone", "/person/42", empty)).toBe(true);
 	});
 
-	test("TV never offers remote, phone does, regardless of navigation", () => {
+	test("downloads and remote follow the server page ids the navigation offers", () => {
+		// The server lists a policy-hidden page in `hidden` and out of `user`
+		// (downloads.block hides downloads, playback.block hides remote).
+		const downloadsBlocked: RouteNavigation = { user: ["home", "remote"], hidden: ["downloads"] };
+		expect(isPathnameVisible("phone", "/downloads", downloadsBlocked)).toBe(false);
+		expect(isPathnameVisible("tv", "/downloads", downloadsBlocked)).toBe(false);
+		expect(isPathnameVisible("phone", "/remote", downloadsBlocked)).toBe(true);
+		const playbackBlocked: RouteNavigation = { user: ["home", "downloads"], hidden: ["remote", "player"] };
+		expect(isPathnameVisible("phone", "/downloads", playbackBlocked)).toBe(true);
+		expect(isPathnameVisible("phone", "/remote", playbackBlocked)).toBe(false);
+		// Absent from `user` is not offered either, and guards drop the screens.
+		const noRemote: RouteNavigation = { user: ["home"], hidden: [] };
+		expect(isPathnameVisible("phone", "/remote", noRemote)).toBe(false);
+		expect(protectedScreenNames("phone", playbackBlocked)).not.toContain("remote");
+		expect(protectedScreenNames("phone", downloadsBlocked)).not.toContain("downloads");
+		expect(isScreenVisible("phone", "remote", playbackBlocked)).toBe(false);
+		expect(isScreenVisible("tv", "downloads", downloadsBlocked)).toBe(false);
+		// Without navigation (offline or still loading) the manifest decides, as before.
+		expect(isPathnameVisible("phone", "/downloads", null)).toBe(true);
+		expect(isPathnameVisible("phone", "/remote", null)).toBe(true);
+		expect(isPathnameVisible("tv", "/downloads", null)).toBe(true);
+	});
+
+	test("TV never offers remote, phone offers it only when the server does", () => {
 		expect(isRouteVisible("tv", "remote", FULL)).toBe(false);
 		expect(isRouteVisible("tv", "remote", null)).toBe(false);
 		expect(isRouteVisible("phone", "remote", FULL)).toBe(true);
@@ -217,8 +240,9 @@ describe("server navigation filtering", () => {
 	test("first visible primary follows manifest order over offered pages", () => {
 		expect(firstVisiblePrimaryPathname("phone", { user: ["settings", "search"], hidden: [] })).toBe("/search");
 		expect(firstVisiblePrimaryPathname("tv", { user: ["library"], hidden: [] })).toBe("/browse");
-		// Unmapped primaries (downloads here) stay visible, so they are the fallback.
-		expect(firstVisiblePrimaryPathname("phone", { user: [], hidden: [] })).toBe("/downloads");
-		expect(firstVisiblePrimaryPathname("phone", { user: ["home"], hidden: ["home"] })).toBe("/downloads");
+		// Downloads and remote are mapped now, so an empty offer falls through to
+		// the first unmapped primary (insights), which stays visible under any navigation.
+		expect(firstVisiblePrimaryPathname("phone", { user: [], hidden: [] })).toBe("/insights");
+		expect(firstVisiblePrimaryPathname("phone", { user: ["home"], hidden: ["home"] })).toBe("/insights");
 	});
 });

@@ -1,4 +1,13 @@
-import type { ActionDecision, AuthProfile, AuthUser, ErrorCode, MePermissions, Permission, ResourceActions } from "@reelvault/sdk/common";
+import type {
+	ActionDecision,
+	AuthProfile,
+	AuthUser,
+	ErrorCode,
+	MePermissions,
+	Permission,
+	Profile,
+	ResourceActions,
+} from "@reelvault/sdk/common";
 
 /** The signed-in principal as the shell uses it: who, which profile and what the server allows. */
 export interface ViewerSession extends MePermissions {
@@ -8,6 +17,31 @@ export interface ViewerSession extends MePermissions {
 
 export function hasViewerPermission(permissions: readonly Permission[], permission: Permission): boolean {
 	return permissions.includes(permission);
+}
+
+// Core rule keys on the effective policy the server resolves onto `/me`'s
+// profile (`AuthProfile.policy.rules`); the server enforces both on its routes.
+const BLOCK_PROFILE_CREATION_RULE = "profiles.blockCreation";
+const LOCK_PROFILE_SWITCHING_RULE = "profiles.lockSwitching";
+
+/** Whether the active profile's policy forbids creating profiles; no active profile (selection required) is unrestricted. */
+export function profileCreationBlocked(profile: Pick<AuthProfile, "policy"> | null | undefined): boolean {
+	return profile?.policy.rules[BLOCK_PROFILE_CREATION_RULE] === true;
+}
+
+/**
+ * Whether leaving the active profile for `target` needs the target's PIN proof:
+ * the server requires it exactly when the active policy locks switching and the
+ * target runs under a different policy than the active profile.
+ */
+export function profileSwitchNeedsPin(
+	activeProfile: Pick<AuthProfile, "id" | "policyId" | "policy"> | null | undefined,
+	targetProfile: Pick<Profile, "id" | "policyId">,
+): boolean {
+	if (activeProfile === undefined || activeProfile === null) return false;
+	if (activeProfile.id === targetProfile.id) return false;
+	if (activeProfile.policyId === targetProfile.policyId) return false;
+	return activeProfile.policy.rules[LOCK_PROFILE_SWITCHING_RULE] === true;
 }
 
 export interface ResolvedAction {

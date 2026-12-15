@@ -21,7 +21,9 @@ import { formatUnreadBadge } from "@/common/features/notifications/unread-badge"
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { t } from "@/common/i18n/messages";
+import { isPathnameVisible } from "@/common/lib/route-manifest";
 import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
@@ -100,6 +102,10 @@ export default function ProfileScreen() {
 	const notificationsBadge = formatUnreadBadge(unreadNotifications.data?.count);
 	const unreadDownloads = useUnreadDownloadCount(status === "ready");
 	const downloadsBadge = formatUnreadBadge(unreadDownloads.data);
+	const { navigation } = useMeNavigation();
+	// Device links follow the server's navigation offer (downloads/remote hide per profile policy).
+	const deviceLinkVisible = (path: string): boolean =>
+		path !== "/downloads" && path !== "/remote" ? true : isPathnameVisible("phone", path, navigation);
 
 	const sections: Array<{ title: string; items: Array<{ label: string; icon: ReactNode; path: string; badge?: string }> }> = [
 		{
@@ -164,16 +170,20 @@ export default function ProfileScreen() {
 						<AppText variant="caption">{identity.serverLabel}</AppText>
 					</Stack>
 				</View>
-				{sections.map((section) => (
-					<View key={section.title} style={styles.menu}>
-						<AppText variant="label" color={colors.textMuted}>
-							{section.title}
-						</AppText>
-						{section.items.map((item) => (
-							<MenuRow key={item.path} label={item.label} icon={item.icon} badge={item.badge} onPress={() => router.push(item.path)} />
-						))}
-					</View>
-				))}
+				{sections.map((section) => {
+					const items = section.items.filter((item) => deviceLinkVisible(item.path));
+					if (items.length === 0) return null;
+					return (
+						<View key={section.title} style={styles.menu}>
+							<AppText variant="label" color={colors.textMuted}>
+								{section.title}
+							</AppText>
+							{items.map((item) => (
+								<MenuRow key={item.path} label={item.label} icon={item.icon} badge={item.badge} onPress={() => router.push(item.path)} />
+							))}
+						</View>
+					);
+				})}
 				<View style={styles.menu}>
 					<AppButton label={t().switchProfileButton()} variant="ghost" onPress={() => router.push("/auth/profiles")} />
 					<AppButton

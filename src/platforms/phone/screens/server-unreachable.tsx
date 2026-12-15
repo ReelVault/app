@@ -1,8 +1,10 @@
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import { StyleSheet, View } from "react-native";
 import { useServerUnreachableScreen } from "@/common/features/session/use-server-unreachable-screen";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { isRouteVisible } from "@/common/lib/route-manifest";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { Stack } from "@/platforms/phone/ui/stack";
@@ -21,6 +23,7 @@ const styles = StyleSheet.create({
 
 export default function ServerUnreachableScreen() {
 	const { router, validating, retry, hasSavedLibrary } = useServerUnreachableScreen();
+	const { navigation } = useMeNavigation();
 
 	return (
 		<Screen>
@@ -31,7 +34,9 @@ export default function ServerUnreachableScreen() {
 					{hasSavedLibrary ? (
 						<AppButton label={t().serverUnreachableLibrary()} variant="tonal" onPress={() => router.replace("/(main)/home")} />
 					) : null}
-					<AppButton label={t().serverUnreachableDownloads()} variant="tonal" onPress={() => router.push("/downloads")} />
+					{isRouteVisible("phone", "downloads", navigation) ? (
+						<AppButton label={t().serverUnreachableDownloads()} variant="tonal" onPress={() => router.push("/downloads")} />
+					) : null}
 					<AppButton label={t().sessionExpiredServers()} variant="ghost" onPress={() => router.replace("/servers")} />
 				</View>
 			</Stack>
