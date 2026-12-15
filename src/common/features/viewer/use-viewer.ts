@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { capabilityEnabled, hasViewerPermission, viewerSessionFrom } from "./viewer-logic";
+import { capabilityEnabled, viewerSessionFrom } from "./viewer-logic";
 
 /**
  * A 401/403/404 is a settled answer, not a transient failure; one retry keeps
@@ -125,10 +125,6 @@ export function useViewer() {
 	const session = viewerSessionFrom(user, activeProfile, permissionsQuery.data);
 	const permissions = session?.permissions ?? [];
 
-	function hasPermission(permission: Parameters<typeof hasViewerPermission>[1]): boolean {
-		return hasViewerPermission(permissions, permission);
-	}
-
 	return {
 		server: server.data ?? null,
 		setup: setup.data ?? null,
@@ -137,7 +133,6 @@ export function useViewer() {
 		navigation,
 		permissions,
 		capabilities: session?.capabilities ?? {},
-		hasPermission,
 		capability: (name: string) => capabilityEnabled(session?.capabilities, name),
 		isLoading: server.isLoading || setup.isLoading || permissionsQuery.isLoading,
 		isError: server.isError || setup.isError || permissionsQuery.isError,
