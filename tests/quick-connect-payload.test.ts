@@ -90,6 +90,14 @@ describe("parseQuickConnectPayload", () => {
 		expect(parseQuickConnectPayload(`${SITE}?code=ABCD-EFGH`)?.server).toBeUndefined();
 	});
 
+	test("canonicalizes the named server the way a stored server URL is normalized", () => {
+		expect(parseQuickConnectPayload(`${SITE}?redeem=ABCD-EFGH&server=HTTPS%3A%2F%2FMEDIA.EXAMPLE.COM%3A443%2F`)).toEqual({
+			kind: "redeem",
+			code: "ABCD-EFGH",
+			server: "https://media.example.com",
+		});
+	});
+
 	test("rejects an empty, invalid or duplicated server parameter", () => {
 		expect(parseQuickConnectPayload(`${SITE}?redeem=ABCD-EFGH&server=`)).toBeNull();
 		expect(parseQuickConnectPayload(`${SITE}?redeem=ABCD-EFGH&server=ftp%3A%2F%2Fmedia.example.com`)).toBeNull();
