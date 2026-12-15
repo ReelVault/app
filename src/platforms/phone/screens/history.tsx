@@ -1,18 +1,14 @@
 import { FlashList } from "@shopify/flash-list";
 import { Image } from "expo-image";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import History from "lucide-react-native/icons/history";
-import { type ReactElement, useState } from "react";
+import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
-import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
+import { useHistoryScreen } from "@/common/features/settings/use-history-screen";
 import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
 import { formatShortDate } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { useTheme } from "@/common/lib/theme-context";
-import { showToast } from "@/common/lib/toast-store";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppText } from "@/platforms/phone/ui/app-text";
@@ -52,13 +48,20 @@ const styles = StyleSheet.create({
 export default function HistoryScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
-	const serverUrl = useServerUrl();
-	const { name } = useLocalSearchParams<{ name?: string }>();
-	const query = useWatchedHistory();
-	const clearHistory = useClearWatchedHistory();
-	const [clearVisible, setClearVisible] = useState(false);
-	const items = flattenPages(query.data?.pages);
-	const title = typeof name === "string" && name.length > 0 ? name : t().settingsHistory();
+	const {
+		serverUrl,
+		query,
+		items,
+		title,
+		clearVisible,
+		setClearVisible,
+		confirmClear,
+		cancelClear,
+		clearPending,
+		retry,
+		loadMore,
+		retryMore,
+	} = useHistoryScreen();
 
 	let listFooter: ReactElement | null = null;
 	if (query.isFetchingNextPage) {
@@ -66,7 +69,7 @@ export default function HistoryScreen() {
 	} else if (query.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={retryMore} />
 			</View>
 		);
 	}
@@ -79,7 +82,7 @@ export default function HistoryScreen() {
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError && items.length === 0}
-				onRetry={() => detach(query.refetch())}
+				onRetry={retry}
 				empty={items.length === 0}
 				icon={History}
 				emptyTitle={t().historyEmpty()}
@@ -119,9 +122,7 @@ export default function HistoryScreen() {
 					}}
 					keyExtractor={(item) => item.id}
 					onEndReachedThreshold={0.5}
-					onEndReached={() => {
-						loadNextPage(query);
-					}}
+					onEndReached={loadMore}
 					ListFooterComponent={listFooter}
 				/>
 			</QueryState>
@@ -132,17 +133,9 @@ export default function HistoryScreen() {
 				confirmLabel={t().historyClear()}
 				cancelLabel={t().confirmCancel()}
 				destructive
-				loading={clearHistory.isPending}
-				onConfirm={() => {
-					clearHistory.mutate(undefined, {
-						onSuccess: () => {
-							showToast(t().historyCleared(), "success");
-							setClearVisible(false);
-						},
-						onError: () => showToast(t().errorGeneric(), "error"),
-					});
-				}}
-				onCancel={() => setClearVisible(false)}
+				loading={clearPending}
+				onConfirm={confirmClear}
+				onCancel={cancelClear}
 			/>
 		</Screen>
 	);

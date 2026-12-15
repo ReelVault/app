@@ -4,11 +4,10 @@ import { useRouter } from "expo-router";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useServerUrl, useUpcoming } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
+import { upcomingItemLabels } from "@/common/features/browse/upcoming-logic";
+import { useUpcomingScreen } from "@/common/features/browse/use-upcoming-screen";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
-import { detach } from "@/common/lib/detach";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
@@ -56,9 +55,7 @@ const styles = StyleSheet.create({
 export default function UpcomingScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
-	const serverUrl = useServerUrl();
-	const query = useUpcoming(40);
-	const items = flattenPages(query.data?.pages);
+	const { serverUrl, query, items, retry, loadMore, retryMore } = useUpcomingScreen();
 
 	let listFooter: ReactElement | null = null;
 	if (query.isFetchingNextPage) {
@@ -66,7 +63,7 @@ export default function UpcomingScreen() {
 	} else if (query.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={retryMore} />
 			</View>
 		);
 	}
@@ -77,7 +74,7 @@ export default function UpcomingScreen() {
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError && items.length === 0}
-				onRetry={() => detach(query.refetch())}
+				onRetry={retry}
 				empty={items.length === 0}
 				icon={CalendarClock}
 				emptyTitle={t().upcomingEmpty()}
@@ -90,17 +87,11 @@ export default function UpcomingScreen() {
 					getItemType={(item) => item.type}
 					contentContainerStyle={styles.list}
 					onEndReachedThreshold={0.5}
-					onEndReached={() => {
-						loadNextPage(query);
-					}}
+					onEndReached={loadMore}
 					ListFooterComponent={listFooter}
 					renderItem={({ item }) => {
 						const imageUrl = resolveAssetUrl(serverUrl, item.imagePath);
-						const dateLabel = item.airDate ?? (item.year !== null ? String(item.year) : undefined);
-						const episodeLabel =
-							item.type === "episode" && item.seasonNumber !== null && item.episodeNumber !== null
-								? `S${item.seasonNumber}:E${item.episodeNumber}`
-								: undefined;
+						const { dateLabel, episodeLabel } = upcomingItemLabels(item);
 						return (
 							<View style={styles.cell}>
 								<AppPressable

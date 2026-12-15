@@ -5,14 +5,12 @@ import ListVideo from "lucide-react-native/icons/list-video";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist } from "@/common/features/playlists/hooks";
+import { usePlaylistsScreen } from "@/common/features/playlists/use-playlists-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { useTheme } from "@/common/lib/theme-context";
-import { showToast } from "@/common/lib/toast-store";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
@@ -68,12 +66,6 @@ const styles = StyleSheet.create({
 	},
 });
 
-type PlaylistEditor = { mode: "create" } | { mode: "rename"; playlist: Playlist };
-
-function onSaveError(): void {
-	showToast(t().errorGeneric(), "error");
-}
-
 function PlaylistRow({
 	playlist,
 	onOpen,
@@ -117,51 +109,22 @@ function PlaylistRow({
 export default function PlaylistsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
-	const query = usePlaylists();
-	const createPlaylist = useCreatePlaylist();
-	const renamePlaylist = useRenamePlaylist();
-	const deletePlaylist = useDeletePlaylist();
-	const playlists = query.data?.data ?? [];
-	const [editor, setEditor] = useState<PlaylistEditor>();
-	const [name, setName] = useState("");
-	const [deleting, setDeleting] = useState<Playlist>();
-
-	const openCreate = (): void => {
-		setName("");
-		setEditor({ mode: "create" });
-	};
-
-	const openRename = (playlist: Playlist): void => {
-		setName(playlist.name ?? "");
-		setEditor({ mode: "rename", playlist });
-	};
-
-	const saveEditor = (): void => {
-		const trimmed = name.trim();
-		if (trimmed.length === 0 || editor === undefined) return;
-		const onSuccess = (): void => {
-			showToast(editor.mode === "create" ? t().playlistCreated() : t().playlistRenamed(), "success");
-			setEditor(undefined);
-		};
-		if (editor.mode === "create") {
-			createPlaylist.mutate(trimmed, { onSuccess, onError: onSaveError });
-		} else {
-			renamePlaylist.mutate({ playlistId: editor.playlist.id, name: trimmed }, { onSuccess, onError: onSaveError });
-		}
-	};
-
-	const confirmDelete = (): void => {
-		if (deleting === undefined) return;
-		deletePlaylist.mutate(deleting.id, {
-			onSuccess: () => {
-				showToast(t().playlistDeleted(), "success");
-				setDeleting(undefined);
-			},
-			onError: () => showToast(t().errorGeneric(), "error"),
-		});
-	};
-
-	const busy = createPlaylist.isPending || renamePlaylist.isPending;
+	const {
+		query,
+		playlists,
+		editor,
+		name,
+		setName,
+		deleting,
+		setDeleting,
+		openCreate,
+		openRename,
+		closeEditor,
+		saveEditor,
+		confirmDelete,
+		busy,
+		deletePending,
+	} = usePlaylistsScreen();
 
 	return (
 		<Screen>
@@ -200,7 +163,7 @@ export default function PlaylistsScreen() {
 				/>
 			</QueryState>
 			{editor !== undefined ? (
-				<Dialog onClose={() => setEditor(undefined)}>
+				<Dialog onClose={closeEditor}>
 					<AppText variant="heading">{editor.mode === "create" ? t().playlistCreate() : t().playlistRename()}</AppText>
 					<AppTextInput
 						label={t().playlistNameLabel()}
@@ -213,7 +176,7 @@ export default function PlaylistsScreen() {
 						accessibilityLabel={t().playlistNameLabel()}
 					/>
 					<Row gap="sm" justify="flex-end">
-						<AppButton label={t().confirmCancel()} variant="ghost" style={styles.button} onPress={() => setEditor(undefined)} />
+						<AppButton label={t().confirmCancel()} variant="ghost" style={styles.button} onPress={closeEditor} />
 						<AppButton
 							label={t().saveButton()}
 							style={styles.button}
@@ -231,7 +194,7 @@ export default function PlaylistsScreen() {
 				confirmLabel={t().playlistDelete()}
 				cancelLabel={t().confirmCancel()}
 				destructive
-				loading={deletePlaylist.isPending}
+				loading={deletePending}
 				onConfirm={confirmDelete}
 				onCancel={() => setDeleting(undefined)}
 			/>

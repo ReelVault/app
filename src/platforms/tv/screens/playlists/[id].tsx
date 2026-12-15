@@ -1,19 +1,15 @@
 import { Image } from "expo-image";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
 import ListVideo from "lucide-react-native/icons/list-video";
 import X from "lucide-react-native/icons/x";
 import { FlatList, StyleSheet, View } from "react-native";
-import { useServerUrl } from "@/common/features/browse/hooks";
-import { usePlaylist, usePlaylistItems, useRemovePlaylistItem, useReorderPlaylistItems } from "@/common/features/playlists/hooks";
-import { movedPlaylistItemIds } from "@/common/features/playlists/playlist-logic";
+import { usePlaylistScreen } from "@/common/features/playlists/use-playlist-screen";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
-import { staleErrorVisible } from "@/common/lib/stale-error";
-import { showToast } from "@/common/lib/toast-store";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -69,50 +65,27 @@ const styles = StyleSheet.create({
 
 export default function TvPlaylistScreen() {
 	const router = useRouter();
-	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-	const playlistId = typeof id === "string" ? id : "";
-	const serverUrl = useServerUrl();
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
-	const playlistQuery = usePlaylist(playlistId);
-	const itemsQuery = usePlaylistItems(playlistId);
-	const removeItem = useRemovePlaylistItem();
-	const reorderItems = useReorderPlaylistItems();
-	const playlist = playlistQuery.data;
-	const items = itemsQuery.data?.data ?? [];
-	const title = playlist?.name ?? name ?? t().playlistsTitle();
-
-	const moveItem = (itemId: string, direction: -1 | 1): void => {
-		const itemIds = movedPlaylistItemIds(
-			items.map((item) => item.id),
-			itemId,
-			direction,
-		);
-		if (itemIds === undefined) return;
-		reorderItems.mutate({ playlistId, itemIds }, { onError: () => showToast(t().errorGeneric(), "error") });
-	};
-
-	const removePlaylistItem = (itemId: string): void => {
-		removeItem.mutate(
-			{ playlistId, itemId },
-			{
-				onSuccess: () => showToast(t().playlistItemRemoved(), "success"),
-				onError: () => showToast(t().errorGeneric(), "error"),
-			},
-		);
-	};
-
-	const loading = playlistQuery.isLoading || itemsQuery.isLoading;
-	const failed = (playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
+	const {
+		playlistId,
+		serverUrl,
+		playlistQuery,
+		itemsQuery,
+		playlist,
+		items,
+		title,
+		loading,
+		failed,
+		staleError,
+		moveItem,
+		removePlaylistItem,
+		busy,
+	} = usePlaylistScreen();
 	const showRetry = useRetryAfterFailure(loading, failed, retryResetKeyWithIdentity(serverUrl, activeProfileId, playlistId));
 	const retry = (): void => {
 		if (playlistQuery.isError || showRetry) detach(playlistQuery.refetch());
 		if (itemsQuery.isError || showRetry) detach(itemsQuery.refetch());
 	};
-	const staleError =
-		!failed &&
-		(staleErrorVisible({ queryFailed: playlistQuery.isError, hasData: playlist !== undefined || items.length > 0 }) ||
-			staleErrorVisible({ queryFailed: itemsQuery.isError, hasData: items.length > 0 }));
-	const busy = removeItem.isPending || reorderItems.isPending;
 
 	let body: React.ReactNode;
 	if (showRetry) {

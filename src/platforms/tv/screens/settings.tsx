@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Check from "lucide-react-native/icons/check";
 import History from "lucide-react-native/icons/history";
@@ -10,17 +9,14 @@ import Shield from "lucide-react-native/icons/shield";
 import Users from "lucide-react-native/icons/users";
 import { type ReactNode, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { queryKeys } from "@/common/api/queries/query-keys";
-import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
+import { useNextUpRules, useProfilePreferences, useUpdateNextUpMaxAge, useUpdatePreferences } from "@/common/features/settings/hooks";
 import { stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
 import {
 	audioModeOptions,
 	bitrateOptionsFor,
 	hdrOptions,
 	languageOptionsFor,
-	maxAgeDaysForValue,
 	maxAgeValueFor,
 	nextUpOptionsFor,
 	subtitleBackgroundOptions,
@@ -150,7 +146,6 @@ function stepperRow(
 
 export default function TvSettingsScreen() {
 	const router = useRouter();
-	const queryClient = useQueryClient();
 	const user = useSessionStore((state) => state.user);
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
@@ -158,10 +153,7 @@ export default function TvSettingsScreen() {
 	const { data: preferences, isError: preferencesFailed, refetch: refetchPreferences } = useProfilePreferences();
 	const update = useUpdatePreferences();
 	const nextUpQuery = useNextUpRules();
-	const nextUpMutation = useMutation({
-		mutationFn: (value: string) => reelvault.me.updateNextUpMaxAgeDays(maxAgeDaysForValue(value)),
-		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules })),
-	});
+	const nextUpMutation = useUpdateNextUpMaxAge();
 	const [category, setCategory] = useState<CategoryKey>("playback");
 	const [picker, setPicker] = useState<PickerState | undefined>();
 	const [confirmLogout, setConfirmLogout] = useState(false);

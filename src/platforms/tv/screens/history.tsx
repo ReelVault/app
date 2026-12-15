@@ -1,13 +1,9 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
-import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";
+import { useRouter } from "expo-router";
+import { useCallback, useMemo } from "react";
+import { useHistoryScreen } from "@/common/features/settings/use-history-screen";
 import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
 import { formatShortDate } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
-import { showToast } from "@/common/lib/toast-store";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
@@ -17,14 +13,22 @@ const THUMB_WIDTH = 480;
 
 export default function TvHistoryScreen() {
 	const router = useRouter();
-	const serverUrl = useServerUrl();
-	const { name } = useLocalSearchParams<{ name?: string }>();
-	const query = useWatchedHistory();
-	const clearHistory = useClearWatchedHistory();
-	const [clearArmed, setClearArmed] = useState(false);
+	const {
+		serverUrl,
+		query,
+		items: entries,
+		title,
+		clearVisible,
+		setClearVisible,
+		confirmClear,
+		cancelClear,
+		retry,
+		loadMore,
+		retryMore,
+	} = useHistoryScreen();
 	const items = useMemo(
 		() =>
-			flattenPages(query.data?.pages).map((entry) => {
+			entries.map((entry) => {
 				const thumbId = entry.episode?.imageId ?? entry.backdrop?.id ?? null;
 				const watched = formatShortDate(entry.watchedAt);
 				const episodeLabel = entry.episode ? t().detailsEpisodeLabel(entry.episode.episodeNumber, entry.episode.title) : undefined;
@@ -39,29 +43,22 @@ export default function TvHistoryScreen() {
 							: undefined,
 				};
 			}),
-		[query.data?.pages, serverUrl],
+		[entries, serverUrl],
 	);
 	const handleSelect = useCallback((item: (typeof items)[number]) => router.push(`/details/${item.metadataId}`), [router]);
-	const title = typeof name === "string" && name.length > 0 ? name : t().settingsHistory();
 
 	const clearAction =
 		items.length === 0 ? undefined : (
 			<>
-				<TvButton label={t().historyClear()} onPress={() => setClearArmed(true)} />
-				{clearArmed ? (
+				<TvButton label={t().historyClear()} onPress={() => setClearVisible(true)} />
+				{clearVisible ? (
 					<TvConfirmDialog
 						title={t().historyClearTitle()}
 						message={t().historyClearMessage()}
 						confirmLabel={t().historyClear()}
 						cancelLabel={t().confirmCancel()}
-						onConfirm={() => {
-							setClearArmed(false);
-							clearHistory.mutate(undefined, {
-								onSuccess: () => showToast(t().historyCleared(), "success"),
-								onError: () => showToast(t().errorGeneric(), "error"),
-							});
-						}}
-						onCancel={() => setClearArmed(false)}
+						onConfirm={confirmClear}
+						onCancel={cancelClear}
 					/>
 				) : null}
 			</>
@@ -77,14 +74,12 @@ export default function TvHistoryScreen() {
 			onSelect={handleSelect}
 			loading={query.isLoading}
 			failed={query.isError && items.length === 0}
-			onRetry={() => detach(query.refetch())}
+			onRetry={retry}
 			emptyMessage={t().historyEmpty()}
 			loadingMore={query.isFetchingNextPage}
-			onEndReached={() => {
-				loadNextPage(query);
-			}}
+			onEndReached={loadMore}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => retryLoadedPages(query)}
+			onRetryMore={retryMore}
 		/>
 	);
 }

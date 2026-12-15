@@ -5,6 +5,7 @@ import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { maxAgeDaysForValue } from "@/common/features/settings/settings-options";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { themeStore } from "@/common/lib/theme-store";
@@ -35,6 +36,14 @@ export function useNextUpRules() {
 		queryKey: queryKeys.nextUpRules,
 		queryFn: () => reelvault.me.getNextUpRules(),
 		enabled: ready,
+	});
+}
+
+export function useUpdateNextUpMaxAge() {
+	return useMutation({
+		mutationFn: (value: string) => reelvault.me.updateNextUpMaxAgeDays(maxAgeDaysForValue(value)),
+		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules })),
+		onError: () => showToast(t().errorGeneric(), "error"),
 	});
 }
 

@@ -1,18 +1,15 @@
-import type { Playlist } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import ListVideo from "lucide-react-native/icons/list-video";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
-import { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
-import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist } from "@/common/features/playlists/hooks";
+import { usePlaylistsScreen } from "@/common/features/playlists/use-playlists-screen";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { showToast } from "@/common/lib/toast-store";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
@@ -35,66 +32,30 @@ const styles = StyleSheet.create({
 	},
 });
 
-type PlaylistEditor = { mode: "create" } | { mode: "rename"; playlist: Playlist };
-
-function onSaveError(): void {
-	showToast(t().errorGeneric(), "error");
-}
-
 export default function TvPlaylistsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
-	const query = usePlaylists();
-	const createPlaylist = useCreatePlaylist();
-	const renamePlaylist = useRenamePlaylist();
-	const deletePlaylist = useDeletePlaylist();
-	const playlists = query.data?.data ?? [];
-	const [editor, setEditor] = useState<PlaylistEditor>();
-	const [name, setName] = useState("");
-	const [deleting, setDeleting] = useState<Playlist>();
+	const {
+		query,
+		playlists,
+		editor,
+		name,
+		setName,
+		deleting,
+		setDeleting,
+		openCreate,
+		openRename,
+		closeEditor,
+		saveEditor,
+		confirmDelete,
+		busy,
+	} = usePlaylistsScreen();
 	const showRetry = useRetryAfterFailure(
 		query.isLoading,
 		query.isError && playlists.length === 0,
 		retryResetKeyWithIdentity(serverUrl, activeProfileId),
 	);
-
-	const openCreate = (): void => {
-		setName("");
-		setEditor({ mode: "create" });
-	};
-
-	const openRename = (playlist: Playlist): void => {
-		setName(playlist.name ?? "");
-		setEditor({ mode: "rename", playlist });
-	};
-
-	const saveEditor = (): void => {
-		const trimmed = name.trim();
-		if (trimmed.length === 0 || editor === undefined) return;
-		const onSuccess = (): void => {
-			showToast(editor.mode === "create" ? t().playlistCreated() : t().playlistRenamed(), "success");
-			setEditor(undefined);
-		};
-		if (editor.mode === "create") {
-			createPlaylist.mutate(trimmed, { onSuccess, onError: onSaveError });
-		} else {
-			renamePlaylist.mutate({ playlistId: editor.playlist.id, name: trimmed }, { onSuccess, onError: onSaveError });
-		}
-	};
-
-	const confirmDelete = (): void => {
-		if (deleting === undefined) return;
-		deletePlaylist.mutate(deleting.id, {
-			onSuccess: () => {
-				showToast(t().playlistDeleted(), "success");
-				setDeleting(undefined);
-			},
-			onError: () => showToast(t().errorGeneric(), "error"),
-		});
-	};
-
-	const busy = createPlaylist.isPending || renamePlaylist.isPending;
 
 	let body: React.ReactNode;
 	if (editor !== undefined) {
@@ -123,7 +84,7 @@ export default function TvPlaylistsScreen() {
 					/>
 				</TvAutoFocus>
 				<View style={{ flexDirection: "row", gap: ROW_GAP, justifyContent: "flex-end" }}>
-					<TvButton label={t().confirmCancel()} onPress={() => setEditor(undefined)} />
+					<TvButton label={t().confirmCancel()} onPress={closeEditor} />
 					<TvButton primary label={t().saveButton()} disabled={busy || name.trim().length === 0} onPress={saveEditor} />
 				</View>
 			</View>

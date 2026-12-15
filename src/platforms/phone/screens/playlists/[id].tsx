@@ -1,20 +1,15 @@
 import { FlashList } from "@shopify/flash-list";
 import { Image } from "expo-image";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
 import ListVideo from "lucide-react-native/icons/list-video";
 import X from "lucide-react-native/icons/x";
 import { StyleSheet, View } from "react-native";
-import { useServerUrl } from "@/common/features/browse/hooks";
-import { usePlaylist, usePlaylistItems, useRemovePlaylistItem, useReorderPlaylistItems } from "@/common/features/playlists/hooks";
-import { movedPlaylistItemIds } from "@/common/features/playlists/playlist-logic";
+import { usePlaylistScreen } from "@/common/features/playlists/use-playlist-screen";
 import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
-import { staleErrorVisible } from "@/common/lib/stale-error";
 import { useTheme } from "@/common/lib/theme-context";
-import { showToast } from "@/common/lib/toast-store";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
@@ -69,48 +64,8 @@ const styles = StyleSheet.create({
 
 export default function PlaylistScreen() {
 	const router = useRouter();
-	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-	const playlistId = typeof id === "string" ? id : "";
-	const serverUrl = useServerUrl();
 	const { colors } = useTheme();
-	const playlistQuery = usePlaylist(playlistId);
-	const itemsQuery = usePlaylistItems(playlistId);
-	const removeItem = useRemovePlaylistItem();
-	const reorderItems = useReorderPlaylistItems();
-	const playlist = playlistQuery.data;
-	const items = itemsQuery.data?.data ?? [];
-	const title = playlist?.name ?? name ?? t().playlistsTitle();
-
-	const retry = (): void => {
-		if (playlistQuery.isError) detach(playlistQuery.refetch());
-		if (itemsQuery.isError) detach(itemsQuery.refetch());
-	};
-
-	const failed = (playlistQuery.isError && playlist === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0);
-	const staleError =
-		!failed &&
-		(staleErrorVisible({ queryFailed: playlistQuery.isError, hasData: playlist !== undefined || items.length > 0 }) ||
-			staleErrorVisible({ queryFailed: itemsQuery.isError, hasData: items.length > 0 }));
-
-	const moveItem = (itemId: string, direction: -1 | 1): void => {
-		const itemIds = movedPlaylistItemIds(
-			items.map((item) => item.id),
-			itemId,
-			direction,
-		);
-		if (itemIds === undefined) return;
-		reorderItems.mutate({ playlistId, itemIds }, { onError: () => showToast(t().errorGeneric(), "error") });
-	};
-
-	const removePlaylistItem = (itemId: string): void => {
-		removeItem.mutate(
-			{ playlistId, itemId },
-			{
-				onSuccess: () => showToast(t().playlistItemRemoved(), "success"),
-				onError: () => showToast(t().errorGeneric(), "error"),
-			},
-		);
-	};
+	const { serverUrl, playlist, items, title, loading, failed, staleError, retry, moveItem, removePlaylistItem, busy } = usePlaylistScreen();
 
 	return (
 		<Screen>
@@ -127,7 +82,7 @@ export default function PlaylistScreen() {
 				</Stack>
 			) : null}
 			<QueryState
-				loading={playlistQuery.isLoading || itemsQuery.isLoading}
+				loading={loading}
 				failed={failed}
 				onRetry={retry}
 				empty={items.length === 0}
@@ -142,7 +97,6 @@ export default function PlaylistScreen() {
 						const card = item.metadata !== undefined ? toCardItem(serverUrl, item.metadata) : undefined;
 						const label = card?.title ?? item.metadataId;
 						const year = card?.releaseDate?.slice(0, 4);
-						const busy = removeItem.isPending || reorderItems.isPending;
 						return (
 							<View style={[styles.card, { backgroundColor: colors.surface }]}>
 								<AppPressable style={styles.main} onPress={() => router.push(`/details/${item.metadataId}`)} accessibilityLabel={label}>

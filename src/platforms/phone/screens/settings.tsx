@@ -1,21 +1,19 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
-import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { getCapabilityReport } from "@/common/features/player/native-decoders";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
-import { useNextUpRules, useProfilePreferences, useUpdatePreferences } from "@/common/features/settings/hooks";
+import { useNextUpRules, useProfilePreferences, useUpdateNextUpMaxAge, useUpdatePreferences } from "@/common/features/settings/hooks";
 import { stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
 import {
 	audioModeOptions,
 	bitrateOptionsFor,
 	hdrOptions,
 	languageOptionsFor,
-	maxAgeDaysForValue,
 	maxAgeValueFor,
 	nextUpOptionsFor,
 	subtitleBackgroundOptions,
@@ -140,13 +138,8 @@ export default function SettingsScreen() {
 		refetch: refetchPreferences,
 	} = useProfilePreferences();
 	const update = useUpdatePreferences();
-	const queryClient = useQueryClient();
 	const nextUpQuery = useNextUpRules();
-	const nextUpMutation = useMutation({
-		mutationFn: (value: string) => reelvault.me.updateNextUpMaxAgeDays(maxAgeDaysForValue(value)),
-		onSuccess: () => detach(queryClient.invalidateQueries({ queryKey: queryKeys.nextUpRules })),
-		onError: () => showToast(t().errorGeneric(), "error"),
-	});
+	const nextUpMutation = useUpdateNextUpMaxAge();
 	const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
 	const themeOptions: ReadonlyArray<{ value: ThemePreference; label: string }> = [

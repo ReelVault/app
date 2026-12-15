@@ -1,25 +1,18 @@
 import { useRouter } from "expo-router";
 import { useCallback, useMemo } from "react";
-import { useServerUrl, useUpcoming } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
+import { upcomingItemLabels } from "@/common/features/browse/upcoming-logic";
+import { useUpcomingScreen } from "@/common/features/browse/use-upcoming-screen";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
-import { detach } from "@/common/lib/detach";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
 
 export default function TvUpcomingScreen() {
 	const router = useRouter();
-	const serverUrl = useServerUrl();
-	const query = useUpcoming(40);
-	const flattened = flattenPages(query.data?.pages);
+	const { serverUrl, query, items: flattened, retry, loadMore, retryMore } = useUpcomingScreen();
 	const items = useMemo(
 		() =>
 			flattened.map((item) => {
-				const dateLabel = item.airDate ?? (item.year !== null ? String(item.year) : undefined);
-				const episodeLabel =
-					item.type === "episode" && item.seasonNumber !== null && item.episodeNumber !== null
-						? `S${item.seasonNumber}:E${item.episodeNumber}`
-						: undefined;
+				const { dateLabel, episodeLabel } = upcomingItemLabels(item);
 				const details = [episodeLabel, dateLabel].filter((part): part is string => part !== undefined);
 				return {
 					id: `${item.type}-${item.id}`,
@@ -47,13 +40,11 @@ export default function TvUpcomingScreen() {
 			onSelect={handleSelect}
 			loading={query.isLoading}
 			loadingMore={query.isFetchingNextPage}
-			onEndReached={() => {
-				loadNextPage(query);
-			}}
+			onEndReached={loadMore}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => retryLoadedPages(query)}
+			onRetryMore={retryMore}
 			failed={query.isError}
-			onRetry={() => detach(query.refetch())}
+			onRetry={retry}
 			emptyMessage={t().upcomingEmpty()}
 		/>
 	);

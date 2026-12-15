@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { movedPlaylistItemIds, playlistListErrorFocus, sortedPlaylistItems } from "@/common/features/playlists/playlist-logic";
+import {
+	movedPlaylistItemIds,
+	playlistDetailFailure,
+	playlistListErrorFocus,
+	sortedPlaylistItems,
+} from "@/common/features/playlists/playlist-logic";
 
 describe("sortedPlaylistItems", () => {
 	test("orders items by position", () => {
@@ -37,6 +42,44 @@ describe("movedPlaylistItemIds", () => {
 		const ids = ["a", "b", "c"];
 		movedPlaylistItemIds(ids, "a", 1);
 		expect(ids).toEqual(["a", "b", "c"]);
+	});
+});
+
+describe("playlistDetailFailure", () => {
+	test("a failed query with no data anywhere is the full error state", () => {
+		expect(playlistDetailFailure({ playlistFailed: true, hasPlaylist: false, itemsFailed: false, itemCount: 0 })).toEqual({
+			failed: true,
+			staleError: false,
+		});
+		expect(playlistDetailFailure({ playlistFailed: false, hasPlaylist: false, itemsFailed: true, itemCount: 0 })).toEqual({
+			failed: true,
+			staleError: false,
+		});
+	});
+
+	test("a failed items query is a full error even when the header loaded", () => {
+		expect(playlistDetailFailure({ playlistFailed: false, hasPlaylist: true, itemsFailed: true, itemCount: 0 })).toEqual({
+			failed: true,
+			staleError: false,
+		});
+	});
+
+	test("a failed query next to loaded data is only the stale banner", () => {
+		expect(playlistDetailFailure({ playlistFailed: true, hasPlaylist: true, itemsFailed: false, itemCount: 3 })).toEqual({
+			failed: false,
+			staleError: true,
+		});
+		expect(playlistDetailFailure({ playlistFailed: false, hasPlaylist: false, itemsFailed: true, itemCount: 3 })).toEqual({
+			failed: false,
+			staleError: true,
+		});
+	});
+
+	test("no failures means neither state", () => {
+		expect(playlistDetailFailure({ playlistFailed: false, hasPlaylist: true, itemsFailed: false, itemCount: 3 })).toEqual({
+			failed: false,
+			staleError: false,
+		});
 	});
 });
 
