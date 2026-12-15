@@ -1,16 +1,13 @@
 import type { PlaybackSession, PlaybackViewResponse } from "@reelvault/sdk/common";
-import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { isTransientMutationError, type PlaybackProgressOperationPayload } from "@/common/api/mutation-outbox";
 import { currentOutboxOwner, queuePlaybackProgress } from "@/common/api/outbox-runtime";
-import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { parseSubtitleTrack, type SubtitleCue } from "@/common/lib/srt";
+import type { SubtitleCue } from "@/common/lib/srt";
 import { safeUuid } from "@/common/lib/uuid";
 import { classifyPlaybackFailure } from "./native-capabilities";
 import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
@@ -21,8 +18,10 @@ import {
 	type PlaybackTransition,
 	transitionPlayback,
 } from "./playback-machine";
-import { pickHttpStatus, releasePlaybackSession, retryOnConflict, subtitleContentId } from "./player-logic";
+import { type PlaybackProgressBody, savePlaybackProgressWithOutbox } from "./playback-progress";
+import { pickHttpStatus, releasePlaybackSession, retryOnConflict } from "./player-logic";
 import { createSeekCommandQueue } from "./seek-queue";
+import { useSubtitleTrack } from "./use-subtitle-track";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 // Resume inside the closing seconds restarts from zero — same rule as the web player.
@@ -31,7 +30,6 @@ const WATCHED_FALLBACK_POSITION = Number.MAX_SAFE_INTEGER;
 // The server frees a session slot only after ffmpeg teardown finishes, so a
 // create racing a fresh release (next-episode, quality change) can 409.
 const CREATE_RETRY_DELAYS_MS = [300, 600, 900, 1200];
-const NO_CUES: SubtitleCue[] = [];
 
 function isConflict(error: unknown): boolean {
 	return pickHttpStatus(error) === 409;
@@ -81,8 +79,6 @@ export interface PlaybackSessionController {
 	consumePendingSeekOnLoad: () => number | null;
 }
 
-type PlaybackProgressBody = Parameters<typeof reelvault.me.updatePlaybackProgress>[1];
-
 /** The heartbeat reports the whole title length: the HLS duration shrinks after a server seek or resume offset. */
 function reportedDuration(fullSeconds: number, engineSeconds: number): number | null {
 	if (fullSeconds > 0) return fullSeconds;
@@ -90,26 +86,16 @@ function reportedDuration(fullSeconds: number, engineSeconds: number): number | 
 	return engineSeconds > 0 ? engineSeconds : null;
 }
 
-async function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
-	// Snapshot the owner before the attempt, like useAppMutation: a switch while the
-	// request is in flight must not queue this profile's progress under the new one.
-	const owner = currentOutboxOwner();
-	try {
-		await reelvault.me.updatePlaybackProgress(mediaFileId, body);
-	} catch (error: unknown) {
-		// A transient failure queues the furthest position for replay on reconnect; a
-		// definitive refusal is dropped, matching the best-effort saves during playback.
-		if (isTransientMutationError(error) && typeof body.position === "number") {
-			const payload: PlaybackProgressOperationPayload = { mediaFileId, position: body.position };
-			if (body.audioStreamIndex !== undefined && body.audioStreamIndex !== null) payload.audioStreamIndex = body.audioStreamIndex;
-			if (body.subtitleId !== undefined) payload.subtitleId = body.subtitleId;
-			try {
-				await queuePlaybackProgress(payload, owner);
-			} catch {
-				noop();
-			}
-		}
-	}
+function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): Promise<void> {
+	return savePlaybackProgressWithOutbox(
+		{
+			updatePlaybackProgress: (id, progressBody) => reelvault.me.updatePlaybackProgress(id, progressBody),
+			queuePlaybackProgress,
+			currentOutboxOwner,
+		},
+		mediaFileId,
+		body,
+	);
 }
 
 export function usePlaybackSession(mediaFileId: string): PlaybackSessionController {
@@ -269,18 +255,13 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		};
 	}, [view, mediaFileId, audioStreamIndex, subtitlesEnabledForCreate]);
 
-	const activeSubtitleId = subtitleOverride !== undefined ? subtitleOverride : (session?.subtitleId ?? null);
-	const contentSubtitleId = subtitleContentId(view?.subtitles, activeSubtitleId);
-	const subtitlesQuery = useQuery({
-		queryKey: queryKeys.subtitleContent(contentSubtitleId ?? ""),
-		queryFn: () => reelvault.subtitles.getContent(contentSubtitleId ?? ""),
-		enabled: ready && contentSubtitleId !== undefined,
+	const subtitleTrack = useSubtitleTrack({
+		ready,
+		subtitles: view?.subtitles,
+		subtitleOverride,
+		sessionSubtitleId: session?.subtitleId,
+		subtitlesEnabled: session?.subtitlesEnabled,
 	});
-	const cues = useMemo(() => parseSubtitleTrack(subtitlesQuery.data ?? ""), [subtitlesQuery.data]);
-	const { refetch: refetchSubtitles } = subtitlesQuery;
-	const retrySubtitles = useCallback((): void => {
-		detach(refetchSubtitles());
-	}, [refetchSubtitles]);
 
 	useEffect(() => {
 		const current = session;
@@ -416,8 +397,6 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		if (cookieHeader !== undefined) headers.Cookie = cookieHeader;
 		return headers;
 	}, [cookieHeader]);
-	const subtitlesVisible = subtitleOverride !== undefined ? subtitleOverride !== null : session?.subtitlesEnabled === true;
-	const subtitlesLoadFailed = subtitlesVisible && contentSubtitleId !== undefined && subtitlesQuery.isError;
 	const subtitleDelayMs = view?.subtitleDelayMs ?? 0;
 
 	return {
@@ -425,12 +404,12 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		session,
 		playlistUrl: livePlaylistUrl,
 		requestHeaders,
-		cues: subtitlesVisible ? cues : NO_CUES,
-		subtitlesLoadFailed,
-		retrySubtitles,
+		cues: subtitleTrack.cues,
+		subtitlesLoadFailed: subtitleTrack.subtitlesLoadFailed,
+		retrySubtitles: subtitleTrack.retrySubtitles,
 		subtitleDelayMs,
-		subtitlesVisible,
-		activeSubtitleId,
+		subtitlesVisible: subtitleTrack.subtitlesVisible,
+		activeSubtitleId: subtitleTrack.activeSubtitleId,
 		seekTarget,
 		streamStartTime,
 		error,
