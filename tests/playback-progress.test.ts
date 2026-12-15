@@ -5,6 +5,7 @@ import {
 	markWatchedWithOutbox,
 	type PlaybackProgressBody,
 	playbackProgressBody,
+	resolveHeartbeatSubtitleId,
 	type SavePlaybackProgressDeps,
 	savePlaybackProgressWithOutbox,
 } from "@/common/features/player/playback-progress";
@@ -51,6 +52,23 @@ function createDeps(overrides: Partial<SavePlaybackProgressDeps> = {}): {
 	};
 	return { deps, saved, queued, events };
 }
+
+describe("resolveHeartbeatSubtitleId", () => {
+	test("an explicit null (subtitles off) wins over the session's saved track", () => {
+		expect(resolveHeartbeatSubtitleId(null, "subtitle-1")).toBeNull();
+	});
+
+	test("an absent override falls back to the session's saved track", () => {
+		expect(resolveHeartbeatSubtitleId(undefined, "subtitle-1")).toBe("subtitle-1");
+		expect(resolveHeartbeatSubtitleId(undefined, undefined)).toBeUndefined();
+		expect(resolveHeartbeatSubtitleId(undefined, null)).toBeNull();
+	});
+
+	test("an explicit track wins over the session's saved track", () => {
+		expect(resolveHeartbeatSubtitleId("subtitle-2", "subtitle-1")).toBe("subtitle-2");
+		expect(resolveHeartbeatSubtitleId("subtitle-2", undefined)).toBe("subtitle-2");
+	});
+});
 
 describe("playbackProgressBody", () => {
 	test("skips the save until playback has reported a positive position", () => {

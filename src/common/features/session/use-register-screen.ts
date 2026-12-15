@@ -1,3 +1,4 @@
+import { RegisterRequestSchema } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -6,7 +7,7 @@ import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
 
-const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = RegisterRequestSchema.properties.password.minLength ?? 8;
 
 /**
  * Shared state of the registration screens: the post-register redirect, the

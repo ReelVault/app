@@ -1,3 +1,4 @@
+import { ChangePasswordRequestSchema } from "@reelvault/sdk/common";
 import { useState } from "react";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
@@ -8,7 +9,7 @@ import { withBusy } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 
-const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = ChangePasswordRequestSchema.properties.newPassword.minLength ?? 8;
 
 interface SecurityScreenOptions {
 	separateErrors?: boolean;

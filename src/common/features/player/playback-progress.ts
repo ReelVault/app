@@ -53,6 +53,18 @@ export function playbackProgressBody(snapshot: PlaybackProgressSnapshot): Playba
 	return body;
 }
 
+/**
+ * The subtitle the session heartbeat reports: an explicit choice wins over the
+ * session's saved track — including an explicit off (`null`), which a nullish
+ * fallback would wrongly report as the saved track again.
+ */
+export function resolveHeartbeatSubtitleId(
+	override: string | null | undefined,
+	sessionSubtitleId: string | null | undefined,
+): string | null | undefined {
+	return override !== undefined ? override : sessionSubtitleId;
+}
+
 export interface SavePlaybackProgressDeps {
 	updatePlaybackProgress: (mediaFileId: string, body: PlaybackProgressBody) => Promise<void>;
 	queuePlaybackProgress: (payload: PlaybackProgressOperationPayload, owner: string) => Promise<unknown>;

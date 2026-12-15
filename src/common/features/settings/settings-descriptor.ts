@@ -1,4 +1,4 @@
-import type { UpdateProfilePreferences } from "@reelvault/sdk/common";
+import { ProfilePreferencesSchema, type UpdateProfilePreferences } from "@reelvault/sdk/common";
 import {
 	audioModeOptions,
 	bitrateOptionsFor,
@@ -147,14 +147,22 @@ const STEPPER_SETTINGS: readonly StepperSettingDescriptor[] = [
 		"continueWatchingMinutes",
 		"playback",
 		() => t().prefsContinueWatching(),
-		{ min: 0, max: 240, step: 1 },
+		{
+			min: ProfilePreferencesSchema.properties.continueWatchingMinutes.minimum ?? 0,
+			max: ProfilePreferencesSchema.properties.continueWatchingMinutes.maximum ?? 240,
+			step: 1,
+		},
 		(v) => `${v} min`,
 	),
 	stepperSetting(
 		"resumeRewindSeconds",
 		"playback",
 		() => t().prefsResumeRewind(),
-		{ min: 0, max: 30, step: 5 },
+		{
+			min: ProfilePreferencesSchema.properties.resumeRewindSeconds.minimum ?? 0,
+			max: ProfilePreferencesSchema.properties.resumeRewindSeconds.maximum ?? 30,
+			step: 5,
+		},
 		(v) => `${v} s`,
 	),
 ];

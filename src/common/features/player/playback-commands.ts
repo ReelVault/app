@@ -1,4 +1,4 @@
-import type { PlaybackCommand } from "@reelvault/sdk/common";
+import { type PlaybackCommand, PlaybackCommandSchema } from "@reelvault/sdk/common";
 
 export interface PlaybackCommandActions {
 	play: () => void;
@@ -9,8 +9,8 @@ export interface PlaybackCommandActions {
 	setVolume: (volume: number) => void;
 }
 
-const MIN_VOLUME = 0;
-const MAX_VOLUME = 1;
+const MIN_VOLUME = PlaybackCommandSchema.properties.volume.minimum ?? 0;
+const MAX_VOLUME = PlaybackCommandSchema.properties.volume.maximum ?? 1;
 
 export function runPlaybackCommand(command: PlaybackCommand, actions: PlaybackCommandActions): void {
 	switch (command.type) {
@@ -35,7 +35,10 @@ export function runPlaybackCommand(command: PlaybackCommand, actions: PlaybackCo
 				actions.setVolume(Math.min(MAX_VOLUME, Math.max(MIN_VOLUME, command.volume)));
 			}
 			return;
-		default:
+		default: {
+			const exhaustive: never = command.type;
+			console.warn("Unknown playback command", exhaustive);
 			return;
+		}
 	}
 }

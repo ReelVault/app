@@ -1,7 +1,17 @@
 /**
- * Central registry of persisted keys and payload versions. Every surface that
- * writes to the secure store or MMKV takes its key and version from here, so a
- * rename or shape change lands in one place with an explicit migrate chain.
+ * Registry of the session-layer persisted keys and the shared MMKV stores:
+ * the SecureStore server index/jars (with their read-once legacy keys) and
+ * the zustand-persist stores that outlive a feature module (theme, search
+ * history, device notification settings). A rename or shape change to these
+ * shared keys lands here with an explicit migrate chain.
+ *
+ * Feature-local keys stay with their owning module, not here:
+ * `mutation-outbox.ts` (queued mutations), `offline-files.ts` /
+ * `offline-index.ts` (downloaded copies and per-file resume positions),
+ * `app-update/constants.ts` (dismissed update), `use-announcement.ts`
+ * (dismissed announcement) and the phone push modules
+ * (`expo-push-ports.ts`, `device/notifications.ts`, `push-status-store.ts`:
+ * registration, pending removals, delivered ids, push status).
  */
 export const STORAGE_KEYS = {
 	/** SecureStore: small multi-server index ({ version, activeId, servers[] }). */

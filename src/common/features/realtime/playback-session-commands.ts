@@ -1,4 +1,4 @@
-import type { PlaybackCommand, RealtimeEventMap } from "@reelvault/sdk/common";
+import { type PlaybackCommand, PlaybackCommandTypeSchema, type RealtimeEventMap } from "@reelvault/sdk/common";
 import { noop } from "@/common/lib/noop";
 
 export type PlaybackCommandEvent = RealtimeEventMap["playback:command"];
@@ -6,7 +6,7 @@ export type PlaybackCommandEvent = RealtimeEventMap["playback:command"];
 export type PlaybackCommandListener = (event: PlaybackCommandEvent) => void;
 export type PlaybackSessionFrameSender = (frame: string) => void;
 
-const PLAYBACK_COMMAND_TYPES: ReadonlySet<string> = new Set(["play", "pause", "seek", "stop", "setVolume"]);
+const PLAYBACK_COMMAND_TYPES: ReadonlySet<string> = new Set(PlaybackCommandTypeSchema.anyOf.map((option) => option.const));
 
 const listenersBySession = new Map<string, Set<PlaybackCommandListener>>();
 let sessionFrameSender: PlaybackSessionFrameSender | null = null;

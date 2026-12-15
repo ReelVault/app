@@ -1,5 +1,7 @@
-export const PIN_MAX_LENGTH = 8;
-const PIN_MIN_LENGTH = 4;
+import { ProfilePinSchema } from "@reelvault/sdk/common";
+
+export const PIN_MAX_LENGTH = ProfilePinSchema.maxLength ?? 8;
+const PIN_MIN_LENGTH = ProfilePinSchema.minLength ?? 4;
 const NON_DIGIT_REGEX = /\D/g;
 
 export function sanitizePin(value: string): string {
