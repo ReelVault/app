@@ -16,12 +16,16 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useAppRevalidation } from "@/common/features/session/use-app-revalidation";
 import { useProfilePreferences } from "@/common/features/settings/hooks";
 import { SplashHost } from "@/common/features/splash/splash-overlay";
+import { useViewer } from "@/common/features/viewer/use-viewer";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import {
 	canAccessProtectedRoutes,
+	firstVisiblePrimaryPathname,
 	hrefWithReturnTo,
+	isPathnameVisible,
+	isScreenVisible,
 	protectedScreenNames,
 	type RouteSurface,
 	safeReturnTo,
@@ -146,8 +150,17 @@ export function AppStack({ extras, surface }: AppStackProps) {
 	useAppRevalidation();
 	const status = useSessionStore((state) => state.status);
 	const pathname = usePathname();
+	// The stack guards read the composite viewer: session identity from bootstrap
+	// composed with the server's permissions and navigation in one place.
+	const { navigation } = useViewer();
 	const accessible = canAccessProtectedRoutes(status);
-	const redirectTo = hrefWithReturnTo("/", safeReturnTo(pathname, surface));
+	// A screen the server does not offer redirects to the first offered primary
+	// route instead of "/" so the start redirect cannot bounce back onto it.
+	const navigationHidden = !isPathnameVisible(surface, pathname, navigation);
+	const redirectTo =
+		accessible && navigationHidden
+			? (firstVisiblePrimaryPathname(surface, navigation) ?? "/")
+			: hrefWithReturnTo("/", safeReturnTo(pathname, surface, navigation));
 
 	return (
 		<>
@@ -160,11 +173,11 @@ export function AppStack({ extras, surface }: AppStackProps) {
 					contentStyle: { backgroundColor: colors.background },
 				}}
 			>
-				<Stack.Protected guard={accessible} redirectTo={redirectTo}>
-					{protectedScreenNames(surface).map((name) => (
-						<Stack.Screen key={name} name={name} />
-					))}
-				</Stack.Protected>
+				{protectedScreenNames(surface).map((name) => (
+					<Stack.Protected key={name} guard={accessible && isScreenVisible(surface, name, navigation)} redirectTo={redirectTo}>
+						<Stack.Screen name={name} />
+					</Stack.Protected>
+				))}
 			</Stack>
 			<UpdateRuntime />
 			{extras}

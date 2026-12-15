@@ -16,12 +16,13 @@ import { genresQueryOptions } from "@/common/features/browse/genre-hooks";
 import { collectionsQueryOptions, librariesQueryOptions, watchlistQueryOptions } from "@/common/features/browse/hooks";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { preferencesQueryOptions } from "@/common/features/settings/hooks";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
+import { isRouteVisible, pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
 import { BrandLogo, ClapperIcon } from "@/common/ui/brand-logo";
 import { tvColors, tvMetrics } from "./tokens";
 import { TvAvatar } from "./tv-avatar";
@@ -293,6 +294,7 @@ export function TvSideRail() {
 	const pathname = usePathname();
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
+	const { navigation } = useMeNavigation();
 	const [focusedKey, setFocusedKey] = useState<RailKey>();
 	const expanded = focusedKey !== undefined;
 	const overHero = useTvRailStore((state) => state.overHero);
@@ -401,8 +403,11 @@ export function TvSideRail() {
 				onPress: handleWatchlistPress,
 			},
 		];
-		return entries.filter((entry) => isRailRoute(RAIL_MANIFEST_KEYS[entry.key]));
+		return entries.filter(
+			(entry) => isRailRoute(RAIL_MANIFEST_KEYS[entry.key]) && isRouteVisible("tv", RAIL_MANIFEST_KEYS[entry.key], navigation),
+		);
 	}, [
+		navigation,
 		pathname,
 		handleSearchPress,
 		handleHomePress,
@@ -480,32 +485,36 @@ export function TvSideRail() {
 				</View>
 			</View>
 			<View pointerEvents="box-none" style={styles.group}>
-				<RailItem
-					itemKey="settings"
-					label={t().tabSettings()}
-					active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.settings)}
-					inset={ICON_INSET}
-					expandedItemWidth={expandedItemWidth}
-					expansion={expansion}
-					icon={Settings}
-					onPress={handleSettingsPress}
-					onLeave={leaveRail}
-					onItemFocus={handleItemFocus}
-					onItemBlur={handleItemBlur}
-				/>
-				<RailItem
-					itemKey="profile"
-					label={profileName}
-					active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.profile)}
-					inset={AVATAR_INSET}
-					expandedItemWidth={expandedItemWidth}
-					expansion={expansion}
-					leading={avatar}
-					onPress={handleProfilePress}
-					onLeave={leaveRail}
-					onItemFocus={handleItemFocus}
-					onItemBlur={handleItemBlur}
-				/>
+				{isRouteVisible("tv", RAIL_MANIFEST_KEYS.settings, navigation) ? (
+					<RailItem
+						itemKey="settings"
+						label={t().tabSettings()}
+						active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.settings)}
+						inset={ICON_INSET}
+						expandedItemWidth={expandedItemWidth}
+						expansion={expansion}
+						icon={Settings}
+						onPress={handleSettingsPress}
+						onLeave={leaveRail}
+						onItemFocus={handleItemFocus}
+						onItemBlur={handleItemBlur}
+					/>
+				) : null}
+				{isRouteVisible("tv", RAIL_MANIFEST_KEYS.profile, navigation) ? (
+					<RailItem
+						itemKey="profile"
+						label={profileName}
+						active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.profile)}
+						inset={AVATAR_INSET}
+						expandedItemWidth={expandedItemWidth}
+						expansion={expansion}
+						leading={avatar}
+						onPress={handleProfilePress}
+						onLeave={leaveRail}
+						onItemFocus={handleItemFocus}
+						onItemBlur={handleItemBlur}
+					/>
+				) : null}
 			</View>
 		</TvFocusRegion>
 	);

@@ -11,6 +11,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
@@ -100,6 +101,7 @@ function iconForType(type: string): LucideIcon {
 
 export default function NotificationsScreen() {
 	const router = useRouter();
+	const { navigation } = useMeNavigation();
 	const { colors } = useTheme();
 	const messages = t();
 	const { unreadOnly, setUnreadOnly, query, items, unreadCount, markRead, markAllRead, remove } = useNotificationsScreen();
@@ -130,7 +132,7 @@ export default function NotificationsScreen() {
 							.join(". ")}
 						onPress={() => {
 							if (item.unread) markRead(item.id);
-							const route = inAppRouteFromPushLink(notificationsById.get(item.id)?.link);
+							const route = inAppRouteFromPushLink(notificationsById.get(item.id)?.link, navigation);
 							if (route !== undefined) router.push(route);
 						}}
 					>
@@ -168,7 +170,7 @@ export default function NotificationsScreen() {
 				</Row>
 			);
 		},
-		[colors, markRead, notificationsById, remove, router],
+		[colors, markRead, navigation, notificationsById, remove, router],
 	);
 
 	let listFooter: ReactElement | null = null;

@@ -9,10 +9,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUnreadNotificationCount } from "@/common/features/notifications/hooks";
 import { formatUnreadBadge } from "@/common/features/notifications/unread-badge";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { fontFamily } from "@/common/lib/fonts";
-import { pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
+import { isRouteVisible, pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
 import { overlay } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
@@ -143,6 +144,8 @@ export function PhoneTabBar() {
 	const activeProfile = useSessionStore((state) => state.activeProfile);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const status = useSessionStore((state) => state.status);
+	const { navigation } = useMeNavigation();
+	const tabVisible = (tab: TabKey): boolean => isRouteVisible("phone", TAB_MANIFEST_KEYS[tab], navigation);
 	const { data: unreadCount } = useUnreadNotificationCount(status === "ready");
 	const tint = (tab: TabKey) => (pathname === TAB_ROUTES[tab] ? colors.accent : colors.tabInactive);
 	const labels: Record<TabKey, string> = {
@@ -163,17 +166,19 @@ export function PhoneTabBar() {
 	return (
 		<View style={{ paddingBottom: insets.bottom + FLOAT_MARGIN, paddingTop: FLOAT_MARGIN / 2, backgroundColor: colors.background }}>
 			<View style={[styles.bar, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-				{iconTab("home")}
-				{iconTab("search")}
-				{iconTab("watchlist")}
-				<TabItem
-					tab="profile"
-					label={labels.profile}
-					active={pathname === TAB_ROUTES.profile}
-					badge={formatUnreadBadge(unreadCount?.count)}
-				>
-					<Avatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={activeProfile?.name ?? "?"} size={AVATAR_SIZE} />
-				</TabItem>
+				{tabVisible("home") ? iconTab("home") : null}
+				{tabVisible("search") ? iconTab("search") : null}
+				{tabVisible("watchlist") ? iconTab("watchlist") : null}
+				{tabVisible("profile") ? (
+					<TabItem
+						tab="profile"
+						label={labels.profile}
+						active={pathname === TAB_ROUTES.profile}
+						badge={formatUnreadBadge(unreadCount?.count)}
+					>
+						<Avatar uri={resolveAssetUrl(serverUrl, activeProfile?.avatarUrl)} name={activeProfile?.name ?? "?"} size={AVATAR_SIZE} />
+					</TabItem>
+				) : null}
 			</View>
 		</View>
 	);

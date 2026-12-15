@@ -107,6 +107,7 @@
 
 ### Features
 
+- **The app follows the server's navigation and permissions** — tabs, the TV rail, route guards, the start redirect and notification links now hide pages the server hides or does not offer, ignore admin pages, and fall back to the current manifest when navigation is unavailable; the TV never shows remote.
 - **The player starts from essentials and fills in the rest in the background** — the phone and TV player now builds its screen from the 1.7 resources: the file with streams, the title and resume progress gate the session start, while the episode, markers, chapters, subtitles, next episode and subtitle delay load after playback starts and never block the first frame.
 - **Playlists** — the phone and TV app can list, create, rename and delete playlists, open one, remove or reorder its titles, and add the current title to a playlist from the details actions.
 - **Trending, Top 10 and a surprise pick** — the home screens gain a Trending shelf, a ranked Top 10 shelf, and the phone home a random-pick action that opens a random title; the existing shelves keep their order and the new ones request only the card fields they render.

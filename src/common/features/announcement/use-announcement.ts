@@ -2,14 +2,13 @@ import type { Announcement } from "@reelvault/sdk/common";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
-import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { announcementQueryOptions } from "@/common/features/viewer/use-viewer";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { announcementRevision, isAnnouncementDismissed } from "./announcement-dismissal";
 
 const DISMISSED_KEY = "announcement.dismissed";
-const STALE_TIME = 300_000;
 
 const store = new LocalKvPersistentStore();
 
@@ -22,9 +21,7 @@ export function useAnnouncement(): {
 	const [dismissedRevision, setDismissedRevision] = useState<string | undefined>();
 	const [dismissedLoaded, setDismissedLoaded] = useState(false);
 	const published = useQuery({
-		queryKey: ["announcement"],
-		queryFn: () => reelvault.announcement.get(),
-		staleTime: STALE_TIME,
+		...announcementQueryOptions(),
 		enabled: ready,
 	});
 

@@ -58,6 +58,28 @@ describe("inAppRouteFromPushLink", () => {
 		expect(mismatched).toEqual([]);
 	});
 
+	test("navigation filtering drops pages the server does not offer or hides", () => {
+		const offered = { user: ["home", "collections", "playlists", "library"], hidden: [] };
+		expect(inAppRouteFromPushLink("/home", offered)).toBe("/home");
+		expect(inAppRouteFromPushLink("/collections", offered)).toBe("/collections");
+		expect(inAppRouteFromPushLink("/settings", offered)).toBeUndefined();
+		expect(inAppRouteFromPushLink("/history", offered)).toBeUndefined();
+		expect(inAppRouteFromPushLink("/collections", { user: ["collections"], hidden: ["collections"] })).toBeUndefined();
+		// Unmapped detail pages stay openable, as before.
+		expect(inAppRouteFromPushLink("/details/tmdb-603", offered)).toBe("/details/tmdb-603");
+		// Without navigation (loading/offline) the manifest alone decides.
+		expect(inAppRouteFromPushLink("/settings", null)).toBe("/settings");
+		expect(inAppRouteFromPushLink("/settings", undefined)).toBe("/settings");
+	});
+
+	test("the surface argument keeps remote phone-only", () => {
+		const offered = { user: ["home"], hidden: [] };
+		expect(inAppRouteFromPushLink("/remote", offered)).toBe("/remote");
+		expect(inAppRouteFromPushLink("/remote", offered, "tv")).toBeUndefined();
+		expect(inAppRouteFromPushLink("/home", offered, "tv")).toBe("/home");
+		expect(inAppRouteFromPushLink("/admin/users", offered, "tv")).toBeUndefined();
+	});
+
 	test("ignores links that are not text", () => {
 		expect(inAppRouteFromPushLink(undefined)).toBeUndefined();
 		expect(inAppRouteFromPushLink(null)).toBeUndefined();

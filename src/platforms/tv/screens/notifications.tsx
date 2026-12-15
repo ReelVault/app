@@ -7,6 +7,7 @@ import { loadNextPage, retryLoadedPages } from "@/common/features/browse/infinit
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
@@ -160,10 +161,11 @@ interface NotificationDetailProps {
 }
 
 function NotificationDetail({ notification, onMarkRead, onOpen, onDelete }: NotificationDetailProps) {
+	const { navigation } = useMeNavigation();
 	const messages = t();
 	const title = translateNotificationText(notification.title, messages, notification.data);
 	const message = notification.message ? translateNotificationText(notification.message, messages, notification.data) : undefined;
-	const openRoute = inAppRouteFromPushLink(notification.link);
+	const openRoute = inAppRouteFromPushLink(notification.link, navigation, "tv");
 	return (
 		<View style={styles.detail}>
 			<TvText variant="heading" numberOfLines={3}>
@@ -188,6 +190,7 @@ function NotificationDetail({ notification, onMarkRead, onOpen, onDelete }: Noti
 
 export default function TvNotificationsScreen() {
 	const router = useRouter();
+	const { navigation } = useMeNavigation();
 	const serverUrl = useServerUrl();
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const messages = t();
@@ -214,10 +217,10 @@ export default function TvNotificationsScreen() {
 	const handleOpen = useCallback(
 		(notification: Notification) => {
 			if (notification.readAt === null) markRead(notification.id);
-			const route = inAppRouteFromPushLink(notification.link);
+			const route = inAppRouteFromPushLink(notification.link, navigation, "tv");
 			if (route !== undefined) router.push(route);
 		},
-		[markRead, router],
+		[markRead, navigation, router],
 	);
 
 	const showRetryMore = useRetryAfterFailure(

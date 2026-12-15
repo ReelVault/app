@@ -2,9 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { deriveScreen, deriveStatus, type SessionFacts } from "@/common/features/session/session-facts";
 import {
 	canAccessProtectedRoutes,
+	firstVisiblePrimaryPathname,
 	hrefWithReturnTo,
+	isPageVisible,
+	isPathnameVisible,
+	isRouteVisible,
+	isScreenVisible,
 	pathnameForRouteKey,
 	protectedScreenNames,
+	type RouteNavigation,
 	routeKeyForPathname,
 	routeMetaForPathname,
 	safeReturnTo,
@@ -85,8 +91,134 @@ describe("route manifest", () => {
 		}
 	});
 
+	test("manifest entries carry the server page ids for the pages the contract describes", () => {
+		const pageIdOf = (surface: "phone" | "tv", path: string) => routeMetaForPathname(surface, path)?.pageId;
+		expect(pageIdOf("phone", "/home")).toBe("home");
+		expect(pageIdOf("phone", "/search")).toBe("search");
+		expect(pageIdOf("phone", "/watchlist")).toBe("playlists");
+		expect(pageIdOf("phone", "/profile")).toBe("my");
+		expect(pageIdOf("phone", "/libraries")).toBe("library");
+		expect(pageIdOf("phone", "/library/lib-1")).toBe("library");
+		expect(pageIdOf("phone", "/history")).toBe("history");
+		expect(pageIdOf("phone", "/collections")).toBe("collections");
+		expect(pageIdOf("phone", "/collections/c-1")).toBe("collections");
+		expect(pageIdOf("phone", "/playlists")).toBe("playlists");
+		expect(pageIdOf("phone", "/playlists/p-1")).toBe("playlists");
+		expect(pageIdOf("phone", "/player/file-1")).toBe("player");
+		expect(pageIdOf("phone", "/settings")).toBe("settings");
+		expect(pageIdOf("tv", "/settings")).toBe("settings");
+		// Detail and unmapped pages have no server page id yet; the remote screen
+		// is phone-only by surface, which the TV manifest omits entirely.
+		expect(pageIdOf("phone", "/details/42")).toBeUndefined();
+		expect(pageIdOf("phone", "/remote")).toBeUndefined();
+		expect(routeKeyForPathname("tv", "/remote")).toBeUndefined();
+	});
+
 	test("hrefWithReturnTo encodes the target", () => {
 		expect(hrefWithReturnTo("/auth/login", undefined)).toBe("/auth/login");
 		expect(hrefWithReturnTo("/auth/login", "/details/42")).toBe(`/auth/login?returnTo=${encodeURIComponent("/details/42")}`);
+	});
+});
+
+describe("server navigation filtering", () => {
+	const FULL: RouteNavigation = {
+		user: ["home", "library", "search", "history", "collections", "playlists", "player", "settings", "my"],
+		hidden: ["admin.dashboard"],
+	};
+
+	test("a full server navigation offers every mapped page on both surfaces", () => {
+		for (const path of [
+			"/home",
+			"/search",
+			"/watchlist",
+			"/profile",
+			"/libraries",
+			"/history",
+			"/collections",
+			"/playlists",
+			"/settings",
+		]) {
+			expect(isPathnameVisible("phone", path, FULL)).toBe(true);
+			expect(isPathnameVisible("tv", path, FULL)).toBe(true);
+		}
+		expect(isPathnameVisible("phone", "/player/file-1", FULL)).toBe(true);
+	});
+
+	test("missing navigation falls back to manifest behavior", () => {
+		expect(isRouteVisible("phone", "(main)/home", null)).toBe(true);
+		expect(isRouteVisible("phone", "(main)/home", undefined)).toBe(true);
+		expect(isPathnameVisible("tv", "/settings", null)).toBe(true);
+		expect(isPageVisible(null, "player")).toBe(true);
+		expect(firstVisiblePrimaryPathname("phone", null)).toBe("/home");
+		expect(safeReturnTo("/settings", "phone", null)).toBe("/settings");
+		expect(protectedScreenNames("phone", null)).toContain("settings");
+	});
+
+	test("pages absent from navigation.user are not offered, hidden entries win over user", () => {
+		const nav: RouteNavigation = { user: ["home", "search", "player"], hidden: ["player", "my"] };
+		expect(isPathnameVisible("phone", "/home", nav)).toBe(true);
+		expect(isPathnameVisible("phone", "/libraries", nav)).toBe(false);
+		expect(isPathnameVisible("phone", "/profile", nav)).toBe(false);
+		// The server lists a policy-hidden page in both lists; hidden must win.
+		expect(isPathnameVisible("phone", "/player/file-1", nav)).toBe(false);
+		expect(isPageVisible(nav, "player")).toBe(false);
+		expect(isPageVisible(nav, "search")).toBe(true);
+	});
+
+	test("admin ids never make a page visible (the app has no admin surface)", () => {
+		const nav: RouteNavigation = { user: [], hidden: [] };
+		// Even if a server put a user page id in the admin list, only user counts;
+		// admin ids themselves have no manifest route at all.
+		expect(isPageVisible(nav, "home")).toBe(false);
+		expect(isPathnameVisible("phone", "/admin", FULL)).toBe(false);
+		expect(isRouteVisible("phone", "admin.dashboard", FULL)).toBe(false);
+	});
+
+	test("unmapped routes stay visible under any navigation", () => {
+		const empty: RouteNavigation = { user: [], hidden: [] };
+		expect(isPathnameVisible("phone", "/details/42", empty)).toBe(true);
+		expect(isPathnameVisible("phone", "/downloads", empty)).toBe(true);
+		expect(isPathnameVisible("phone", "/remote", empty)).toBe(true);
+		expect(isPathnameVisible("phone", "/person/42", empty)).toBe(true);
+	});
+
+	test("TV never offers remote, phone does, regardless of navigation", () => {
+		expect(isRouteVisible("tv", "remote", FULL)).toBe(false);
+		expect(isRouteVisible("tv", "remote", null)).toBe(false);
+		expect(isRouteVisible("phone", "remote", FULL)).toBe(true);
+		expect(isPathnameVisible("tv", "/remote", FULL)).toBe(false);
+	});
+
+	test("protected screens drop hidden pages but keep the (main) group while any tab is offered", () => {
+		const nav: RouteNavigation = { user: ["search"], hidden: ["player", "settings"] };
+		const names = protectedScreenNames("phone", nav);
+		expect(names).toContain("(main)");
+		expect(names).not.toContain("player/[mediaFileId]");
+		expect(names).not.toContain("settings");
+		expect(names).not.toContain("libraries");
+		expect(isScreenVisible("phone", "(main)", nav)).toBe(true);
+		expect(isScreenVisible("phone", "settings", nav)).toBe(false);
+		expect(isScreenVisible("tv", "remote", FULL)).toBe(false);
+
+		const none: RouteNavigation = { user: [], hidden: [] };
+		expect(protectedScreenNames("phone", none)).not.toContain("(main)");
+		expect(isScreenVisible("phone", "(main)", none)).toBe(false);
+	});
+
+	test("safeReturnTo rejects targets the server does not offer", () => {
+		const nav: RouteNavigation = { user: ["home"], hidden: [] };
+		expect(safeReturnTo("/home", "phone", nav)).toBe("/home");
+		expect(safeReturnTo("/settings", "phone", nav)).toBeUndefined();
+		expect(safeReturnTo("/details/42", "phone", nav)).toBe("/details/42");
+		// Without navigation the previous behavior is unchanged.
+		expect(safeReturnTo("/settings", "phone")).toBe("/settings");
+	});
+
+	test("first visible primary follows manifest order over offered pages", () => {
+		expect(firstVisiblePrimaryPathname("phone", { user: ["settings", "search"], hidden: [] })).toBe("/search");
+		expect(firstVisiblePrimaryPathname("tv", { user: ["library"], hidden: [] })).toBe("/browse");
+		// Unmapped primaries (downloads here) stay visible, so they are the fallback.
+		expect(firstVisiblePrimaryPathname("phone", { user: [], hidden: [] })).toBe("/downloads");
+		expect(firstVisiblePrimaryPathname("phone", { user: ["home"], hidden: ["home"] })).toBe("/downloads");
 	});
 });

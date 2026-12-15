@@ -1,4 +1,6 @@
-import type { RealtimeEventMap } from "@reelvault/sdk/common";
+import type { MeNavigation, RealtimeEventMap } from "@reelvault/sdk/common";
+import { queryClient } from "@/common/api/queries/query-client";
+import { queryKeys } from "@/common/api/queries/query-keys";
 import { t } from "@/common/i18n/messages";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { translateNotificationText } from "@/common/lib/notification-text";
@@ -19,7 +21,9 @@ export function isNotificationCreatedEvent(value: unknown): value is Notificatio
 }
 
 function notificationUrl(link: unknown): string {
-	return inAppRouteFromPushLink(link) ?? "/notifications";
+	// No hook context here: the cached navigation slice (absent offline) filters the link.
+	const navigation = queryClient.getQueryData<MeNavigation>(queryKeys.navigation);
+	return inAppRouteFromPushLink(link, navigation) ?? "/notifications";
 }
 
 export async function presentServerNotification(event: NotificationCreatedEvent): Promise<void> {

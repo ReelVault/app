@@ -31,6 +31,11 @@ export interface QueryKeys {
 	downloads: readonly string[];
 	playbackSessions: readonly string[];
 	nextUpRules: readonly string[];
+	server: readonly string[];
+	setup: readonly string[];
+	announcement: readonly string[];
+	permissions: readonly string[];
+	navigation: readonly string[];
 }
 
 export function createQueryKeys(identity: { serverId?: string | undefined; profileId?: string | undefined }): QueryKeys {
@@ -64,6 +69,11 @@ export function createQueryKeys(identity: { serverId?: string | undefined; profi
 		downloads: [...root, "downloads", "mine"],
 		playbackSessions: [...root, "playback", "mine"],
 		nextUpRules: [...root, "next-up-rules"],
+		server: [...root, "server"],
+		setup: [...root, "setup"],
+		announcement: [...root, "announcement"],
+		permissions: [...root, "me", "permissions"],
+		navigation: [...root, "me", "navigation"],
 	};
 }
 
@@ -145,5 +155,20 @@ export const queryKeys: QueryKeys = {
 	},
 	get nextUpRules(): readonly string[] {
 		return scopedKeys().nextUpRules;
+	},
+	get server(): readonly string[] {
+		return scopedKeys().server;
+	},
+	get setup(): readonly string[] {
+		return scopedKeys().setup;
+	},
+	get announcement(): readonly string[] {
+		return scopedKeys().announcement;
+	},
+	get permissions(): readonly string[] {
+		return scopedKeys().permissions;
+	},
+	get navigation(): readonly string[] {
+		return scopedKeys().navigation;
 	},
 };
