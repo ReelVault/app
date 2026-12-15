@@ -2,6 +2,11 @@
 
 ### Fixes
 
+- **Leaving the player before the first progress update keeps the saved resume point** — closing the player or switching away right after it opened no longer saves position zero over the resume point and restarts the title from the beginning next time; changing the audio track and leaving right away also keeps that track.
+- **The subtitle picker marks the track you chose** — choosing a different subtitle during playback now keeps it selected when the picker is reopened, and "Off" is marked when no subtitle track is active, instead of always marking the session's starting track.
+- **Marking watched from the home Continue Watching dialog refreshes the title right away** — its cards, series progress and Up next now update like watched marks made elsewhere instead of staying stale until reloaded.
+- **Queued changes made after the server ends the session in real time replay after signing back in** — a progress or watched change made after a realtime revocation now stays attached to the profile that was active and is sent after signing back in to it, instead of belonging to no profile.
+- **Toasts move up after the update banner is dismissed** — dismissing the update banner now moves toasts back to the top of the screen instead of leaving them offset as if the banner were still there.
 - **Progress saved after the session expired is sent once you sign back in** — a last position or watched mark written after the server ended the session was queued under no profile and never replayed; it now belongs to the profile that was active and is sent after signing back in to it.
 - **Series progress and title cards refresh after watched changes** — marking watched or unwatched, finishing playback, replaying a queued change and clearing history now refresh each affected title's series progress, card state and Up next state instead of keeping the old values.
 - **A title's details refresh after watching it** — finishing a title, closing the player or leaving it part-way now updates the title screen's progress and watched state and its cards right away instead of keeping the values from before playback.

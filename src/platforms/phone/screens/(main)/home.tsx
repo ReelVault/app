@@ -18,11 +18,11 @@ import X from "lucide-react-native/icons/x";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { continueWatchingOperationKey } from "@/common/api/mutation-outbox";
-import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
 import { useAnnouncement } from "@/common/features/announcement/use-announcement";
 import { useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
+import { invalidateContinueWatchingActionCaches } from "@/common/features/details/watched-state-invalidations";
 import {
 	anyHomeShelfFailed,
 	continueWatchingEpisodeLabel,
@@ -583,10 +583,9 @@ export default function HomeScreen() {
 			kind: "continue-watching",
 			payload: { action: kind, metadataId: item.metadata.id, mediaFileId: item.mediaFileId },
 		}),
-		onSuccess: (_result, { item }) => {
+		onSuccess: (_result, { item, kind }) => {
 			setCwMenuItem(null);
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(item.metadata.id) }));
+			detach(invalidateContinueWatchingActionCaches(queryClient, item.metadata.id, kind));
 		},
 	});
 

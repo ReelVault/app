@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/common/api/queries/query-keys";
-import { invalidateWatchedStateCaches } from "@/common/features/details/watched-state-invalidations";
+import {
+	invalidateContinueWatchingActionCaches,
+	invalidateWatchedStateCaches,
+} from "@/common/features/details/watched-state-invalidations";
 
 const METADATA_ID = "meta-1";
 const DETAILS = queryKeys.details(METADATA_ID);
@@ -54,5 +57,34 @@ describe("invalidateWatchedStateCaches", () => {
 		expect(invalidated(client, queryKeys.seriesProgress("meta-other"))).toBe(true);
 		expect(invalidated(client, queryKeys.metadataStates)).toBe(true);
 		expect(invalidated(client, queryKeys.continueWatching)).toBe(true);
+	});
+});
+
+describe("invalidateContinueWatchingActionCaches", () => {
+	test("marking watched refreshes the title, cards, series progress and Continue Watching", async () => {
+		const client = seededClient();
+
+		await invalidateContinueWatchingActionCaches(client, METADATA_ID, "watched");
+
+		expect(invalidated(client, DETAILS)).toBe(true);
+		expect(invalidated(client, DETAILS_PROGRESS)).toBe(true);
+		expect(invalidated(client, SERIES_PROGRESS)).toBe(true);
+		expect(invalidated(client, queryKeys.metadataStates)).toBe(true);
+		expect(invalidated(client, queryKeys.continueWatching)).toBe(true);
+		expect(invalidated(client, queryKeys.details("meta-other"))).toBe(false);
+	});
+
+	test("dismissing or resetting refreshes Continue Watching and the title details only", async () => {
+		for (const action of ["dismiss", "reset"] as const) {
+			const client = seededClient();
+
+			await invalidateContinueWatchingActionCaches(client, METADATA_ID, action);
+
+			expect(invalidated(client, DETAILS)).toBe(true);
+			expect(invalidated(client, DETAILS_PROGRESS)).toBe(true);
+			expect(invalidated(client, queryKeys.continueWatching)).toBe(true);
+			expect(invalidated(client, queryKeys.metadataStates)).toBe(false);
+			expect(invalidated(client, SERIES_PROGRESS)).toBe(false);
+		}
 	});
 });

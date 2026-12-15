@@ -4,6 +4,7 @@ import type { PlaybackProgressOperationPayload } from "@/common/api/mutation-out
 import {
 	markWatchedWithOutbox,
 	type PlaybackProgressBody,
+	playbackProgressBody,
 	type SavePlaybackProgressDeps,
 	savePlaybackProgressWithOutbox,
 } from "@/common/features/player/playback-progress";
@@ -50,6 +51,34 @@ function createDeps(overrides: Partial<SavePlaybackProgressDeps> = {}): {
 	};
 	return { deps, saved, queued, events };
 }
+
+describe("playbackProgressBody", () => {
+	test("skips the save until playback has reported a positive position", () => {
+		expect(
+			playbackProgressBody({ position: 0, hasReportedProgress: false, audioStreamIndex: null, subtitleId: undefined }),
+		).toBeUndefined();
+		expect(
+			playbackProgressBody({ position: 120, hasReportedProgress: false, audioStreamIndex: null, subtitleId: undefined }),
+		).toBeUndefined();
+		expect(playbackProgressBody({ position: 0, hasReportedProgress: true, audioStreamIndex: null, subtitleId: undefined })).toBeUndefined();
+	});
+
+	test("saves the position together with the chosen audio and subtitle tracks", () => {
+		expect(playbackProgressBody({ position: 42, hasReportedProgress: true, audioStreamIndex: 2, subtitleId: "sub-1" })).toEqual({
+			position: 42,
+			audioStreamIndex: 2,
+			subtitleId: "sub-1",
+		});
+		expect(playbackProgressBody({ position: 42, hasReportedProgress: true, audioStreamIndex: null, subtitleId: undefined })).toEqual({
+			position: 42,
+		});
+		expect(playbackProgressBody({ position: 42, hasReportedProgress: true, audioStreamIndex: 1, subtitleId: null })).toEqual({
+			position: 42,
+			audioStreamIndex: 1,
+			subtitleId: null,
+		});
+	});
+});
 
 describe("savePlaybackProgressWithOutbox", () => {
 	test("a successful save snapshots the owner, updates the server and queues nothing", async () => {

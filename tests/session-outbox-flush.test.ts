@@ -138,6 +138,52 @@ describe("outbox flush when the session becomes ready", () => {
 		unsubscribe();
 	});
 
+	test("a change queued after a realtime revocation keeps the profile it was made under", async () => {
+		requests.length = 0;
+		for (const server of sessionController.listServers()) await sessionController.removeServer(server.id);
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok-a; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-a; Path=/");
+		const serverUrl = sessionController.serverUrl;
+		if (serverUrl === undefined) throw new Error("server was not added");
+		useSessionStore.setState({ status: "ready", identity: "ready", expiry: "valid", availability: "reachable" });
+
+		useSessionStore.getState().revokeSession("anonymous");
+		await waitUntil(() => sessionController.currentProfileId === undefined, "the revoked jar clears its profile");
+		expect(useSessionStore.getState().status).toBe("anonymous");
+
+		const queued = await enqueueOperation({
+			key: playbackProgressOperationKey("file-revoked"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-revoked", position: 45 },
+		});
+		expect(queued.owner).toBe(`${serverUrl}#profile-a`);
+		await flushMutationOutbox();
+	});
+
+	test("signing out drops the outbox profile so later writes do not belong to the old profile", async () => {
+		requests.length = 0;
+		for (const server of sessionController.listServers()) await sessionController.removeServer(server.id);
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok-a; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-a; Path=/");
+		const serverUrl = sessionController.serverUrl;
+		if (serverUrl === undefined) throw new Error("server was not added");
+		useSessionStore.setState({ status: "ready", identity: "ready", expiry: "valid", availability: "reachable" });
+
+		await useSessionStore.getState().logout();
+
+		expect(sessionController.currentProfileId).toBeUndefined();
+		expect(sessionController.outboxProfileId).toBeUndefined();
+		const queued = await enqueueOperation({
+			key: playbackProgressOperationKey("file-signed-out"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-signed-out", position: 10 },
+		});
+		expect(queued.owner).toBe(`${serverUrl}#`);
+		await flushMutationOutbox();
+	});
+
 	test("a change queued after the expired jar lost its profile replays after the same profile signs back in", async () => {
 		requests.length = 0;
 		for (const server of sessionController.listServers()) await sessionController.removeServer(server.id);

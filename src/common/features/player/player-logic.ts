@@ -210,7 +210,7 @@ export function findVisibleCue(
 }
 
 /** Image-based tracks (PGS, VobSub) have no text to show, so they are left out. */
-function textSubtitles<T extends { extractable?: boolean }>(subtitles: readonly T[] | undefined): T[] {
+export function textSubtitles<T extends { extractable?: boolean }>(subtitles: readonly T[] | undefined): T[] {
 	return (subtitles ?? []).filter((subtitle) => subtitle.extractable !== false);
 }
 

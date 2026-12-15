@@ -215,4 +215,53 @@ describe("subtitlePickerOptions", () => {
 		expect(selected).toBe("sub-1");
 		expect(done).toBe(true);
 	});
+
+	test("leaves image-based tracks with no text out of the picker", () => {
+		const options = subtitlePickerOptions(
+			playbackStub({
+				subtitles: [
+					subtitle({ id: "srt", extractable: true }),
+					subtitle({ id: "unknown", extractable: undefined }),
+					subtitle({ id: "pgs", format: "pgs", extractable: false }),
+				],
+				activeSubtitleId: "srt",
+			}),
+			noop,
+		);
+
+		expect(options.map((candidate) => candidate.key)).toEqual(["off", "srt", "unknown"]);
+	});
+
+	test("marks the track chosen during playback instead of the session track", () => {
+		const playback = playbackStub({
+			subtitles: [subtitle({ id: "sub-1" }), subtitle({ id: "sub-2" })],
+			session: session({ subtitleId: "sub-1" }),
+			subtitlesVisible: true,
+			activeSubtitleId: "sub-2",
+		});
+
+		const options = subtitlePickerOptions(playback, noop);
+
+		expect(options.map((candidate) => [candidate.key, candidate.selected])).toEqual([
+			["off", false],
+			["sub-1", false],
+			["sub-2", true],
+		]);
+	});
+
+	test("marks Off when no track is active, even if the session started with one", () => {
+		const playback = playbackStub({
+			subtitles: [subtitle({ id: "sub-1" })],
+			session: session({ subtitleId: "sub-1" }),
+			subtitlesVisible: false,
+			activeSubtitleId: null,
+		});
+
+		const options = subtitlePickerOptions(playback, noop);
+
+		expect(options.map((candidate) => [candidate.key, candidate.selected])).toEqual([
+			["off", true],
+			["sub-1", false],
+		]);
+	});
 });

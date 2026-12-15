@@ -33,6 +33,26 @@ export async function markWatchedWithOutbox(deps: MarkWatchedDeps, mediaFileId: 
 
 export type PlaybackProgressBody = UpdatePlaybackProgress;
 
+export interface PlaybackProgressSnapshot {
+	position: number;
+	hasReportedProgress: boolean;
+	audioStreamIndex: number | null;
+	subtitleId: string | null | undefined;
+}
+
+/**
+ * The body of a playback progress save, or undefined while the player has no
+ * position to report yet: a zero position before the first tick or seek would
+ * overwrite the resume point restored from the server.
+ */
+export function playbackProgressBody(snapshot: PlaybackProgressSnapshot): PlaybackProgressBody | undefined {
+	if (!snapshot.hasReportedProgress || snapshot.position <= 0) return undefined;
+	const body: PlaybackProgressBody = { position: snapshot.position };
+	if (snapshot.audioStreamIndex !== null) body.audioStreamIndex = snapshot.audioStreamIndex;
+	if (snapshot.subtitleId !== undefined) body.subtitleId = snapshot.subtitleId;
+	return body;
+}
+
 export interface SavePlaybackProgressDeps {
 	updatePlaybackProgress: (mediaFileId: string, body: PlaybackProgressBody) => Promise<void>;
 	queuePlaybackProgress: (payload: PlaybackProgressOperationPayload, owner: string) => Promise<unknown>;

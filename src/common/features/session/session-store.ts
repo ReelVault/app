@@ -664,7 +664,9 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					try {
 						await sessionController.clearSession({
 							rollbackOnFailure: false,
-							retainOutboxProfile: status === "sessionExpired",
+							// Every revoke is a server-forced clear (401 or realtime auth revocation); a user
+							// sign-out goes through logout() and drops the outbox profile instead.
+							retainOutboxProfile: true,
 						});
 					} catch (error: unknown) {
 						console.warn("Failed to clear the revoked session", error);

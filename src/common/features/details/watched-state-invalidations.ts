@@ -23,3 +23,21 @@ export async function invalidateWatchedStateCaches(client: QueryClient, metadata
 	}
 	await Promise.all(invalidations);
 }
+
+export type ContinueWatchingMutationAction = "watched" | "reset" | "dismiss";
+
+/** Refreshes what a Continue Watching dialog action changed; marking watched shares the full watched-state refresh. */
+export async function invalidateContinueWatchingActionCaches(
+	client: QueryClient,
+	metadataId: string,
+	action: ContinueWatchingMutationAction,
+): Promise<void> {
+	if (action === "watched") {
+		await invalidateWatchedStateCaches(client, metadataId);
+		return;
+	}
+	await Promise.all([
+		client.invalidateQueries({ queryKey: queryKeys.continueWatching }),
+		client.invalidateQueries({ queryKey: queryKeys.details(metadataId) }),
+	]);
+}

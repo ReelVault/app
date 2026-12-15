@@ -22,7 +22,12 @@ import {
 	type PlaybackTransition,
 	transitionPlayback,
 } from "./playback-machine";
-import { markWatchedWithOutbox, type PlaybackProgressBody, savePlaybackProgressWithOutbox } from "./playback-progress";
+import {
+	markWatchedWithOutbox,
+	type PlaybackProgressBody,
+	playbackProgressBody,
+	savePlaybackProgressWithOutbox,
+} from "./playback-progress";
 import {
 	audioStreamIndexFor,
 	episodeDetailsQuery,
@@ -44,6 +49,7 @@ import { createSeekCommandQueue } from "./seek-queue";
 import { useSubtitleTrack } from "./use-subtitle-track";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
+const NO_SUBTITLE_OVERRIDE: string | null | undefined = undefined;
 const NO_MARKERS: MediaMarker[] = [];
 const NO_CHAPTERS: MediaChapter[] = [];
 const NO_SUBTITLES: Subtitle[] = [];
@@ -180,10 +186,11 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	// Server seeks run one after another so a second seek issued mid-flight is applied, not dropped.
 	const [seekCommandQueue] = useState(createSeekCommandQueue);
 	const positionRef = useRef(0);
+	const hasReportedProgressRef = useRef(false);
 	const durationRef = useRef(0);
 	const pausedRef = useRef(false);
 	const audioIndexRef = useRef<number | null>(null);
-	const subtitleOverrideRef = useRef<{ value: string | null | undefined }>({ value: undefined });
+	const subtitleOverrideRef = useRef<string | null | undefined>(NO_SUBTITLE_OVERRIDE);
 	const sessionIdRef = useRef<string | null>(null);
 	const playbackStateRef = useRef<PlaybackState>(initialPlaybackState);
 	const unmountingRef = useRef(false);
@@ -203,11 +210,13 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	}, [audioStreamIndex]);
 
 	useEffect(() => {
-		subtitleOverrideRef.current.value = subtitleOverride;
+		subtitleOverrideRef.current = subtitleOverride;
 	}, [subtitleOverride]);
 
 	useEffect(() => {
 		const flags = { cancelled: false };
+		hasReportedProgressRef.current = false;
+		positionRef.current = 0;
 		const loadEssentials = async (): Promise<void> => {
 			try {
 				setTitle(undefined);
@@ -303,8 +312,16 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 			flags.cancelled = true;
 			setSession(undefined);
 			if (!playbackEnded()) {
-				const saved = savePlaybackProgress(mediaFileId, { position: positionRef.current });
-				detach(isUnmounting() ? invalidatePlaybackCachesAfterSave(queryClient, essentials.mediaFile.metadataId, saved) : saved);
+				const body = playbackProgressBody({
+					position: positionRef.current,
+					hasReportedProgress: hasReportedProgressRef.current,
+					audioStreamIndex: audioIndexRef.current,
+					subtitleId: subtitleOverrideRef.current,
+				});
+				if (body !== undefined) {
+					const saved = savePlaybackProgress(mediaFileId, body);
+					detach(isUnmounting() ? invalidatePlaybackCachesAfterSave(queryClient, essentials.mediaFile.metadataId, saved) : saved);
+				}
 			}
 			if (isUnmounting()) {
 				const { commands } = dispatchPlayback(playbackStateRef, { type: "TEARDOWN" });
@@ -358,7 +375,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 					position: positionRef.current,
 					duration: reportedDuration(fullDurationRef.current, durationRef.current),
 					isPaused: pausedRef.current,
-					subtitleId: subtitleOverrideRef.current.value ?? current.subtitleId,
+					subtitleId: subtitleOverrideRef.current ?? current.subtitleId,
 				});
 			} catch (keepAliveError: unknown) {
 				if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === current.sessionId) {
@@ -383,11 +400,13 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 
 	const flushProgress = useCallback((): void => {
 		if (playbackStateRef.current.phase === "ended") return;
-		const body: { position: number; audioStreamIndex?: number; subtitleId?: string | null } = { position: positionRef.current };
-		const audio = audioIndexRef.current;
-		if (audio !== null) body.audioStreamIndex = audio;
-		const subtitle = subtitleOverrideRef.current.value;
-		if (subtitle !== undefined) body.subtitleId = subtitle;
+		const body = playbackProgressBody({
+			position: positionRef.current,
+			hasReportedProgress: hasReportedProgressRef.current,
+			audioStreamIndex: audioIndexRef.current,
+			subtitleId: subtitleOverrideRef.current,
+		});
+		if (body === undefined) return;
 		detach(savePlaybackProgress(mediaFileId, body));
 	}, [mediaFileId]);
 
@@ -402,19 +421,21 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 
 	const changeAudioStream = useCallback((streamIndex: number): void => {
 		if (audioIndexRef.current === streamIndex) return;
+		audioIndexRef.current = streamIndex;
 		setAudioStreamIndex(streamIndex);
 	}, []);
 
 	const changeSubtitle = useCallback(
 		(subtitleId: string | null): void => {
 			setSubtitleOverride(subtitleId);
-			subtitleOverrideRef.current.value = subtitleId;
-			const body: { position: number; subtitleId: string | null; audioStreamIndex?: number } = {
+			subtitleOverrideRef.current = subtitleId;
+			const body = playbackProgressBody({
 				position: positionRef.current,
+				hasReportedProgress: hasReportedProgressRef.current,
+				audioStreamIndex: audioIndexRef.current,
 				subtitleId,
-			};
-			const audio = audioIndexRef.current;
-			if (audio !== null) body.audioStreamIndex = audio;
+			});
+			if (body === undefined) return;
 			detach(savePlaybackProgress(mediaFileId, body));
 		},
 		[mediaFileId],
@@ -431,10 +452,12 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				if (response.reusedBuffer) {
 					const localOffset = Math.max(0, response.position - response.startTime);
 					positionRef.current = target;
+					hasReportedProgressRef.current = true;
 					return { reusedBuffer: true, localOffset };
 				}
 				pendingSeekRef.current = response.position;
 				positionRef.current = response.position;
+				hasReportedProgressRef.current = true;
 				setPlaylistRevision((revision) => revision + 1);
 				return { reusedBuffer: false, localOffset: Math.max(0, response.position - response.startTime) };
 			}),
@@ -470,6 +493,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 
 	const reportPlayback = useCallback((positionSeconds: number, durationSeconds: number, paused: boolean): void => {
 		positionRef.current = positionSeconds;
+		hasReportedProgressRef.current = true;
 		if (durationSeconds > 0) durationRef.current = durationSeconds;
 		pausedRef.current = paused;
 		dispatchPlayback(playbackStateRef, { type: "SET_PAUSED", paused });

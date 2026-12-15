@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { File } from "expo-file-system";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { queryClient } from "@/common/api/queries/query-client";
@@ -14,7 +14,7 @@ import { installApkAsync } from "./install";
 import { installedAppVersion } from "./installed-version";
 import { APP_PLATFORM } from "./platform";
 import { type AppRelease, fetchLatestRelease, isUpdateAvailable, toAppRelease } from "./release";
-import { type UpdatePhase, useUpdateStore } from "./update-store";
+import { selectAvailableUpdate, type UpdatePhase, useUpdateStore } from "./update-store";
 
 const store = new LocalKvPersistentStore();
 
@@ -101,8 +101,9 @@ export interface AppUpdateState {
 
 export function useAppUpdate(): AppUpdateState {
 	const installedVersion = installedAppVersion();
-	const [dismissedVersion, setDismissedVersion] = useState<string | undefined>();
-	const [dismissedLoaded, setDismissedLoaded] = useState(false);
+	const dismissedVersion = useUpdateStore((state) => state.dismissedVersion);
+	const dismissedLoaded = useUpdateStore((state) => state.dismissedLoaded);
+	const setDismissedVersion = useUpdateStore((state) => state.setDismissedVersion);
 	const phase = useUpdateStore((state) => state.phase);
 	const setPhase = useUpdateStore((state) => state.setPhase);
 
@@ -115,22 +116,22 @@ export function useAppUpdate(): AppUpdateState {
 	});
 
 	useEffect(() => {
+		if (useUpdateStore.getState().dismissedLoaded) return noop;
 		let active = true;
 		const loadDismissed = async (): Promise<void> => {
 			const stored = await readDismissedVersion();
 			if (!active) return;
 			setDismissedVersion(stored);
-			setDismissedLoaded(true);
 		};
 		detach(loadDismissed());
 		return () => {
 			active = false;
 		};
-	}, []);
+	}, [setDismissedVersion]);
 
 	const release = latest.data ?? undefined;
 	const targetRelease = release !== undefined && isUpdateAvailable(release, installedVersion) ? release : undefined;
-	const update = dismissedLoaded && targetRelease !== undefined && targetRelease.version !== dismissedVersion ? targetRelease : undefined;
+	const update = selectAvailableUpdate(targetRelease, dismissedVersion, dismissedLoaded);
 
 	useEffect(() => {
 		if (targetRelease === undefined) {
