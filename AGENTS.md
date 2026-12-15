@@ -101,8 +101,9 @@ bunx react-doctor@latest <changed .tsx/.hook.ts files> --verbose       # explici
   and covered by `bun test`; it must not import React Native modules. Tests live
   in `tests/`, named after the module they cover.
 - `@reelvault/sdk` is the only API surface. Never hand-roll endpoints outside the SDK.
-- Player engine sits behind the `PlayerEngine` abstraction — the HLS engine must
-  stay swappable (react-native-video now, native mpv module later).
+- Player sits behind the `VideoEngine` component / `EngineVideoRef` seam
+  (`video-engine-types.ts`) — the HLS engine must stay swappable (expo-video
+  now, native mpv module later).
 - New code used by one surface only lives in that platform (rule of two): it moves
   to `common/` only when a second surface actually uses it. Unused code is deleted
   (knip), not kept "just in case".
