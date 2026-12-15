@@ -72,12 +72,18 @@ await mock.module("react-native-mmkv", () => ({
 }));
 
 const { detach } = await import("@/common/lib/detach");
-const { continueWatchingOperationKey, MAX_QUEUED_CONFLICT_ATTEMPTS, playbackProgressOperationKey, watchedTitleOperationKey } = await import(
-	"@/common/api/mutation-outbox"
-);
+const {
+	continueWatchingOperationKey,
+	MAX_QUEUED_CONFLICT_ATTEMPTS,
+	playbackProgressOperationKey,
+	watchedOperationKey,
+	watchedTitleOperationKey,
+} = await import("@/common/api/mutation-outbox");
 const { enqueueOperation, flushMutationOutbox } = await import("@/common/api/outbox-runtime");
 const { useToastStore } = await import("@/common/lib/toast-store");
 const { sessionController, setUnauthorizedHandler } = await import("@/common/api/runtime");
+const { queryClient } = await import("@/common/api/queries/query-client");
+const { queryKeys } = await import("@/common/api/queries/query-keys");
 
 const SERVER = "http://192.168.1.10:3030";
 
@@ -482,5 +488,63 @@ describe("outbox replay identity", () => {
 		const replayed = await flushMutationOutbox();
 		expect(replayed).toEqual({ flushed: 2, remaining: 0 });
 		expect(requests.filter((request) => request.url.includes("/me/playback-progress/file-1"))).toHaveLength(1);
+	}, 10_000);
+
+	test("a replayed whole-series watched operation invalidates its details and metadata-state caches", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		queryClient.clear();
+		queryClient.setQueryData(queryKeys.details("meta-watched-1"), { id: "meta-watched-1", state: { status: "unwatched" } });
+		queryClient.setQueryData([...queryKeys.details("meta-watched-1"), "progress"], { progress: undefined });
+		queryClient.setQueryData(queryKeys.details("meta-other"), { id: "meta-other", state: { status: "unwatched" } });
+		queryClient.setQueryData([...queryKeys.metadataStates, "meta-watched-1"], { data: [] });
+		queryClient.setQueryData(queryKeys.continueWatching, { data: [] });
+		await enqueueOperation({
+			key: watchedTitleOperationKey("meta-watched-1"),
+			kind: "watched",
+			payload: { metadataId: "meta-watched-1", watched: true },
+		});
+		respond = (request) =>
+			request.method === "GET" && request.url.includes("/episodes")
+				? Response.json({
+						data: [{ id: "ep-1", mediaFiles: [{ id: "file-1" }] }],
+						page: 1,
+						limit: 500,
+						total: 1,
+						totalPages: 1,
+						hasMore: false,
+					})
+				: Response.json({ updated: 1 });
+
+		const result = await flushMutationOutbox();
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(queryClient.getQueryState(queryKeys.details("meta-watched-1"))?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState([...queryKeys.details("meta-watched-1"), "progress"])?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState(queryKeys.details("meta-other"))?.isInvalidated).toBe(false);
+		expect(queryClient.getQueryState([...queryKeys.metadataStates, "meta-watched-1"])?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState(queryKeys.continueWatching)?.isInvalidated).toBe(true);
+	}, 10_000);
+
+	test("a replayed watched operation with only file ids invalidates the whole details subtree and metadata states", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		queryClient.clear();
+		queryClient.setQueryData(queryKeys.details("meta-watched-2"), { id: "meta-watched-2", state: { status: "unwatched" } });
+		queryClient.setQueryData([...queryKeys.metadataStates, "meta-watched-2"], { data: [] });
+		await enqueueOperation({
+			key: watchedOperationKey(["file-9"]),
+			kind: "watched",
+			payload: { ids: ["file-9"], watched: true },
+		});
+		respond = () => Response.json({ updated: 1 });
+
+		const result = await flushMutationOutbox();
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(queryClient.getQueryState(queryKeys.details("meta-watched-2"))?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState([...queryKeys.metadataStates, "meta-watched-2"])?.isInvalidated).toBe(true);
 	}, 10_000);
 });

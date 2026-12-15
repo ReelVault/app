@@ -117,6 +117,8 @@ export interface PlaybackBackgroundTarget {
 	isCancelled: () => boolean;
 	/** Only surfaces that render episode context (TV) opt into the episode read; the neighbors read is needed by every surface. */
 	includeEpisode: boolean;
+	/** Only surfaces that render the title (TV) opt into the title read. */
+	includeTitle: boolean;
 }
 
 export function toPlaybackMediaResource(mediaFile: PlaybackMediaFileResponse): PlaybackMediaResource {
@@ -227,13 +229,6 @@ export async function loadPlaybackBackground(
 	if (target.isCancelled()) return;
 	const { mediaFile, isCancelled } = target;
 	const tasks = [
-		loadSection(
-			() => source.getTitleMetadata(mediaFile.metadataId),
-			(metadata) => {
-				apply.title(metadata.title);
-			},
-			isCancelled,
-		),
 		loadSection(() => source.listMarkers(mediaFile.id), apply.markers, isCancelled),
 		loadSection(() => source.listChapters(mediaFile.id), apply.chapters, isCancelled),
 		loadSection(
@@ -251,6 +246,17 @@ export async function loadPlaybackBackground(
 			isCancelled,
 		),
 	];
+	if (target.includeTitle) {
+		tasks.push(
+			loadSection(
+				() => source.getTitleMetadata(mediaFile.metadataId),
+				(metadata) => {
+					apply.title(metadata.title);
+				},
+				isCancelled,
+			),
+		);
+	}
 	if (mediaFile.episodeId !== null) {
 		const episodeId = mediaFile.episodeId;
 		if (target.includeEpisode) {

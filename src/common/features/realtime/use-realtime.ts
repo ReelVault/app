@@ -1,6 +1,7 @@
 import {
 	DOWNLOAD_STATUSES,
 	type DownloadsListResponse,
+	REALTIME_SCHEMA_VERSION,
 	type RealtimeEnvelope,
 	type RealtimeEventMap,
 	type RealtimeResyncFrame,
@@ -31,7 +32,6 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 
 const AUTH_CLOSE_CODES = new Set([4001, 4401, 4403]);
-const REALTIME_SCHEMA_VERSION: RealtimeEnvelope["version"] = 1;
 
 function isResyncFrame(value: unknown): value is RealtimeResyncFrame {
 	return (

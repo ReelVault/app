@@ -321,8 +321,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		detach(
 			loadPlaybackBackground(
 				playbackBackgroundSource,
-				// Only the TV player renders the episode label; the phone player never reads it.
-				{ mediaFile, isCancelled: () => flags.cancelled, includeEpisode: isTvBuild },
+				// Only the TV player renders the episode label and the title; the phone player never reads either.
+				{ mediaFile, isCancelled: () => flags.cancelled, includeEpisode: isTvBuild, includeTitle: isTvBuild },
 				{
 					title: setTitle,
 					episode: setEpisode,

@@ -1,34 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-	type AuthProfile,
-	type AuthUser,
-	CORE_POLICY_RULE_KEYS,
-	type CorePolicyRuleKey,
-	type MePermissions,
-	type ServerCapabilities,
-} from "@reelvault/sdk/common";
+import { type AuthProfile, CORE_POLICY_RULE_KEYS, type CorePolicyRuleKey } from "@reelvault/sdk/common";
 import { queryKeys } from "@/common/api/queries/query-keys";
-import {
-	capabilityEnabled,
-	profileCreationBlocked,
-	profileSwitchNeedsPin,
-	resolveAction,
-	viewerSessionFrom,
-} from "@/common/features/viewer/viewer-logic";
+import { profileCreationBlocked, profileSwitchNeedsPin, resolveAction } from "@/common/features/viewer/viewer-logic";
 
-const USER: AuthUser = {
-	id: "user-1",
-	name: "User One",
-	email: "user@example.com",
-	emailVerified: true,
-	image: null,
-	role: "user",
-	twoFactorEnabled: false,
-	createdAt: "2026-01-01T00:00:00.000Z",
-	updatedAt: "2026-01-01T00:00:00.000Z",
-};
 const PROFILE: AuthProfile = {
 	id: "profile-1",
 	userId: "user-1",
@@ -39,55 +15,6 @@ const PROFILE: AuthProfile = {
 	createdAt: "2026-01-01T00:00:00.000Z",
 	updatedAt: "2026-01-01T00:00:00.000Z",
 };
-/** Complete capabilities object; unspecified flags default off, as the server sends every flag. */
-function capabilitiesFixture(overrides: Partial<ServerCapabilities> = {}): ServerCapabilities {
-	return { trickplay: false, downloads: false, cast: false, discovery: false, ...overrides };
-}
-
-const CAPABILITIES = capabilitiesFixture({ downloads: true });
-const NO_CAPABILITIES = capabilitiesFixture();
-
-const PERMISSIONS: MePermissions = {
-	permissions: ["playback.play", "playlists.manage.own"],
-	capabilities: CAPABILITIES,
-	profileSelectionRequired: false,
-};
-
-describe("viewer slice mapping", () => {
-	test("session composes the bootstrap identity with the permissions slice", () => {
-		expect(viewerSessionFrom(USER, PROFILE, PERMISSIONS)).toEqual({
-			user: USER,
-			profile: PROFILE,
-			permissions: ["playback.play", "playlists.manage.own"],
-			capabilities: CAPABILITIES,
-			profileSelectionRequired: false,
-		});
-	});
-
-	test("no user means no session, even when permissions resolved", () => {
-		expect(viewerSessionFrom(undefined, PROFILE, PERMISSIONS)).toBeNull();
-		expect(viewerSessionFrom(undefined, undefined, undefined)).toBeNull();
-	});
-
-	test("an unresolved permissions slice keeps the identity with empty decisions", () => {
-		expect(viewerSessionFrom(USER, undefined, undefined)).toEqual({
-			user: USER,
-			profile: null,
-			permissions: [],
-			capabilities: NO_CAPABILITIES,
-			profileSelectionRequired: false,
-		});
-	});
-
-	test("a capability is enabled only when the server turns it on", () => {
-		expect(capabilityEnabled(PERMISSIONS.capabilities, "downloads")).toBe(true);
-		expect(capabilityEnabled(PERMISSIONS.capabilities, "cast")).toBe(false);
-		expect(capabilityEnabled(PERMISSIONS.capabilities, "trickplay")).toBe(false);
-		expect(capabilityEnabled(undefined, "downloads")).toBe(false);
-		expect(capabilityEnabled({}, "downloads")).toBe(false);
-	});
-});
-
 describe("profile policy gates", () => {
 	// Every core key the app branches on, typed against the SDK vocabulary: a
 	// renamed/removed SDK key fails compilation here and in viewer-logic.
@@ -162,25 +89,28 @@ describe("resolveAction", () => {
 	});
 });
 
-describe("announcement subscription", () => {
-	test("the composite viewer does not subscribe the announcement slice TV never renders", () => {
+describe("viewer subscriptions", () => {
+	test("the viewer module fetches no slice beyond navigation and the phone announcement options", () => {
 		const source = readFileSync(join(import.meta.dir, "..", "src/common/features/viewer/use-viewer.ts"), "utf8");
 
-		// The phone-only announcement hook keeps its own query options; the
-		// composite viewer mounted at the app root must not fetch the slice.
+		// The phone-only announcement hook keeps its own query options, but nothing may
+		// subscribe it (or server/setup/permissions) from this module: the root shell
+		// renders navigation only, and TV never renders announcements.
 		expect(source).toContain("export function announcementQueryOptions()");
+		expect(source).toContain("export function useMeNavigation()");
+		expect(source).not.toContain("export function useViewer()");
 		expect(source).not.toContain("const announcement = useQuery");
 		expect(source).not.toContain("announcement: announcement.data");
+		expect(source).not.toContain("reelvault.server.get()");
+		expect(source).not.toContain("reelvault.setup.get()");
+		expect(source).not.toContain("reelvault.me.getPermissions()");
 	});
 });
 
 describe("viewer query keys", () => {
 	test("slices sit under me for identity slices and stay plain", () => {
-		expect(queryKeys.server).toEqual(["server"]);
-		expect(queryKeys.setup).toEqual(["setup"]);
 		expect(queryKeys.announcement).toEqual(["announcement"]);
 		expect(queryKeys.me).toEqual(["me"]);
-		expect(queryKeys.permissions).toEqual(["me", "permissions"]);
 		expect(queryKeys.navigation).toEqual(["me", "navigation"]);
 	});
 });

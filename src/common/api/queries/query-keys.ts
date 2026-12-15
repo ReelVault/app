@@ -28,10 +28,7 @@ export interface QueryKeys {
 	downloads: readonly string[];
 	playbackSessions: readonly string[];
 	nextUpRules: readonly string[];
-	server: readonly string[];
-	setup: readonly string[];
 	announcement: readonly string[];
-	permissions: readonly string[];
 	navigation: readonly string[];
 }
 
@@ -70,9 +67,6 @@ export const queryKeys: QueryKeys = {
 	downloads: ["downloads", "mine"],
 	playbackSessions: ["playback", "mine"],
 	nextUpRules: ["next-up-rules"],
-	server: ["server"],
-	setup: ["setup"],
 	announcement: ["announcement"],
-	permissions: ["me", "permissions"],
 	navigation: ["me", "navigation"],
 };

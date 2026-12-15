@@ -113,9 +113,22 @@ function invalidateForOperation(operation: QueuedOperation): void {
 		case "rating":
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(operation.payload.metadataId), "progress"] }));
 			return;
-		case "watched":
+		case "watched": {
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
+			detach(queryClient.invalidateQueries({ queryKey: queryKeys.metadataStates }));
+			// A whole-series replay names its title: refresh its details row and progress
+			// (the watched toggle's own settle set), as the watchlist replay refreshes its row.
+			// An ids-only replay (player completion, a movie toggle) carries no title, so the
+			// whole details subtree must refresh instead.
+			const watchedMetadataId = operation.payload.metadataId;
+			if (watchedMetadataId !== undefined) {
+				detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(watchedMetadataId), exact: true }));
+				detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(watchedMetadataId), "progress"] }));
+			} else {
+				detach(queryClient.invalidateQueries({ queryKey: ["details"] }));
+			}
 			return;
+		}
 		case "playback-progress":
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
 			return;

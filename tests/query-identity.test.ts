@@ -91,7 +91,6 @@ describe("plain query keys isolated by client", () => {
 	test("key shapes carry no identity segment", () => {
 		expect(queryKeys.details("meta-1")).toEqual(["details", "meta-1"]);
 		expect(queryKeys.me).toEqual(["me"]);
-		expect(queryKeys.permissions).toEqual(["me", "permissions"]);
 		expect(queryKeys.continueWatching).toEqual(["continue-watching"]);
 		expect(queryKeys.collections).toEqual(["collections"]);
 		expect(queryKeys.collectionsByName("x")).toEqual(["collections", "by-name", "x"]);

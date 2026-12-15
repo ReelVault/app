@@ -16,7 +16,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useAppRevalidation } from "@/common/features/session/use-app-revalidation";
 import { useProfilePreferences } from "@/common/features/settings/hooks";
 import { SplashHost } from "@/common/features/splash/splash-overlay";
-import { useViewer } from "@/common/features/viewer/use-viewer";
+import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
@@ -141,9 +141,8 @@ export function AppStack({ extras, surface }: AppStackProps) {
 	useAppRevalidation();
 	const status = useSessionStore((state) => state.status);
 	const pathname = usePathname();
-	// The stack guards read the composite viewer: session identity from bootstrap
-	// composed with the server's permissions and navigation in one place.
-	const { navigation } = useViewer();
+	// The stack guards read only the server's navigation slice.
+	const { navigation } = useMeNavigation();
 	const accessible = canAccessProtectedRoutes(status);
 	// A screen the server does not offer redirects to the first offered primary
 	// route instead of "/" so the start redirect cannot bounce back onto it.

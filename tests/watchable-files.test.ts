@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-	chunkWatchableFileIds,
-	fetchWatchableFileIds,
-	WATCHED_HISTORY_BULK_MAX_IDS,
-	watchableEpisodesQuery,
-} from "@/common/features/details/watchable-files";
+import { WATCHED_HISTORY_MAX_BULK_IDS } from "@reelvault/sdk/common";
+import { chunkWatchableFileIds, fetchWatchableFileIds, watchableEpisodesQuery } from "@/common/features/details/watchable-files";
 
 describe("watchableEpisodesQuery", () => {
 	test("asks for every episode of the series with only the id and media file ids", () => {
@@ -77,7 +73,7 @@ describe("chunkWatchableFileIds", () => {
 
 		const chunks = chunkWatchableFileIds(ids);
 
-		expect(WATCHED_HISTORY_BULK_MAX_IDS).toBe(500);
+		expect(WATCHED_HISTORY_MAX_BULK_IDS).toBe(500);
 		expect(chunks.map((chunk) => chunk.length)).toEqual([500, 1]);
 		expect(chunks.flat()).toEqual(ids);
 		expect(chunks[1]).toEqual(["file-500"]);

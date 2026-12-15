@@ -691,7 +691,7 @@ describe("loadPlaybackBackground", () => {
 
 		const loading = loadPlaybackBackground(
 			source,
-			{ mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false, includeEpisode: true },
+			{ mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false, includeEpisode: true, includeTitle: true },
 			apply,
 		);
 		const markerFixture = [marker()];
@@ -766,7 +766,7 @@ describe("loadPlaybackBackground", () => {
 		await expect(
 			loadPlaybackBackground(
 				source,
-				{ mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false, includeEpisode: true },
+				{ mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false, includeEpisode: true, includeTitle: true },
 				apply,
 			),
 		).resolves.toBeUndefined();
@@ -793,7 +793,7 @@ describe("loadPlaybackBackground", () => {
 		await expect(
 			loadPlaybackBackground(
 				backgroundSource({ getTitleMetadata: () => Promise.reject(new Error("title unavailable")) }),
-				{ mediaFile: essentials.mediaFile, isCancelled: () => false, includeEpisode: true },
+				{ mediaFile: essentials.mediaFile, isCancelled: () => false, includeEpisode: true, includeTitle: true },
 				{
 					title: (value) => {
 						applied.title = value;
@@ -835,7 +835,7 @@ describe("loadPlaybackBackground", () => {
 		await expect(
 			loadPlaybackBackground(
 				source,
-				{ mediaFile: mediaResource({ episodeId: "episode-10" }), isCancelled: () => false, includeEpisode: true },
+				{ mediaFile: mediaResource({ episodeId: "episode-10" }), isCancelled: () => false, includeEpisode: true, includeTitle: true },
 				apply,
 			),
 		).resolves.toBeUndefined();
@@ -867,7 +867,7 @@ describe("loadPlaybackBackground", () => {
 
 		await loadPlaybackBackground(
 			source,
-			{ mediaFile: mediaResource({ episodeId: null }), isCancelled: () => false, includeEpisode: true },
+			{ mediaFile: mediaResource({ episodeId: null }), isCancelled: () => false, includeEpisode: true, includeTitle: true },
 			apply,
 		);
 
@@ -890,7 +890,7 @@ describe("loadPlaybackBackground", () => {
 
 		await loadPlaybackBackground(
 			source,
-			{ mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false, includeEpisode: false },
+			{ mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false, includeEpisode: false, includeTitle: true },
 			{
 				title: noop,
 				episode: (value) => {
@@ -909,6 +909,43 @@ describe("loadPlaybackBackground", () => {
 		expect(calls).toEqual(["neighbors"]);
 		expect(applied.episode).toBeUndefined();
 		expect(applied.nextEpisode).toEqual({ mediaFileId: "file-2", episodeId: "episode-2" });
+	});
+
+	test("surfaces that never render the title do not fetch title metadata, but still fetch the other sections", async () => {
+		const calls: string[] = [];
+		const applied: { title?: string; markers?: MediaMarker[] } = {};
+		const source = backgroundSource({
+			getTitleMetadata: () => {
+				calls.push("title");
+				return Promise.resolve({ title: "Film" });
+			},
+			listMarkers: () => {
+				calls.push("markers");
+				return Promise.resolve([marker()]);
+			},
+		});
+
+		await loadPlaybackBackground(
+			source,
+			{ mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false, includeEpisode: false, includeTitle: false },
+			{
+				title: (value) => {
+					applied.title = value;
+				},
+				episode: noop,
+				markers: (value) => {
+					applied.markers = value;
+				},
+				chapters: noop,
+				subtitles: noop,
+				nextEpisode: noop,
+				subtitleDelayMs: noop,
+			},
+		);
+
+		expect(calls).toEqual(["markers"]);
+		expect(applied.title).toBeUndefined();
+		expect(applied.markers).toEqual([marker()]);
 	});
 
 	test("a cancelled background load drops late answers and applies nothing", async () => {
@@ -932,7 +969,7 @@ describe("loadPlaybackBackground", () => {
 
 		const loading = loadPlaybackBackground(
 			source,
-			{ mediaFile: mediaResource(), isCancelled: () => cancelled, includeEpisode: true },
+			{ mediaFile: mediaResource(), isCancelled: () => cancelled, includeEpisode: true, includeTitle: true },
 			apply,
 		);
 		cancelled = true;
@@ -964,7 +1001,11 @@ describe("loadPlaybackBackground", () => {
 			subtitleDelayMs: noop,
 		};
 
-		await loadPlaybackBackground(source, { mediaFile: mediaResource(), isCancelled: () => true, includeEpisode: true }, apply);
+		await loadPlaybackBackground(
+			source,
+			{ mediaFile: mediaResource(), isCancelled: () => true, includeEpisode: true, includeTitle: true },
+			apply,
+		);
 
 		expect(calls).toEqual([]);
 	});
