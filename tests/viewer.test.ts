@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AuthProfile, type AuthUser, CORE_POLICY_RULE_KEYS, type CorePolicyRuleKey, type MePermissions } from "@reelvault/sdk/common";
+import {
+	type AuthProfile,
+	type AuthUser,
+	CORE_POLICY_RULE_KEYS,
+	type CorePolicyRuleKey,
+	type MePermissions,
+	type ServerCapabilities,
+} from "@reelvault/sdk/common";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import {
 	capabilityEnabled,
@@ -32,9 +39,17 @@ const PROFILE: AuthProfile = {
 	createdAt: "2026-01-01T00:00:00.000Z",
 	updatedAt: "2026-01-01T00:00:00.000Z",
 };
+/** Complete capabilities object; unspecified flags default off, as the server sends every flag. */
+function capabilitiesFixture(overrides: Partial<ServerCapabilities> = {}): ServerCapabilities {
+	return { trickplay: false, downloads: false, cast: false, discovery: false, ...overrides };
+}
+
+const CAPABILITIES = capabilitiesFixture({ downloads: true });
+const NO_CAPABILITIES = capabilitiesFixture();
+
 const PERMISSIONS: MePermissions = {
 	permissions: ["playback.play", "playlists.manage.own"],
-	capabilities: { downloads: true, cast: false },
+	capabilities: CAPABILITIES,
 	profileSelectionRequired: false,
 };
 
@@ -44,7 +59,7 @@ describe("viewer slice mapping", () => {
 			user: USER,
 			profile: PROFILE,
 			permissions: ["playback.play", "playlists.manage.own"],
-			capabilities: { downloads: true, cast: false },
+			capabilities: CAPABILITIES,
 			profileSelectionRequired: false,
 		});
 	});
@@ -59,7 +74,7 @@ describe("viewer slice mapping", () => {
 			user: USER,
 			profile: null,
 			permissions: [],
-			capabilities: {},
+			capabilities: NO_CAPABILITIES,
 			profileSelectionRequired: false,
 		});
 	});

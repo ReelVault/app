@@ -9,6 +9,7 @@ import {
 	type Profile,
 	type ProfilePolicyRules,
 	type ResourceActions,
+	type ServerCapabilities,
 } from "@reelvault/sdk/common";
 
 /** The signed-in principal as the shell uses it: who, which profile and what the server allows. */
@@ -62,6 +63,17 @@ export function resolveAction(actions: ResourceActions | undefined, action: keyo
 	return { allowed: false, code: decision?.allowed === false ? decision.code : undefined };
 }
 
+/**
+ * Every server feature off. The server always sends all four flags, so this
+ * only covers a missing permissions slice: nothing is offered until it resolves.
+ */
+export const DISABLED_CAPABILITIES: ServerCapabilities = {
+	trickplay: false,
+	downloads: false,
+	cast: false,
+	discovery: false,
+};
+
 /** A capability is on only when the server says so; missing or false stays off. */
 export function capabilityEnabled(capabilities: Readonly<Record<string, boolean>> | undefined, name: string): boolean {
 	return capabilities?.[name] === true;
@@ -82,7 +94,7 @@ export function viewerSessionFrom(
 		user,
 		profile: profile ?? null,
 		permissions: permissions?.permissions ?? [],
-		capabilities: permissions?.capabilities ?? {},
+		capabilities: permissions?.capabilities ?? DISABLED_CAPABILITIES,
 		profileSelectionRequired: permissions?.profileSelectionRequired ?? false,
 	};
 }

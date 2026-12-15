@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
-import { capabilityEnabled, viewerSessionFrom } from "./viewer-logic";
+import { capabilityEnabled, DISABLED_CAPABILITIES, viewerSessionFrom } from "./viewer-logic";
 
 /**
  * A 401/403/404 is a settled answer, not a transient failure; one retry keeps
@@ -133,7 +133,7 @@ export function useViewer() {
 		session,
 		navigation,
 		permissions,
-		capabilities: session?.capabilities ?? {},
+		capabilities: session?.capabilities ?? DISABLED_CAPABILITIES,
 		capability: (name: string) => capabilityEnabled(session?.capabilities, name),
 		isLoading: server.isLoading || setup.isLoading || permissionsQuery.isLoading,
 		isError: server.isError || setup.isError || permissionsQuery.isError,
