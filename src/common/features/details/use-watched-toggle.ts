@@ -1,6 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { watchedOperationKey } from "@/common/api/mutation-outbox";
 import { withProgressWatched } from "@/common/api/optimistic-updates";
-import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
@@ -12,6 +12,9 @@ import type { DetailsProgressData } from "@/common/features/browse/hooks";
  * invalidations must stay identical.
  */
 export function useWatchedToggle(metadataId: string, fileIds: string[], isWatched: boolean | undefined) {
+	// The provider client active when the mutation runs, so the optimistic
+	// write and its rollback stay in that identity's cache across a switch.
+	const client = useQueryClient();
 	const progressKey = [...queryKeys.details(metadataId), "progress"];
 	const watchMutation = useAppMutation<void, boolean, { previousProgress: DetailsProgressData | undefined }>({
 		mutationFn: async (watched: boolean) => {
@@ -24,14 +27,14 @@ export function useWatchedToggle(metadataId: string, fileIds: string[], isWatche
 			payload: { ids: fileIds, watched },
 		}),
 		onMutate: async (watched) => {
-			await queryClient.cancelQueries({ queryKey: progressKey });
-			const previousProgress = queryClient.getQueryData<DetailsProgressData>(progressKey);
+			await client.cancelQueries({ queryKey: progressKey });
+			const previousProgress = client.getQueryData<DetailsProgressData>(progressKey);
 			const optimistic = withProgressWatched(previousProgress, watched);
-			if (optimistic !== undefined) queryClient.setQueryData(progressKey, optimistic);
+			if (optimistic !== undefined) client.setQueryData(progressKey, optimistic);
 			return { previousProgress };
 		},
 		onError: (_error, _variables, context) => {
-			if (context?.previousProgress !== undefined) queryClient.setQueryData(progressKey, context.previousProgress);
+			if (context?.previousProgress !== undefined) client.setQueryData(progressKey, context.previousProgress);
 		},
 		invalidateOnSettled: [progressKey, queryKeys.continueWatching],
 	});

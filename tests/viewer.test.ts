@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthProfile, AuthUser, MePermissions } from "@reelvault/sdk/common";
-import { createQueryKeys } from "@/common/api/queries/query-keys";
+import { queryKeys } from "@/common/api/queries/query-keys";
 import {
 	capabilityEnabled,
 	hasViewerPermission,
@@ -131,20 +131,12 @@ describe("resolveAction", () => {
 });
 
 describe("viewer query keys", () => {
-	test("slices sit under me for identity slices and stay identity-scoped", () => {
-		const a = createQueryKeys({ serverId: "server-a", profileId: "profile-a" });
-		const b = createQueryKeys({ serverId: "server-b", profileId: "profile-b" });
-		const a2 = createQueryKeys({ serverId: "server-a", profileId: "profile-a2" });
-
-		expect(a.server).toEqual(["identity", "server-a", "profile-a", "server"]);
-		expect(a.setup).toEqual(["identity", "server-a", "profile-a", "setup"]);
-		expect(a.announcement).toEqual(["identity", "server-a", "profile-a", "announcement"]);
-		expect(a.me).toEqual(["identity", "server-a", "profile-a", "me"]);
-		expect(a.permissions).toEqual(["identity", "server-a", "profile-a", "me", "permissions"]);
-		expect(a.navigation).toEqual(["identity", "server-a", "profile-a", "me", "navigation"]);
-		expect(a.navigation).not.toEqual(b.navigation);
-		expect(a.navigation).not.toEqual(a2.navigation);
-		expect(a.permissions).not.toEqual(b.permissions);
-		expect(a.server).not.toEqual(b.server);
+	test("slices sit under me for identity slices and stay plain", () => {
+		expect(queryKeys.server).toEqual(["server"]);
+		expect(queryKeys.setup).toEqual(["setup"]);
+		expect(queryKeys.announcement).toEqual(["announcement"]);
+		expect(queryKeys.me).toEqual(["me"]);
+		expect(queryKeys.permissions).toEqual(["me", "permissions"]);
+		expect(queryKeys.navigation).toEqual(["me", "navigation"]);
 	});
 });

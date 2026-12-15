@@ -3,7 +3,6 @@ import type { AuthProfile, AuthUser, Profile } from "@reelvault/sdk/common";
 import { create } from "zustand";
 import { normalizeIdentity, type QueryIdentity } from "@/common/api/identity";
 import { activateQueryIdentity, dropQueryIdentity, dropQueryServer } from "@/common/api/queries/query-client";
-import { setQueryIdentityProvider } from "@/common/api/queries/query-keys";
 import {
 	bootClient,
 	createProbeClient,
@@ -167,13 +166,11 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 		const serverId = sessionController.activeServer()?.id;
 		const next = { ...get(), ...partial, serverId };
 		set({ ...partial, serverId, status: deriveStatus(next) });
-		// The cache follows the store's identity in the same set: keys, the
-		// provider client and imperative calls all move to the new identity
-		// together, with the previous identity's client kept for a switch back.
+		// The cache follows the store's identity in the same set: the provider
+		// client and imperative calls all move to the new identity together,
+		// with the previous identity's client kept for a switch back.
 		activateQueryIdentity(identityOfState(next));
 	};
-
-	setQueryIdentityProvider(() => identityOfState(useSessionStore.getState()));
 
 	return {
 		status: "boot",

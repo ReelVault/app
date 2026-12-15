@@ -1,5 +1,5 @@
 import type { CollectionSortMode } from "@reelvault/sdk/common";
-import { type InfiniteData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import { watchlistOperationKey } from "@/common/api/mutation-outbox";
 import { withDefaultListState } from "@/common/api/optimistic-updates";
@@ -17,7 +17,7 @@ import {
 	metadataDetailsFields,
 } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
-import { IDENTITY_PREFIX_LENGTH, queryKeys } from "@/common/api/queries/query-keys";
+import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
@@ -243,8 +243,8 @@ export function useCollections(name?: string) {
 
 type CollectionPreview = Pick<CollectionsPage["data"][number], "metadataCount" | "posterImages" | "sortMode">;
 
-const COLLECTIONS_SEGMENT_INDEX = IDENTITY_PREFIX_LENGTH;
-const COLLECTIONS_BY_NAME_SEGMENT_INDEX = IDENTITY_PREFIX_LENGTH + 1;
+const COLLECTIONS_SEGMENT_INDEX = 0;
+const COLLECTIONS_BY_NAME_SEGMENT_INDEX = 1;
 const COLLECTIONS_BY_NAME_SEGMENT = queryKeys.collectionsByName("")[COLLECTIONS_BY_NAME_SEGMENT_INDEX];
 
 function isCollectionsListQueryKey(queryKey: readonly unknown[]): boolean {
@@ -552,6 +552,10 @@ export function useWatchlist() {
 }
 
 export function useToggleWatchlist(metadataId: string) {
+	// The provider client of the identity active when the mutation runs: the
+	// optimistic write and its rollback stay in that identity's cache even if
+	// the identity switches while the request is in flight.
+	const client = useQueryClient();
 	const detailsKey = queryKeys.details(metadataId);
 	return useAppMutation<unknown, boolean, { previousDetails: Awaited<ReturnType<typeof fetchDetails>> | undefined }>({
 		mutationFn: async (inDefaultList: boolean) =>
@@ -562,14 +566,14 @@ export function useToggleWatchlist(metadataId: string) {
 			payload: { metadataId, inDefaultList: !inDefaultList },
 		}),
 		onMutate: async (inDefaultList) => {
-			await queryClient.cancelQueries({ queryKey: detailsKey, exact: true });
-			const previousDetails = queryClient.getQueryData<Awaited<ReturnType<typeof fetchDetails>>>(detailsKey);
+			await client.cancelQueries({ queryKey: detailsKey, exact: true });
+			const previousDetails = client.getQueryData<Awaited<ReturnType<typeof fetchDetails>>>(detailsKey);
 			const optimistic = withDefaultListState(previousDetails, !inDefaultList);
-			if (optimistic !== undefined) queryClient.setQueryData(detailsKey, optimistic);
+			if (optimistic !== undefined) client.setQueryData(detailsKey, optimistic);
 			return { previousDetails };
 		},
 		onError: (_error, _variables, context) => {
-			if (context?.previousDetails !== undefined) queryClient.setQueryData(detailsKey, context.previousDetails);
+			if (context?.previousDetails !== undefined) client.setQueryData(detailsKey, context.previousDetails);
 		},
 		invalidateOnSettled: [detailsKey, queryKeys.watchlist],
 	});

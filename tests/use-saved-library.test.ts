@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { queryClient } from "@/common/api/queries/query-client";
+import { getQueryClientForIdentity, queryClient, queryClientRegistry } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { hasSavedLibraryData } from "@/common/features/session/use-saved-library";
 
 afterEach(() => {
 	queryClient.clear();
+	queryClientRegistry.clear();
 });
 
 describe("hasSavedLibraryData", () => {
@@ -25,5 +26,14 @@ describe("hasSavedLibraryData", () => {
 		queryClient.setQueryData(queryKeys.continueWatching, { data: [] });
 
 		expect(hasSavedLibraryData()).toBe(true);
+	});
+
+	test("reads only the given identity client's plain-key cache", () => {
+		const clientA = getQueryClientForIdentity({ serverId: "server-a", profileId: "profile-a" });
+		clientA.setQueryData(queryKeys.libraries, { data: [] });
+		const clientB = getQueryClientForIdentity({ serverId: "server-b", profileId: "profile-b" });
+
+		expect(hasSavedLibraryData(clientA)).toBe(true);
+		expect(hasSavedLibraryData(clientB)).toBe(false);
 	});
 });

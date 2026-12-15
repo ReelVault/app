@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { normalizeIdentity } from "@/common/api/identity";
 import { getQueryClientForIdentity } from "@/common/api/queries/query-client";
-import { createQueryKeys } from "@/common/api/queries/query-keys";
+import { queryKeys } from "@/common/api/queries/query-keys";
 import { clientForServerId, reelvault, sessionController } from "@/common/api/runtime";
 import { applyDownloadProgressToPages } from "@/common/features/downloads/download-logic";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
@@ -84,7 +84,7 @@ export function useRealtime(): void {
 		// with this identity even if a switch tears the effect down right after.
 		const identity = normalizeIdentity({ serverId, profileId });
 		const client = getQueryClientForIdentity(identity);
-		const keys = createQueryKeys(identity);
+		const keys = queryKeys;
 
 		let socket: RnWebSocket | null = null;
 		let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
@@ -169,7 +169,7 @@ export function useRealtime(): void {
 					applyDownloadProgressToPages(cached, data),
 				);
 			}
-			for (const key of queryKeysForRealtimeEvent({ type: event.type, data: event.data }, identity, keys)) {
+			for (const key of queryKeysForRealtimeEvent({ type: event.type, data: event.data }, keys)) {
 				detach(client.invalidateQueries({ queryKey: [...key] }));
 			}
 			if (!isTvBuild && event.type === "notification:created" && AppState.currentState !== "active") {

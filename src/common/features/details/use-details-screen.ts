@@ -1,8 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ratingOperationKey } from "@/common/api/mutation-outbox";
 import { withProgressRating } from "@/common/api/optimistic-updates";
-import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
@@ -58,6 +58,9 @@ export function useDetailsScreen() {
 	const { refetch: refetchSimilar } = similar;
 	const retrySimilar = useCallback((): Promise<unknown> => refetchSimilar(), [refetchSimilar]);
 	const toggleWatchlist = useToggleWatchlist(metadataId);
+	// The provider client active when the rating mutation runs, so its
+	// optimistic write and rollback stay in that identity's cache across a switch.
+	const client = useQueryClient();
 	const progressKey = [...queryKeys.details(metadataId), "progress"];
 	const ratingMutation = useAppMutation<
 		void,
@@ -78,14 +81,14 @@ export function useDetailsScreen() {
 			payload: { metadataId, rating: desiredRating(variables) },
 		}),
 		onMutate: async (variables) => {
-			await queryClient.cancelQueries({ queryKey: progressKey });
-			const previousProgress = queryClient.getQueryData<DetailsProgressData>(progressKey);
+			await client.cancelQueries({ queryKey: progressKey });
+			const previousProgress = client.getQueryData<DetailsProgressData>(progressKey);
 			const optimistic = withProgressRating(previousProgress, desiredRating(variables));
-			if (optimistic !== undefined) queryClient.setQueryData(progressKey, optimistic);
+			if (optimistic !== undefined) client.setQueryData(progressKey, optimistic);
 			return { previousProgress };
 		},
 		onError: (_error, _variables, context) => {
-			if (context?.previousProgress !== undefined) queryClient.setQueryData(progressKey, context.previousProgress);
+			if (context?.previousProgress !== undefined) client.setQueryData(progressKey, context.previousProgress);
 		},
 		invalidateOnSettled: [progressKey],
 	});
