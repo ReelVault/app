@@ -105,6 +105,8 @@ function playbackStub(overrides: Partial<PlaybackController> = {}): PlaybackCont
 		seekAbsolute: () => Promise.resolve({ reusedBuffer: true, localOffset: 0 }),
 		recoverFromDecodeFailure: () => false,
 		consumePendingSeekOnLoad: () => null,
+		syncHeartbeat: noop,
+		setPlaybackPaused: noop,
 		...overrides,
 	};
 }

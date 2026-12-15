@@ -61,8 +61,16 @@ export function usePlayerScreen(fileId: string) {
 	const autoSkipRef = useRef<AutoSkipPreferences>({ intro: false, credits: false, recap: false });
 	const seekStateRef = useRef<SeekQueueState>({ inFlight: false, pending: null });
 
-	const { reportPlayback, flushProgress, completePlayback, consumePendingSeekOnLoad, seekAbsolute, streamStartTime, subtitleDelayMs } =
-		playback;
+	const {
+		reportPlayback,
+		flushProgress,
+		completePlayback,
+		consumePendingSeekOnLoad,
+		seekAbsolute,
+		syncHeartbeat,
+		streamStartTime,
+		subtitleDelayMs,
+	} = playback;
 	const markers = playback.markers;
 	const chapters = playback.chapters;
 	const nextEpisode = playback.nextEpisode;
@@ -172,13 +180,14 @@ export function usePlayerScreen(fileId: string) {
 							videoRef.current?.seek(result.localOffset);
 						}
 						clock.setPosition(result.localOffset);
+						syncHeartbeat();
 					} catch {
 						showToast(t().errorGeneric(), "error");
 					}
 				}),
 			);
 		},
-		[clock, seekAbsolute, shownDuration, videoRef],
+		[clock, seekAbsolute, shownDuration, syncHeartbeat, videoRef],
 	);
 
 	useEffect(() => {

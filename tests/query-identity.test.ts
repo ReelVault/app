@@ -236,6 +236,30 @@ describe("realtime invalidation", () => {
 		expect(other.getQueryState(queryKeys.continueWatching)?.isInvalidated).toBe(false);
 	});
 
+	test("playback progress updated invalidates details progress, Continue Watching and series progress", async () => {
+		const client = activateQueryIdentity(IDENTITY_A);
+		client.setQueryData([...queryKeys.details("meta-1"), "progress"], { progress: null });
+		client.setQueryData(queryKeys.continueWatching, { data: [] });
+		client.setQueryData(queryKeys.seriesProgress("meta-1"), { watched: 1, total: 2 });
+		client.setQueryData(queryKeys.notifications, { data: [] });
+
+		const invalidations = queryKeysForRealtimeEvent(
+			{
+				type: "playback:progress:updated",
+				data: { mediaFileId: "file-1", position: 120, duration: 600, completed: false },
+			},
+			queryKeys,
+		);
+		expect(invalidations).toEqual([["details"], queryKeys.continueWatching, ["series-progress"]]);
+
+		for (const key of invalidations) await client.invalidateQueries({ queryKey: [...key] });
+
+		expect(client.getQueryState([...queryKeys.details("meta-1"), "progress"])?.isInvalidated).toBe(true);
+		expect(client.getQueryState(queryKeys.continueWatching)?.isInvalidated).toBe(true);
+		expect(client.getQueryState(queryKeys.seriesProgress("meta-1"))?.isInvalidated).toBe(true);
+		expect(client.getQueryState(queryKeys.notifications)?.isInvalidated).toBe(false);
+	});
+
 	test("library scan completion invalidates the plain metadata prefix on the bound client only", async () => {
 		const client = activateQueryIdentity(IDENTITY_A);
 		client.setQueryData(queryKeys.popular, { data: [] });

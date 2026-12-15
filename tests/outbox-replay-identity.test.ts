@@ -209,6 +209,32 @@ describe("outbox replay identity", () => {
 		expect(requests[0]?.url).toContain("/me/watched-history/bulk-create");
 	}, 10_000);
 
+	test("a replayed continue-watching reset invalidates the title's series progress", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		queryClient.clear();
+		queryClient.setQueryData(queryKeys.seriesProgress("meta-reset-1"), { watched: 1, total: 2 });
+		queryClient.setQueryData(queryKeys.seriesProgress("meta-other"), { watched: 0, total: 1 });
+		await enqueueOperation({
+			key: continueWatchingOperationKey("reset", "meta-reset-1"),
+			kind: "continue-watching",
+			payload: { action: "reset", metadataId: "meta-reset-1", mediaFileId: "file-1" },
+		});
+		respond = () => new Response(null, { status: 204 });
+
+		const result = await flushMutationOutbox();
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 0);
+		});
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(requests[0]?.method).toBe("DELETE");
+		expect(requests[0]?.url).toContain("/me/playback-progress/file-1");
+		expect(queryClient.getQueryState(queryKeys.seriesProgress("meta-reset-1"))?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState(queryKeys.seriesProgress("meta-other"))?.isInvalidated).toBe(false);
+	}, 10_000);
+
 	test("a queued whole-series watched toggle resolves the series' file ids and replays as bulk watched-history", async () => {
 		await sessionController.addServer(SERVER);
 		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");

@@ -30,6 +30,7 @@ const EVENT_INVALIDATIONS: Partial<Record<RealtimeEventName, EventInvalidator>> 
 	"playback:session:started": ({ keys }) => [keys.playbackSessions],
 	"playback:session:progress": ({ keys }) => [keys.playbackSessions],
 	"playback:session:seeked": ({ keys }) => [keys.playbackSessions],
+	"playback:progress:updated": ({ keys }) => [["details"], keys.continueWatching, ["series-progress"]],
 };
 
 const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(Object.keys(EVENT_INVALIDATIONS));

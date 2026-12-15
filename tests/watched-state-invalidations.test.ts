@@ -74,17 +74,29 @@ describe("invalidateContinueWatchingActionCaches", () => {
 		expect(invalidated(client, queryKeys.details("meta-other"))).toBe(false);
 	});
 
-	test("dismissing or resetting refreshes Continue Watching and the title details only", async () => {
-		for (const action of ["dismiss", "reset"] as const) {
-			const client = seededClient();
+	test("resetting progress refreshes the title, cards, series progress and Continue Watching like watched", async () => {
+		const client = seededClient();
 
-			await invalidateContinueWatchingActionCaches(client, METADATA_ID, action);
+		await invalidateContinueWatchingActionCaches(client, METADATA_ID, "reset");
 
-			expect(invalidated(client, DETAILS)).toBe(true);
-			expect(invalidated(client, DETAILS_PROGRESS)).toBe(true);
-			expect(invalidated(client, queryKeys.continueWatching)).toBe(true);
-			expect(invalidated(client, queryKeys.metadataStates)).toBe(false);
-			expect(invalidated(client, SERIES_PROGRESS)).toBe(false);
-		}
+		expect(invalidated(client, DETAILS)).toBe(true);
+		expect(invalidated(client, DETAILS_PROGRESS)).toBe(true);
+		expect(invalidated(client, SERIES_PROGRESS)).toBe(true);
+		expect(invalidated(client, queryKeys.metadataStates)).toBe(true);
+		expect(invalidated(client, queryKeys.continueWatching)).toBe(true);
+		expect(invalidated(client, queryKeys.details("meta-other"))).toBe(false);
+		expect(invalidated(client, queryKeys.seriesProgress("meta-other"))).toBe(false);
+	});
+
+	test("dismissing refreshes Continue Watching and the title details only", async () => {
+		const client = seededClient();
+
+		await invalidateContinueWatchingActionCaches(client, METADATA_ID, "dismiss");
+
+		expect(invalidated(client, DETAILS)).toBe(true);
+		expect(invalidated(client, DETAILS_PROGRESS)).toBe(true);
+		expect(invalidated(client, queryKeys.continueWatching)).toBe(true);
+		expect(invalidated(client, queryKeys.metadataStates)).toBe(false);
+		expect(invalidated(client, SERIES_PROGRESS)).toBe(false);
 	});
 });

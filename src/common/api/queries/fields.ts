@@ -4,6 +4,7 @@ import type {
 	LibraryWithRelations,
 	MediaFileWithRelation,
 	MetadataByIdResponse,
+	MetadataNewContentFields,
 	MetadataWithRelation,
 	PersonByIdResponse,
 	Season,
@@ -11,7 +12,7 @@ import type {
 } from "@reelvault/sdk/common";
 import { defineFields, type SelectFields } from "@reelvault/sdk/common/fields";
 
-export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
+export const metadataCardFields = defineFields<MetadataWithRelation & MetadataNewContentFields>()(
 	"id",
 	"type",
 	"title",
@@ -20,7 +21,8 @@ export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 	"images.imageType",
 	"images.data.id",
 	"images.data.updatedAt",
-)},newContent`;
+	"newContent",
+);
 
 /**
  * Card fields plus the overview, for the shelves the TV hero draws slides from (recommendations,

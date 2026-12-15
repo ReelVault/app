@@ -72,6 +72,9 @@ export const VideoEngine = memo(function VideoEngine({
 			seek: (positionSeconds) => {
 				seekPlayer(player, positionSeconds);
 			},
+			setVolume: (volume) => {
+				player.volume = volume;
+			},
 		};
 		return () => {
 			videoRef.current = null;

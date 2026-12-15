@@ -13,6 +13,7 @@ import {
 	formatTime,
 	handlePlayerTap,
 	playNextEpisode,
+	textSubtitles,
 } from "@/common/features/player/player-logic";
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
@@ -217,7 +218,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	);
 
 	const audioStreams = playback.mediaFile?.audioStreams ?? [];
-	const subtitleTracks = playback.subtitles;
+	const subtitleTracks = textSubtitles(playback.subtitles);
 
 	if (playback.error !== undefined || engineError !== undefined) {
 		return (

@@ -23,6 +23,12 @@ import {
 	receivePong,
 	startHeartbeat,
 } from "@/common/features/realtime/heartbeat";
+import {
+	dispatchPlaybackCommandEvent,
+	isPlaybackCommandEvent,
+	replayPlaybackSessionSubscriptions,
+	setPlaybackSessionTransport,
+} from "@/common/features/realtime/playback-session-commands";
 import { queryKeysForRealtimeEvent } from "@/common/features/realtime/realtime-invalidations";
 import { initialReconnectState, type ReconnectState, reconnectClosed, reconnectOpened } from "@/common/features/realtime/reconnect";
 import { createHeaderWebSocket, type RnWebSocket } from "@/common/features/realtime/socket";
@@ -118,6 +124,11 @@ export function useRealtime(): void {
 		function handleOpen(): void {
 			reconnectState = reconnectOpened(reconnectState, Date.now());
 			heartbeat = startHeartbeat(Date.now());
+			if (socket !== null) {
+				const openSocket = socket;
+				setPlaybackSessionTransport((frame) => openSocket.send(frame));
+				replayPlaybackSessionSubscriptions();
+			}
 			scheduleHeartbeat();
 		}
 
@@ -146,6 +157,7 @@ export function useRealtime(): void {
 		function dropStaleSocket(): void {
 			const stale = socket;
 			socket = null;
+			setPlaybackSessionTransport(null);
 			clearTimers();
 			if (stale !== null) {
 				detachSocket(stale);
@@ -175,6 +187,9 @@ export function useRealtime(): void {
 					applyDownloadProgressToPages(cached, data),
 				);
 			}
+			if (event.type === "playback:command" && isPlaybackCommandEvent(data)) {
+				dispatchPlaybackCommandEvent(data);
+			}
 			for (const key of queryKeysForRealtimeEvent({ type: event.type, data: event.data }, keys)) {
 				detach(client.invalidateQueries({ queryKey: [...key] }));
 			}
@@ -202,6 +217,7 @@ export function useRealtime(): void {
 
 		function handleClose(event: { code: number }): void {
 			clearTimers();
+			setPlaybackSessionTransport(null);
 			socket = null;
 			if (AUTH_CLOSE_CODES.has(event.code)) {
 				handleSessionRevoked();
@@ -240,6 +256,7 @@ export function useRealtime(): void {
 		return () => {
 			disposed = true;
 			clearTimers();
+			setPlaybackSessionTransport(null);
 			if (socket !== null) {
 				detachSocket(socket);
 				socket.close();

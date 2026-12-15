@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { endPlayback } from "@/common/features/player/playback-invalidations";
-import { SEEK_STEP_SECONDS } from "@/common/features/player/player-logic";
+import { SEEK_STEP_SECONDS, textSubtitles } from "@/common/features/player/player-logic";
 import type { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { t } from "@/common/i18n/messages";
 import { backOr } from "@/common/lib/back-or";
@@ -19,6 +19,7 @@ import {
 import { pickerPanelFor, type TvPickerKind } from "./tv-player-options";
 import { decideTvRemoteCommand } from "./tv-player-remote";
 import { useTvControlsVisibility } from "./use-tv-controls-visibility";
+import { useTvPlaybackCommands } from "./use-tv-playback-commands";
 import { useTvBackPress, useTvRemoteKeys } from "./use-tv-player-input";
 import { useTvSeek } from "./use-tv-seek";
 import { useTvSkipPrompts } from "./use-tv-skip-prompts";
@@ -76,7 +77,7 @@ function useFocusModel(
 	const controlRows = controlFocusRows({
 		ended,
 		hasNext: nextEpisode !== null,
-		showSubtitles: playback.subtitles.length > 0,
+		showSubtitles: textSubtitles(playback.subtitles).length > 0,
 		showAudio: (playback.mediaFile?.audioStreams ?? []).length > 1,
 		skipVisible: prompts.skipVisible,
 		promptNextVisible: prompts.nextVisible,
@@ -91,6 +92,7 @@ function useFocusModel(
 
 export function useTvPlayerController(player: Player, onRetry: () => void) {
 	const { router, playback, paused, setPaused, ended, engineError, nextEpisode, flushProgress, pausedRef, finishAndClose } = player;
+	const { setPlaybackPaused, syncHeartbeat } = playback;
 	const [picker, setPicker] = useState<TvPickerKind | null>(null);
 	const [focusedId, setFocusedId] = useState<string | null>(null);
 	const {
@@ -131,15 +133,31 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 			if (ended) return;
 			pausedRef.current = next;
 			setPaused(next);
+			setPlaybackPaused(next);
+			syncHeartbeat();
 			if (next) flushProgress();
 		},
-		[ended, flushProgress, pausedRef, setPaused],
+		[ended, flushProgress, pausedRef, setPaused, setPlaybackPaused, syncHeartbeat],
 	);
 
 	const togglePause = useCallback((): void => {
 		setPlayback(!pausedRef.current);
 		showControls();
 	}, [pausedRef, setPlayback, showControls]);
+
+	const stopPlayback = useCallback((): void => {
+		setPlayback(true);
+		backOr(router, "/(main)/home");
+	}, [router, setPlayback]);
+
+	useTvPlaybackCommands({
+		sessionId: ended ? undefined : playback.session?.sessionId,
+		setPlayback,
+		stopPlayback,
+		applySeek: player.applySeek,
+		readCurrentSeconds: player.readCurrentSeconds,
+		videoRef: player.videoRef,
+	});
 
 	const activateFocus = useCallback(
 		(id: string | null): void => {
@@ -240,7 +258,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		handleEnd,
 		mediaTitle: playback.title ?? null,
 		episodeLabel,
-		showSubtitles: playback.subtitles.length > 0,
+		showSubtitles: textSubtitles(playback.subtitles).length > 0,
 		showAudio: (playback.mediaFile?.audioStreams ?? []).length > 1,
 	};
 }

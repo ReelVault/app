@@ -125,6 +125,7 @@ function invalidateForOperation(operation: QueuedOperation): void {
 		case "continue-watching":
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(operation.payload.metadataId) }));
+			detach(queryClient.invalidateQueries({ queryKey: queryKeys.seriesProgress(operation.payload.metadataId) }));
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.metadataStates }));
 			return;
 		default:

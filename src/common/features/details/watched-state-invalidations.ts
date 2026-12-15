@@ -26,13 +26,13 @@ export async function invalidateWatchedStateCaches(client: QueryClient, metadata
 
 export type ContinueWatchingMutationAction = "watched" | "reset" | "dismiss";
 
-/** Refreshes what a Continue Watching dialog action changed; marking watched shares the full watched-state refresh. */
+/** Refreshes what a Continue Watching dialog action changed; marking watched and resetting progress share the full watched-state refresh. */
 export async function invalidateContinueWatchingActionCaches(
 	client: QueryClient,
 	metadataId: string,
 	action: ContinueWatchingMutationAction,
 ): Promise<void> {
-	if (action === "watched") {
+	if (action === "watched" || action === "reset") {
 		await invalidateWatchedStateCaches(client, metadataId);
 		return;
 	}

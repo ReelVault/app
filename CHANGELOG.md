@@ -2,6 +2,10 @@
 
 ### Fixes
 
+- **The TV player works with the phone remote** — play, pause, seek, stop and volume commands sent from the phone now reach the TV player and run there, and the remote list shows the new state right away.
+- **Progress saved on another device refreshes the app** — playback progress updates from another device now refresh the title's progress, Continue Watching and series progress instead of keeping old values.
+- **Resetting progress from Continue Watching keeps the series in sync** — resetting a title now refreshes its series progress and cards like marking watched, including when the queued reset replays offline.
+- **The subtitle button count matches the picker** — image-based subtitle tracks that the picker hides no longer count toward the subtitle button, and the TV subtitle button stays hidden when only image tracks exist.
 - **Leaving the player before the first progress update keeps the saved resume point** — closing the player or switching away right after it opened no longer saves position zero over the resume point and restarts the title from the beginning next time; changing the audio track and leaving right away also keeps that track.
 - **The subtitle picker marks the track you chose** — choosing a different subtitle during playback now keeps it selected when the picker is reopened, and "Off" is marked when no subtitle track is active, instead of always marking the session's starting track.
 - **Marking watched from the home Continue Watching dialog refreshes the title right away** — its cards, series progress and Up next now update like watched marks made elsewhere instead of staying stale until reloaded.

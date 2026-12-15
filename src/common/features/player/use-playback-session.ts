@@ -133,6 +133,10 @@ export interface PlaybackSessionController {
 	recoverFromDecodeFailure: (engineMessage: string) => boolean;
 	/** Local offset the new playlist must start at after a reload — null when nothing is pending. */
 	consumePendingSeekOnLoad: () => number | null;
+	/** Reports the current position and pause state to the server right away instead of waiting for the heartbeat tick. */
+	syncHeartbeat: () => void;
+	/** Updates the pause state the next heartbeat reports without marking progress as reported. */
+	setPlaybackPaused: (paused: boolean) => void;
 }
 
 /** The heartbeat reports the whole title length: the HLS duration shrinks after a server seek or resume offset. */
@@ -366,37 +370,48 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		subtitlesEnabled: session?.subtitlesEnabled,
 	});
 
-	useEffect(() => {
+	const syncHeartbeat = useCallback((): void => {
 		const current = session;
-		if (!current) return noop;
-		const beat = async (): Promise<void> => {
-			try {
-				await reelvault.playbackSessions.keepAlive(current.sessionId, {
-					position: positionRef.current,
-					duration: reportedDuration(fullDurationRef.current, durationRef.current),
-					isPaused: pausedRef.current,
-					subtitleId: subtitleOverrideRef.current ?? current.subtitleId,
-				});
-			} catch (keepAliveError: unknown) {
-				if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === current.sessionId) {
-					// The machine owns the revival cap; the essentials reference is what re-runs the session effect.
-					const { state: next } = dispatchPlayback(playbackStateRef, { type: "SESSION_LOST" });
-					if (next.phase === "failed") {
-						setError(t().playerStartFailed());
-					} else if (next.phase === "recovering") {
-						setEssentials((latest) => (latest === undefined ? latest : { ...latest }));
+		if (current === undefined || playbackStateRef.current.phase === "ended") return;
+		const currentSessionId = current.sessionId;
+		detach(
+			(async (): Promise<void> => {
+				try {
+					await reelvault.playbackSessions.keepAlive(currentSessionId, {
+						position: positionRef.current,
+						duration: reportedDuration(fullDurationRef.current, durationRef.current),
+						isPaused: pausedRef.current,
+						subtitleId: subtitleOverrideRef.current ?? current.subtitleId,
+					});
+				} catch (keepAliveError: unknown) {
+					if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === currentSessionId) {
+						// The machine owns the revival cap; the essentials reference is what re-runs the session effect.
+						const { state: next } = dispatchPlayback(playbackStateRef, { type: "SESSION_LOST" });
+						if (next.phase === "failed") {
+							setError(t().playerStartFailed());
+						} else if (next.phase === "recovering") {
+							setEssentials((latest) => (latest === undefined ? latest : { ...latest }));
+						}
 					}
 				}
-			}
-		};
+			})(),
+		);
+	}, [session]);
+
+	const setPlaybackPaused = useCallback((paused: boolean): void => {
+		pausedRef.current = paused;
+		dispatchPlayback(playbackStateRef, { type: "SET_PAUSED", paused });
+	}, []);
+
+	useEffect(() => {
+		if (session === undefined) return noop;
 		const timer = setInterval(() => {
-			if (playbackStateRef.current.phase === "ended") return;
-			detach(beat());
-		}, current.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
+			syncHeartbeat();
+		}, session.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
 		return () => {
 			clearInterval(timer);
 		};
-	}, [session]);
+	}, [session, syncHeartbeat]);
 
 	const flushProgress = useCallback((): void => {
 		if (playbackStateRef.current.phase === "ended") return;
@@ -491,13 +506,15 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		return Math.max(0, pending - streamStartRef.current);
 	}, []);
 
-	const reportPlayback = useCallback((positionSeconds: number, durationSeconds: number, paused: boolean): void => {
-		positionRef.current = positionSeconds;
-		hasReportedProgressRef.current = true;
-		if (durationSeconds > 0) durationRef.current = durationSeconds;
-		pausedRef.current = paused;
-		dispatchPlayback(playbackStateRef, { type: "SET_PAUSED", paused });
-	}, []);
+	const reportPlayback = useCallback(
+		(positionSeconds: number, durationSeconds: number, paused: boolean): void => {
+			positionRef.current = positionSeconds;
+			hasReportedProgressRef.current = true;
+			if (durationSeconds > 0) durationRef.current = durationSeconds;
+			setPlaybackPaused(paused);
+		},
+		[setPlaybackPaused],
+	);
 
 	const cookieHeader = useSyncExternalStore(sessionController.subscribe, () => sessionController.getCookieHeader());
 	const requestHeaders = useMemo<Record<string, string>>(() => {
@@ -534,5 +551,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		seekAbsolute,
 		recoverFromDecodeFailure,
 		consumePendingSeekOnLoad,
+		syncHeartbeat,
+		setPlaybackPaused,
 	};
 }

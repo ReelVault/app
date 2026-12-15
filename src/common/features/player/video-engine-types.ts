@@ -1,5 +1,6 @@
 export interface EngineVideoRef {
 	seek(positionSeconds: number): void;
+	setVolume(volume: number): void;
 }
 
 export interface VideoEngineProps {
