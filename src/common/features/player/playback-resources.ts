@@ -18,6 +18,7 @@ import type {
 	SubtitleFilters,
 } from "@reelvault/sdk/common";
 import { defineFields } from "@reelvault/sdk/common/fields";
+import { selectCompatibleProgress } from "@reelvault/sdk/common/playback-progress.utils";
 import { noop } from "@/common/lib/noop";
 
 export const playbackTitleFields = defineFields<Metadata>()("title");
@@ -118,19 +119,8 @@ export function toPlaybackMediaResource(mediaFile: PlaybackMediaFileResponse): P
 	};
 }
 
-function selectCompatibleProgress(
-	candidates: ReadonlyArray<PlaybackProgressItem | null | undefined>,
-	mediaFileDuration: number | null,
-): PlaybackProgressItem | null {
-	const openedDuration = mediaFileDuration ?? 0;
-	for (const candidate of candidates) {
-		if (candidate === null || candidate === undefined) continue;
-		const savedDuration = candidate.duration;
-		if (savedDuration <= 0 || openedDuration <= 0 || Math.abs(savedDuration - openedDuration) <= 2) return candidate;
-	}
-	return null;
-}
-
+// Compatibility (including unknown durations fitting) is the SDK's shared
+// rule; this wrapper only fixes the candidate order for audio-stream selection.
 export function selectPlaybackProgress(
 	progress: PlaybackProgressAggregate,
 	mediaFile: Pick<PlaybackMediaResource, "id" | "duration">,
