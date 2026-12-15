@@ -69,6 +69,30 @@ describe("MutationOutbox persistence", () => {
 		expect(parseOutbox(JSON.stringify([null, { id: 1 }]))).toEqual([]);
 	});
 
+	test("a continue-watching operation parses with or without the legacy duration field", () => {
+		const base = {
+			id: "op-1",
+			key: "continue-watching:watched:meta-1",
+			owner: OWNER,
+			queuedAt: 1,
+			kind: "continue-watching" as const,
+		};
+		const current = { ...base, payload: { action: "watched" as const, metadataId: "meta-1", mediaFileId: "file-1" } };
+		const legacy = {
+			...base,
+			id: "op-2",
+			payload: { action: "watched" as const, metadataId: "meta-1", mediaFileId: "file-1", duration: 3600 },
+		};
+		const parsed = parseOutbox(JSON.stringify([current, legacy]));
+		expect(parsed).toHaveLength(2);
+		expect(parsed[0]).toEqual(current);
+		// The legacy duration rides along unread; the parsed payload still describes the watched action.
+		expect(parsed[1]).toMatchObject({
+			kind: "continue-watching",
+			payload: { action: "watched", metadataId: "meta-1", mediaFileId: "file-1" },
+		});
+	});
+
 	test("serializes and parses back", async () => {
 		const outbox = createOutbox();
 		await outbox.enqueue(watchlistOp(true));
@@ -295,6 +319,20 @@ describe("attemptWithOutbox", () => {
 		expect(queued).toBe(1);
 	});
 
+	test("a conflict failure queues for replay instead of throwing", async () => {
+		let queued = 0;
+		const conflict = new ReelVaultError(409, "Conflict", { code: "conflict" }, "http://server");
+		const result = await attemptWithOutbox(
+			() => Promise.reject(conflict),
+			() => {
+				queued += 1;
+				return Promise.resolve();
+			},
+		);
+		expect(result).toBeUndefined();
+		expect(queued).toBe(1);
+	});
+
 	test("a definitive failure throws and never queues", async () => {
 		let queued = 0;
 		const refused = new ReelVaultError(400, "Bad Request", { code: "validation" }, "http://server");
@@ -325,6 +363,22 @@ describe("isTransientMutationError", () => {
 		expect(isTransientMutationError(new TimeoutError("http://server", 1_000))).toBe(true);
 		expect(isTransientMutationError(new ReelVaultError(503, "Down", null, "http://server"))).toBe(true);
 		expect(isTransientMutationError(new ReelVaultError(429, "Slow down", null, "http://server"))).toBe(true);
+	});
+
+	test("session expiry, conflict and locked answers stay queued for a later replay", () => {
+		expect(isTransientMutationError(new ReelVaultError(401, "Unauthorized", null, "http://server"))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(409, "Conflict", null, "http://server"))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(423, "Locked", null, "http://server"))).toBe(true);
+	});
+
+	test("forbidden, missing and unprocessable answers are definitive", () => {
+		expect(isTransientMutationError(new ReelVaultError(403, "Forbidden", null, "http://server"))).toBe(false);
+		expect(isTransientMutationError(new ReelVaultError(422, "Unprocessable", null, "http://server"))).toBe(false);
+	});
+
+	test("request timeout, early hints and service unavailable are transient", () => {
+		expect(isTransientMutationError(new ReelVaultError(408, "Request Timeout", null, "http://server"))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(425, "Too Early", null, "http://server"))).toBe(true);
 	});
 
 	test("other server verdicts are definitive", () => {

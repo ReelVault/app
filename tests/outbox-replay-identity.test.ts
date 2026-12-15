@@ -52,6 +52,10 @@ await mock.module("expo-secure-store", () => ({
 	},
 }));
 
+await mock.module("expo-localization", () => ({
+	getLocales: () => [{ languageCode: "en" }],
+}));
+
 await mock.module("react-native-mmkv", () => ({
 	createMMKV: () => ({
 		getString: (key: string) => kvEntries.get(key),
@@ -66,8 +70,9 @@ await mock.module("react-native-mmkv", () => ({
 }));
 
 const { detach } = await import("@/common/lib/detach");
-const { playbackProgressOperationKey } = await import("@/common/api/mutation-outbox");
+const { continueWatchingOperationKey, playbackProgressOperationKey } = await import("@/common/api/mutation-outbox");
 const { enqueueOperation, flushMutationOutbox } = await import("@/common/api/outbox-runtime");
+const { useToastStore } = await import("@/common/lib/toast-store");
 const { sessionController, setUnauthorizedHandler } = await import("@/common/api/runtime");
 
 const SERVER = "http://192.168.1.10:3030";
@@ -77,6 +82,7 @@ beforeEach(async () => {
 		await sessionController.removeServer(server.id);
 	}
 	requests.length = 0;
+	useToastStore.getState().dismiss();
 });
 
 afterAll(() => {
@@ -172,5 +178,69 @@ describe("outbox replay identity", () => {
 		const replayed = await flushMutationOutbox();
 		expect(replayed).toEqual({ flushed: 2, remaining: 0 });
 		expect(requests).toHaveLength(2);
+	}, 10_000);
+
+	test("a queued continue-watching watched action replays as bulk watched-history, not a progress sentinel", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: continueWatchingOperationKey("watched", "meta-1"),
+			kind: "continue-watching",
+			payload: { action: "watched", metadataId: "meta-1", mediaFileId: "file-1" },
+		});
+		respond = () => Response.json({ updated: 1 });
+
+		const result = await flushMutationOutbox();
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(requests).toHaveLength(1);
+		expect(requests[0]?.method).toBe("POST");
+		expect(requests[0]?.url).toContain("/me/watched-history/bulk-create");
+	}, 10_000);
+
+	test("a definitive 403 during replay drops its operation with a visible signal and the flush continues", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: "rating:meta-9",
+			kind: "rating",
+			payload: { metadataId: "meta-9", rating: 4 },
+		});
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		respond = (request) =>
+			request.url.includes("/ratings") ? Response.json({ code: "forbidden" }, { status: 403 }) : Response.json({ id: "entry-1" });
+
+		const result = await flushMutationOutbox();
+
+		// The refused rating is dropped (and surfaced), the progress write behind it still replays.
+		expect(result).toEqual({ flushed: 2, remaining: 0 });
+		expect(requests).toHaveLength(2);
+		expect(useToastStore.getState().toast?.variant).toBe("error");
+	}, 10_000);
+
+	test("a 409 during replay keeps the operation queued for the next flush", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		respond = () => Response.json({ code: "conflict" }, { status: 409 });
+
+		const conflicted = await flushMutationOutbox();
+		expect(conflicted).toEqual({ flushed: 0, remaining: 1 });
+		expect(useToastStore.getState().toast).toBeUndefined();
+
+		respond = () => Response.json({ id: "entry-1" });
+		const replayed = await flushMutationOutbox();
+		expect(replayed).toEqual({ flushed: 1, remaining: 0 });
 	}, 10_000);
 });

@@ -2,6 +2,8 @@
 
 ### Fixes
 
+- **Marking titles watched no longer invents a playback position** — the phone home, player completion and queued offline replays now use the server's watched-history bulk endpoints instead of writing `Number.MAX_SAFE_INTEGER`; legacy queued payloads still replay.
+- **Queued offline changes survive session and conflict errors** — replay keeps 401/409/423, server errors, rate limits and network/timeout failures queued for retry, while a definitive 403/404/422 refusal shows an error and lets the rest of the queue continue instead of dropping the change silently.
 - **A failed change to the Up next limit shows the save-failed banner on the phone too** — the phone settings screen now shows the banner when the Up next limit fails, matching TV, in addition to the error toast.
 - **[tv] A failed change to the Up next limit now shows an error** — on TV, saving the Up next limit no longer fails silently; like the phone, it shows the generic error toast while keeping its inline error text.
 - **[tv] Clearing history keeps its confirmation open when the clear fails** — on TV, the confirm dialog now stays open when clearing history fails, matching the phone, instead of closing as if the clear had succeeded.

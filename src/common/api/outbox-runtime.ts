@@ -1,6 +1,8 @@
-import type { ReelVaultClient, RequestOptions } from "@reelvault/sdk/client";
+import { type ReelVaultClient, ReelVaultError, type RequestOptions } from "@reelvault/sdk/client";
 import { onlineManager } from "@tanstack/react-query";
+import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { showToast } from "@/common/lib/toast-store";
 import { LocalKvPersistentStore } from "./local-kv";
 import {
 	isTransientMutationError,
@@ -8,6 +10,7 @@ import {
 	type PlaybackProgressOperationPayload,
 	type QueuedOperation,
 	type QueuedOperationDraft,
+	watchedOperationKey,
 	withOwner,
 } from "./mutation-outbox";
 import { queryClient } from "./queries/query-client";
@@ -30,6 +33,10 @@ export function queuePlaybackProgress(
 	owner: string = currentOutboxOwner(),
 ): Promise<QueuedOperation> {
 	return mutationOutbox.enqueueProgress(payload, owner);
+}
+
+export function queueWatched(ids: string[], owner: string = currentOutboxOwner()): Promise<QueuedOperation> {
+	return enqueueOperation({ key: watchedOperationKey(ids), kind: "watched", payload: { ids, watched: true } }, owner);
 }
 
 async function executeOperation(operation: QueuedOperation, client: ReelVaultClient, signal: AbortSignal): Promise<void> {
@@ -62,7 +69,7 @@ async function executeOperation(operation: QueuedOperation, client: ReelVaultCli
 			return;
 		}
 		case "continue-watching": {
-			const { action, metadataId, mediaFileId, duration } = operation.payload;
+			const { action, metadataId, mediaFileId } = operation.payload;
 			switch (action) {
 				case "dismiss":
 					await client.me.updateContinueWatchingState(metadataId, { dismissed: true }, requestOptions);
@@ -74,13 +81,7 @@ async function executeOperation(operation: QueuedOperation, client: ReelVaultCli
 					await client.me.resetPlaybackProgress(mediaFileId, undefined, requestOptions);
 					return;
 				case "watched":
-					await client.me.updatePlaybackProgress(
-						mediaFileId,
-						{
-							position: duration > 0 ? duration : Number.MAX_SAFE_INTEGER,
-						},
-						requestOptions,
-					);
+					await client.me.bulkCreateWatchedHistory([mediaFileId], requestOptions);
 					return;
 				default:
 					return;
@@ -117,8 +118,10 @@ function invalidateForOperation(operation: QueuedOperation): void {
 
 /**
  * Replays the queued mutations of the active identity. A definitive server refusal
- * drops its operation (replaying it cannot succeed); a transient failure keeps the
- * queue intact for the next reconnect. An identity change before the error is
+ * (403/404/422 and other non-retryable verdicts) drops its operation with a visible
+ * signal, because replaying it cannot succeed; a keep-queued failure (401/409/423,
+ * 408/425/429/5xx, network, timeout) stops the flush and leaves the queue intact for
+ * the next reconnect or re-authentication. An identity change before the error is
  * classified also keeps it — the operation belongs to the previous owner, and a
  * 401 revocation clears that owner's jar before its listeners are notified.
  */
@@ -144,7 +147,14 @@ export function flushMutationOutbox(): Promise<{ flushed: number; remaining: num
 				} catch (error: unknown) {
 					if (controller.signal.aborted || !isOwnerCurrent()) throw error;
 					if (!isTransientMutationError(error)) {
-						console.warn("Dropping queued mutation the server refused", error);
+						console.warn("Dropping queued mutation the server refused", {
+							kind: operation.kind,
+							key: operation.key,
+							status: error instanceof ReelVaultError ? error.status : undefined,
+							code: error instanceof ReelVaultError ? error.code : undefined,
+						});
+						showToast(t().errorGeneric(), "error");
+						invalidateForOperation(operation);
 						return;
 					}
 					throw error;

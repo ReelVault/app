@@ -32,7 +32,6 @@ interface ContinueWatchingOperationPayload {
 	action: ContinueWatchingAction;
 	metadataId: string;
 	mediaFileId: string;
-	duration: number;
 }
 
 interface QueuedOperationBase {
@@ -145,11 +144,13 @@ function isValidPayload(kind: string, payload: unknown): boolean {
 				(payload.subtitleId === undefined || typeof payload.subtitleId === "string" || payload.subtitleId === null)
 			);
 		case "continue-watching":
+			// The legacy duration field is accepted on already-queued operations but never read:
+			// marking watched is a watched-history write, not a progress position.
 			return (
 				typeof payload.action === "string" &&
 				typeof payload.metadataId === "string" &&
 				typeof payload.mediaFileId === "string" &&
-				typeof payload.duration === "number"
+				(payload.duration === undefined || typeof payload.duration === "number")
 			);
 		default:
 			return false;
@@ -189,13 +190,20 @@ export function serializeOutbox(operations: readonly QueuedOperation[]): string 
 }
 
 /**
- * Whether a failed mutation is worth replaying later: connection failures, timeouts
- * and retryable server answers (408/425/429/5xx) are transient; any other server
- * verdict will not change on replay.
+ * HTTP verdicts under which a queued mutation must survive for a later replay even
+ * though the SDK does not retry them in-line: an expired session (401, replayed after
+ * re-authentication), a conflict (409), and a locked resource (423).
+ */
+const KEEP_QUEUED_STATUSES: ReadonlySet<number> = new Set([401, 409, 423]);
+
+/**
+ * Whether a failed mutation is worth replaying later: connection failures, timeouts,
+ * retryable server answers (408/425/429/5xx) and the keep-queued verdicts above are
+ * transient; any other server verdict (403/404/422, …) will not change on replay.
  */
 export function isTransientMutationError(error: unknown): boolean {
 	if (error instanceof NetworkError || error instanceof TimeoutError) return true;
-	if (error instanceof ReelVaultError) return error.retryable;
+	if (error instanceof ReelVaultError) return KEEP_QUEUED_STATUSES.has(error.status) || error.retryable;
 	if (error instanceof ReelVaultValidationError) return false;
 	return true;
 }

@@ -71,8 +71,7 @@ type CwActionKind = "watched" | "reset" | "dismiss";
 type CwActionRunner = (item: ContinueWatchingItem) => Promise<unknown>;
 
 const cwActions: Record<CwActionKind, CwActionRunner> = {
-	watched: (item) =>
-		reelvault.me.updatePlaybackProgress(item.mediaFileId, { position: item.duration > 0 ? item.duration : Number.MAX_SAFE_INTEGER }),
+	watched: (item) => reelvault.me.bulkCreateWatchedHistory([item.mediaFileId]),
 	reset: (item) => reelvault.me.resetPlaybackProgress(item.mediaFileId),
 	dismiss: (item) => reelvault.me.updateContinueWatchingState(item.metadata.id, { dismissed: true }),
 };
@@ -582,7 +581,7 @@ export default function HomeScreen() {
 		outbox: ({ item, kind }) => ({
 			key: continueWatchingOperationKey(kind, item.metadata.id),
 			kind: "continue-watching",
-			payload: { action: kind, metadataId: item.metadata.id, mediaFileId: item.mediaFileId, duration: item.duration },
+			payload: { action: kind, metadataId: item.metadata.id, mediaFileId: item.mediaFileId },
 		}),
 		onSuccess: (_result, { item }) => {
 			setCwMenuItem(null);

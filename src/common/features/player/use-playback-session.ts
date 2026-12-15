@@ -1,6 +1,6 @@
 import type { MediaChapter, MediaMarker, PlaybackSession, Subtitle } from "@reelvault/sdk/common";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { currentOutboxOwner, queuePlaybackProgress } from "@/common/api/outbox-runtime";
+import { currentOutboxOwner, queuePlaybackProgress, queueWatched } from "@/common/api/outbox-runtime";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { translateError } from "@/common/i18n/error-text";
@@ -18,7 +18,7 @@ import {
 	type PlaybackTransition,
 	transitionPlayback,
 } from "./playback-machine";
-import { type PlaybackProgressBody, savePlaybackProgressWithOutbox } from "./playback-progress";
+import { markWatchedWithOutbox, type PlaybackProgressBody, savePlaybackProgressWithOutbox } from "./playback-progress";
 import {
 	audioStreamIndexFor,
 	episodeDetailsQuery,
@@ -41,7 +41,6 @@ import { createSeekCommandQueue } from "./seek-queue";
 import { useSubtitleTrack } from "./use-subtitle-track";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
-const WATCHED_FALLBACK_POSITION = Number.MAX_SAFE_INTEGER;
 const NO_MARKERS: MediaMarker[] = [];
 const NO_CHAPTERS: MediaChapter[] = [];
 const NO_SUBTITLES: Subtitle[] = [];
@@ -134,6 +133,17 @@ function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): 
 		},
 		mediaFileId,
 		body,
+	);
+}
+
+function markWatched(mediaFileId: string): Promise<void> {
+	return markWatchedWithOutbox(
+		{
+			bulkCreateWatchedHistory: (ids) => reelvault.me.bulkCreateWatchedHistory(ids),
+			queueWatched,
+			currentOutboxOwner,
+		},
+		mediaFileId,
 	);
 }
 
@@ -371,10 +381,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	}, [fullDuration]);
 	const completePlayback = useCallback((): void => {
 		dispatchPlayback(playbackStateRef, { type: "ENDED" });
-		const duration = fullDuration > 0 ? fullDuration : durationRef.current;
-		const finalPosition = duration > 0 ? duration : WATCHED_FALLBACK_POSITION;
-		detach(savePlaybackProgress(mediaFileId, { position: finalPosition }));
-	}, [fullDuration, mediaFileId]);
+		detach(markWatched(mediaFileId));
+	}, [mediaFileId]);
 
 	const changeAudioStream = useCallback((streamIndex: number): void => {
 		if (audioIndexRef.current === streamIndex) return;
