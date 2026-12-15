@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **Image URLs encode unusual image ids** — poster and backdrop URLs now escape the image id as one path segment (matching the SDK), so an id containing slashes, spaces or query characters cannot change the request path.
 - **The resume-rewind setting now applies on the app too** — starting playback subtracts the profile's saved resume-rewind seconds from the server's resume position (never below the start), matching the web player instead of always seeking to the raw resume point.
 - **The settings screen no longer shows a rating-overlay switch the app cannot apply** — the app draws no rating badge on poster cards, so the dead switch and its empty profile settings section are gone on phone and TV.
 - **Playlists show every item and keep the server's order** — the playlist screens page through all items (so the default watchlist shows more than 500 entries) and stop re-sorting the server's order; moving items sends the complete loaded list. The request-size limit for reordering a default list longer than 500 items is raised in the API contract.

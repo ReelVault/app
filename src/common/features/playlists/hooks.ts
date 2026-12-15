@@ -1,3 +1,4 @@
+import { MAX_PLAYLIST_ITEMS } from "@reelvault/sdk/common";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { metadataCardFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
@@ -32,12 +33,10 @@ export function usePlaylist(playlistId: string) {
 	});
 }
 
-const PLAYLIST_ITEMS_PAGE_SIZE = 500;
-
 function fetchPlaylistItemsPage(playlistId: string, page: number) {
 	return reelvault.playlists.listItems(playlistId, {
 		page,
-		limit: PLAYLIST_ITEMS_PAGE_SIZE,
+		limit: MAX_PLAYLIST_ITEMS,
 		include: ["metadata"],
 		fields: metadataCardFields,
 	});

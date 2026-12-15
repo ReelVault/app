@@ -8,7 +8,7 @@ await mock.module("expo-constants", () => ({
 
 const { resolveAssetUrl } = await import("@/common/lib/asset-url");
 const { isTvBuild } = await import("@/common/lib/build-variant");
-const { pickImageUrl, toCardItem } = await import("@/common/lib/media-images");
+const { pickImageUrl, resolveImageUrl, toCardItem } = await import("@/common/lib/media-images");
 
 // Reference copies of the implementations before the optimization, verbatim
 // except for the `old` prefix, so parity is checked against the old behavior.
@@ -88,8 +88,8 @@ const IMAGE_SETS: ReadonlyArray<readonly MediaImageRef[] | undefined> = [
 		{ imageType: "primary", data: { id: "primary-1" } },
 	],
 	[{ imageType: "poster", data: { id: "poster-special", updatedAt: "a b+c&d=e?f/g" } }],
-	[{ imageType: "primary", data: { id: "p?x=1&y=2", updatedAt: true } }],
-	[{ imageType: "backdrop", data: { id: "b space", updatedAt: false } }],
+	[{ imageType: "primary", data: { id: "primary-2", updatedAt: true } }],
+	[{ imageType: "backdrop", data: { id: "backdrop-2", updatedAt: false } }],
 	[{ imageType: "poster", data: { id: "dated", updatedAt: new Date("2024-06-01T12:00:00.000Z") } }],
 	[{ imageType: "logo", data: { id: "logo-1", updatedAt: "a b+c&d=e?f" } }],
 	[{ imageType: "poster", data: { id: "null-key", updatedAt: null } }],
@@ -131,6 +131,30 @@ describe("resolveAssetUrl byte parity", () => {
 			expect(resolveAssetUrl(serverUrl, "/v1/images/x")).toBe(oldResolveAssetUrl(serverUrl, "/v1/images/x"));
 			expect(resolveAssetUrl(serverUrl, "poster.jpg?width=360")).toBe(oldResolveAssetUrl(serverUrl, "poster.jpg?width=360"));
 		}
+	});
+});
+
+describe("resolveImageUrl path segment encoding", () => {
+	const SERVER = "http://media.example:3030";
+
+	test("leaves a normal image id unchanged", () => {
+		expect(resolveImageUrl(SERVER, "abc-123", { width: 360 })).toBe("http://media.example:3030/v1/images/abc-123?width=360");
+		expect(resolveImageUrl(SERVER, "a.b", {})).toBe("http://media.example:3030/v1/images/a.b");
+	});
+
+	test("encodes separators and query delimiters inside the id as one segment", () => {
+		expect(resolveImageUrl(SERVER, "../escape", { width: 360 })).toBe("http://media.example:3030/v1/images/..%2Fescape?width=360");
+		expect(resolveImageUrl(SERVER, "a/b", {})).toBe("http://media.example:3030/v1/images/a%2Fb");
+		expect(resolveImageUrl(SERVER, "a b", {})).toBe("http://media.example:3030/v1/images/a%20b");
+		expect(resolveImageUrl(SERVER, "a?x=1#frag", { width: 360 })).toBe("http://media.example:3030/v1/images/a%3Fx%3D1%23frag?width=360");
+	});
+
+	test("refuses ids that cannot form one segment", () => {
+		expect(resolveImageUrl(SERVER, "..", {})).toBeUndefined();
+		expect(resolveImageUrl(SERVER, ".", {})).toBeUndefined();
+		expect(resolveImageUrl(SERVER, "%2e%2e", {})).toBeUndefined();
+		expect(resolveImageUrl(SERVER, "", {})).toBeUndefined();
+		expect(resolveImageUrl(SERVER, "\uD800", {})).toBeUndefined();
 	});
 });
 
