@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AuthProfile, AuthUser, MePermissions } from "@reelvault/sdk/common";
+import { type AuthProfile, type AuthUser, CORE_POLICY_RULE_KEYS, type CorePolicyRuleKey, type MePermissions } from "@reelvault/sdk/common";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import {
 	capabilityEnabled,
@@ -79,17 +79,37 @@ describe("viewer slice mapping", () => {
 });
 
 describe("profile policy gates", () => {
+	// Every core key the app branches on, typed against the SDK vocabulary: a
+	// renamed/removed SDK key fails compilation here and in viewer-logic.
+	const APP_CORE_RULE_KEYS = [
+		CORE_POLICY_RULE_KEYS.blockProfileCreation,
+		CORE_POLICY_RULE_KEYS.lockSwitching,
+	] satisfies readonly CorePolicyRuleKey[];
+
+	test("every core rule key the app uses exists in the SDK core list", () => {
+		const sdkCoreKeys: readonly CorePolicyRuleKey[] = Object.values(CORE_POLICY_RULE_KEYS);
+		for (const key of APP_CORE_RULE_KEYS) expect(sdkCoreKeys).toContain(key);
+	});
+
 	const blockedCreation: AuthProfile = {
 		...PROFILE,
-		policy: { id: "policy-kids", name: "Kids", rules: { "profiles.blockCreation": true } },
+		policy: {
+			id: "policy-kids",
+			name: "Kids",
+			rules: { [CORE_POLICY_RULE_KEYS.blockProfileCreation]: true },
+		},
 	};
 	const locked: AuthProfile = {
 		...PROFILE,
 		policyId: "policy-kids",
-		policy: { id: "policy-kids", name: "Kids", rules: { "profiles.lockSwitching": true } },
+		policy: {
+			id: "policy-kids",
+			name: "Kids",
+			rules: { [CORE_POLICY_RULE_KEYS.lockSwitching]: true },
+		},
 	};
 
-	test("creation is blocked only by the active profile's profiles.blockCreation rule", () => {
+	test("creation is blocked only by the active profile's blockProfileCreation rule", () => {
 		expect(profileCreationBlocked(blockedCreation)).toBe(true);
 		expect(profileCreationBlocked(PROFILE)).toBe(false);
 		expect(profileCreationBlocked(locked)).toBe(false);
@@ -106,6 +126,8 @@ describe("profile policy gates", () => {
 		expect(profileSwitchNeedsPin(locked, samePolicy)).toBe(false);
 		expect(profileSwitchNeedsPin(locked, { id: locked.id, policyId: null })).toBe(false);
 		expect(profileSwitchNeedsPin(PROFILE, otherPolicy)).toBe(false);
+		// blockProfileCreation alone never locks switching, even across policies.
+		expect(profileSwitchNeedsPin(blockedCreation, { id: "profile-2", policyId: "policy-other" })).toBe(false);
 		expect(profileSwitchNeedsPin(undefined, otherPolicy)).toBe(false);
 		expect(profileSwitchNeedsPin(null, otherPolicy)).toBe(false);
 	});

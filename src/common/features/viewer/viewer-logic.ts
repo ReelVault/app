@@ -1,12 +1,15 @@
-import type {
-	ActionDecision,
-	AuthProfile,
-	AuthUser,
-	ErrorCode,
-	MePermissions,
-	Permission,
-	Profile,
-	ResourceActions,
+import {
+	type ActionDecision,
+	type AuthProfile,
+	type AuthUser,
+	CORE_POLICY_RULE_KEYS,
+	type CorePolicyRuleKey,
+	type ErrorCode,
+	type MePermissions,
+	type Permission,
+	type Profile,
+	type ProfilePolicyRules,
+	type ResourceActions,
 } from "@reelvault/sdk/common";
 
 /** The signed-in principal as the shell uses it: who, which profile and what the server allows. */
@@ -19,14 +22,18 @@ export function hasViewerPermission(permissions: readonly Permission[], permissi
 	return permissions.includes(permission);
 }
 
-// Core rule keys on the effective policy the server resolves onto `/me`'s
-// profile (`AuthProfile.policy.rules`); the server enforces both on its routes.
-const BLOCK_PROFILE_CREATION_RULE = "profiles.blockCreation";
-const LOCK_PROFILE_SWITCHING_RULE = "profiles.lockSwitching";
+// Core rule keys come from the SDK (`CORE_POLICY_RULE_KEYS`) so a server-side
+// rename fails compilation here instead of silently disabling a client gate;
+// plugin-defined rule keys stay generic strings on `ProfilePolicyRules`.
+function coreRuleEnabled(rules: ProfilePolicyRules, key: CorePolicyRuleKey): boolean {
+	return rules[key] === true;
+}
 
 /** Whether the active profile's policy forbids creating profiles; no active profile (selection required) is unrestricted. */
 export function profileCreationBlocked(profile: Pick<AuthProfile, "policy"> | null | undefined): boolean {
-	return profile?.policy.rules[BLOCK_PROFILE_CREATION_RULE] === true;
+	return profile === null || profile === undefined
+		? false
+		: coreRuleEnabled(profile.policy.rules, CORE_POLICY_RULE_KEYS.blockProfileCreation);
 }
 
 /**
@@ -41,7 +48,7 @@ export function profileSwitchNeedsPin(
 	if (activeProfile === undefined || activeProfile === null) return false;
 	if (activeProfile.id === targetProfile.id) return false;
 	if (activeProfile.policyId === targetProfile.policyId) return false;
-	return activeProfile.policy.rules[LOCK_PROFILE_SWITCHING_RULE] === true;
+	return coreRuleEnabled(activeProfile.policy.rules, CORE_POLICY_RULE_KEYS.lockSwitching);
 }
 
 export interface ResolvedAction {
