@@ -5,14 +5,13 @@ import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { queryKeys } from "@/common/api/queries/query-keys";
+import { endPlayback } from "@/common/features/player/playback-invalidations";
 import {
 	clampSeekTarget,
 	controlsHeldByInteraction,
 	createTapTimer,
 	formatTime,
 	handlePlayerTap,
-	isSpuriousEnd,
 	playNextEpisode,
 } from "@/common/features/player/player-logic";
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
@@ -152,16 +151,35 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	}, [bumpInteraction]);
 
 	const handleEnd = useCallback(() => {
-		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
-		setEnded(true);
-		setPaused(true);
-		setControlsVisible(true);
-		completePlayback();
-		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-		if (autoplayNext && nextEpisode !== null) {
-			router.replace(`/player/${nextEpisode.mediaFileId}`);
-		}
-	}, [autoplayNext, completePlayback, nextEpisode, queryClient, readCurrentSeconds, router, setEnded, setPaused, shownDuration]);
+		detach(
+			endPlayback({
+				client: queryClient,
+				metadataId: playback.mediaFile?.metadataId,
+				shownDuration,
+				currentSeconds: readCurrentSeconds(),
+				setEnded,
+				setPaused,
+				onEnd: () => setControlsVisible(true),
+				completePlayback,
+				autoplayNext,
+				nextEpisode,
+				playNext: () => {
+					if (nextEpisode !== null) router.replace(`/player/${nextEpisode.mediaFileId}`);
+				},
+			}),
+		);
+	}, [
+		autoplayNext,
+		completePlayback,
+		nextEpisode,
+		playback.mediaFile?.metadataId,
+		queryClient,
+		readCurrentSeconds,
+		router,
+		setEnded,
+		setPaused,
+		shownDuration,
+	]);
 
 	const onVideoEnd = useCallback(() => {
 		if (playback.session !== undefined) handleEnd();

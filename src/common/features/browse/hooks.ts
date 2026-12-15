@@ -30,6 +30,7 @@ import { DETAILS_QUERY_STALE_TIME, detailsSeasonEpisodesQuery, detailsSeasonsLis
 import { anyHomeShelfFailed } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
+import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 
 export function useServerUrl(): string | undefined {
@@ -664,6 +665,9 @@ export function useToggleWatchlist(metadataId: string) {
 			if (context?.previousDetails !== undefined) client.setQueryData(detailsKey, context.previousDetails);
 			for (const [queryKey, data] of context?.previousStates ?? []) client.setQueryData(queryKey, data);
 		},
-		invalidateOnSettled: [detailsKey, queryKeys.watchlist, queryKeys.metadataStates],
+		invalidateOnSettled: [queryKeys.watchlist, queryKeys.metadataStates],
+		onSettled: () => {
+			detach(client.invalidateQueries({ queryKey: detailsKey, exact: true }));
+		},
 	});
 }

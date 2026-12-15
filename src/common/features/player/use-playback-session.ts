@@ -14,6 +14,7 @@ import type { SubtitleCue } from "@/common/lib/srt";
 import { safeUuid } from "@/common/lib/uuid";
 import { classifyPlaybackFailure } from "./native-capabilities";
 import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
+import { invalidatePlaybackCachesAfterSave } from "./playback-invalidations";
 import {
 	initialPlaybackState,
 	type PlaybackEvent,
@@ -114,7 +115,7 @@ export interface PlaybackSessionController {
 	error: string | undefined;
 	reportPlayback: (positionSeconds: number, durationSeconds: number, paused: boolean) => void;
 	flushProgress: () => void;
-	completePlayback: () => void;
+	completePlayback: () => Promise<void>;
 	changeAudioStream: (streamIndex: number) => void;
 	changeSubtitle: (subtitleId: string | null) => void;
 	/** Server seek to absolute movie time; reloads the playlist unless the buffer already covers the target. */
@@ -302,7 +303,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 			flags.cancelled = true;
 			setSession(undefined);
 			if (!playbackEnded()) {
-				detach(savePlaybackProgress(mediaFileId, { position: positionRef.current }));
+				const saved = savePlaybackProgress(mediaFileId, { position: positionRef.current });
+				detach(isUnmounting() ? invalidatePlaybackCachesAfterSave(queryClient, essentials.mediaFile.metadataId, saved) : saved);
 			}
 			if (isUnmounting()) {
 				const { commands } = dispatchPlayback(playbackStateRef, { type: "TEARDOWN" });
@@ -393,9 +395,9 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	useEffect(() => {
 		fullDurationRef.current = fullDuration;
 	}, [fullDuration]);
-	const completePlayback = useCallback((): void => {
+	const completePlayback = useCallback((): Promise<void> => {
 		dispatchPlayback(playbackStateRef, { type: "ENDED" });
-		detach(markWatched(mediaFileId));
+		return markWatched(mediaFileId);
 	}, [mediaFileId]);
 
 	const changeAudioStream = useCallback((streamIndex: number): void => {

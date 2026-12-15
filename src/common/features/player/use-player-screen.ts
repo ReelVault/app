@@ -3,8 +3,8 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { queryKeys } from "@/common/api/queries/query-keys";
 import { createPlaybackClock, usePlaybackDuration } from "@/common/features/player/playback-clock";
+import { finishPlayback } from "@/common/features/player/playback-invalidations";
 import { clampSeekTarget, shownDurationFor, takeAutoSkipMarker } from "@/common/features/player/player-logic";
 import { usePlaybackSession } from "@/common/features/player/use-playback-session";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
@@ -189,10 +189,15 @@ export function usePlayerScreen(fileId: string) {
 	}, [clock, engineDuration, playback.seekTarget]);
 
 	const finishAndClose = useCallback(() => {
-		completePlayback();
-		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-		backOr(router, "/(main)/home");
-	}, [completePlayback, queryClient, router]);
+		detach(
+			finishPlayback({
+				client: queryClient,
+				metadataId: playback.mediaFile?.metadataId,
+				completePlayback,
+				close: () => backOr(router, "/(main)/home"),
+			}),
+		);
+	}, [completePlayback, playback.mediaFile?.metadataId, queryClient, router]);
 
 	return {
 		router,

@@ -10,10 +10,17 @@ import { StyleSheet } from "react-native";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { isValidPin, PIN_MAX_LENGTH, sanitizePin } from "@/common/features/session/pin-policy";
+import { deleteProfileAndSyncSession } from "@/common/features/session/profile-deletion";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
-import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries } from "@/common/features/session/use-profiles";
+import {
+	NO_PROFILE_POLICY,
+	useCreateProfile,
+	usePinUnlock,
+	useProfileSelection,
+	useProfilesQueries,
+} from "@/common/features/session/use-profiles";
 import { profileCreationBlocked } from "@/common/features/viewer/viewer-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
@@ -40,15 +47,13 @@ import { Screen } from "@/platforms/phone/ui/screen";
 import { Stack } from "@/platforms/phone/ui/stack";
 import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
-const NO_POLICY = "";
-
 function resolvePinUpdate(value: string, remove: boolean): string | null | undefined {
 	if (remove) return null;
 	return value.length > 0 ? value : undefined;
 }
 
 function toPolicyId(selected: string): string | null {
-	return selected === NO_POLICY ? null : selected;
+	return selected === NO_PROFILE_POLICY ? null : selected;
 }
 
 const createStyles = (colors: ThemeColors) =>
@@ -134,7 +139,7 @@ function PolicyPicker({
 	}
 	if (policies.length === 0) return null;
 	const options = [
-		{ key: NO_POLICY, label: t().profilePolicyNone() },
+		{ key: NO_PROFILE_POLICY, label: t().profilePolicyNone() },
 		...policies.map((policy) => ({ key: policy.id, label: policy.name })),
 	];
 	return <ChoiceRow label={t().profilePolicyLabel()} options={options} selected={value} onSelect={onChange} />;
@@ -292,7 +297,7 @@ function EditProfileDialog({
 	onClose: () => void;
 }): ReactNode {
 	const queryClient = useQueryClient();
-	const initialPolicyId = profile.policyId ?? NO_POLICY;
+	const initialPolicyId = profile.policyId ?? NO_PROFILE_POLICY;
 	const [name, setName] = useState(profile.name);
 	const [pin, setPin] = useState("");
 	const [policyId, setPolicyId] = useState(initialPolicyId);
@@ -375,12 +380,18 @@ function EditProfileDialog({
 	const deleteProfile = (): void => {
 		setDeleting(true);
 		setDeleteError(undefined);
+		const activeProfileId = useSessionStore.getState().activeProfile?.id;
 		detach(
 			withCleanup(
 				async () => {
 					try {
-						await reelvault.profiles.delete(profile.id);
-						await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
+						await deleteProfileAndSyncSession({
+							deleteProfile: () => reelvault.profiles.delete(profile.id),
+							profileId: profile.id,
+							activeProfileId,
+							invalidateProfiles: () => queryClient.invalidateQueries({ queryKey: queryKeys.profiles }),
+							validateSession: () => useSessionStore.getState().validateActive(),
+						});
 						showToast(t().profileDeleted(), "success");
 						onClose();
 					} catch {

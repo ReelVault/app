@@ -31,7 +31,7 @@ await mock.module("expo-constants", () => ({
 	default: { expoConfig: { extra: {} } },
 }));
 
-const { anyHomeShelfFailed } = await import("@/common/features/home/home-model");
+const { anyHomeShelfFailed, metadataActionsQuery } = await import("@/common/features/home/home-model");
 
 describe("anyHomeShelfFailed", () => {
 	test("no failed shelf is healthy", () => {
@@ -43,5 +43,11 @@ describe("anyHomeShelfFailed", () => {
 		expect(anyHomeShelfFailed([true, false, false])).toBe(true);
 		expect(anyHomeShelfFailed([false, true, false])).toBe(true);
 		expect(anyHomeShelfFailed([false, false, true])).toBe(true);
+	});
+});
+
+describe("metadataActionsQuery", () => {
+	test("projects the title core to its id and asks only for the actions fragment", () => {
+		expect(metadataActionsQuery()).toEqual({ fields: "id", include: ["actions"] });
 	});
 });

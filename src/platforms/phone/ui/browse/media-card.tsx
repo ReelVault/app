@@ -2,9 +2,8 @@ import { Image } from "expo-image";
 import { memo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { t } from "@/common/i18n/messages";
 import { fontFamily } from "@/common/lib/fonts";
-import type { MediaCardItem } from "@/common/lib/media-images";
+import { newContentLabel } from "@/common/lib/media-labels";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppText } from "@/platforms/phone/ui/app-text";
@@ -81,12 +80,6 @@ interface MediaCardProps {
 	fluid?: boolean;
 }
 
-function newContentLabel(kind: MediaCardItem["newContent"]): string | null {
-	if (kind === "episodes") return t().badgeNewSeason();
-	if (kind === "title") return t().badgeRecentlyAdded();
-	return null;
-}
-
 export const MediaCard = memo(function MediaCard({ item, onPress, fluid = false }: MediaCardProps) {
 	const { colors } = useTheme();
 	const isCurrent = item.isCurrent === true;
@@ -124,7 +117,7 @@ export const MediaCard = memo(function MediaCard({ item, onPress, fluid = false 
 						</AppText>
 					</View>
 				)}
-				{badgeLabel !== null ? (
+				{badgeLabel !== undefined ? (
 					<View style={styles.badge}>
 						<View style={[styles.badgeChip, { backgroundColor: colors.accent }]}>
 							<AppText variant="caption" color={colors.onAccent} style={styles.badgeText}>

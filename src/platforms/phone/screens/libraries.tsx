@@ -12,6 +12,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { resolveImageUrl } from "@/common/lib/media-images";
+import { libraryTypeLabel } from "@/common/lib/media-labels";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
@@ -61,12 +62,6 @@ function libraryLeading(library: { type: LibraryType; imageId: string | null }, 
 			/>
 		);
 	return libraryIcon(library.type, color);
-}
-
-function libraryTypeLabel(type: LibraryType) {
-	if (type === "movies") return t().libraryTypeMovies();
-	if (type === "local_videos") return t().libraryTypeLocalVideos();
-	return t().libraryTypeTvShows();
 }
 
 export default function LibrariesScreen() {

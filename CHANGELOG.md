@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **A title's details refresh after watching it** — finishing a title, closing the player or leaving it part-way now updates the title screen's progress and watched state and its cards right away instead of keeping the values from before playback.
+- **Deleting the active profile returns to the profile picker** — deleting the profile currently in use no longer leaves the app presenting the removed profile; it asks the server for the current session and shows the remaining profiles.
+- **Queued offline changes send after signing back in** — a change queued while the session was expired now reaches the server as soon as the same profile is selected again, instead of waiting for the next reconnect or app start.
 - **Play stays available when a side lookup fails** — on the title screen, a failed rating lookup no longer takes the server's play suggestion down with it: Play still starts, only the rating stays empty, and a failed progress lookup keeps its retry note instead of disabling everything.
 - **Downloads follow the server's decision** — the title screen no longer blocks downloading from an outdated on-device capability snapshot; the server's own download decision, which already refuses blocked profiles, is trusted.
 - **Profile menus only show places this profile can open** — the phone and TV profile lists now hide every entry the server's navigation hides for the profile, not just Downloads and Remote, instead of showing the entry and redirecting after the tap.

@@ -78,7 +78,7 @@ Static flags are set in `package.json` under `"reanimated": { "staticFeatureFlag
 ## Startup and bundle
 
 - Keep the first route light, render cached data first, and defer network/IO that is not needed for the first frame.
-- The root layout waits for secure-store hydration and a `me` request before rendering the router; on a slow TV that is splash time. Do not add more work to that gate.
+- The root layout waits only for secure-store hydration before rendering the router; the `me` probe starts detached right after hydration and is not part of that gate. Do not add more work to the hydration gate.
 - Seven font files load before the first frame. TV only needs the weights it actually renders.
 - Avoid heavy module-scope work; it runs before the first render and defeats lazy loading.
 - Import icons per icon (`lucide-react-native/icons/...`), never from the barrel.
@@ -96,7 +96,7 @@ Phone reference (Android 13, release 0.5.0, D-pad focus): median 24 ms, p90 31 m
 
 Phone startup phase breakdown (`framestats`, one cold start of the 0.6.0 perf build, 107 frames): median 15.5 ms, p90 23.9 ms. The four worst frames (374, 338, 178, 94 ms) wait 368, 300, 171 and 72 ms before `SyncStart` - the main thread is still busy with earlier JS/UI work - while their draw and GPU parts stay under 23 ms. Startup is main-thread bound, not GPU bound, so only changes that reduce JS work at mount can move it.
 
-Kept below the jank noise: the details mutations now invalidate only what changed - rating and watched state refetch the progress query (plus continue-watching for watched), watchlist refetches the by-id query exactly - instead of the whole `details` prefix, which also refetched media files and seasons. Jank around the watched toggle over 10 runs per arm: 1.47% vs 1.96% median, distributions overlapping; the request fan-out drops from up to 4 queries to 1-2 by construction.
+Kept below the jank noise: the details mutations now invalidate only what changed - rating refetches the progress query; watched state refetches the progress query, continue-watching and the by-id query exactly; watchlist refetches the by-id query exactly - instead of the whole `details` prefix, which also refetched media files and seasons. Jank around the watched toggle over 10 runs per arm: 1.47% vs 1.96% median, distributions overlapping; the request fan-out drops from up to 4 queries to 1-2 by construction.
 
 Kept (structural): a collection detail starts its items grid from the route id and the sort mode of the cached collections list row instead of waiting for the by-id query, removing one full round trip on every collection opened from the list. A cold deep link has neither and keeps waiting for by-id, as before. Verified on the phone: the collection screen opens with its header and all three grid cards.
 
@@ -180,7 +180,7 @@ Tried and rejected on this device (no measurable gain, so not kept):
 
 Follow-up pass (same device): what the TV build carried over from the phone, and what was measured.
 
-- Phone-only modules (listed in `plugins/tv-excluded-modules.js`) are excluded from Gradle autolinking by `plugins/with-tv-autolinking-exclude.ts` and replaced by `plugins/inert-module-stub.js` in Metro when `EXPO_TV=1`. APK 32.6 MB to 26.5 MB, process start to JS 1400 ms to 1275 ms (7 runs each, alternated, after warm-up). The app JS graph itself was already lean: no phone route (`src/platforms/phone/app`) is in the TV bundle; `expo-router` (1.3 MB source), `react-native` (2.2 MB) and Reanimated (0.8 MB) dominate. All seven locale files (183 KB) are still evaluated at start.
+- Phone-only modules (listed in `plugins/tv-excluded-modules.js`) are excluded from Gradle autolinking by `plugins/with-tv-autolinking-exclude.ts` and replaced by `plugins/inert-module-stub.js` in Metro when `EXPO_TV=1`. APK 32.6 MB to 26.5 MB, process start to JS 1400 ms to 1275 ms (7 runs each, alternated, after warm-up). The app JS graph itself was already lean: no phone route (`src/platforms/phone/app`) is in the TV bundle; `expo-router` (1.3 MB source), `react-native` (2.2 MB) and Reanimated (0.8 MB) dominate. The locale catalogs are loaded lazily: only the active catalog is evaluated at start, not all seven files (183 KB).
 - ART compile filter: the app is installed as `speed-profile` (React Native ships its own baseline profile). Process start to JS: `verify` 1050 ms, current `speed-profile` 1017 ms, full `speed` 886 ms. An app-specific Baseline Profile can therefore win at most ~130 ms; the device profile dump is R8-obfuscated and would have to be mapped back and regenerated for every release, so it was not pursued.
 - `react-native-tvos@0.88.1-0` as the `react-native` dependency: builds and runs, but process start to JS went from ~1265 ms to ~1700 ms (the phase between "JSI interop installed" and "Running main" took 887 ms vs 423 ms). Reverted. It would only be worth revisiting for `TVFocusGuideView` / native preferred-focus APIs, not for speed.
 - Removing the details backdrop image changed nothing (worst cold-open frame still 150-200 ms), so the remaining hitch is the JS mount of the hero, actions and first two sections, not image decoding. It needs a Hermes profile to go lower.

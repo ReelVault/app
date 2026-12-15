@@ -185,9 +185,19 @@ export function homeShelfDescriptors(sources: HomeShelfSources, options: HomeShe
 	return options.order.map((key) => byKey[key]).filter((descriptor) => descriptor.items.length > 0);
 }
 
+export interface MetadataActionsQuery {
+	fields: "id";
+	include: ["actions"];
+}
+
+/** The play decision reads only `actions`, so the core row is projected to its id. */
+export function metadataActionsQuery(): MetadataActionsQuery {
+	return { fields: "id", include: ["actions"] };
+}
+
 export async function playMetadata(router: ReturnType<typeof useRouter>, metadataId: string, knownFileId?: string): Promise<void> {
 	try {
-		const actions = (await reelvault.metadata.get(metadataId, { include: ["actions"] })).actions;
+		const actions = (await reelvault.metadata.get(metadataId, metadataActionsQuery())).actions;
 		const play = resolveAction(actions, "play");
 		if (!play.allowed) {
 			showToast(translateActionCode(play.code), "error");

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { queryKeys } from "@/common/api/queries/query-keys";
-import { isSpuriousEnd, SEEK_STEP_SECONDS } from "@/common/features/player/player-logic";
+import { endPlayback } from "@/common/features/player/playback-invalidations";
+import { SEEK_STEP_SECONDS } from "@/common/features/player/player-logic";
 import type { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { t } from "@/common/i18n/messages";
 import { backOr } from "@/common/lib/back-or";
@@ -27,18 +27,38 @@ type Player = ReturnType<typeof usePlayerScreen>;
 
 function useEndHandler(player: Player, onEnded: () => void) {
 	const queryClient = useQueryClient();
-	const { router, nextEpisode, autoplayNext, shownDuration, readCurrentSeconds, setEnded, setPaused, completePlayback } = player;
+	const { router, playback, nextEpisode, autoplayNext, shownDuration, readCurrentSeconds, setEnded, setPaused, completePlayback } = player;
 	return useCallback(() => {
-		if (isSpuriousEnd(shownDuration, readCurrentSeconds())) return;
-		setEnded(true);
-		setPaused(true);
-		onEnded();
-		completePlayback();
-		detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
-		if (autoplayNext && nextEpisode !== null) {
-			router.replace(`/player/${nextEpisode.mediaFileId}`);
-		}
-	}, [autoplayNext, completePlayback, nextEpisode, onEnded, queryClient, readCurrentSeconds, router, setEnded, setPaused, shownDuration]);
+		detach(
+			endPlayback({
+				client: queryClient,
+				metadataId: playback.mediaFile?.metadataId,
+				shownDuration,
+				currentSeconds: readCurrentSeconds(),
+				setEnded,
+				setPaused,
+				onEnd: onEnded,
+				completePlayback,
+				autoplayNext,
+				nextEpisode,
+				playNext: () => {
+					if (nextEpisode !== null) router.replace(`/player/${nextEpisode.mediaFileId}`);
+				},
+			}),
+		);
+	}, [
+		autoplayNext,
+		completePlayback,
+		nextEpisode,
+		onEnded,
+		playback.mediaFile?.metadataId,
+		queryClient,
+		readCurrentSeconds,
+		router,
+		setEnded,
+		setPaused,
+		shownDuration,
+	]);
 }
 
 function useFocusModel(

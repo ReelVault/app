@@ -99,7 +99,7 @@ function playbackStub(overrides: Partial<PlaybackController> = {}): PlaybackCont
 		error: undefined,
 		reportPlayback: noop,
 		flushProgress: noop,
-		completePlayback: noop,
+		completePlayback: () => Promise.resolve(),
 		changeAudioStream: noop,
 		changeSubtitle: noop,
 		seekAbsolute: () => Promise.resolve({ reusedBuffer: true, localOffset: 0 }),

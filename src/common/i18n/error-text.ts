@@ -2,7 +2,7 @@ import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/clien
 import type { ErrorCode } from "@reelvault/sdk/common";
 import { t } from "@/common/i18n/messages";
 
-const KNOWN_SERVER_ERROR_TEXT: Readonly<Record<string, () => string>> = {
+const KNOWN_SERVER_ERROR_TEXT: Partial<Record<ErrorCode, () => string>> = {
 	"profile.playback_blocked": () => t().profilePlaybackBlocked(),
 	"profile.downloads_blocked": () => t().profileDownloadsBlocked(),
 	"permission.denied": () => t().actionNotAllowed(),

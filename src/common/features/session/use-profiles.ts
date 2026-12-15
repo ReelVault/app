@@ -11,7 +11,7 @@ import { t } from "@/common/i18n/messages";
 import { withBusy, withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 
-const NO_POLICY = "";
+export const NO_PROFILE_POLICY = "";
 
 export function useProfilesQueries(sessionReady: boolean) {
 	const profilesQuery = useQuery({
@@ -119,7 +119,7 @@ export function useCreateProfile(options: {
 	const sessionErrorMessage = useSessionStore((state) => state.errorMessage);
 	const [name, setName] = useState("");
 	const [pin, setPinState] = useState("");
-	const [policyId, setPolicyId] = useState(NO_POLICY);
+	const [policyId, setPolicyId] = useState(NO_PROFILE_POLICY);
 	const [creating, setCreating] = useState(false);
 	const [error, setError] = useState<string | undefined>();
 
@@ -146,7 +146,7 @@ export function useCreateProfile(options: {
 				try {
 					await reelvault.profiles.create({
 						name: trimmedName,
-						policyId: policyId === NO_POLICY ? null : policyId,
+						policyId: policyId === NO_PROFILE_POLICY ? null : policyId,
 						...(pin.length > 0 ? { pin } : {}),
 					});
 					await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });

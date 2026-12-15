@@ -1,4 +1,3 @@
-import type { LibraryType } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import FolderOpen from "lucide-react-native/icons/folder-open";
 import Layers from "lucide-react-native/icons/layers";
@@ -8,6 +7,7 @@ import { useLibraries } from "@/common/features/browse/hooks";
 import { retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { libraryTypeLabel } from "@/common/lib/media-labels";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvGridScreen } from "@/platforms/tv/ui/tv-grid-screen";
@@ -22,12 +22,6 @@ const styles = StyleSheet.create({
 		paddingBottom: 12,
 	},
 });
-
-function libraryTypeLabel(type: LibraryType): string {
-	if (type === "movies") return t().libraryTypeMovies();
-	if (type === "local_videos") return t().libraryTypeLocalVideos();
-	return t().libraryTypeTvShows();
-}
 
 export default function TvLibrariesScreen() {
 	const router = useRouter();

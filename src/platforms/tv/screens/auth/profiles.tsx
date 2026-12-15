@@ -6,7 +6,13 @@ import { PIN_MAX_LENGTH } from "@/common/features/session/pin-policy";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
-import { useCreateProfile, usePinUnlock, useProfileSelection, useProfilesQueries } from "@/common/features/session/use-profiles";
+import {
+	NO_PROFILE_POLICY,
+	useCreateProfile,
+	usePinUnlock,
+	useProfileSelection,
+	useProfilesQueries,
+} from "@/common/features/session/use-profiles";
 import { profileCreationBlocked } from "@/common/features/viewer/viewer-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
@@ -22,7 +28,6 @@ import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
-const NO_POLICY = "";
 const AVATAR_SIZE = 144;
 const CARD_WIDTH = 200;
 const FORM_WIDTH = 420;
@@ -72,11 +77,11 @@ function CreateProfileForm({
 		onCreated: onDone,
 		policiesLoadFailed: policiesFailed,
 	});
-	const policyChoices = [NO_POLICY, ...policies.map((policy) => policy.id)];
+	const policyChoices = [NO_PROFILE_POLICY, ...policies.map((policy) => policy.id)];
 	const policyLabel = policies.find((policy) => policy.id === policyId)?.name ?? t().profilePolicyNone();
 	const cyclePolicy = (): void => {
 		const index = policyChoices.indexOf(policyId);
-		setPolicyId(policyChoices[(index + 1) % policyChoices.length] ?? NO_POLICY);
+		setPolicyId(policyChoices[(index + 1) % policyChoices.length] ?? NO_PROFILE_POLICY);
 	};
 	let policySection: ReactNode = null;
 	if (policiesFailed) {

@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
-import { t } from "@/common/i18n/messages";
+import { newContentLabel } from "@/common/lib/media-labels";
 import { tvColors, tvMetrics } from "./tokens";
 import { TvFocusable } from "./tv-focusable";
 import { TvText } from "./tv-text";
@@ -81,11 +81,6 @@ function tvCardSize(shape: TvCardShape) {
 	return shape === "poster"
 		? { width: tvMetrics.posterWidth, height: tvMetrics.posterHeight }
 		: { width: tvMetrics.landscapeWidth, height: tvMetrics.landscapeHeight };
-}
-
-function newContentLabel(kind: TvCardItem["newContent"]): string | undefined {
-	if (kind === "episodes") return t().badgeNewSeason();
-	return kind === "title" ? t().badgeRecentlyAdded() : undefined;
 }
 
 export const TvCard = memo(function TvCard({ item, shape = "poster", onPress, onFocus, showTitle = true }: TvCardProps) {
