@@ -17,7 +17,7 @@ import { t } from "@/common/i18n/messages";
  * the controls differ (phone cycles options on tap, TV opens a picker), and
  * the value transforms (audio/subtitle language "" <-> null, max bitrate
  * string <-> number) live here once. Theme stays phone-only in its screen
- * (TV is dark-only, and the phone row also drives themeStore), as do the
+ * (TV is dark-only), as do the
  * next-up max age (separate query), the phone-only export/share,
  * notifications and avatar rows and the TV/phone account link rows.
  */

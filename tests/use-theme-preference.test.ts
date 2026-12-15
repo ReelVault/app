@@ -1,5 +1,24 @@
-import { describe, expect, test } from "bun:test";
-import { resolveMirroredPreference, resolveScheme, resolveThemeMirrorUpdate } from "../src/common/lib/theme-scheme";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+
+const kvEntries = new Map<string, string>();
+
+await mock.module("react-native-mmkv", () => ({
+	createMMKV: () => ({
+		getString: (key: string) => kvEntries.get(key),
+		set: (key: string, value: string) => {
+			kvEntries.set(key, value);
+		},
+		remove: (key: string) => {
+			kvEntries.delete(key);
+		},
+		getAllKeys: () => [...kvEntries.keys()],
+	}),
+}));
+
+const { resolveMirroredPreference, resolveScheme, resolveThemeMirrorUpdate, syncThemePreference } = await import(
+	"@/common/lib/use-theme-preference"
+);
+const { themeStore } = await import("@/common/lib/theme-store");
 
 describe("resolveScheme", () => {
 	test("forced scheme wins over preference and system on phones", () => {
@@ -106,5 +125,53 @@ describe("resolveThemeMirrorUpdate", () => {
 				serverPreference: undefined,
 			}),
 		).toBeUndefined();
+	});
+});
+
+describe("syncThemePreference", () => {
+	beforeEach(() => {
+		themeStore.setState({ preference: "system", profileId: undefined });
+	});
+
+	test("boot before the profile derives keeps the matching profile mirror", () => {
+		themeStore.getState().setPreference("dark", "profile-a");
+		syncThemePreference({ sessionActive: true, activeProfileId: undefined, cookieProfileId: "profile-a", serverPreference: undefined });
+		expect(themeStore.getState().preference).toBe("dark");
+		expect(themeStore.getState().profileId).toBe("profile-a");
+		expect(resolveMirroredPreference(themeStore.getState().preference, themeStore.getState().profileId, "profile-a")).toBe("dark");
+	});
+
+	test("a mismatch with the cookie profile clears the mirror before derivation", () => {
+		themeStore.getState().setPreference("dark", "profile-a");
+		syncThemePreference({ sessionActive: true, activeProfileId: undefined, cookieProfileId: "profile-b", serverPreference: undefined });
+		expect(themeStore.getState()).toMatchObject({ preference: "system", profileId: undefined });
+	});
+
+	test("the server preference replaces the stored mirror for the active profile", () => {
+		themeStore.getState().setPreference("dark", "profile-a");
+		syncThemePreference({ sessionActive: true, activeProfileId: "profile-a", cookieProfileId: "profile-a", serverPreference: "light" });
+		expect(themeStore.getState()).toMatchObject({ preference: "light", profileId: "profile-a" });
+	});
+
+	test("logout clears the stored mirror", () => {
+		themeStore.getState().setPreference("dark", "profile-a");
+		syncThemePreference({ sessionActive: false, activeProfileId: undefined, cookieProfileId: undefined, serverPreference: undefined });
+		expect(themeStore.getState()).toMatchObject({ preference: "system", profileId: undefined });
+	});
+
+	test("an expired session clears the stored mirror", () => {
+		themeStore.getState().setPreference("light", "profile-a");
+		syncThemePreference({ sessionActive: false, activeProfileId: "profile-a", cookieProfileId: "profile-a", serverPreference: "light" });
+		expect(themeStore.getState()).toMatchObject({ preference: "system", profileId: undefined });
+	});
+
+	test("a profile switch never leaks the previous profile theme", () => {
+		themeStore.getState().setPreference("dark", "profile-a");
+		syncThemePreference({ sessionActive: true, activeProfileId: "profile-b", cookieProfileId: "profile-b", serverPreference: undefined });
+		expect(themeStore.getState()).toMatchObject({ preference: "system", profileId: undefined });
+		expect(resolveMirroredPreference(themeStore.getState().preference, themeStore.getState().profileId, "profile-b")).toBe("system");
+		// Once the new profile's server preference resolves, it becomes the mirror.
+		syncThemePreference({ sessionActive: true, activeProfileId: "profile-b", cookieProfileId: "profile-b", serverPreference: "light" });
+		expect(themeStore.getState()).toMatchObject({ preference: "light", profileId: "profile-b" });
 	});
 });

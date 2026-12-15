@@ -1,11 +1,8 @@
-import { createContext, type ReactNode, use, useEffect, useMemo } from "react";
+import { createContext, type ReactNode, use, useMemo } from "react";
 import { useColorScheme } from "react-native";
-import { useStore } from "zustand";
 import { isTvBuild } from "@/common/lib/build-variant";
-import { detach } from "@/common/lib/detach";
 import { darkColors, lightColors, type ThemeColors, type ThemePreference, type ThemeScheme } from "@/common/lib/theme";
-import { resolveMirroredPreference, resolveScheme } from "@/common/lib/theme-scheme";
-import { themeStore } from "@/common/lib/theme-store";
+import { resolveScheme, useThemePreference } from "@/common/lib/use-theme-preference";
 
 export interface ThemeContextValue {
 	colors: ThemeColors;
@@ -24,12 +21,7 @@ export function ThemeProvider({
 	forceScheme?: ThemeScheme;
 	profileId?: string;
 }) {
-	useEffect(() => {
-		detach(themeStore.persist.rehydrate());
-	}, []);
-	const storedPreference = useStore(themeStore, (state) => state.preference);
-	const storedProfileId = useStore(themeStore, (state) => state.profileId);
-	const preference = resolveMirroredPreference(storedPreference, storedProfileId, profileId);
+	const preference = useThemePreference(profileId);
 	const systemColorScheme = useColorScheme();
 	const systemScheme: ThemeScheme = systemColorScheme === "light" ? "light" : "dark";
 	const scheme = resolveScheme({ forceScheme, preference, systemScheme, isTv: isTvBuild });

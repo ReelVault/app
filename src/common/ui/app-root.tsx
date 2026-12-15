@@ -32,8 +32,7 @@ import {
 } from "@/common/lib/route-manifest";
 import { darkColors } from "@/common/lib/theme";
 import { ThemeProvider, useThemeOptional } from "@/common/lib/theme-context";
-import { resolveThemeMirrorUpdate } from "@/common/lib/theme-scheme";
-import { themeStore } from "@/common/lib/theme-store";
+import { useThemePreference } from "@/common/lib/use-theme-preference";
 
 const styles = StyleSheet.create({
 	flex: {
@@ -65,29 +64,21 @@ function UpdateRuntime(): null {
 }
 
 /**
- * Mirrors the active profile's server theme preference into the boot store whenever the
- * preferences query resolves, resets it on identity change and clears it without a ready
- * session (logout, expiry), so a previous profile's theme can never leak across profiles.
+ * Feeds the session facts and the server theme preference into the theme lifecycle hook,
+ * which owns the boot mirror sync (reset on identity change, cleared without a ready
+ * session) so a previous profile's theme can never leak across profiles.
  */
 function ThemePreferenceSync(): null {
 	const identity = useSessionStore((state) => state.identity);
 	const expiry = useSessionStore((state) => state.expiry);
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const { data: preferences } = useProfilePreferences();
-	const serverPreference = preferences?.theme;
-	useEffect(() => {
-		const store = themeStore.getState();
-		const update = resolveThemeMirrorUpdate({
-			sessionActive: identity === "ready" && expiry === "valid",
-			activeProfileId,
-			storedCookieProfileId: sessionController.currentProfileId,
-			storedProfileId: store.profileId,
-			serverPreference,
-		});
-		if (update === undefined) return;
-		if (update.profileId === undefined) store.clearPreference();
-		else store.setPreference(update.preference, update.profileId);
-	}, [identity, expiry, activeProfileId, serverPreference]);
+	useThemePreference(activeProfileId, {
+		sessionActive: identity === "ready" && expiry === "valid",
+		activeProfileId,
+		cookieProfileId: sessionController.currentProfileId,
+		serverPreference: preferences?.theme,
+	});
 	return null;
 }
 

@@ -8,7 +8,6 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { maxAgeDaysForValue } from "@/common/features/settings/settings-options";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
-import { themeStore } from "@/common/lib/theme-store";
 import { showToast } from "@/common/lib/toast-store";
 
 const HISTORY_PAGE_SIZE = 30;
@@ -51,9 +50,9 @@ export function useUpdatePreferences() {
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	return useMutation({
 		mutationFn: (delta: UpdateProfilePreferences) => reelvault.profiles.updatePreferences(activeProfileId ?? "", delta),
+		// The updated query data feeds the theme sync in the app root, which owns the boot mirror.
 		onSuccess: (preferences) => {
 			queryClient.setQueryData([...queryKeys.me, "preferences", activeProfileId ?? ""], preferences);
-			if (activeProfileId !== undefined) themeStore.getState().setPreference(preferences.theme, activeProfileId);
 		},
 	});
 }
