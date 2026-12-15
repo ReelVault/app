@@ -4,9 +4,9 @@ import type {
 	MetadataByIdResponse,
 	MetadataPlaybackProgressItem,
 	Season,
-	SelectFields,
 	SmartPlaySuggestion,
 } from "@reelvault/sdk/common";
+import type { SelectFields } from "@reelvault/sdk/common/fields";
 import type {
 	CastFields,
 	DetailsEpisodeFields,

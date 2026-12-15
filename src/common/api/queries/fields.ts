@@ -1,7 +1,6 @@
 import type {
 	CollectionWithRelations,
 	EpisodeWithRelations,
-	FieldPath,
 	LibraryWithRelations,
 	MediaFileWithRelation,
 	MetadataByIdResponse,
@@ -9,29 +8,7 @@ import type {
 	Season,
 	WatchedHistoryWithRelations,
 } from "@reelvault/sdk/common";
-
-// Local copy of the SDK `defineFields` helper — importing it from the common
-// barrel would pull elysia/typebox into the client bundle at runtime.
-type JoinPaths<Paths extends readonly string[], Result extends string = ""> = Paths extends readonly [
-	infer Head extends string,
-	...infer Tail extends string[],
-]
-	? JoinPaths<Tail, Result extends "" ? Head : `${Result},${Head}`>
-	: Result;
-
-// `join` produces a plain string at runtime; the comma-joined literal union is
-// re-claimed at this single boundary so `SelectFields` receives the exact paths type.
-function assertJoinedPaths<Paths extends readonly string[]>(_value: string, _witness?: Partial<Paths>): asserts _value is JoinPaths<Paths> {
-	// Runtime strings are not verifiable against the literal union.
-}
-
-function defineFields<T>() {
-	return <const Paths extends ReadonlyArray<FieldPath<T>>>(...paths: Paths): JoinPaths<Paths> => {
-		const joined = paths.join(",");
-		assertJoinedPaths<Paths>(joined);
-		return joined;
-	};
-}
+import { defineFields } from "@reelvault/sdk/common/fields";
 
 export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 	"id",
