@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **A failed change to the Up next limit shows the save-failed banner on the phone too** — the phone settings screen now shows the banner when the Up next limit fails, matching TV, in addition to the error toast.
 - **[tv] A failed change to the Up next limit now shows an error** — on TV, saving the Up next limit no longer fails silently; like the phone, it shows the generic error toast while keeping its inline error text.
 - **[tv] Clearing history keeps its confirmation open when the clear fails** — on TV, the confirm dialog now stays open when clearing history fails, matching the phone, instead of closing as if the clear had succeeded.
 - **The chosen theme applies from the first screen after restarting the app** — the saved boot mirror now remembers which profile it belongs to and survives the cold start while the saved profile is still being confirmed, so a cold start shows that profile's chosen light or dark theme immediately instead of showing the system theme until the profile preferences finish loading; switching profile or signing out still clears it.

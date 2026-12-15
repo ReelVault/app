@@ -1,30 +1,17 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
 import { View } from "react-native";
-import { type GenreSort, sortLabel, useGenre, useGenreItems } from "@/common/features/browse/genre-hooks";
-import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
+import { GENRE_SORTS, type GenreSort, sortLabel } from "@/common/features/browse/genre-hooks";
+import { useGenreScreen } from "@/common/features/browse/use-genre-screen";
 import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvGridScreen, TvSortChips } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const SORTS: readonly GenreSort[] = ["createdAt", "sortTitle"];
-
 export default function TvGenreScreen() {
-	const router = useRouter();
-	const serverUrl = useServerUrl();
-	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-	const genreId = typeof id === "string" ? id : "";
-	const genreQuery = useGenre(genreId);
-	const paramName = typeof name === "string" ? name : undefined;
-	const title = paramName ?? genreQuery.data?.name ?? t().genresTitle();
-	const [sort, setSort] = useState<GenreSort>("createdAt");
-	const query = useGenreItems(genreId, sort);
-	const items = flattenPages(query.data?.pages).map((metadata) => metadataGridItem(serverUrl, metadata));
+	const { router, serverUrl, genreId, genreQuery, title, sort, setSort, query, metadataItems, retry, retryGenre, loadMore, retryMore } =
+		useGenreScreen();
+	const items = metadataItems.map((metadata) => metadataGridItem(serverUrl, metadata));
 
 	return (
 		<TvGridScreen
@@ -38,12 +25,12 @@ export default function TvGenreScreen() {
 							<TvText variant="caption" color={tvColors.danger}>
 								{t().errorGeneric()}
 							</TvText>
-							<TvButton label={t().retryButton()} onPress={() => detach(genreQuery.refetch())} />
+							<TvButton label={t().retryButton()} onPress={retryGenre} />
 						</View>
 					) : null}
 					<TvSortChips<GenreSort>
 						label={t().filterSort()}
-						options={SORTS.map((value) => ({ value, label: sortLabel(value) }))}
+						options={GENRE_SORTS.map((value) => ({ value, label: sortLabel(value) }))}
 						value={sort}
 						onChange={setSort}
 					/>
@@ -51,15 +38,13 @@ export default function TvGenreScreen() {
 			}
 			loading={query.isLoading}
 			failed={query.isError}
-			onRetry={() => detach(query.refetch())}
+			onRetry={retry}
 			retryResetKey={`${genreId}|${sort}`}
 			emptyMessage={t().genresEmpty()}
 			loadingMore={query.isFetchingNextPage}
-			onEndReached={() => {
-				loadNextPage(query);
-			}}
+			onEndReached={loadMore}
 			moreFailed={query.isError && items.length > 0}
-			onRetryMore={() => retryLoadedPages(query)}
+			onRetryMore={retryMore}
 		/>
 	);
 }

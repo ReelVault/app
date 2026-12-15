@@ -1,16 +1,12 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
 import Layers from "lucide-react-native/icons/layers";
 import type { ReactElement, ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
-import { useCollection, useCollectionItems, useCollectionPreview, useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
+import { useCollectionScreen } from "@/common/features/browse/use-collection-screen";
 import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
-import { headerFailureVisible } from "@/common/lib/stale-error";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
@@ -68,50 +64,28 @@ function CollectionHero({ name, count, posterUrl }: { name: string; count: strin
 	);
 }
 
-function useCollectionScreenData(collectionId: string, name: string | undefined, serverUrl: string | undefined) {
-	const collectionQuery = useCollection(collectionId);
-	const collection = collectionQuery.data;
-	const preview = useCollectionPreview(collectionId);
-	// The route id is enough to start the grid; the sort mode comes from the cached list row while
-	// the by-id query is still in flight, so the first page no longer waits a full round trip. A cold
-	// deep link has neither row nor sort mode and keeps waiting for by-id, as before.
-	const sortMode = collection?.sortMode ?? preview?.sortMode;
-	const itemsQuery = useCollectionItems(preview !== undefined || collection !== undefined ? collectionId : "", sortMode);
-	const heroPoster = preview?.posterImages.at(0);
-	return {
-		collectionQuery,
-		itemsQuery,
-		metadataCount: preview?.metadataCount ?? itemsQuery.data?.pages[0]?.total ?? undefined,
-		items: flattenPages(itemsQuery.data?.pages).map((item) => toCardItem(serverUrl, item)),
-		title: name ?? collection?.name ?? t().collectionsTitle(),
-		heroPosterUrl:
-			heroPoster !== undefined ? resolveImageUrl(serverUrl, heroPoster.imageId, { width: 900, cacheKey: heroPoster.updatedAt }) : undefined,
-		retry: (): void => {
-			if (collectionQuery.isError) detach(collectionQuery.refetch());
-			if (itemsQuery.isError) detach(itemsQuery.refetch());
-		},
-		loadMore: (): void => {
-			loadNextPage(itemsQuery);
-		},
-	};
-}
-
 export default function CollectionScreen() {
-	const router = useRouter();
 	const { colors } = useTheme();
-	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-	const collectionId = typeof id === "string" ? id : "";
-	const serverUrl = useServerUrl();
-	const { collectionQuery, itemsQuery, metadataCount, items, title, heroPosterUrl, retry, loadMore } = useCollectionScreenData(
-		collectionId,
-		name,
+	const {
+		router,
 		serverUrl,
-	);
-	const collection = collectionQuery.data;
-	const headerFailed = collectionQuery.isError && collection === undefined && items.length === 0;
-	const collectionStale =
-		!headerFailed &&
-		headerFailureVisible({ queryFailed: collectionQuery.isError, hasHeaderData: collection !== undefined, itemCount: items.length });
+		collectionQuery,
+		collection,
+		itemsQuery,
+		metadataCount,
+		metadataItems,
+		heroPoster,
+		title,
+		failed,
+		collectionStale,
+		retry,
+		retryCollection,
+		loadMore,
+		retryMore,
+	} = useCollectionScreen();
+	const items = metadataItems.map((item) => toCardItem(serverUrl, item));
+	const heroPosterUrl =
+		heroPoster !== undefined ? resolveImageUrl(serverUrl, heroPoster.imageId, { width: 900, cacheKey: heroPoster.updatedAt }) : undefined;
 
 	let listFooter: ReactElement | null = null;
 	if (itemsQuery.isFetchingNextPage) {
@@ -119,7 +93,7 @@ export default function CollectionScreen() {
 	} else if (itemsQuery.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footerRow}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(itemsQuery)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={retryMore} />
 			</View>
 		);
 	}
@@ -129,7 +103,7 @@ export default function CollectionScreen() {
 			<AppBar title={collection === undefined ? title : ""} onBack={() => router.back()} />
 			<QueryState
 				loading={collectionQuery.isLoading || itemsQuery.isLoading}
-				failed={(collectionQuery.isError && collection === undefined && items.length === 0) || (itemsQuery.isError && items.length === 0)}
+				failed={failed}
 				onRetry={retry}
 				empty={items.length === 0}
 				icon={Layers}
@@ -149,7 +123,7 @@ export default function CollectionScreen() {
 								{collectionStale ? (
 									<Stack gap="sm" style={styles.staleRow}>
 										<AppText variant="caption">{t().errorGeneric()}</AppText>
-										<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(collectionQuery.refetch())} />
+										<AppButton label={t().retryButton()} variant="ghost" onPress={retryCollection} />
 									</Stack>
 								) : null}
 							</>

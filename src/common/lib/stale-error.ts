@@ -25,3 +25,26 @@ interface HeaderFailureInput {
 export function headerFailureVisible({ queryFailed, hasHeaderData, itemCount }: HeaderFailureInput): boolean {
 	return staleErrorVisible({ queryFailed, hasData: hasHeaderData || itemCount > 0 });
 }
+
+interface CollectionScreenStateInput {
+	headerFailed: boolean;
+	hasHeaderData: boolean;
+	itemsFailed: boolean;
+	itemCount: number;
+}
+
+/**
+ * The collection screens show a full-screen error when neither half produced
+ * rows, and a stale-header note next to the grid otherwise. The stale note
+ * stands down whenever the full-screen error does, so the two never stack.
+ */
+export function collectionScreenState({ headerFailed, hasHeaderData, itemsFailed, itemCount }: CollectionScreenStateInput): {
+	failed: boolean;
+	collectionStale: boolean;
+} {
+	const failed = (headerFailed && !hasHeaderData && itemCount === 0) || (itemsFailed && itemCount === 0);
+	return {
+		failed,
+		collectionStale: !failed && headerFailureVisible({ queryFailed: headerFailed, hasHeaderData, itemCount }),
+	};
+}

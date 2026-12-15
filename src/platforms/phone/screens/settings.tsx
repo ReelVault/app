@@ -7,27 +7,15 @@ import { reelvault } from "@/common/api/runtime";
 import { getCapabilityReport } from "@/common/features/player/native-decoders";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
-import { useNextUpRules, useProfilePreferences, useUpdateNextUpMaxAge, useUpdatePreferences } from "@/common/features/settings/hooks";
-import { stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
-import {
-	audioModeOptions,
-	bitrateOptionsFor,
-	hdrOptions,
-	languageOptionsFor,
-	maxAgeValueFor,
-	nextUpOptionsFor,
-	subtitleBackgroundOptions,
-	subtitleColorOptions,
-	subtitlePositionOptions,
-	subtitleSizeOptions,
-} from "@/common/features/settings/settings-options";
+import { optionSettingsFor, stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
+import { maxAgeValueFor, nextUpOptionsFor } from "@/common/features/settings/settings-options";
+import { useSettingsScreen } from "@/common/features/settings/use-settings-screen";
 import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { withBusy } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { fetchBlob } from "@/common/lib/http";
 import { shareExternal } from "@/common/lib/open-external";
-import { staleErrorVisible } from "@/common/lib/stale-error";
 import type { ThemePreference } from "@/common/lib/theme";
 import { showToast } from "@/common/lib/toast-store";
 import { NotificationSettingsSection } from "@/platforms/phone/features/notifications/device/settings-section";
@@ -59,11 +47,13 @@ const styles = StyleSheet.create({
 function NextUpMaxAgeRow({
 	maxAgeDays,
 	loadFailed,
+	stale,
 	onRetry,
 	onChange,
 }: {
 	maxAgeDays: number | null | undefined;
 	loadFailed: boolean;
+	stale: boolean;
 	onRetry: () => void;
 	onChange: (value: string) => void;
 }): ReactNode {
@@ -84,7 +74,7 @@ function NextUpMaxAgeRow({
 				options={nextUpOptionsFor(maxAgeDays)}
 				onChange={onChange}
 			/>
-			{staleErrorVisible({ queryFailed: loadFailed, hasData: true }) ? (
+			{stale ? (
 				<Stack gap="sm" style={styles.nextUpError}>
 					<AppText variant="error">{t().errorGeneric()}</AppText>
 					<AppButton label={t().retryButton()} variant="ghost" onPress={onRetry} />
@@ -127,19 +117,23 @@ function ShareCapabilitiesButton(): ReactNode {
 
 export default function SettingsScreen() {
 	const router = useRouter();
-	const user = useSessionStore((state) => state.user);
-	const activeProfile = useSessionStore((state) => state.activeProfile);
-	const serverUrl = useSessionStore((state) => state.serverUrl);
-	const logoutConfirm = useLogoutConfirm();
 	const {
-		data: preferences,
-		isPending: preferencesPending,
-		isError: preferencesFailed,
-		refetch: refetchPreferences,
-	} = useProfilePreferences();
-	const update = useUpdatePreferences();
-	const nextUpQuery = useNextUpRules();
-	const nextUpMutation = useUpdateNextUpMaxAge();
+		user,
+		activeProfile,
+		serverUrl,
+		preferences,
+		preferencesPending,
+		preferencesFailed,
+		retryPreferences,
+		preferencesStale,
+		applyPreference,
+		saveFailed,
+		nextUpQuery,
+		nextUpStale,
+		retryNextUp,
+		changeNextUpMaxAge,
+	} = useSettingsScreen();
+	const logoutConfirm = useLogoutConfirm();
 	const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
 	const themeOptions: ReadonlyArray<{ value: ThemePreference; label: string }> = [
@@ -153,7 +147,7 @@ export default function SettingsScreen() {
 		preferencesFallback = (
 			<Stack gap="sm">
 				<AppText variant="error">{t().errorGeneric()}</AppText>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchPreferences())} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={retryPreferences} />
 			</Stack>
 		);
 	} else if (preferencesPending) {
@@ -185,11 +179,11 @@ export default function SettingsScreen() {
 		<Screen scroll>
 			<AppBar title={t().settingsTitle()} onBack={() => router.back()} />
 			<PageBody>
-				{update.isError ? <AppText variant="error">{t().settingsSaveFailed()}</AppText> : null}
-				{staleErrorVisible({ queryFailed: preferencesFailed, hasData: preferences !== undefined }) ? (
+				{saveFailed ? <AppText variant="error">{t().settingsSaveFailed()}</AppText> : null}
+				{preferencesStale ? (
 					<Stack gap="sm">
 						<AppText variant="error">{t().errorGeneric()}</AppText>
-						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchPreferences())} />
+						<AppButton label={t().retryButton()} variant="ghost" onPress={retryPreferences} />
 					</Stack>
 				) : null}
 				<Row gap="lg" align="center">
@@ -208,7 +202,7 @@ export default function SettingsScreen() {
 									key={row.key}
 									label={row.label()}
 									value={row.value(preferences)}
-									onChange={(next) => update.mutate(row.delta(next))}
+									onChange={(next) => applyPreference(row.delta(next))}
 								/>
 							))}
 							{stepperSettingsFor("playback").map((row) => (
@@ -220,14 +214,15 @@ export default function SettingsScreen() {
 									max={row.max}
 									step={row.step}
 									format={row.format}
-									onChange={(next) => update.mutate(row.delta(next))}
+									onChange={(next) => applyPreference(row.delta(next))}
 								/>
 							))}
 							<NextUpMaxAgeRow
 								maxAgeDays={nextUpQuery.data?.maxAgeDays}
 								loadFailed={nextUpQuery.isError}
-								onRetry={() => detach(nextUpQuery.refetch())}
-								onChange={(option) => nextUpMutation.mutate(option)}
+								stale={nextUpStale}
+								onRetry={retryNextUp}
+								onChange={changeNextUpMaxAge}
 							/>
 						</SettingsSection>
 						<SettingsSection title={t().settingsDataSection()}>
@@ -240,7 +235,7 @@ export default function SettingsScreen() {
 									key={row.key}
 									label={row.label()}
 									value={row.value(preferences)}
-									onChange={(next) => update.mutate(row.delta(next))}
+									onChange={(next) => applyPreference(row.delta(next))}
 								/>
 							))}
 						</SettingsSection>
@@ -250,73 +245,46 @@ export default function SettingsScreen() {
 									key={row.key}
 									label={row.label()}
 									value={row.value(preferences)}
-									onChange={(next) => update.mutate(row.delta(next))}
+									onChange={(next) => applyPreference(row.delta(next))}
 								/>
 							))}
-							<OptionsRow
-								label={t().prefsSubtitleSize()}
-								value={preferences.subtitleSize}
-								options={subtitleSizeOptions}
-								onChange={(next) => update.mutate({ subtitleSize: next })}
-							/>
-							<OptionsRow
-								label={t().prefsSubtitlePosition()}
-								value={preferences.subtitlePosition}
-								options={subtitlePositionOptions}
-								onChange={(next) => update.mutate({ subtitlePosition: next })}
-							/>
-							<OptionsRow
-								label={t().prefsSubtitleColor()}
-								value={preferences.subtitleColor}
-								options={subtitleColorOptions}
-								onChange={(next) => update.mutate({ subtitleColor: next })}
-							/>
-							<OptionsRow
-								label={t().prefsSubtitleBackground()}
-								value={preferences.subtitleBackground}
-								options={subtitleBackgroundOptions}
-								onChange={(next) => update.mutate({ subtitleBackground: next })}
-							/>
+							{optionSettingsFor("subtitles").map((row) => (
+								<OptionsRow
+									key={row.key}
+									label={row.label()}
+									value={row.value(preferences)}
+									options={row.options(preferences)}
+									onChange={(next) => applyPreference(row.delta(next))}
+								/>
+							))}
 						</SettingsSection>
 						<SettingsSection title={t().settingsLanguageSection()}>
-							<OptionsRow
-								label={t().prefsAudioLanguage()}
-								value={preferences.audioLanguage ?? ""}
-								options={languageOptionsFor(preferences.audioLanguage ?? "")}
-								onChange={(next) => update.mutate({ audioLanguage: next === "" ? null : next })}
-							/>
-							<OptionsRow
-								label={t().audioLanguageMode()}
-								value={preferences.audioLanguageMode}
-								options={audioModeOptions}
-								onChange={(next) => update.mutate({ audioLanguageMode: next })}
-							/>
-							<OptionsRow
-								label={t().prefsSubtitleLanguage()}
-								value={preferences.subtitleLanguage ?? ""}
-								options={languageOptionsFor(preferences.subtitleLanguage ?? "")}
-								onChange={(next) => update.mutate({ subtitleLanguage: next === "" ? null : next })}
-							/>
+							{optionSettingsFor("languages").map((row) => (
+								<OptionsRow
+									key={row.key}
+									label={row.label()}
+									value={row.value(preferences)}
+									options={row.options(preferences)}
+									onChange={(next) => applyPreference(row.delta(next))}
+								/>
+							))}
 							<OptionsRow
 								label={t().prefsTheme()}
 								value={preferences.theme}
 								options={themeOptions}
-								onChange={(next) => update.mutate({ theme: next })}
+								onChange={(next) => applyPreference({ theme: next })}
 							/>
 						</SettingsSection>
 						<SettingsSection title={t().settingsVideoSection()}>
-							<OptionsRow
-								label={t().prefsHdrMode()}
-								value={preferences.hdrMode}
-								options={hdrOptions}
-								onChange={(next) => update.mutate({ hdrMode: next })}
-							/>
-							<OptionsRow
-								label={t().prefsMaxBitrate()}
-								value={String(preferences.maxStreamingBitrateKbps)}
-								options={bitrateOptionsFor(String(preferences.maxStreamingBitrateKbps))}
-								onChange={(next) => update.mutate({ maxStreamingBitrateKbps: Number(next) })}
-							/>
+							{optionSettingsFor("video").map((row) => (
+								<OptionsRow
+									key={row.key}
+									label={row.label()}
+									value={row.value(preferences)}
+									options={row.options(preferences)}
+									onChange={(next) => applyPreference(row.delta(next))}
+								/>
+							))}
 						</SettingsSection>
 					</>
 				) : (

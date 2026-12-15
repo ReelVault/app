@@ -31,7 +31,9 @@ function importSpecifiers(path: string): string[] {
 
 function descriptorSectionsUsedBy(screenPath: string): string[] {
 	const source = readFileSync(screenPath, "utf8");
-	return [...source.matchAll(/(?:switchSettingsFor|stepperSettingsFor)\("([a-z]+)"\)/g)].map((match) => match[1]).toSorted();
+	return [...source.matchAll(/(?:switchSettingsFor|stepperSettingsFor|optionSettingsFor|descriptorOptionRows)\("([a-z]+)"/g)]
+		.map((match) => match[1])
+		.toSorted();
 }
 
 describe("per-surface design tokens", () => {

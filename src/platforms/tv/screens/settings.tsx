@@ -9,25 +9,12 @@ import Shield from "lucide-react-native/icons/shield";
 import Users from "lucide-react-native/icons/users";
 import { type ReactNode, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { useSessionStore } from "@/common/features/session/session-store";
-import { useNextUpRules, useProfilePreferences, useUpdateNextUpMaxAge, useUpdatePreferences } from "@/common/features/settings/hooks";
-import { stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
-import {
-	audioModeOptions,
-	bitrateOptionsFor,
-	hdrOptions,
-	languageOptionsFor,
-	maxAgeValueFor,
-	nextUpOptionsFor,
-	subtitleBackgroundOptions,
-	subtitleColorOptions,
-	subtitlePositionOptions,
-	subtitleSizeOptions,
-} from "@/common/features/settings/settings-options";
+import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
+import { optionSettingsFor, stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
+import { maxAgeValueFor, nextUpOptionsFor } from "@/common/features/settings/settings-options";
+import { useSettingsScreen } from "@/common/features/settings/use-settings-screen";
 import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
 import { serverHost } from "@/common/lib/server-url";
-import { staleErrorVisible } from "@/common/lib/stale-error";
 import { type StepperBounds, stepStepperValue } from "@/common/lib/stepper";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
@@ -37,7 +24,7 @@ import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-type Preferences = NonNullable<ReturnType<typeof useProfilePreferences>["data"]>;
+type Preferences = NonNullable<ReturnType<typeof useSettingsScreen>["preferences"]>;
 type CategoryKey = "playback" | "profile" | "subtitles" | "languages" | "video" | "account";
 
 interface Option<T extends string> {
@@ -146,17 +133,24 @@ function stepperRow(
 
 export default function TvSettingsScreen() {
 	const router = useRouter();
-	const user = useSessionStore((state) => state.user);
-	const activeProfile = useSessionStore((state) => state.activeProfile);
-	const serverUrl = useSessionStore((state) => state.serverUrl);
-	const logout = useSessionStore((state) => state.logout);
-	const { data: preferences, isError: preferencesFailed, refetch: refetchPreferences } = useProfilePreferences();
-	const update = useUpdatePreferences();
-	const nextUpQuery = useNextUpRules();
-	const nextUpMutation = useUpdateNextUpMaxAge();
+	const {
+		user,
+		activeProfile,
+		serverUrl,
+		preferences,
+		preferencesFailed,
+		retryPreferences,
+		preferencesStale,
+		applyPreference,
+		saveFailed,
+		nextUpQuery,
+		nextUpStale,
+		retryNextUp,
+		changeNextUpMaxAge,
+	} = useSettingsScreen();
+	const logoutConfirm = useLogoutConfirm();
 	const [category, setCategory] = useState<CategoryKey>("playback");
 	const [picker, setPicker] = useState<PickerState | undefined>();
-	const [confirmLogout, setConfirmLogout] = useState(false);
 
 	// Section order mirrors phone settings (Playback, Data, Profile, Subtitles, Language, Video, Notifications, Account); TV renders only the sections it has.
 	// Phone-only and intentionally absent here: theme (TV is dark-only), Data export/share (relies on the OS share sheet), notification-permission controls (no push-permission UI on TV), and avatar change (phone photo-library picker).
@@ -206,15 +200,15 @@ export default function TvSettingsScreen() {
 				t().nextUpMaxAgeLabel(),
 				maxAgeValueFor(nextUpQuery.data.maxAgeDays),
 				nextUpOptionsFor(nextUpQuery.data.maxAgeDays),
-				(next) => nextUpMutation.mutate(next),
+				changeNextUpMaxAge,
 			),
-			...(staleErrorVisible({ queryFailed: nextUpQuery.isError, hasData: true })
+			...(nextUpStale
 				? [
 						<View key="next-up-stale" style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
 							<TvText variant="caption" color={tvColors.danger}>
 								{t().errorGeneric()}
 							</TvText>
-							<TvButton label={t().retryButton()} onPress={() => detach(nextUpQuery.refetch())} />
+							<TvButton label={t().retryButton()} onPress={retryNextUp} />
 						</View>,
 					]
 				: []),
@@ -225,71 +219,48 @@ export default function TvSettingsScreen() {
 				<TvText variant="caption" color={tvColors.danger}>
 					{t().errorGeneric()}
 				</TvText>
-				<TvButton label={t().retryButton()} onPress={() => detach(nextUpQuery.refetch())} />
+				<TvButton label={t().retryButton()} onPress={retryNextUp} />
 			</View>,
 		];
 	}
+
+	const descriptorOptionRows = (section: "subtitles" | "languages" | "video", prefs: Preferences): ReactNode[] =>
+		optionSettingsFor(section).map((row) =>
+			optionRow(row.label(), row.value(prefs), row.options(prefs), (next) => applyPreference(row.delta(next))),
+		);
 
 	const preferenceRows = (key: Exclude<CategoryKey, "account">, prefs: Preferences): ReactNode[] => {
 		switch (key) {
 			case "playback":
 				return [
-					...switchSettingsFor("playback").map((row) => switchRow(row.label(), row.value(prefs), (next) => update.mutate(row.delta(next)))),
+					...switchSettingsFor("playback").map((row) =>
+						switchRow(row.label(), row.value(prefs), (next) => applyPreference(row.delta(next))),
+					),
 					...stepperSettingsFor("playback").map((row) =>
 						stepperRow(row.label(), row.value(prefs), { min: row.min, max: row.max, step: row.step }, row.format, (next) =>
-							update.mutate(row.delta(next)),
+							applyPreference(row.delta(next)),
 						),
 					),
 					...nextUpRows,
 				];
 			case "profile":
 				return switchSettingsFor("profile").map((row) =>
-					switchRow(row.label(), row.value(prefs), (next) => update.mutate(row.delta(next))),
+					switchRow(row.label(), row.value(prefs), (next) => applyPreference(row.delta(next))),
 				);
 			case "subtitles":
 				return [
 					...switchSettingsFor("subtitles").map((row) =>
-						switchRow(row.label(), row.value(prefs), (next) => update.mutate(row.delta(next))),
+						switchRow(row.label(), row.value(prefs), (next) => applyPreference(row.delta(next))),
 					),
-					optionRow(t().prefsSubtitleSize(), prefs.subtitleSize, subtitleSizeOptions, (next) => update.mutate({ subtitleSize: next })),
-					optionRow(t().prefsSubtitlePosition(), prefs.subtitlePosition, subtitlePositionOptions, (next) =>
-						update.mutate({ subtitlePosition: next }),
-					),
-					optionRow(t().prefsSubtitleColor(), prefs.subtitleColor, subtitleColorOptions, (next) => update.mutate({ subtitleColor: next })),
-					optionRow(t().prefsSubtitleBackground(), prefs.subtitleBackground, subtitleBackgroundOptions, (next) =>
-						update.mutate({ subtitleBackground: next }),
-					),
+					...descriptorOptionRows("subtitles", prefs),
 				];
 			case "languages":
-				return [
-					optionRow(t().prefsAudioLanguage(), prefs.audioLanguage ?? "", languageOptionsFor(prefs.audioLanguage ?? ""), (next) =>
-						update.mutate({ audioLanguage: next === "" ? null : next }),
-					),
-					optionRow(t().audioLanguageMode(), prefs.audioLanguageMode, audioModeOptions, (next) =>
-						update.mutate({ audioLanguageMode: next }),
-					),
-					optionRow(t().prefsSubtitleLanguage(), prefs.subtitleLanguage ?? "", languageOptionsFor(prefs.subtitleLanguage ?? ""), (next) =>
-						update.mutate({ subtitleLanguage: next === "" ? null : next }),
-					),
-				];
+				return descriptorOptionRows("languages", prefs);
 			case "video":
-				return [
-					optionRow(t().prefsHdrMode(), prefs.hdrMode, hdrOptions, (next) => update.mutate({ hdrMode: next })),
-					optionRow(
-						t().prefsMaxBitrate(),
-						String(prefs.maxStreamingBitrateKbps),
-						bitrateOptionsFor(String(prefs.maxStreamingBitrateKbps)),
-						(next) => update.mutate({ maxStreamingBitrateKbps: Number(next) }),
-					),
-				];
+				return descriptorOptionRows("video", prefs);
 			default:
 				return [];
 		}
-	};
-
-	const performLogout = async (): Promise<void> => {
-		await logout();
-		setConfirmLogout(false);
 	};
 
 	const accountRows = (): ReactNode[] => [
@@ -303,7 +274,7 @@ export default function TvSettingsScreen() {
 		<TvListRow key="security" icon={Shield} label={t().settingsSecurity()} onPress={() => router.push("/security")} />,
 		<TvListRow key="history" icon={History} label={t().settingsHistory()} onPress={() => router.push("/history")} />,
 		<TvListRow key="switch" icon={Users} label={t().switchProfileButton()} onPress={() => router.push("/auth/profiles")} />,
-		<TvListRow key="logout" icon={LogOut} label={t().logoutButton()} destructive onPress={() => setConfirmLogout(true)} />,
+		<TvListRow key="logout" icon={LogOut} label={t().logoutButton()} destructive onPress={logoutConfirm.request} />,
 	];
 
 	const renderCategoryBody = (): ReactNode => {
@@ -321,27 +292,25 @@ export default function TvSettingsScreen() {
 					<TvText variant="caption" color={tvColors.danger}>
 						{t().errorGeneric()}
 					</TvText>
-					<TvButton label={t().retryButton()} onPress={() => detach(refetchPreferences())} />
+					<TvButton label={t().retryButton()} onPress={retryPreferences} />
 				</View>
 			);
 		}
 		if (preferences === undefined) return <TvText variant="body">{t().loadingGeneric()}</TvText>;
 		return (
 			<>
-				{staleErrorVisible({ queryFailed: preferencesFailed, hasData: true }) ? (
+				{preferencesStale ? (
 					<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
 						<TvText variant="caption" color={tvColors.danger}>
 							{t().errorGeneric()}
 						</TvText>
-						<TvButton label={t().retryButton()} onPress={() => detach(refetchPreferences())} />
+						<TvButton label={t().retryButton()} onPress={retryPreferences} />
 					</View>
 				) : null}
 				{preferenceRows(category, preferences)}
 			</>
 		);
 	};
-
-	const saveFailed = update.isError || nextUpMutation.isError;
 
 	return (
 		<View
@@ -365,7 +334,7 @@ export default function TvSettingsScreen() {
 						selected={entry.key === category}
 						onPress={() => {
 							setPicker(undefined);
-							setConfirmLogout(false);
+							logoutConfirm.cancel();
 							setCategory(entry.key);
 						}}
 					/>
@@ -396,14 +365,14 @@ export default function TvSettingsScreen() {
 					</>
 				)}
 			</ScrollView>
-			{confirmLogout ? (
+			{logoutConfirm.visible ? (
 				<TvConfirmDialog
 					title={t().logoutConfirmTitle()}
 					message={t().logoutConfirmMessage()}
 					confirmLabel={t().logoutButton()}
 					cancelLabel={t().confirmCancel()}
-					onConfirm={() => detach(performLogout())}
-					onCancel={() => setConfirmLogout(false)}
+					onConfirm={logoutConfirm.confirm}
+					onCancel={logoutConfirm.cancel}
 				/>
 			) : null}
 		</View>

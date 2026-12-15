@@ -1,13 +1,10 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Popcorn from "lucide-react-native/icons/popcorn";
-import { type ReactElement, useState } from "react";
+import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { type GenreSort, sortLabel, useGenre, useGenreItems } from "@/common/features/browse/genre-hooks";
-import { useServerUrl } from "@/common/features/browse/hooks";
-import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
+import { sortLabel } from "@/common/features/browse/genre-hooks";
+import { useGenreScreen } from "@/common/features/browse/use-genre-screen";
 import { t } from "@/common/i18n/messages";
-import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
@@ -35,21 +32,11 @@ const styles = StyleSheet.create({
 });
 
 export default function GenreScreen() {
-	const router = useRouter();
 	const { colors } = useTheme();
-	const serverUrl = useServerUrl();
-	const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-	const genreId = typeof id === "string" ? id : "";
-	const genreQuery = useGenre(genreId);
-	const paramName = typeof name === "string" ? name : undefined;
-	const title = paramName ?? genreQuery.data?.name ?? t().genresTitle();
-	const [sort, setSort] = useState<GenreSort>("createdAt");
-	const query = useGenreItems(genreId, sort);
-	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
+	const { router, serverUrl, genreQuery, title, sort, toggleSort, query, metadataItems, retry, retryGenre, loadMore, retryMore } =
+		useGenreScreen();
+	const items = metadataItems.map((item) => toCardItem(serverUrl, item));
 	const sortPrefix = `${t().filterSort()}: `;
-	const loadMore = (): void => {
-		loadNextPage(query);
-	};
 
 	let listFooter: ReactElement | null = null;
 	if (query.isFetchingNextPage) {
@@ -57,7 +44,7 @@ export default function GenreScreen() {
 	} else if (query.isError && items.length > 0) {
 		listFooter = (
 			<View style={styles.footer}>
-				<AppButton label={t().retryButton()} variant="ghost" onPress={() => retryLoadedPages(query)} />
+				<AppButton label={t().retryButton()} variant="ghost" onPress={retryMore} />
 			</View>
 		);
 	}
@@ -68,7 +55,7 @@ export default function GenreScreen() {
 			<QueryState
 				loading={query.isLoading}
 				failed={query.isError && items.length === 0}
-				onRetry={() => detach(query.refetch())}
+				onRetry={retry}
 				empty={items.length === 0}
 				icon={Popcorn}
 				emptyTitle={t().genresEmpty()}
@@ -83,14 +70,10 @@ export default function GenreScreen() {
 							{genreQuery.isError ? (
 								<Stack gap="sm">
 									<AppText variant="caption">{t().errorGeneric()}</AppText>
-									<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(genreQuery.refetch())} />
+									<AppButton label={t().retryButton()} variant="ghost" onPress={retryGenre} />
 								</Stack>
 							) : null}
-							<AppPressable
-								style={styles.sortRow}
-								onPress={() => setSort(sort === "createdAt" ? "sortTitle" : "createdAt")}
-								pressedOpacity={0.6}
-							>
+							<AppPressable style={styles.sortRow} onPress={toggleSort} pressedOpacity={0.6}>
 								<AppText variant="body">{sortPrefix}</AppText>
 								<AppText variant="body" color={colors.accent}>
 									{sortLabel(sort)}

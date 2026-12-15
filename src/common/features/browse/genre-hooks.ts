@@ -7,6 +7,13 @@ import { t } from "@/common/i18n/messages";
 
 export type GenreSort = "createdAt" | "sortTitle";
 
+export const GENRE_SORTS: readonly GenreSort[] = ["createdAt", "sortTitle"];
+
+/** The other genre sort: the phone sort row toggles between the two orders. */
+export function nextGenreSort(sort: GenreSort): GenreSort {
+	return sort === "createdAt" ? "sortTitle" : "createdAt";
+}
+
 export function sortLabel(sort: GenreSort): string {
 	return sort === "createdAt" ? t().sortNewest() : t().sortTitle();
 }
