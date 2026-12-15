@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { getRandomValues, randomUUID } from "expo-crypto";
 import { Stack, usePathname } from "expo-router";
 import { preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -19,6 +20,7 @@ import { SplashHost } from "@/common/features/splash/splash-overlay";
 import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
+import { installCryptoPolyfill } from "@/common/lib/crypto-polyfill";
 import { detach } from "@/common/lib/detach";
 import {
 	canAccessProtectedRoutes,
@@ -42,6 +44,8 @@ const styles = StyleSheet.create({
 });
 
 installArrayPolyfills();
+// Before session hydration or any safeUuid consumer runs: Hermes/RN provide no globalThis.crypto.
+installCryptoPolyfill({ getRandomValues, randomUUID });
 enableFreeze(true);
 detach(preventAutoHideAsync());
 detach(useSessionStore.getState().hydrate());
