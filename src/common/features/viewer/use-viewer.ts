@@ -111,7 +111,7 @@ export function useMeNavigation(): {
  * The viewer as the shell needs it: public slices plus the session-store
  * identity (already derived from `/me` at bootstrap) composed with the
  * server's permissions, capabilities and navigation. Simpler than the
- * website viewer: no admin tree, so `isAdmin` only reports the permission.
+ * website viewer: no admin tree.
  */
 export function useViewer() {
 	const { publicEnabled, identityEnabled } = useViewerGates();
@@ -139,7 +139,6 @@ export function useViewer() {
 		capabilities: session?.capabilities ?? {},
 		hasPermission,
 		capability: (name: string) => capabilityEnabled(session?.capabilities, name),
-		isAdmin: hasPermission("admin.access"),
 		isLoading: server.isLoading || setup.isLoading || permissionsQuery.isLoading,
 		isError: server.isError || setup.isError || permissionsQuery.isError,
 	};
