@@ -1,4 +1,6 @@
 export interface RnWebSocket {
+	readonly readyState: number;
+	readonly OPEN: number;
 	close(code?: number, reason?: string): void;
 	send(data: string): void;
 	addEventListener(type: "open", listener: () => void): void;

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { endPlayback } from "@/common/features/player/playback-invalidations";
 import { SEEK_STEP_SECONDS, textSubtitles } from "@/common/features/player/player-logic";
 import type { usePlayerScreen } from "@/common/features/player/use-player-screen";
@@ -95,6 +95,7 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 	const { setPlaybackPaused, syncHeartbeat } = playback;
 	const [picker, setPicker] = useState<TvPickerKind | null>(null);
 	const [focusedId, setFocusedId] = useState<string | null>(null);
+	const leavingRef = useRef(false);
 	const {
 		visible: visibleControls,
 		reveal: revealControls,
@@ -146,6 +147,8 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 	}, [pausedRef, setPlayback, showControls]);
 
 	const stopPlayback = useCallback((): void => {
+		if (leavingRef.current) return;
+		leavingRef.current = true;
 		setPlayback(true);
 		backOr(router, "/(main)/home");
 	}, [router, setPlayback]);
@@ -240,6 +243,8 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 			hideControls();
 			return true;
 		}
+		if (leavingRef.current) return true;
+		leavingRef.current = true;
 		backOr(router, "/(main)/home");
 		return true;
 	}, failure === undefined);

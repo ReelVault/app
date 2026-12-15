@@ -126,7 +126,9 @@ export function useRealtime(): void {
 			heartbeat = startHeartbeat(Date.now());
 			if (socket !== null) {
 				const openSocket = socket;
-				setPlaybackSessionTransport((frame) => openSocket.send(frame));
+				setPlaybackSessionTransport((frame) => {
+					if (openSocket.readyState === openSocket.OPEN) openSocket.send(frame);
+				});
 				replayPlaybackSessionSubscriptions();
 			}
 			scheduleHeartbeat();

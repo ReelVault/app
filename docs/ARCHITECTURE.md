@@ -73,8 +73,11 @@ listed in `scripts/check-architecture.ts`. A feature added to one surface either
 other in the same PR or is explicitly marked as surface-only.
 
 **Releases.** One version, two APKs (phone and TV) with the same versionCode. Changelog
-entries are grouped by version and by `### Fixes` / `### Features` sections; entries that
-touch only one surface carry a `[tv]` or `[phone]` prefix.
+entries are grouped by version (`# vX.Y.Z`) and, within a version, under `###` sections
+picked from `### Features`, `### UI`, `### Fixes`, `### TV fixes`, `### Performance` and
+`### Settings` — a version carries only the sections it has entries for, and their order
+varies. Entries that touch only one surface carry a `[tv]` or `[phone]` prefix, including
+entries under `### TV fixes`.
 
 ## Adding another surface
 

@@ -235,6 +235,52 @@ describe("outbox replay identity", () => {
 		expect(queryClient.getQueryState(queryKeys.seriesProgress("meta-other"))?.isInvalidated).toBe(false);
 	}, 10_000);
 
+	test("a replayed continue-watching dismiss does not invalidate series progress", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		queryClient.clear();
+		queryClient.setQueryData(queryKeys.seriesProgress("meta-dismiss-1"), { watched: 1, total: 2 });
+		queryClient.setQueryData(queryKeys.continueWatching, { data: [] });
+		await enqueueOperation({
+			key: continueWatchingOperationKey("dismiss", "meta-dismiss-1"),
+			kind: "continue-watching",
+			payload: { action: "dismiss", metadataId: "meta-dismiss-1", mediaFileId: "file-1" },
+		});
+		respond = () => new Response(null, { status: 204 });
+
+		const result = await flushMutationOutbox();
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 0);
+		});
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(queryClient.getQueryState(queryKeys.seriesProgress("meta-dismiss-1"))?.isInvalidated).toBe(false);
+		expect(queryClient.getQueryState(queryKeys.continueWatching)?.isInvalidated).toBe(true);
+	}, 10_000);
+
+	test("a replayed continue-watching watched action invalidates series progress", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		queryClient.clear();
+		queryClient.setQueryData(queryKeys.seriesProgress("meta-watched-cw-1"), { watched: 1, total: 2 });
+		await enqueueOperation({
+			key: continueWatchingOperationKey("watched", "meta-watched-cw-1"),
+			kind: "continue-watching",
+			payload: { action: "watched", metadataId: "meta-watched-cw-1", mediaFileId: "file-1" },
+		});
+		respond = () => Response.json({ updated: 1 });
+
+		const result = await flushMutationOutbox();
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 0);
+		});
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(queryClient.getQueryState(queryKeys.seriesProgress("meta-watched-cw-1"))?.isInvalidated).toBe(true);
+	}, 10_000);
+
 	test("a queued whole-series watched toggle resolves the series' file ids and replays as bulk watched-history", async () => {
 		await sessionController.addServer(SERVER);
 		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");

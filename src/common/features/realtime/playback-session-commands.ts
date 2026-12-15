@@ -1,11 +1,7 @@
-import type { PlaybackCommand } from "@reelvault/sdk/common";
+import type { PlaybackCommand, RealtimeEventMap } from "@reelvault/sdk/common";
 import { noop } from "@/common/lib/noop";
 
-export interface PlaybackCommandEvent {
-	sessionId: string;
-	command: PlaybackCommand;
-	senderProfileId?: string | undefined;
-}
+export type PlaybackCommandEvent = RealtimeEventMap["playback:command"];
 
 export type PlaybackCommandListener = (event: PlaybackCommandEvent) => void;
 export type PlaybackSessionFrameSender = (frame: string) => void;
@@ -24,7 +20,11 @@ function unsubscribeFrame(sessionId: string): string {
 }
 
 function sendSessionFrame(frame: string): void {
-	sessionFrameSender?.(frame);
+	try {
+		sessionFrameSender?.(frame);
+	} catch (error: unknown) {
+		console.warn("Realtime playback session frame send failed", error);
+	}
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -2,7 +2,7 @@
 
 ### Fixes
 
-- **The TV player works with the phone remote** — play, pause, seek, stop and volume commands sent from the phone now reach the TV player and run there, and the remote list shows the new state right away.
+- **[tv] The TV player works with the phone remote** — play, pause, seek, stop and volume commands sent from the phone now reach the TV player and run there, and the remote list shows the new state right away.
 - **Progress saved on another device refreshes the app** — playback progress updates from another device now refresh the title's progress, Continue Watching and series progress instead of keeping old values.
 - **Resetting progress from Continue Watching keeps the series in sync** — resetting a title now refreshes its series progress and cards like marking watched, including when the queued reset replays offline.
 - **The subtitle button count matches the picker** — image-based subtitle tracks that the picker hides no longer count toward the subtitle button, and the TV subtitle button stays hidden when only image tracks exist.

@@ -60,6 +60,23 @@ describe("playback session commands", () => {
 		]);
 	});
 
+	test("a throwing transport sender cannot throw out of subscribe, replay or unsubscribe", () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+		try {
+			subscribe("session-1");
+			const cleanup = subscribe("session-2");
+			setPlaybackSessionTransport(() => {
+				throw new Error("socket is closing");
+			});
+
+			expect(() => subscribe("session-3")).not.toThrow();
+			expect(() => replayPlaybackSessionSubscriptions()).not.toThrow();
+			expect(() => cleanup()).not.toThrow();
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	test("delivers commands only to the matching session and isolates failing listeners", () => {
 		const warn = spyOn(console, "warn").mockImplementation(() => undefined);
 		const received: string[] = [];
