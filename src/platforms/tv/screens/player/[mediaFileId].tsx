@@ -71,7 +71,8 @@ function useSurfaceTag() {
 }
 
 function PlayerSurface({ player, controller }: { player: Player; controller: Controller }): ReactNode {
-	const { playback, videoRef, clock, paused, ended, markers, nextEpisode, shownDuration, streamStartTime, subtitleDelayMs } = player;
+	const { playback, preferences, videoRef, clock, paused, ended, markers, nextEpisode, shownDuration, streamStartTime, subtitleDelayMs } =
+		player;
 	const { handleLoad, handleProgress, handleEngineError } = player;
 	const { controlsShown, effectiveFocus, pickerContent, seekToastStore, skipVisible, nextVisible, handleEnd } = controller;
 	const { surfaceTag, attachSurface } = useSurfaceTag();
@@ -131,6 +132,7 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				subtitlesVisible={playback.subtitlesVisible}
 				subtitleDelayMs={subtitleDelayMs}
 				raised={controlsShown}
+				preferences={preferences.data}
 			/>
 			<TvSkipPrompts skipVisible={skipVisible} nextVisible={nextVisible} raised={controlsShown} focusedId={effectiveFocus} />
 			{playback.session === undefined ? <PlayerLoading /> : null}

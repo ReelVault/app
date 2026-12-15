@@ -14,18 +14,38 @@ export interface PlaylistItemPage<TItem> {
  * last page, on an empty page, or once the visible total is collected, so a
  * stuck `hasMore` cannot page forever; a page echo that does not match the
  * request rejects instead of silently duplicating rows.
+ *
+ * Items are deduped by id (first occurrence wins, matching the website): an
+ * item added or removed while paging shifts an offset page onto a row already
+ * read, and the merged list must keep the one-id-once invariant a reorder
+ * depends on. When the merged unique count differs from the first page's
+ * total, the list changed under the paging loop and the read rejects instead
+ * of presenting a partial or shifted list as complete.
  */
-export async function fetchAllPlaylistPages<TItem>(fetchPage: (page: number) => Promise<PlaylistItemPage<TItem>>): Promise<TItem[]> {
+export async function fetchAllPlaylistPages<TItem extends { id: string }>(
+	fetchPage: (page: number) => Promise<PlaylistItemPage<TItem>>,
+): Promise<TItem[]> {
 	const items: TItem[] = [];
+	const seen = new Set<string>();
+	let firstTotal: number | null = null;
 	for (let page = 1; ; page++) {
 		const current = await fetchPage(page);
-		items.push(...current.data);
-		if (current.data.length === 0 || !current.hasMore) return items;
-		if (current.total !== null && items.length >= current.total) return items;
+		if (page === 1) firstTotal = current.total;
+		for (const item of current.data) {
+			if (seen.has(item.id)) continue;
+			seen.add(item.id);
+			items.push(item);
+		}
+		if (current.data.length === 0 || !current.hasMore) break;
+		if (current.total !== null && items.length >= current.total) break;
 		if (current.page !== page) {
 			throw new Error(`fetchAllPlaylistPages: asked for page ${page}, received page ${current.page}`);
 		}
 	}
+	if (firstTotal !== null && items.length !== firstTotal) {
+		throw new Error("Playlist items changed while paging");
+	}
+	return items;
 }
 
 /**

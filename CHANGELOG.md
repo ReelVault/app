@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **TV subtitles follow the appearance settings** — size, position, colour and background chosen in settings now style the TV subtitle overlay through the same resolver as the phone player instead of a fixed 22px white bottom style.
+- **A replaced file no longer resumes at a position saved for the old runtime** — the app checks the saved progress duration against the opened file with the shared compatibility rule and starts over when they differ by more than two seconds, matching the web player.
+- **Playlist paging rejects a list that changed while it was loading** — pages are merged by item id and a mismatch with the first page's total surfaces an error instead of feeding duplicates to reordering.
 - **Image URLs encode unusual image ids** — poster and backdrop URLs now escape the image id as one path segment (matching the SDK), so an id containing slashes, spaces or query characters cannot change the request path.
 - **The resume-rewind setting now applies on the app too** — starting playback subtracts the profile's saved resume-rewind seconds from the server's resume position (never below the start), matching the web player instead of always seeking to the raw resume point.
 - **The settings screen no longer shows a rating-overlay switch the app cannot apply** — the app draws no rating badge on poster cards, so the dead switch and its empty profile settings section are gone on phone and TV.

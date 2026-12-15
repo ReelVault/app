@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type { PlaybackClock } from "@/common/features/player/playback-clock";
+import { resolveSubtitleAppearance, type SubtitleAppearancePreferences } from "@/common/features/player/subtitle-appearance";
 import { useVisibleCueText } from "@/common/features/player/use-visible-cue-text";
 import { fontFamily } from "@/common/lib/fonts";
 import type { SubtitleCue } from "@/common/lib/srt";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const SUBTITLE_FONT_SIZE = 22;
-const SUBTITLE_LINE_HEIGHT = 30;
+// `normal` keeps the size this overlay always rendered at (22px) before preferences were applied.
+const SUBTITLE_FONT_SIZES = { small: 18, normal: 22, large: 28, "extra-large": 36 } as const;
 const RAISED_BOTTOM = 210;
 const LOWERED_BOTTOM = 56;
+const RAISED_TOP = 120;
+const LOWERED_TOP = 56;
 
 export interface TvSubtitleOverlayProps {
 	clock: PlaybackClock;
@@ -19,6 +22,7 @@ export interface TvSubtitleOverlayProps {
 	subtitlesVisible: boolean;
 	subtitleDelayMs: number;
 	raised: boolean;
+	preferences: SubtitleAppearancePreferences | undefined;
 }
 
 const styles = StyleSheet.create({
@@ -28,9 +32,19 @@ const styles = StyleSheet.create({
 		right: tvMetrics.safeX,
 		alignItems: "center",
 	},
+	anchorMiddle: {
+		top: 0,
+		bottom: 0,
+		justifyContent: "center",
+	},
+	bar: {
+		alignSelf: "center",
+		maxWidth: "90%",
+		paddingHorizontal: 16,
+		paddingVertical: 8,
+		borderRadius: tvMetrics.radius,
+	},
 	text: {
-		fontSize: SUBTITLE_FONT_SIZE,
-		lineHeight: SUBTITLE_LINE_HEIGHT,
 		fontFamily: fontFamily.label,
 		textAlign: "center",
 		textShadowColor: "rgba(0,0,0,0.95)",
@@ -46,14 +60,26 @@ export function TvSubtitleOverlay({
 	subtitlesVisible,
 	subtitleDelayMs,
 	raised,
+	preferences,
 }: TvSubtitleOverlayProps): ReactNode {
 	const text = useVisibleCueText(clock, streamStartTime, cues, subtitlesVisible, subtitleDelayMs);
 	if (text === undefined) return null;
+	const appearance = resolveSubtitleAppearance(preferences, SUBTITLE_FONT_SIZES);
+	let anchorStyle: Array<(typeof styles)["anchor"] | (typeof styles)["anchorMiddle"] | { top: number } | { bottom: number }>;
+	if (appearance.position === "middle") {
+		anchorStyle = [styles.anchor, styles.anchorMiddle];
+	} else if (appearance.position === "top") {
+		anchorStyle = [styles.anchor, { top: raised ? RAISED_TOP : LOWERED_TOP }];
+	} else {
+		anchorStyle = [styles.anchor, { bottom: raised ? RAISED_BOTTOM : LOWERED_BOTTOM }];
+	}
 	return (
-		<View pointerEvents="none" style={[styles.anchor, { bottom: raised ? RAISED_BOTTOM : LOWERED_BOTTOM }]}>
-			<TvText color={tvColors.textPrimary} style={styles.text}>
-				{text}
-			</TvText>
+		<View pointerEvents="none" style={anchorStyle}>
+			<View style={[styles.bar, { backgroundColor: appearance.backgroundColor }]}>
+				<TvText color={appearance.color} style={[styles.text, { fontSize: appearance.fontSize, lineHeight: appearance.lineHeight }]}>
+					{text}
+				</TvText>
+			</View>
 		</View>
 	);
 }

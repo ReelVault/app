@@ -466,6 +466,125 @@ describe("loadPlaybackEssentials", () => {
 		expect(withoutFileResume.resumePositionSeconds).toBe(0);
 	});
 
+	test("refuses a per-file resume saved against a different runtime (3600s saved vs 1800s opened)", async () => {
+		const source: PlaybackEssentialsSource = {
+			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
+			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+			getPlaybackProgress: () =>
+				Promise.resolve({
+					progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 3600 }),
+					resumePositionSeconds: 900,
+					fileProgress: {
+						"file-1": {
+							status: "in_progress",
+							progress: progressItem({ position: 900, duration: 3600 }),
+							resumePositionSeconds: 900,
+						},
+					},
+				}),
+			getResumeRewindSeconds: () => Promise.resolve(10),
+		};
+
+		const loaded = await loadPlaybackEssentials(source, "file-1");
+
+		// Incompatible saved duration: start over (rewind of 0 stays 0), never seek to a stale-runtime position.
+		expect(loaded.resumePositionSeconds).toBe(0);
+	});
+
+	test("accepts a per-file resume whose saved duration fits within 2s, rewind applied after the guard", async () => {
+		const sourceFor = (savedDuration: number): PlaybackEssentialsSource => ({
+			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
+			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+			getPlaybackProgress: () =>
+				Promise.resolve({
+					progress: progressItem({ mediaFileId: "file-1", position: 900, duration: savedDuration }),
+					fileProgress: {
+						"file-1": {
+							status: "in_progress",
+							progress: progressItem({ position: 900, duration: savedDuration }),
+							resumePositionSeconds: 900,
+						},
+					},
+				}),
+			getResumeRewindSeconds: () => Promise.resolve(10),
+		});
+
+		// Exactly 2s apart still fits (shared progressDurationFits boundary); rewind applies to the valid value.
+		expect((await loadPlaybackEssentials(sourceFor(1802), "file-1")).resumePositionSeconds).toBe(890);
+		// 3s apart does not fit.
+		expect((await loadPlaybackEssentials(sourceFor(1803), "file-1")).resumePositionSeconds).toBe(0);
+	});
+
+	test("unknown saved or opened durations cannot rule a resume out (progressDurationFits semantics)", async () => {
+		const unknownSaved = await loadPlaybackEssentials(
+			{
+				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
+				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+				getPlaybackProgress: () =>
+					Promise.resolve({
+						progress: null,
+						fileProgress: {
+							"file-1": { status: "in_progress", progress: null, resumePositionSeconds: 900 },
+						},
+					}),
+			},
+			"file-1",
+		);
+		expect(unknownSaved.resumePositionSeconds).toBe(900);
+
+		const unknownOpened = await loadPlaybackEssentials(
+			{
+				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: null })),
+				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+				getPlaybackProgress: () =>
+					Promise.resolve({
+						progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 3600 }),
+						fileProgress: {
+							"file-1": {
+								status: "in_progress",
+								progress: progressItem({ position: 900, duration: 3600 }),
+								resumePositionSeconds: 900,
+							},
+						},
+					}),
+			},
+			"file-1",
+		);
+		expect(unknownOpened.resumePositionSeconds).toBe(900);
+	});
+
+	test("guards the title-level movie resume with the title progress duration, without borrowing across episodes", async () => {
+		const incompatible = await loadPlaybackEssentials(
+			{
+				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
+				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+				getPlaybackProgress: () =>
+					Promise.resolve({
+						progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 3600 }),
+						resumePositionSeconds: 900,
+						fileProgress: {},
+					}),
+			},
+			"file-1",
+		);
+		expect(incompatible.resumePositionSeconds).toBe(0);
+
+		const fits = await loadPlaybackEssentials(
+			{
+				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
+				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+				getPlaybackProgress: () =>
+					Promise.resolve({
+						progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 1799 }),
+						resumePositionSeconds: 900,
+						fileProgress: {},
+					}),
+			},
+			"file-1",
+		);
+		expect(fits.resumePositionSeconds).toBe(900);
+	});
+
 	test("applies the profile resume-rewind preference to the opened file's server resume", async () => {
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),

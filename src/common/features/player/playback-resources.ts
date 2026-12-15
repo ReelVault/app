@@ -18,7 +18,7 @@ import type {
 	SubtitleFilters,
 } from "@reelvault/sdk/common";
 import { defineFields } from "@reelvault/sdk/common/fields";
-import { selectCompatibleProgress } from "@reelvault/sdk/common/playback-progress.utils";
+import { progressDurationFits, selectCompatibleProgress } from "@reelvault/sdk/common/playback-progress.utils";
 import { noop } from "@/common/lib/noop";
 
 export const playbackTitleFields = defineFields<Metadata>()("title");
@@ -183,10 +183,20 @@ export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, m
 	]);
 	const selectedProgress = selectPlaybackProgress(progress, mediaFile);
 	// The opened file's own server resume wins; the title-level value applies
-	// only to a movie (no episode), never across episodes of a series.
-	let serverResumePositionSeconds = progress.fileProgress?.[mediaFile.id]?.resumePositionSeconds;
-	if (serverResumePositionSeconds === undefined && mediaFile.episodeId === null) {
-		serverResumePositionSeconds = progress.resumePositionSeconds;
+	// only to a movie (no episode), never across episodes of a series. Either
+	// source is refused (treated as start-over, never replaced by the other)
+	// when the duration it was saved against no longer fits the opened file —
+	// the server resolves these values without the opened file's duration.
+	const fileEntry = progress.fileProgress?.[mediaFile.id];
+	let serverResumePositionSeconds: number | null | undefined;
+	if (fileEntry?.resumePositionSeconds !== undefined) {
+		serverResumePositionSeconds = progressDurationFits(fileEntry.progress?.duration, mediaFile.duration)
+			? fileEntry.resumePositionSeconds
+			: null;
+	} else if (mediaFile.episodeId === null) {
+		serverResumePositionSeconds = progressDurationFits(progress.progress?.duration, mediaFile.duration)
+			? progress.resumePositionSeconds
+			: null;
 	}
 	return {
 		mediaFile,

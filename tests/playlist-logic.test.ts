@@ -93,6 +93,40 @@ describe("fetchAllPlaylistPages", () => {
 		).rejects.toThrow("page 99");
 	});
 
+	test("dedupes an id repeated across pages when the unique count still matches the total", async () => {
+		const pages = new Map<number, TestPage<{ id: string; position: number }>>([
+			[1, { data: [playlistItem(0), playlistItem(1)], page: 1, total: 3, hasMore: true }],
+			// Offset shifted while paging: item-1 appears again, item-2 only on the last page.
+			[2, { data: [playlistItem(1), playlistItem(2)], page: 2, total: 3, hasMore: false }],
+		]);
+
+		const items = await fetchAllPlaylistPages((page) => Promise.resolve(pages.get(page) ?? { data: [], page, total: 3, hasMore: false }));
+
+		expect(items.map((item) => item.id)).toEqual(["item-0", "item-1", "item-2"]);
+	});
+
+	test("rejects when the merged unique count does not match the first-page total", async () => {
+		// The duplicate pushed item-2 off the last page: unique count (2) falls short of the total (3).
+		const short = new Map<number, TestPage<{ id: string; position: number }>>([
+			[1, { data: [playlistItem(0), playlistItem(1)], page: 1, total: 3, hasMore: true }],
+			[2, { data: [playlistItem(1)], page: 2, total: 3, hasMore: false }],
+		]);
+
+		await expect(
+			fetchAllPlaylistPages((page) => Promise.resolve(short.get(page) ?? { data: [], page, total: 3, hasMore: false })),
+		).rejects.toThrow("changed while paging");
+
+		// More unique rows than the first page announced is likewise a changed list, never a silent merge.
+		const over = new Map<number, TestPage<{ id: string; position: number }>>([
+			[1, { data: [playlistItem(0)], page: 1, total: 2, hasMore: true }],
+			[2, { data: [playlistItem(1), playlistItem(2)], page: 2, total: 3, hasMore: false }],
+		]);
+
+		await expect(
+			fetchAllPlaylistPages((page) => Promise.resolve(over.get(page) ?? { data: [], page, total: 3, hasMore: false })),
+		).rejects.toThrow("changed while paging");
+	});
+
 	test("a move over the merged list names every loaded item exactly once", async () => {
 		const firstPage = Array.from({ length: 500 }, (_, index) => playlistItem(index));
 		const items = await fetchAllPlaylistPages((page) =>
