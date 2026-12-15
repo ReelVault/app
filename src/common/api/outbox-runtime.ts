@@ -5,7 +5,9 @@ import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 import { LocalKvPersistentStore } from "./local-kv";
 import {
+	isConflictMutationError,
 	isTransientMutationError,
+	MAX_QUEUED_CONFLICT_ATTEMPTS,
 	MutationOutbox,
 	type PlaybackProgressOperationPayload,
 	type QueuedOperation,
@@ -116,14 +118,24 @@ function invalidateForOperation(operation: QueuedOperation): void {
 	}
 }
 
+/** Drops a queued operation the server refused (or a poisoned conflict) and tells the user once. */
+function discardOperation(operation: QueuedOperation, message: string, details: Record<string, unknown>): void {
+	console.warn(message, { kind: operation.kind, key: operation.key, ...details });
+	showToast(t().errorGeneric(), "error");
+	invalidateForOperation(operation);
+}
+
 /**
  * Replays the queued mutations of the active identity. A definitive server refusal
- * (403/404/422 and other non-retryable verdicts) drops its operation with a visible
- * signal, because replaying it cannot succeed; a keep-queued failure (401/409/423,
- * 408/425/429/5xx, network, timeout) stops the flush and leaves the queue intact for
- * the next reconnect or re-authentication. An identity change before the error is
- * classified also keeps it — the operation belongs to the previous owner, and a
- * 401 revocation clears that owner's jar before its listeners are notified.
+ * (403/404/422, a definitive conflict code and other non-retryable verdicts) drops
+ * its operation with a visible signal, because replaying it cannot succeed. A
+ * transient conflict (409) is retried a bounded number of times before the same
+ * drop, so one poisoned operation cannot block the rest of the queue forever; the
+ * other keep-queued failures (401/423, 408/425/429/5xx, network, timeout) stop the
+ * flush and leave the queue intact for the next reconnect or re-authentication. An
+ * identity change before the error is classified also keeps it — the operation
+ * belongs to the previous owner, and a 401 revocation clears that owner's jar
+ * before its listeners are notified.
  */
 export function flushMutationOutbox(): Promise<{ flushed: number; remaining: number }> {
 	const owner = currentOutboxOwner();
@@ -147,14 +159,21 @@ export function flushMutationOutbox(): Promise<{ flushed: number; remaining: num
 				} catch (error: unknown) {
 					if (controller.signal.aborted || !isOwnerCurrent()) throw error;
 					if (!isTransientMutationError(error)) {
-						console.warn("Dropping queued mutation the server refused", {
-							kind: operation.kind,
-							key: operation.key,
+						discardOperation(operation, "Dropping queued mutation the server refused", {
 							status: error instanceof ReelVaultError ? error.status : undefined,
 							code: error instanceof ReelVaultError ? error.code : undefined,
 						});
-						showToast(t().errorGeneric(), "error");
-						invalidateForOperation(operation);
+						return;
+					}
+					if (isConflictMutationError(error)) {
+						const attempts = await mutationOutbox.recordAttempt(operation.id, error.status);
+						// A newer write replaced this operation mid-flight; it replays with a fresh count.
+						if (attempts === undefined) return;
+						if (attempts < MAX_QUEUED_CONFLICT_ATTEMPTS) throw error;
+						discardOperation(operation, "Dropping queued mutation after repeated conflicts", {
+							attempts,
+							status: error.status,
+						});
 						return;
 					}
 					throw error;

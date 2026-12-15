@@ -70,7 +70,9 @@ await mock.module("react-native-mmkv", () => ({
 }));
 
 const { detach } = await import("@/common/lib/detach");
-const { continueWatchingOperationKey, playbackProgressOperationKey } = await import("@/common/api/mutation-outbox");
+const { continueWatchingOperationKey, MAX_QUEUED_CONFLICT_ATTEMPTS, playbackProgressOperationKey } = await import(
+	"@/common/api/mutation-outbox"
+);
 const { enqueueOperation, flushMutationOutbox } = await import("@/common/api/outbox-runtime");
 const { useToastStore } = await import("@/common/lib/toast-store");
 const { sessionController, setUnauthorizedHandler } = await import("@/common/api/runtime");
@@ -242,5 +244,154 @@ describe("outbox replay identity", () => {
 		respond = () => Response.json({ id: "entry-1" });
 		const replayed = await flushMutationOutbox();
 		expect(replayed).toEqual({ flushed: 1, remaining: 0 });
+	}, 10_000);
+
+	test("a 409 at the head of the queue is dropped after bounded attempts and the next operation replays", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: "rating:meta-9",
+			kind: "rating",
+			payload: { metadataId: "meta-9", rating: 4 },
+		});
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		respond = (request) =>
+			request.url.includes("/ratings") ? Response.json({ code: "conflict" }, { status: 409 }) : Response.json({ id: "entry-1" });
+
+		for (let attempt = 1; attempt < MAX_QUEUED_CONFLICT_ATTEMPTS; attempt += 1) {
+			const pending = await flushMutationOutbox();
+			expect(pending).toEqual({ flushed: 0, remaining: 2 });
+			expect(useToastStore.getState().toast).toBeUndefined();
+		}
+
+		// The last allowed conflict drops the poisoned rating with one visible error and
+		// the progress write behind it still replays in the same flush.
+		const dropped = await flushMutationOutbox();
+		expect(dropped).toEqual({ flushed: 2, remaining: 0 });
+		expect(useToastStore.getState().toast?.variant).toBe("error");
+		expect(requests.filter((request) => request.url.includes("/ratings"))).toHaveLength(MAX_QUEUED_CONFLICT_ATTEMPTS);
+		expect(requests.filter((request) => request.url.includes("/me/playback-progress/file-1"))).toHaveLength(1);
+	}, 10_000);
+
+	test("one transient 409 then a success replays the operation once", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: "rating:meta-9",
+			kind: "rating",
+			payload: { metadataId: "meta-9", rating: 4 },
+		});
+		let conflicted = false;
+		respond = () => {
+			if (conflicted) return Response.json({ id: "rating-1" });
+			conflicted = true;
+			return Response.json({ code: "conflict" }, { status: 409 });
+		};
+
+		const first = await flushMutationOutbox();
+		expect(first).toEqual({ flushed: 0, remaining: 1 });
+		expect(useToastStore.getState().toast).toBeUndefined();
+
+		const second = await flushMutationOutbox();
+		expect(second).toEqual({ flushed: 1, remaining: 0 });
+		expect(useToastStore.getState().toast).toBeUndefined();
+		expect(requests).toHaveLength(2);
+	}, 10_000);
+
+	test("a definitive conflict code drops its operation with a visible error and the flush continues", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: "rating:meta-9",
+			kind: "rating",
+			payload: { metadataId: "meta-9", rating: 4 },
+		});
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		respond = (request) =>
+			request.url.includes("/ratings")
+				? Response.json({ code: "playlists.item_duplicate" }, { status: 409 })
+				: Response.json({ id: "entry-1" });
+
+		const result = await flushMutationOutbox();
+
+		expect(result).toEqual({ flushed: 2, remaining: 0 });
+		expect(useToastStore.getState().toast?.variant).toBe("error");
+		expect(requests).toHaveLength(2);
+		expect(requests[1]?.url).toContain("/me/playback-progress/file-1");
+	}, 10_000);
+
+	test("a locked 423 keeps the operation queued beyond the conflict attempt bound", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: "rating:meta-9",
+			kind: "rating",
+			payload: { metadataId: "meta-9", rating: 4 },
+		});
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		respond = (request) =>
+			request.url.includes("/ratings") ? Response.json({ code: "profile.locked" }, { status: 423 }) : Response.json({ id: "entry-1" });
+
+		for (let attempt = 0; attempt < MAX_QUEUED_CONFLICT_ATTEMPTS + 1; attempt += 1) {
+			const locked = await flushMutationOutbox();
+			expect(locked).toEqual({ flushed: 0, remaining: 2 });
+		}
+		expect(useToastStore.getState().toast).toBeUndefined();
+
+		respond = () => Response.json({ id: "entry-1" });
+		const replayed = await flushMutationOutbox();
+		expect(replayed).toEqual({ flushed: 2, remaining: 0 });
+	}, 10_000);
+
+	test("a 5xx or 429 at the head keeps the operations queued beyond the conflict attempt bound", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: "rating:meta-9",
+			kind: "rating",
+			payload: { metadataId: "meta-9", rating: 4 },
+		});
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		let failures = 0;
+		respond = (request) => {
+			if (!request.url.includes("/ratings")) return Response.json({ id: "entry-1" });
+			failures += 1;
+			return failures % 2 === 0
+				? Response.json({ code: "rate_limited" }, { status: 429 })
+				: Response.json({ code: "internal" }, { status: 500 });
+		};
+
+		for (let attempt = 0; attempt < MAX_QUEUED_CONFLICT_ATTEMPTS + 1; attempt += 1) {
+			const kept = await flushMutationOutbox();
+			expect(kept).toEqual({ flushed: 0, remaining: 2 });
+		}
+		expect(useToastStore.getState().toast).toBeUndefined();
+		expect(requests.some((request) => request.url.includes("/me/playback-progress/file-1"))).toBe(false);
+
+		respond = () => Response.json({ id: "entry-1" });
+		const replayed = await flushMutationOutbox();
+		expect(replayed).toEqual({ flushed: 2, remaining: 0 });
+		expect(requests.filter((request) => request.url.includes("/me/playback-progress/file-1"))).toHaveLength(1);
 	}, 10_000);
 });

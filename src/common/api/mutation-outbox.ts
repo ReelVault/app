@@ -40,6 +40,10 @@ interface QueuedOperationBase {
 	/** Server URL and profile the operation was queued under; only that owner replays it. */
 	owner: string;
 	queuedAt: number;
+	/** Conflicts (409) this operation has survived; absent on entries queued before attempts were counted. */
+	attempts?: number;
+	/** The status of the most recent conflict attempt. */
+	lastStatus?: number;
 }
 
 type QueuedOperationVariant =
@@ -146,6 +150,10 @@ function isValidPayload(kind: string, payload: unknown): boolean {
 	}
 }
 
+function isOptionalNonNegativeInteger(value: unknown): boolean {
+	return value === undefined || (typeof value === "number" && Number.isInteger(value) && value >= 0);
+}
+
 function isQueuedOperation(value: unknown): value is QueuedOperation {
 	if (!isRecord(value)) return false;
 	return (
@@ -155,7 +163,9 @@ function isQueuedOperation(value: unknown): value is QueuedOperation {
 		typeof value.queuedAt === "number" &&
 		typeof value.kind === "string" &&
 		OPERATION_KINDS.has(value.kind) &&
-		isValidPayload(value.kind, value.payload)
+		isValidPayload(value.kind, value.payload) &&
+		isOptionalNonNegativeInteger(value.attempts) &&
+		isOptionalNonNegativeInteger(value.lastStatus)
 	);
 }
 
@@ -184,13 +194,36 @@ export function serializeOutbox(operations: readonly QueuedOperation[]): string 
 const KEEP_QUEUED_STATUSES: ReadonlySet<number> = new Set([401, 409, 423]);
 
 /**
+ * Server conflict codes that repeating the same write cannot resolve: the title
+ * is already in the playlist, or the playlist holds its maximum. Other conflicts
+ * (a concurrent edit, spare stream capacity) may clear and get a bounded replay.
+ */
+const DEFINITIVE_CONFLICT_CODES: ReadonlySet<string> = new Set(["playlists.item_duplicate", "playlists.item_limit_reached"]);
+
+/** How many transient conflicts one operation may survive before it is dropped with a visible signal. */
+export const MAX_QUEUED_CONFLICT_ATTEMPTS = 3;
+
+function isDefinitiveConflict(error: ReelVaultError): boolean {
+	return error.status === 409 && error.code !== undefined && DEFINITIVE_CONFLICT_CODES.has(error.code);
+}
+
+/** A conflict that a later replay may resolve, as opposed to a definitive refusal above. */
+export function isConflictMutationError(error: unknown): error is ReelVaultError {
+	return error instanceof ReelVaultError && error.status === 409 && !isDefinitiveConflict(error);
+}
+
+/**
  * Whether a failed mutation is worth replaying later: connection failures, timeouts,
  * retryable server answers (408/425/429/5xx) and the keep-queued verdicts above are
- * transient; any other server verdict (403/404/422, …) will not change on replay.
+ * transient; any other server verdict (403/404/422, …) and a definitive conflict code
+ * will not change on replay.
  */
 export function isTransientMutationError(error: unknown): boolean {
 	if (error instanceof NetworkError || error instanceof TimeoutError) return true;
-	if (error instanceof ReelVaultError) return KEEP_QUEUED_STATUSES.has(error.status) || error.retryable;
+	if (error instanceof ReelVaultError) {
+		if (error.status === 409) return !isDefinitiveConflict(error);
+		return KEEP_QUEUED_STATUSES.has(error.status) || error.retryable;
+	}
 	if (error instanceof ReelVaultValidationError) return false;
 	return true;
 }
@@ -313,6 +346,23 @@ export class MutationOutbox {
 
 	private async removeIfUnchanged(operationId: string): Promise<void> {
 		await this.mutate((operations) => operations.filter((entry) => entry.id !== operationId));
+	}
+
+	/**
+	 * Counts one conflict replay against the operation and records its status.
+	 * Returns the new count, or undefined when a newer write replaced the
+	 * operation while it was in flight.
+	 */
+	async recordAttempt(operationId: string, status: number): Promise<number | undefined> {
+		let attempts: number | undefined;
+		await this.mutate((operations) =>
+			operations.map((entry) => {
+				if (entry.id !== operationId) return entry;
+				attempts = (entry.attempts ?? 0) + 1;
+				return { ...entry, attempts, lastStatus: status };
+			}),
+		);
+		return attempts;
 	}
 
 	/**

@@ -3,6 +3,7 @@ import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/clien
 import { QueryClient } from "@tanstack/react-query";
 import {
 	attemptWithOutbox,
+	isConflictMutationError,
 	isTransientMutationError,
 	MutationOutbox,
 	mergePlaybackProgress,
@@ -147,6 +148,74 @@ describe("MutationOutbox persistence", () => {
 			kind: "continue-watching",
 			payload: { action: "watched", metadataId: "meta-1", mediaFileId: "file-1" },
 		});
+	});
+
+	test("an operation stored before conflict attempts were counted still parses", () => {
+		const legacy = {
+			id: "op-legacy",
+			key: watchlistOperationKey("meta-1"),
+			owner: OWNER,
+			queuedAt: 1,
+			kind: "watchlist" as const,
+			payload: { metadataId: "meta-1", inDefaultList: true },
+		};
+
+		const parsed = parseOutbox(JSON.stringify([legacy]));
+
+		expect(parsed).toEqual([legacy]);
+		expect(parsed[0]?.attempts).toBeUndefined();
+	});
+
+	test("a legacy stored operation starts counting conflicts when it replays", async () => {
+		const store = new InMemoryPersistentStore();
+		const legacy = {
+			id: "op-legacy",
+			key: watchlistOperationKey("meta-1"),
+			owner: OWNER,
+			queuedAt: 1,
+			kind: "watchlist" as const,
+			payload: { metadataId: "meta-1", inDefaultList: true },
+		};
+		await store.set("mutation-outbox.v1", JSON.stringify([legacy]));
+
+		const outbox = createOutbox(store);
+		expect(await outbox.recordAttempt(legacy.id, 409)).toBe(1);
+
+		const [queued] = await outbox.peek();
+		expect(queued).toMatchObject({ id: legacy.id, attempts: 1, lastStatus: 409 });
+	});
+
+	test("conflict attempts persist across a restart without touching other operations", async () => {
+		const store = new InMemoryPersistentStore();
+		const outbox = createOutbox(store);
+		const conflicted = await outbox.enqueue(watchlistOp(true));
+		const untouched = await outbox.enqueue({
+			key: "rating:meta-1",
+			owner: OWNER,
+			kind: "rating",
+			payload: { metadataId: "meta-1", rating: 2 },
+		});
+
+		expect(await outbox.recordAttempt(conflicted.id, 409)).toBe(1);
+		expect(await outbox.recordAttempt(conflicted.id, 409)).toBe(2);
+
+		const queued = await createOutbox(store).peek();
+		expect(queued.find((operation) => operation.id === conflicted.id)).toMatchObject({ attempts: 2, lastStatus: 409 });
+		const other = queued.find((operation) => operation.id === untouched.id);
+		expect(other).toMatchObject({ kind: "rating" });
+		expect(other?.attempts).toBeUndefined();
+	});
+
+	test("recording an attempt never writes through to a newer operation with the same key", async () => {
+		const outbox = createOutbox();
+		const replaced = await outbox.enqueue(watchlistOp(true));
+		await outbox.enqueue(watchlistOp(false));
+
+		expect(await outbox.recordAttempt(replaced.id, 409)).toBeUndefined();
+
+		const [queued] = await outbox.peek();
+		expect(queued?.attempts).toBeUndefined();
+		if (queued?.kind === "watchlist") expect(queued.payload.inDefaultList).toBe(false);
 	});
 
 	test("serializes and parses back", async () => {
@@ -389,6 +458,21 @@ describe("attemptWithOutbox", () => {
 		expect(queued).toBe(1);
 	});
 
+	test("a definitive conflict failure throws and never queues", async () => {
+		let queued = 0;
+		const duplicate = new ReelVaultError(409, "Conflict", { code: "playlists.item_duplicate" }, "http://server");
+		await expect(
+			attemptWithOutbox(
+				() => Promise.reject(duplicate),
+				() => {
+					queued += 1;
+					return Promise.resolve();
+				},
+			),
+		).rejects.toBe(duplicate);
+		expect(queued).toBe(0);
+	});
+
 	test("a definitive failure throws and never queues", async () => {
 		let queued = 0;
 		const refused = new ReelVaultError(400, "Bad Request", { code: "validation" }, "http://server");
@@ -421,10 +505,33 @@ describe("isTransientMutationError", () => {
 		expect(isTransientMutationError(new ReelVaultError(429, "Slow down", null, "http://server"))).toBe(true);
 	});
 
-	test("session expiry, conflict and locked answers stay queued for a later replay", () => {
+	test("session expiry, a transient conflict and locked answers stay queued for a later replay", () => {
 		expect(isTransientMutationError(new ReelVaultError(401, "Unauthorized", null, "http://server"))).toBe(true);
-		expect(isTransientMutationError(new ReelVaultError(409, "Conflict", null, "http://server"))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(409, "Conflict", { code: "conflict" }, "http://server"))).toBe(true);
 		expect(isTransientMutationError(new ReelVaultError(423, "Locked", null, "http://server"))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(500, "Internal", null, "http://server"))).toBe(true);
+		expect(isTransientMutationError(new ReelVaultError(429, "Slow down", null, "http://server"))).toBe(true);
+	});
+
+	test("a conflict is bounded only when it has no definitive server code", () => {
+		const generic = new ReelVaultError(409, "Conflict", { code: "conflict" }, "http://server");
+		const streamLimit = new ReelVaultError(409, "Conflict", { code: "stream.limit_reached" }, "http://server");
+		const duplicate = new ReelVaultError(409, "Conflict", { code: "playlists.item_duplicate" }, "http://server");
+		const full = new ReelVaultError(409, "Conflict", { code: "playlists.item_limit_reached" }, "http://server");
+
+		expect(isConflictMutationError(generic)).toBe(true);
+		expect(isConflictMutationError(streamLimit)).toBe(true);
+		expect(isConflictMutationError(duplicate)).toBe(false);
+		expect(isConflictMutationError(full)).toBe(false);
+		expect(isTransientMutationError(duplicate)).toBe(false);
+		expect(isTransientMutationError(full)).toBe(false);
+	});
+
+	test("only conflicts enter the bounded conflict branch", () => {
+		expect(isConflictMutationError(new ReelVaultError(401, "Unauthorized", null, "http://server"))).toBe(false);
+		expect(isConflictMutationError(new ReelVaultError(423, "Locked", null, "http://server"))).toBe(false);
+		expect(isConflictMutationError(new ReelVaultError(429, "Slow down", null, "http://server"))).toBe(false);
+		expect(isConflictMutationError(new ReelVaultError(500, "Internal", null, "http://server"))).toBe(false);
 	});
 
 	test("forbidden, missing and unprocessable answers are definitive", () => {
