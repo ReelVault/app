@@ -3,7 +3,7 @@ import { metadataCardFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { sortedPlaylistItems } from "@/common/features/playlists/playlist-logic";
+import { fetchAllPlaylistPages } from "@/common/features/playlists/playlist-logic";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
 
@@ -32,14 +32,27 @@ export function usePlaylist(playlistId: string) {
 	});
 }
 
-// Reordering names every item, so the detail reads the whole list (the server's item cap) with each title's card in one request.
+const PLAYLIST_ITEMS_PAGE_SIZE = 500;
+
+function fetchPlaylistItemsPage(playlistId: string, page: number) {
+	return reelvault.playlists.listItems(playlistId, {
+		page,
+		limit: PLAYLIST_ITEMS_PAGE_SIZE,
+		include: ["metadata"],
+		fields: metadataCardFields,
+	});
+}
+
+// Reordering names every visible item, so the detail pages through the whole
+// list (the default list has no item cap) with each title's card, in server order.
 export function usePlaylistItems(playlistId: string) {
 	const ready = useSessionReady();
 	return useQuery({
 		queryKey: queryKeys.playlistItems(playlistId),
 		queryFn: async () => {
-			const response = await reelvault.playlists.listItems(playlistId, { limit: 500, include: ["metadata"], fields: metadataCardFields });
-			return { ...response, data: sortedPlaylistItems(response.data) };
+			const first = await fetchPlaylistItemsPage(playlistId, 1);
+			const data = await fetchAllPlaylistPages((page) => (page === 1 ? Promise.resolve(first) : fetchPlaylistItemsPage(playlistId, page)));
+			return { ...first, data, hasMore: false };
 		},
 		staleTime: 60_000,
 		enabled: ready && playlistId.length > 0,

@@ -32,8 +32,7 @@ type SwitchPreferenceKey =
 	| "subtitlesEnabled"
 	| "forcedSubtitlesOnly"
 	| "autoForcedSubtitles"
-	| "preferHearingImpaired"
-	| "hideRatingOverlay";
+	| "preferHearingImpaired";
 
 type StepperPreferenceKey = "continueWatchingMinutes" | "resumeRewindSeconds";
 
@@ -141,7 +140,6 @@ const SWITCH_SETTINGS: readonly SwitchSettingDescriptor[] = [
 	switchSetting("forcedSubtitlesOnly", "subtitles", () => t().prefsForcedOnly()),
 	switchSetting("autoForcedSubtitles", "subtitles", () => t().prefsAutoForced()),
 	switchSetting("preferHearingImpaired", "subtitles", () => t().prefsHearingImpaired()),
-	switchSetting("hideRatingOverlay", "profile", () => t().prefsHideRating()),
 ];
 
 const STEPPER_SETTINGS: readonly StepperSettingDescriptor[] = [

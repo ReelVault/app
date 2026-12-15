@@ -25,7 +25,7 @@ import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
 type Preferences = NonNullable<ReturnType<typeof useSettingsScreen>["preferences"]>;
-type CategoryKey = "playback" | "profile" | "subtitles" | "languages" | "video" | "account";
+type CategoryKey = "playback" | "subtitles" | "languages" | "video" | "account";
 
 interface Option<T extends string> {
 	value: T;
@@ -152,11 +152,10 @@ export default function TvSettingsScreen() {
 	const [category, setCategory] = useState<CategoryKey>("playback");
 	const [picker, setPicker] = useState<PickerState | undefined>();
 
-	// Section order mirrors phone settings (Playback, Data, Profile, Subtitles, Language, Video, Notifications, Account); TV renders only the sections it has.
+	// Section order mirrors phone settings (Playback, Data, Subtitles, Language, Video, Notifications, Account); TV renders only the sections it has.
 	// Phone-only and intentionally absent here: theme (TV is dark-only), Data export/share (relies on the OS share sheet), notification-permission controls (no push-permission UI on TV), and avatar change (phone photo-library picker).
 	const categories: ReadonlyArray<{ key: CategoryKey; label: string }> = [
 		{ key: "playback", label: t().settingsPlaybackSection() },
-		{ key: "profile", label: t().settingsProfileSection() },
 		{ key: "subtitles", label: t().settingsSubtitlesSection() },
 		{ key: "languages", label: t().settingsLanguageSection() },
 		{ key: "video", label: t().settingsVideoSection() },
@@ -243,10 +242,6 @@ export default function TvSettingsScreen() {
 					),
 					...nextUpRows,
 				];
-			case "profile":
-				return switchSettingsFor("profile").map((row) =>
-					switchRow(row.label(), row.value(prefs), (next) => applyPreference(row.delta(next))),
-				);
 			case "subtitles":
 				return [
 					...switchSettingsFor("subtitles").map((row) =>

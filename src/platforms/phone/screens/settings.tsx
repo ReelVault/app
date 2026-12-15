@@ -229,16 +229,6 @@ export default function SettingsScreen() {
 							<ExportHistoryButton />
 							<ShareCapabilitiesButton />
 						</SettingsSection>
-						<SettingsSection title={t().settingsProfileSection()}>
-							{switchSettingsFor("profile").map((row) => (
-								<SwitchRow
-									key={row.key}
-									label={row.label()}
-									value={row.value(preferences)}
-									onChange={(next) => applyPreference(row.delta(next))}
-								/>
-							))}
-						</SettingsSection>
 						<SettingsSection title={t().settingsSubtitlesSection()}>
 							{switchSettingsFor("subtitles").map((row) => (
 								<SwitchRow

@@ -1,8 +1,31 @@
 import { staleErrorVisible } from "@/common/lib/stale-error";
 
-/** The items ordered by their playlist `position`, without mutating the input. */
-export function sortedPlaylistItems<TItem extends { position: number }>(items: readonly TItem[]): TItem[] {
-	return items.toSorted((a, b) => a.position - b.position);
+/** The page counters the paging loop reads; the full page envelope rides along untouched in callers. */
+export interface PlaylistItemPage<TItem> {
+	data: readonly TItem[];
+	page: number;
+	total: number | null;
+	hasMore: boolean;
+}
+
+/**
+ * Every item of a playlist, page by page in the server's order (the server owns
+ * the ordering; items carry the requested card fields). The loop ends on the
+ * last page, on an empty page, or once the visible total is collected, so a
+ * stuck `hasMore` cannot page forever; a page echo that does not match the
+ * request rejects instead of silently duplicating rows.
+ */
+export async function fetchAllPlaylistPages<TItem>(fetchPage: (page: number) => Promise<PlaylistItemPage<TItem>>): Promise<TItem[]> {
+	const items: TItem[] = [];
+	for (let page = 1; ; page++) {
+		const current = await fetchPage(page);
+		items.push(...current.data);
+		if (current.data.length === 0 || !current.hasMore) return items;
+		if (current.total !== null && items.length >= current.total) return items;
+		if (current.page !== page) {
+			throw new Error(`fetchAllPlaylistPages: asked for page ${page}, received page ${current.page}`);
+		}
+	}
 }
 
 /**

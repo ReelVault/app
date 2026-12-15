@@ -4,7 +4,7 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "en" }],
 }));
 
-const { optionSettingsFor } = await import("@/common/features/settings/settings-descriptor");
+const { optionSettingsFor, stepperSettingsFor, switchSettingsFor } = await import("@/common/features/settings/settings-descriptor");
 const { bitrateOptionsFor, languageOptionsFor } = await import("@/common/features/settings/settings-options");
 
 const preferences = {
@@ -50,6 +50,25 @@ describe("option settings descriptors", () => {
 		expect(bitrate?.options(preferences)).toEqual(bitrateOptionsFor("3000"));
 		expect(bitrate?.delta("4000")).toEqual({ maxStreamingBitrateKbps: 4000 });
 		expect(bitrate?.delta("0")).toEqual({ maxStreamingBitrateKbps: 0 });
+	});
+
+	test("switch and stepper sections contain exactly the preferences the app applies", () => {
+		const switchKeys = (["playback", "subtitles"] as const).flatMap((section) => switchSettingsFor(section).map((row) => row.key));
+		expect(switchKeys).toEqual([
+			"autoplay",
+			"autoSkipIntro",
+			"autoSkipCredits",
+			"autoSkipRecap",
+			"subtitlesEnabled",
+			"forcedSubtitlesOnly",
+			"autoForcedSubtitles",
+			"preferHearingImpaired",
+		]);
+		expect(stepperSettingsFor("playback").map((row) => row.key)).toEqual(["continueWatchingMinutes", "resumeRewindSeconds"]);
+		// The app renders no rating badge on its poster cards (only heroes carry a
+		// score, as the website's details hero does), so the profile section has no
+		// supported rows: `hideRatingOverlay` must not be offered as a dead control.
+		expect(switchSettingsFor("profile")).toEqual([]);
 	});
 
 	test("enum option rows pass their value through unchanged", () => {

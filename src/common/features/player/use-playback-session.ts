@@ -1,8 +1,10 @@
 import type { MediaChapter, MediaMarker, PlaybackSession, Subtitle } from "@reelvault/sdk/common";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { currentOutboxOwner, queuePlaybackProgress, queueWatched } from "@/common/api/outbox-runtime";
+import { queryClient } from "@/common/api/queries/query-client";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { preferencesQueryOptions } from "@/common/features/settings/hooks";
 import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -51,6 +53,15 @@ const playbackEssentialsSource: PlaybackEssentialsSource = {
 	getMediaFile: (mediaFileId) => reelvault.media.get(mediaFileId, mediaStreamsQuery()),
 	getTitleMetadata: (metadataId) => reelvault.metadata.get(metadataId, playbackTitleQuery()),
 	getPlaybackProgress: (metadataId) => reelvault.me.getPlaybackProgress(playbackProgressQuery(metadataId)),
+	getResumeRewindSeconds: async () => {
+		const profileId = sessionController.currentProfileId;
+		let resumeRewindSeconds: number | undefined;
+		if (profileId !== undefined) {
+			const preferences = await queryClient.query(preferencesQueryOptions(profileId));
+			resumeRewindSeconds = preferences.resumeRewindSeconds;
+		}
+		return resumeRewindSeconds;
+	},
 };
 
 const playbackBackgroundSource: PlaybackBackgroundSource = {

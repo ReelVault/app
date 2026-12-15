@@ -243,6 +243,26 @@ describe("resumeTargetFor", () => {
 		// near-end/resume rule from raw progress.
 		expect(resumeTargetFor(undefined)).toBe(0);
 	});
+
+	test("subtracts the viewer's resume-rewind preference from a positive server resume", () => {
+		expect(resumeTargetFor(42, 10)).toBe(32);
+		expect(resumeTargetFor(42, 0)).toBe(42);
+	});
+
+	test("never rewinds below the beginning", () => {
+		expect(resumeTargetFor(5, 10)).toBe(0);
+		expect(resumeTargetFor(0, 10)).toBe(0);
+	});
+
+	test("keeps null and absent server resumes at the beginning under any rewind", () => {
+		expect(resumeTargetFor(null, 10)).toBe(0);
+		expect(resumeTargetFor(undefined, 10)).toBe(0);
+	});
+
+	test("treats an absent rewind preference as the shipped default of zero seconds", () => {
+		expect(resumeTargetFor(42, undefined)).toBe(42);
+		expect(resumeTargetFor(42)).toBe(42);
+	});
 });
 
 describe("audioStreamIndexFor", () => {
@@ -444,6 +464,44 @@ describe("loadPlaybackEssentials", () => {
 			"file-1",
 		);
 		expect(withoutFileResume.resumePositionSeconds).toBe(0);
+	});
+
+	test("applies the profile resume-rewind preference to the opened file's server resume", async () => {
+		const source: PlaybackEssentialsSource = {
+			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
+			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+			getPlaybackProgress: () =>
+				Promise.resolve({
+					progress: progressItem({ mediaFileId: "file-1", position: 40, duration: 120 }),
+					fileProgress: {
+						"file-1": { status: "in_progress", progress: progressItem({ position: 40, duration: 120 }), resumePositionSeconds: 33 },
+					},
+				}),
+			getResumeRewindSeconds: () => Promise.resolve(10),
+		};
+
+		const loaded = await loadPlaybackEssentials(source, "file-1");
+
+		expect(loaded.resumePositionSeconds).toBe(23);
+	});
+
+	test("starts at the server resume when the rewind preference cannot be read", async () => {
+		const source: PlaybackEssentialsSource = {
+			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
+			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+			getPlaybackProgress: () =>
+				Promise.resolve({
+					progress: progressItem({ mediaFileId: "file-1", position: 40, duration: 120 }),
+					fileProgress: {
+						"file-1": { status: "in_progress", progress: progressItem({ position: 40, duration: 120 }), resumePositionSeconds: 33 },
+					},
+				}),
+			getResumeRewindSeconds: () => Promise.reject(new Error("preferences unavailable")),
+		};
+
+		const loaded = await loadPlaybackEssentials(source, "file-1");
+
+		expect(loaded.resumePositionSeconds).toBe(33);
 	});
 
 	test("rejects when an essential resource fails instead of substituting defaults", async () => {

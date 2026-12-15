@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **The resume-rewind setting now applies on the app too** — starting playback subtracts the profile's saved resume-rewind seconds from the server's resume position (never below the start), matching the web player instead of always seeking to the raw resume point.
+- **The settings screen no longer shows a rating-overlay switch the app cannot apply** — the app draws no rating badge on poster cards, so the dead switch and its empty profile settings section are gone on phone and TV.
+- **Playlists show every item and keep the server's order** — the playlist screens page through all items (so the default watchlist shows more than 500 entries) and stop re-sorting the server's order; moving items sends the complete loaded list. The request-size limit for reordering a default list longer than 500 items is raised in the API contract.
 - **Autoplay picks the real next episode** — the player now asks the server for the episode's immediate neighbors instead of reading the capped up-next window, which jumped to the resume point (for example an early episode) whenever the episode being watched fell outside that window; if the lookup fails, next stays empty rather than playing the wrong episode.
 - **Marking titles watched no longer invents a playback position** — the phone home, player completion and queued offline replays now use the server's watched-history bulk endpoints instead of writing `Number.MAX_SAFE_INTEGER`; legacy queued payloads still replay.
 - **Queued offline changes survive session and conflict errors** — replay keeps 401/409/423, server errors, rate limits and network/timeout failures queued for retry, while a definitive 403/404/422 refusal shows an error and lets the rest of the queue continue instead of dropping the change silently.

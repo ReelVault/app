@@ -70,6 +70,8 @@ export interface PlaybackEssentialsSource {
 	getMediaFile: (mediaFileId: string) => Promise<PlaybackMediaFileResponse>;
 	getTitleMetadata: (metadataId: string) => Promise<PlaybackTitleMetadata>;
 	getPlaybackProgress: (metadataId: string) => Promise<PlaybackProgressAggregate>;
+	/** The profile's resume-rewind preference in seconds; absent or unreadable means no rewind. */
+	getResumeRewindSeconds?: () => Promise<number | undefined>;
 }
 
 export interface PlaybackEpisode {
@@ -134,10 +136,12 @@ export function selectPlaybackProgress(
  * beginning. An absent value means the server has not resolved a resume
  * target (never the case on a 1.7 server, which always resolves one), so
  * playback starts from the beginning; the client never re-derives a resume
- * point (near-end, completed, position) from raw progress.
+ * point (near-end, completed, position) from raw progress. The viewer's
+ * resume-rewind preference is the one local adjustment, floored at the
+ * beginning; an absent preference is the shipped default of zero seconds.
  */
-export function resumeTargetFor(serverResumePositionSeconds: number | null | undefined): number {
-	return serverResumePositionSeconds ?? 0;
+export function resumeTargetFor(serverResumePositionSeconds: number | null | undefined, resumeRewindSeconds?: number): number {
+	return Math.max(0, (serverResumePositionSeconds ?? 0) - Math.max(0, resumeRewindSeconds ?? 0));
 }
 
 export function audioStreamIndexFor(progress: PlaybackProgressItem | null): number | undefined {
@@ -162,9 +166,20 @@ export function selectNextEpisode(neighbors: Pick<EpisodeNeighborsResponse, "nex
 
 export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, mediaFileId: string): Promise<PlaybackEssentials> {
 	const mediaFile = toPlaybackMediaResource(await source.getMediaFile(mediaFileId));
-	const [metadata, progress] = await Promise.all([
+	// The rewind preference only adjusts the start; an unreadable one must not block playback.
+	const loadResumeRewindSeconds = async (): Promise<number | undefined> => {
+		let resumeRewindSeconds: number | undefined;
+		try {
+			resumeRewindSeconds = await source.getResumeRewindSeconds?.();
+		} catch {
+			resumeRewindSeconds = undefined;
+		}
+		return resumeRewindSeconds;
+	};
+	const [metadata, progress, resumeRewindSeconds] = await Promise.all([
 		source.getTitleMetadata(mediaFile.metadataId),
 		source.getPlaybackProgress(mediaFile.metadataId),
+		loadResumeRewindSeconds(),
 	]);
 	const selectedProgress = selectPlaybackProgress(progress, mediaFile);
 	// The opened file's own server resume wins; the title-level value applies
@@ -177,7 +192,7 @@ export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, m
 		mediaFile,
 		title: metadata.title,
 		progress: selectedProgress,
-		resumePositionSeconds: resumeTargetFor(serverResumePositionSeconds),
+		resumePositionSeconds: resumeTargetFor(serverResumePositionSeconds, resumeRewindSeconds),
 	};
 }
 

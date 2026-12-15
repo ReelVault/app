@@ -1,28 +1,118 @@
 import { describe, expect, test } from "bun:test";
 import {
+	fetchAllPlaylistPages,
 	movedPlaylistItemIds,
 	playlistDetailFailure,
 	playlistListErrorFocus,
-	sortedPlaylistItems,
 } from "@/common/features/playlists/playlist-logic";
 
-describe("sortedPlaylistItems", () => {
-	test("orders items by position", () => {
-		const items = [
-			{ id: "c", position: 2 },
-			{ id: "a", position: 0 },
-			{ id: "b", position: 1 },
-		];
-		expect(sortedPlaylistItems(items).map((item) => item.id)).toEqual(["a", "b", "c"]);
+interface TestPage<T> {
+	data: T[];
+	page: number;
+	total: number | null;
+	hasMore: boolean;
+}
+
+function playlistItem(index: number): { id: string; position: number } {
+	return { id: `item-${index}`, position: index };
+}
+
+describe("fetchAllPlaylistPages", () => {
+	test("merges pages past the 500-item bound in server order", async () => {
+		const firstPage = Array.from({ length: 500 }, (_, index) => playlistItem(index));
+		const secondPage = [playlistItem(500), playlistItem(501)];
+		const pages = new Map<number, TestPage<{ id: string; position: number }>>([
+			[1, { data: firstPage, page: 1, total: 502, hasMore: true }],
+			[2, { data: secondPage, page: 2, total: 502, hasMore: false }],
+		]);
+		const requested: number[] = [];
+
+		const items = await fetchAllPlaylistPages((page) => {
+			requested.push(page);
+			return Promise.resolve(pages.get(page) ?? { data: [], page, total: 502, hasMore: false });
+		});
+
+		expect(requested).toEqual([1, 2]);
+		expect(items).toHaveLength(502);
+		expect(items[0]?.id).toBe("item-0");
+		expect(items[499]?.id).toBe("item-499");
+		expect(items[500]?.id).toBe("item-500");
+		expect(items[501]?.id).toBe("item-501");
 	});
 
-	test("does not mutate the input order", () => {
-		const items = [
-			{ id: "c", position: 2 },
-			{ id: "a", position: 0 },
-		];
-		sortedPlaylistItems(items);
-		expect(items.map((item) => item.id)).toEqual(["c", "a"]);
+	test("preserves the server-provided order instead of re-sorting by position", async () => {
+		const items = await fetchAllPlaylistPages(() =>
+			Promise.resolve({
+				data: [
+					{ id: "c", position: 2 },
+					{ id: "a", position: 0 },
+					{ id: "b", position: 1 },
+				],
+				page: 1,
+				total: 3,
+				hasMore: false,
+			}),
+		);
+
+		expect(items.map((item) => item.id)).toEqual(["c", "a", "b"]);
+	});
+
+	test("returns the items of a single page and of an empty list", async () => {
+		const single = await fetchAllPlaylistPages(() => Promise.resolve({ data: [playlistItem(0)], page: 1, total: 1, hasMore: false }));
+		expect(single.map((item) => item.id)).toEqual(["item-0"]);
+
+		const empty = await fetchAllPlaylistPages(() => Promise.resolve({ data: [], page: 1, total: 0, hasMore: false }));
+		expect(empty).toEqual([]);
+	});
+
+	test("stops at the visible total even when the server still claims more", async () => {
+		let calls = 0;
+		const items = await fetchAllPlaylistPages(() => {
+			calls++;
+			return Promise.resolve({ data: [playlistItem(0), playlistItem(1)], page: 1, total: 2, hasMore: true });
+		});
+
+		expect(items.map((item) => item.id)).toEqual(["item-0", "item-1"]);
+		expect(calls).toBe(1);
+	});
+
+	test("stops on an empty page instead of paging forever", async () => {
+		let calls = 0;
+		const items = await fetchAllPlaylistPages((page) => {
+			calls++;
+			return Promise.resolve({ data: page === 1 ? [playlistItem(0)] : [], page, total: null, hasMore: true });
+		});
+
+		expect(items.map((item) => item.id)).toEqual(["item-0"]);
+		expect(calls).toBe(2);
+	});
+
+	test("rejects when the server answers a different page than requested", async () => {
+		await expect(
+			fetchAllPlaylistPages(() => Promise.resolve({ data: [playlistItem(0)], page: 99, total: null, hasMore: true })),
+		).rejects.toThrow("page 99");
+	});
+
+	test("a move over the merged list names every loaded item exactly once", async () => {
+		const firstPage = Array.from({ length: 500 }, (_, index) => playlistItem(index));
+		const items = await fetchAllPlaylistPages((page) =>
+			Promise.resolve(
+				page === 1
+					? { data: firstPage, page: 1, total: 501, hasMore: true }
+					: { data: [playlistItem(500)], page: 2, total: 501, hasMore: false },
+			),
+		);
+
+		const moved = movedPlaylistItemIds(
+			items.map((item) => item.id),
+			"item-500",
+			-1,
+		);
+
+		expect(moved).toHaveLength(501);
+		expect(new Set(moved).size).toBe(501);
+		expect(moved?.[499]).toBe("item-500");
+		expect(moved?.[500]).toBe("item-499");
 	});
 });
 
