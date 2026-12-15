@@ -58,7 +58,7 @@ const playbackBackgroundSource: PlaybackBackgroundSource = {
 	listMarkers: (mediaFileId) => reelvault.media.listMarkersForMediaFile(mediaFileId),
 	listChapters: (mediaFileId) => reelvault.media.listChapters(mediaFileId),
 	listSubtitles: (mediaFileId) => reelvault.subtitles.list(subtitleListQuery(mediaFileId)),
-	getUpNext: (metadataId) => reelvault.me.getSeriesUpNext(metadataId),
+	getNeighbors: (episodeId) => reelvault.episodes.getNeighbors(episodeId),
 	getPreferences: (mediaFileId) => reelvault.me.getMediaFilePreferences(mediaFileId),
 };
 

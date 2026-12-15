@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { MediaChapter, MediaMarker, PlaybackProgressItem, Subtitle, UpNextResponse } from "@reelvault/sdk/common";
+import type { EpisodeSummary, MediaChapter, MediaMarker, PlaybackProgressItem, Subtitle } from "@reelvault/sdk/common";
 import {
 	audioStreamIndexFor,
 	episodeDetailsQuery,
@@ -134,11 +134,7 @@ function subtitle(overrides: Partial<Subtitle> = {}): Subtitle {
 	};
 }
 
-function upNextEntry(
-	episodeId: string,
-	mediaFileId: string | null,
-	reason: UpNextResponse["data"][number]["reason"] = "next_episode",
-): UpNextResponse["data"][number] {
+function neighborEntry(episodeId: string, mediaFileId: string | null, overrides: Partial<EpisodeSummary> = {}): EpisodeSummary {
 	return {
 		episodeId,
 		mediaFileId,
@@ -147,7 +143,7 @@ function upNextEntry(
 		episodeNumber: 1,
 		available: mediaFileId !== null,
 		resumePositionSeconds: null,
-		reason,
+		...overrides,
 	};
 }
 
@@ -267,27 +263,27 @@ describe("audioStreamIndexFor", () => {
 });
 
 describe("selectNextEpisode", () => {
-	const current = upNextEntry("episode-2", "file-2", "resume");
-
-	test("takes the entry after a resumed current episode", () => {
-		const upNext = {
-			data: [current, upNextEntry("episode-3", "file-3"), upNextEntry("episode-4", "file-4")],
-		};
-		expect(selectNextEpisode(upNext, "episode-2")).toEqual({ mediaFileId: "file-3", episodeId: "episode-3" });
+	test("resolves the server neighbor when the current episode is outside the up-next window", () => {
+		// Regression (RQ-022): the capped resume/first-unwatched window may not
+		// contain the playing episode at all; the neighbor read still names the
+		// exact episode after it, never the window's first (resume) entry.
+		expect(selectNextEpisode({ next: neighborEntry("episode-11", "file-11", { seasonNumber: 2, episodeNumber: 3 }) })).toEqual({
+			mediaFileId: "file-11",
+			episodeId: "episode-11",
+		});
 	});
 
-	test("takes the first playable entry when the current episode is not in the list", () => {
-		const upNext = { data: [upNextEntry("episode-3", null), upNextEntry("episode-4", "file-4")] };
-		expect(selectNextEpisode(upNext, "episode-2")).toEqual({ mediaFileId: "file-4", episodeId: "episode-4" });
+	test("takes the neighbor as ordered by the server across a season boundary, without local sorting", () => {
+		const next = neighborEntry("episode-s2e1", "file-s2e1", { seasonNumber: 2, episodeNumber: 1 });
+		expect(selectNextEpisode({ next })).toEqual({ mediaFileId: "file-s2e1", episodeId: "episode-s2e1" });
 	});
 
-	test("skips unavailable entries after the current episode and returns null at the end", () => {
-		const middle = {
-			data: [current, upNextEntry("episode-3", null), upNextEntry("episode-4", "file-4")],
-		};
-		expect(selectNextEpisode(middle, "episode-2")).toEqual({ mediaFileId: "file-4", episodeId: "episode-4" });
-		expect(selectNextEpisode({ data: [current] }, "episode-2")).toBeNull();
-		expect(selectNextEpisode({ data: [] }, "episode-2")).toBeNull();
+	test("returns null when the server has no next episode", () => {
+		expect(selectNextEpisode({ next: null })).toBeNull();
+	});
+
+	test("returns null when the next neighbor has no media file instead of skipping ahead locally", () => {
+		expect(selectNextEpisode({ next: neighborEntry("episode-3", null) })).toBeNull();
 	});
 });
 
@@ -450,7 +446,7 @@ interface BackgroundSourceOverrides {
 	listMarkers?: PlaybackBackgroundSource["listMarkers"];
 	listChapters?: PlaybackBackgroundSource["listChapters"];
 	listSubtitles?: PlaybackBackgroundSource["listSubtitles"];
-	getUpNext?: PlaybackBackgroundSource["getUpNext"];
+	getNeighbors?: PlaybackBackgroundSource["getNeighbors"];
 	getPreferences?: PlaybackBackgroundSource["getPreferences"];
 }
 
@@ -460,7 +456,7 @@ function backgroundSource(overrides: BackgroundSourceOverrides = {}): PlaybackBa
 		listMarkers: () => Promise.resolve([marker()]),
 		listChapters: () => Promise.resolve([chapter()]),
 		listSubtitles: () => Promise.resolve({ data: [subtitle()] }),
-		getUpNext: () => Promise.resolve({ data: [upNextEntry("episode-1", "file-1", "resume"), upNextEntry("episode-2", "file-2")] }),
+		getNeighbors: () => Promise.resolve({ next: neighborEntry("episode-2", "file-2") }),
 		getPreferences: () => Promise.resolve({ subtitleDelayMs: 250 }),
 		...overrides,
 	};
@@ -472,14 +468,14 @@ describe("loadPlaybackBackground", () => {
 		const chapters = deferred<MediaChapter[]>();
 		const subtitles = deferred<Subtitle[]>();
 		const episode = deferred<{ episodeNumber: number; title: string | null }>();
-		const upNext = deferred<UpNextResponse>();
+		const neighbors = deferred<{ next: EpisodeSummary | null }>();
 		const preferences = deferred<{ subtitleDelayMs: number }>();
 		const source: PlaybackBackgroundSource = {
 			getEpisode: () => episode.promise,
 			listMarkers: () => markers.promise,
 			listChapters: () => chapters.promise,
 			listSubtitles: () => subtitles.promise.then((data) => ({ data })),
-			getUpNext: () => upNext.promise,
+			getNeighbors: () => neighbors.promise,
 			getPreferences: () => preferences.promise,
 		};
 		const applied: {
@@ -531,13 +527,10 @@ describe("loadPlaybackBackground", () => {
 
 		const chapterFixture = [chapter()];
 		const subtitleFixture = [subtitle()];
-		const upNextFixture: UpNextResponse = {
-			data: [upNextEntry("episode-1", "file-1", "resume"), upNextEntry("episode-2", "file-2")],
-		};
 		chapters.resolve(chapterFixture);
 		subtitles.resolve(subtitleFixture);
 		episode.resolve({ episodeNumber: 1, title: "Pilot" });
-		upNext.resolve(upNextFixture);
+		neighbors.resolve({ next: neighborEntry("episode-2", "file-2") });
 		preferences.resolve({ subtitleDelayMs: 250 });
 		await loading;
 
@@ -594,7 +587,30 @@ describe("loadPlaybackBackground", () => {
 		expect(applied.nextEpisode).toEqual({ mediaFileId: "file-2", episodeId: "episode-2" });
 	});
 
-	test("movies skip episode and up-next reads", async () => {
+	test("a failed neighbors read leaves next unset instead of substituting another episode", async () => {
+		const applied: { nextEpisode?: PlaybackNextEpisode | null } = {};
+		const apply: PlaybackBackgroundApply = {
+			episode: noop,
+			markers: noop,
+			chapters: noop,
+			subtitles: noop,
+			nextEpisode: (value) => {
+				applied.nextEpisode = value;
+			},
+			subtitleDelayMs: noop,
+		};
+		const source = backgroundSource({
+			getNeighbors: () => Promise.reject(new Error("neighbors down")),
+		});
+
+		await expect(
+			loadPlaybackBackground(source, { mediaFile: mediaResource({ episodeId: "episode-10" }), isCancelled: () => false }, apply),
+		).resolves.toBeUndefined();
+
+		expect(applied.nextEpisode).toBeUndefined();
+	});
+
+	test("movies skip episode and neighbors reads", async () => {
 		const calls: string[] = [];
 		const apply: PlaybackBackgroundApply = {
 			episode: noop,
@@ -609,9 +625,9 @@ describe("loadPlaybackBackground", () => {
 				calls.push("episode");
 				return Promise.resolve({ episodeNumber: 1, title: "Pilot" });
 			},
-			getUpNext: () => {
-				calls.push("upNext");
-				return Promise.resolve({ data: [] });
+			getNeighbors: () => {
+				calls.push("neighbors");
+				return Promise.resolve({ next: null });
 			},
 		});
 

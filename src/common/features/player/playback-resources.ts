@@ -1,6 +1,7 @@
 import type {
 	EpisodeByIdQuery,
 	EpisodeByIdResponse,
+	EpisodeNeighborsResponse,
 	MediaChapter,
 	MediaFileByIdQuery,
 	MediaFileByIdResponse,
@@ -15,7 +16,6 @@ import type {
 	PlaybackProgressItem,
 	Subtitle,
 	SubtitleFilters,
-	UpNextResponse,
 } from "@reelvault/sdk/common";
 import { defineFields } from "@reelvault/sdk/common/fields";
 import { noop } from "@/common/lib/noop";
@@ -90,7 +90,7 @@ export interface PlaybackBackgroundSource {
 	listMarkers: (mediaFileId: string) => Promise<MediaMarker[]>;
 	listChapters: (mediaFileId: string) => Promise<MediaChapter[]>;
 	listSubtitles: (mediaFileId: string) => Promise<PlaybackSubtitlePage>;
-	getUpNext: (metadataId: string) => Promise<UpNextResponse>;
+	getNeighbors: (episodeId: string) => Promise<Pick<EpisodeNeighborsResponse, "next">>;
 	getPreferences: (mediaFileId: string) => Promise<PlaybackPreferencesResponse>;
 }
 
@@ -163,15 +163,16 @@ export function toPlaybackEpisode(episode: PlaybackEpisodeResponse): PlaybackEpi
 	return { episodeNumber: episode.episodeNumber, title: episode.title };
 }
 
-export function selectNextEpisode(upNext: Pick<UpNextResponse, "data">, currentEpisodeId: string | null): PlaybackNextEpisode | null {
-	const entries = upNext.data;
-	const currentIndex = currentEpisodeId === null ? -1 : entries.findIndex((entry) => entry.episodeId === currentEpisodeId);
-	const startIndex = currentIndex >= 0 ? currentIndex + 1 : 0;
-	for (let index = startIndex; index < entries.length; index += 1) {
-		const entry = entries[index];
-		if (entry.mediaFileId !== null) return { mediaFileId: entry.mediaFileId, episodeId: entry.episodeId };
-	}
-	return null;
+// The next episode after the playing one comes from the server-owned
+// neighbors read, in the profile's effective order (ordering, specials
+// policy, season boundaries). The up-next window starts at the
+// resume/first-unwatched point and is capped, so it cannot answer this when
+// the playing episode is outside it. A failed/absent neighbor read leaves
+// next unset (see loadSection) rather than substituting another episode.
+export function selectNextEpisode(neighbors: Pick<EpisodeNeighborsResponse, "next">): PlaybackNextEpisode | null {
+	const next = neighbors.next;
+	if (!next?.mediaFileId) return null;
+	return { mediaFileId: next.mediaFileId, episodeId: next.episodeId };
 }
 
 export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, mediaFileId: string): Promise<PlaybackEssentials> {
@@ -241,9 +242,9 @@ export async function loadPlaybackBackground(
 				isCancelled,
 			),
 			loadSection(
-				() => source.getUpNext(mediaFile.metadataId),
-				(upNext) => {
-					apply.nextEpisode(selectNextEpisode(upNext, episodeId));
+				() => source.getNeighbors(episodeId),
+				(neighbors) => {
+					apply.nextEpisode(selectNextEpisode(neighbors));
 				},
 				isCancelled,
 			),

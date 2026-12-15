@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **Autoplay picks the real next episode** — the player now asks the server for the episode's immediate neighbors instead of reading the capped up-next window, which jumped to the resume point (for example an early episode) whenever the episode being watched fell outside that window; if the lookup fails, next stays empty rather than playing the wrong episode.
 - **Marking titles watched no longer invents a playback position** — the phone home, player completion and queued offline replays now use the server's watched-history bulk endpoints instead of writing `Number.MAX_SAFE_INTEGER`; legacy queued payloads still replay.
 - **Queued offline changes survive session and conflict errors** — replay keeps 401/409/423, server errors, rate limits and network/timeout failures queued for retry, while a definitive 403/404/422 refusal shows an error and lets the rest of the queue continue instead of dropping the change silently.
 - **A failed change to the Up next limit shows the save-failed banner on the phone too** — the phone settings screen now shows the banner when the Up next limit fails, matching TV, in addition to the error toast.
