@@ -35,7 +35,10 @@ function useSessionReady(): boolean {
 	return useSessionStore((state) => state.status === "ready");
 }
 
+/** The shelves the TV hero can draw slides from; only these carry `overview` (see `homeShelfFields`). */
 const HOME_SHELF = { limit: 12, fields: homeShelfFields, include: cardImagesInclude } as const;
+/** Rails no hero is ever built from: cards only, so no `overview` is fetched for them. */
+const HOME_RAIL = { limit: 12, fields: metadataCardFields, include: cardImagesInclude } as const;
 const TOP10_LIMIT = 10;
 
 /**
@@ -56,12 +59,12 @@ export function useDiscover() {
 			},
 			{
 				queryKey: queryKeys.discoverList("recently-added-movies"),
-				queryFn: () => reelvault.discover.listRecentlyAdded({ ...HOME_SHELF, type: "movie" }),
+				queryFn: () => reelvault.discover.listRecentlyAdded({ ...HOME_RAIL, type: "movie" }),
 				...options,
 			},
 			{
 				queryKey: queryKeys.discoverList("recently-added-shows"),
-				queryFn: () => reelvault.discover.listRecentlyAdded({ ...HOME_SHELF, type: "tv_show" }),
+				queryFn: () => reelvault.discover.listRecentlyAdded({ ...HOME_RAIL, type: "tv_show" }),
 				...options,
 			},
 			{
@@ -71,7 +74,7 @@ export function useDiscover() {
 			},
 			{
 				queryKey: queryKeys.discoverList("top10"),
-				queryFn: () => reelvault.discover.listTop10({ limit: TOP10_LIMIT, fields: homeShelfFields, include: cardImagesInclude }),
+				queryFn: () => reelvault.discover.listTop10({ limit: TOP10_LIMIT, fields: metadataCardFields, include: cardImagesInclude }),
 				...options,
 			},
 		],

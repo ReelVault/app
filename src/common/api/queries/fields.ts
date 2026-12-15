@@ -21,7 +21,11 @@ export const metadataCardFields = `${defineFields<MetadataWithRelation>()(
 	"images.data.updatedAt",
 )},newContent`;
 
-/** A home shelf card plus the overview the TV hero shows for the focused title. */
+/**
+ * Card fields plus the overview, for the shelves the TV hero draws slides from (recommendations,
+ * trending). The other rails never read `overview` — no card renders it and focus prefetches the
+ * full details — so they ask for `metadataCardFields` alone.
+ */
 export const homeShelfFields = `${metadataCardFields},overview`;
 
 /**
