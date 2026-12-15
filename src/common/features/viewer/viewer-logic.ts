@@ -1,4 +1,4 @@
-import type { AuthProfile, AuthUser, MePermissions, Permission } from "@reelvault/sdk/common";
+import type { ActionDecision, AuthProfile, AuthUser, ErrorCode, MePermissions, Permission, ResourceActions } from "@reelvault/sdk/common";
 
 /** The signed-in principal as the shell uses it: who, which profile and what the server allows. */
 export interface ViewerSession extends MePermissions {
@@ -8,6 +8,22 @@ export interface ViewerSession extends MePermissions {
 
 export function hasViewerPermission(permissions: readonly Permission[], permission: Permission): boolean {
 	return permissions.includes(permission);
+}
+
+export interface ResolvedAction {
+	allowed: boolean;
+	/** The server's stable refusal code; present only when `allowed` is false and the server named one. */
+	code: ErrorCode | undefined;
+}
+
+/**
+ * Reads one server-owned decision. Only an explicit `allowed: true` allows; a missing
+ * action map or a missing decision is a denial, never a client-side permission guess.
+ */
+export function resolveAction(actions: ResourceActions | undefined, action: keyof ResourceActions): ResolvedAction {
+	const decision: ActionDecision | undefined = actions?.[action];
+	if (decision?.allowed === true) return { allowed: true, code: undefined };
+	return { allowed: false, code: decision?.allowed === false ? decision.code : undefined };
 }
 
 /** A capability is on only when the server says so; missing or false stays off. */

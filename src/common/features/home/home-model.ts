@@ -2,6 +2,8 @@ import type { ContinueWatchingItem } from "@reelvault/sdk/common";
 import type { useRouter } from "expo-router";
 import { reelvault } from "@/common/api/runtime";
 import { firstPlayableFile } from "@/common/features/details/details-logic";
+import { resolveAction } from "@/common/features/viewer/viewer-logic";
+import { translateActionCode } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { yearOf } from "@/common/lib/format";
 import { type MediaCardLike, pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
@@ -185,6 +187,17 @@ export function homeShelfDescriptors(sources: HomeShelfSources, options: HomeShe
 }
 
 export async function playMetadata(router: ReturnType<typeof useRouter>, metadataId: string, knownFileId?: string): Promise<void> {
+	try {
+		const actions = (await reelvault.metadata.get(metadataId, { include: ["actions"] })).actions;
+		const play = resolveAction(actions, "play");
+		if (!play.allowed) {
+			showToast(translateActionCode(play.code), "error");
+			return;
+		}
+	} catch {
+		// The actions read failed: fall through to the suggestion path, which sends the
+		// user to details on error, where the server decision gates Play again.
+	}
 	if (knownFileId !== undefined) {
 		router.push(`/player/${knownFileId}`);
 		return;

@@ -5,7 +5,7 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { translateError, translateKnownServerError } = await import("@/common/i18n/error-text");
+const { translateActionCode, translateError, translateKnownServerError } = await import("@/common/i18n/error-text");
 
 const CALL_URL = "http://192.168.1.10:3030/v1/profiles";
 const CONNECTION_PROBLEM = "Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.";
@@ -69,6 +69,22 @@ describe("translateKnownServerError", () => {
 
 		expect(translateKnownServerError(expired)).toBe("Ten kod jest nieprawidłowy albo wygasł. Wygeneruj nowy kod i spróbuj ponownie.");
 		expect(translateKnownServerError(used)).toBe("Ten kod został już użyty. Wygeneruj nowy kod, aby kontynuować.");
+	});
+
+	describe("translateActionCode", () => {
+		test("a profile-blocked refusal reads as its own message", () => {
+			expect(translateActionCode("profile.playback_blocked")).toBe("Odtwarzanie jest zablokowane dla tego profilu.");
+			expect(translateActionCode("profile.downloads_blocked")).toBe("Pobieranie jest zablokowane dla tego profilu.");
+		});
+
+		test("a permission denial reads as the generic action denial", () => {
+			expect(translateActionCode("permission.denied")).toBe("Ta akcja jest niedozwolona.");
+		});
+
+		test("an unknown or absent code falls back to the generic denial, never the raw code", () => {
+			expect(translateActionCode("play.no_files")).toBe("Ta akcja jest niedozwolona.");
+			expect(translateActionCode(undefined)).toBe("Ta akcja jest niedozwolona.");
+		});
 	});
 
 	test("an error with no known server code has no translated message", () => {

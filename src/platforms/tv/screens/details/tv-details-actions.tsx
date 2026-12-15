@@ -33,6 +33,7 @@ export interface TvDetailsActionsProps {
 	isWatched: boolean | undefined;
 	resumeAvailable: boolean;
 	playDisabled: boolean;
+	playBlockedReason?: string | undefined;
 	playbackFailure?: PlaybackLoadFailure | null;
 	onRetryPlay?: () => void;
 	progressPercent: number;
@@ -51,6 +52,7 @@ export function TvDetailsActions({
 	isWatched,
 	resumeAvailable,
 	playDisabled,
+	playBlockedReason,
 	playbackFailure = null,
 	onRetryPlay,
 	progressPercent,
@@ -106,6 +108,7 @@ export function TvDetailsActions({
 					onPress={() => setOpenPanel((current) => nextOpenPanel(current, "playlist"))}
 				/>
 			</View>
+			{playBlockedReason !== undefined ? <TvText variant="caption">{playBlockedReason}</TvText> : null}
 			{playbackFailure !== null && onRetryPlay !== undefined ? (
 				<View style={{ gap: tvMetrics.gap, alignItems: "flex-start" }}>
 					<TvText variant="caption">{playbackFailure === "blocked" ? t().detailsPlayLoadFailed() : t().errorGeneric()}</TvText>

@@ -10,6 +10,7 @@ import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { castMembers, detailsHeroModel, playbackLoadFailure, watchableFileIds } from "@/common/features/details/details-logic";
 import { useDetailsScreen } from "@/common/features/details/use-details-screen";
+import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { shareExternal } from "@/common/lib/open-external";
@@ -47,6 +48,10 @@ export default function DetailsScreen() {
 		rating,
 		isWatched,
 		inDefaultList,
+		playAllowed,
+		playBlockedReason,
+		downloadAllowed,
+		downloadBlockedReason,
 		similar,
 		cast: castEntries,
 		seasons,
@@ -76,7 +81,7 @@ export default function DetailsScreen() {
 			showToast(t().downloadsQueued(), "info");
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.downloads }));
 		},
-		onError: () => showToast(t().errorGeneric(), "error"),
+		onError: (error) => showToast(translateError(error), "error"),
 	});
 	const [overviewExpanded, setOverviewExpanded] = useState(false);
 	const [ratePickerOpen, setRatePickerOpen] = useState(false);
@@ -110,10 +115,12 @@ export default function DetailsScreen() {
 		{ value: 2, Icon: Heart, label: t().ratingLove() },
 	];
 
-	const playFailure = playbackLoadFailure(playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed);
+	const playFailure = playAllowed
+		? playbackLoadFailure(playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed)
+		: null;
 
 	const play = (): void => {
-		if (playTarget.mediaFileId !== undefined) router.push(`/player/${playTarget.mediaFileId}`);
+		if (playAllowed && playTarget.mediaFileId !== undefined) router.push(`/player/${playTarget.mediaFileId}`);
 	};
 
 	const shareTitle = (): void => {
@@ -134,7 +141,7 @@ export default function DetailsScreen() {
 			/>
 			<DetailsActions
 				resumeAvailable={playTarget.resumeFileId !== undefined}
-				playDisabled={playTarget.mediaFileId === undefined}
+				playDisabled={!playAllowed || playTarget.mediaFileId === undefined}
 				onPlay={play}
 				inWatchlist={inDefaultList}
 				watchlistPending={toggleWatchlist.isPending}
@@ -143,7 +150,7 @@ export default function DetailsScreen() {
 				onOpenRate={() => setRatePickerOpen(true)}
 				onShare={shareTitle}
 				onAddToPlaylist={() => setAddToPlaylistOpen(true)}
-				downloadTarget={playTarget.mediaFileId}
+				downloadTarget={downloadAllowed ? playTarget.mediaFileId : undefined}
 				downloadPending={downloadMutation.isPending}
 				onDownload={(target) => downloadMutation.mutate(target)}
 				watchedAction={
@@ -170,6 +177,8 @@ export default function DetailsScreen() {
 						/>
 					</Stack>
 				) : null}
+				{playBlockedReason !== undefined ? <AppText variant="error">{playBlockedReason}</AppText> : null}
+				{downloadBlockedReason !== undefined ? <AppText variant="error">{downloadBlockedReason}</AppText> : null}
 				<DetailsOverview
 					metadata={metadata}
 					expanded={overviewExpanded}
@@ -186,7 +195,9 @@ export default function DetailsScreen() {
 					selectedSeasonIndex={selectedSeasonIndex}
 					onSelectSeason={setSelectedSeasonIndex}
 					serverUrl={serverUrl}
-					onOpenEpisode={(mediaFileId) => router.push(`/player/${mediaFileId}`)}
+					onOpenEpisode={(mediaFileId) => {
+						if (playAllowed) router.push(`/player/${mediaFileId}`);
+					}}
 				/>
 				<SeriesProgress metadataId={metadataId} metadataType={metadata.type} />
 				<NextUpControls metadataId={metadataId} metadataType={metadata.type} />

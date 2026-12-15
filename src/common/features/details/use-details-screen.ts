@@ -18,6 +18,9 @@ import {
 	useToggleWatchlist,
 } from "@/common/features/browse/hooks";
 import type { DetailsCast, DetailsMediaFile, DetailsSeasons } from "@/common/features/details/details-logic";
+import { titleActionGates } from "@/common/features/details/details-logic";
+import { useViewer } from "@/common/features/viewer/use-viewer";
+import { translateActionCode } from "@/common/i18n/error-text";
 
 /**
  * Shared state of the details screens: the route id, the details/similar
@@ -89,6 +92,8 @@ export function useDetailsScreen() {
 	const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(0);
 
 	const detailsState = details.data?.state;
+	const { capability } = useViewer();
+	const gates = titleActionGates(details.data?.actions, capability("downloads"));
 	return {
 		router,
 		metadataId,
@@ -100,6 +105,10 @@ export function useDetailsScreen() {
 		rating: progressQuery.data?.rating ?? null,
 		isWatched: progressQuery.data?.isWatched,
 		inDefaultList: detailsState?.inDefaultList ?? false,
+		playAllowed: gates.play.allowed,
+		playBlockedReason: gates.play.allowed ? undefined : translateActionCode(gates.play.code),
+		downloadAllowed: gates.download.allowed,
+		downloadBlockedReason: gates.download.allowed ? undefined : translateActionCode(gates.download.code),
 		similar,
 		cast: castQuery.data ?? NO_CAST,
 		seasons: seasonsQuery.data ?? NO_SEASONS,

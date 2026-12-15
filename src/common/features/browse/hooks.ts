@@ -354,7 +354,7 @@ export function useCollectionItems(collectionId: string, sortMode?: CollectionSo
 function fetchDetails(metadataId: string) {
 	return reelvault.metadata.get(metadataId, {
 		fields: metadataDetailsFields,
-		include: ["state", "images", "genres", "collection"],
+		include: ["state", "images", "genres", "collection", "actions"],
 	});
 }
 

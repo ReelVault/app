@@ -1,5 +1,6 @@
-import type { DownloadJob, DownloadStatus, DownloadsListResponse } from "@reelvault/sdk/common";
+import type { DownloadJob, DownloadStatus, DownloadsListResponse, ResourceActions } from "@reelvault/sdk/common";
 import type { InfiniteData } from "@tanstack/react-query";
+import { resolveAction } from "@/common/features/viewer/viewer-logic";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { formatDecimalForLocale } from "@/common/lib/format";
 
@@ -62,20 +63,25 @@ export function applyDownloadProgressToPages(
 	};
 }
 
-export function jobActions(job: { status: string }, options: JobActionsOptions): JobActions {
+/**
+ * Server-owned job actions (`refresh` retries, `cancel`, `delete`) come from the job's
+ * server decisions, never from its status. The phone-local actions and TV streaming
+ * have no server decision, so they stay local: a saved copy decides the former, a
+ * completed job the latter.
+ */
+export function jobActions(job: { status: string; actions?: ResourceActions | undefined }, options: JobActionsOptions): JobActions {
 	const { surface, saved } = options;
 	const onPhone = surface === "phone";
 	const completed = job.status === "completed";
-	const inProgress = isJobInProgress(job);
 	return {
-		inProgress,
+		inProgress: isJobInProgress(job),
 		saveToPhone: onPhone && saved === false && completed,
 		playOffline: onPhone && saved === true,
 		removeLocal: onPhone && saved === true,
 		play: !onPhone && completed,
-		retry: job.status === "failed",
-		cancel: inProgress,
-		removeFromServer: true,
+		retry: resolveAction(job.actions, "refresh").allowed,
+		cancel: resolveAction(job.actions, "cancel").allowed,
+		removeFromServer: resolveAction(job.actions, "delete").allowed,
 	};
 }
 

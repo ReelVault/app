@@ -3,6 +3,7 @@ import type {
 	MediaFileWithRelation,
 	MetadataByIdResponse,
 	MetadataPlaybackProgressItem,
+	ResourceActions,
 	Season,
 	SmartPlaySuggestion,
 } from "@reelvault/sdk/common";
@@ -14,6 +15,7 @@ import type {
 	DetailsSeasonFields,
 	MetadataDetailsFields,
 } from "@/common/api/queries/fields";
+import { type ResolvedAction, resolveAction } from "@/common/features/viewer/viewer-logic";
 import { formatMinutes } from "@/common/lib/duration";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 
@@ -122,6 +124,24 @@ function resolvePlayTarget(files: readonly DetailsMediaFile[], smartPlay: SmartP
 	return {
 		mediaFileId: smartPlay?.mediaFileId ?? mediaFile?.id,
 		resumeFileId: smartPlay !== null && smartPlay.type !== "new" ? smartPlay.mediaFileId : undefined,
+	};
+}
+
+export interface TitleActionGates {
+	play: ResolvedAction;
+	download: ResolvedAction;
+}
+
+/**
+ * The hero gates from the title's server decisions. Download also needs the viewer's
+ * `downloads` capability; the server decision already carries that refusal, so a
+ * capability-only denial reads as `download.disabled`.
+ */
+export function titleActionGates(actions: ResourceActions | undefined, downloadsCapabilityEnabled: boolean): TitleActionGates {
+	const download = resolveAction(actions, "download");
+	return {
+		play: resolveAction(actions, "play"),
+		download: download.allowed && !downloadsCapabilityEnabled ? { allowed: false, code: "download.disabled" } : download,
 	};
 }
 

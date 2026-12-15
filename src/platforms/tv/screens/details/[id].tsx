@@ -93,6 +93,8 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		rating,
 		isWatched,
 		inDefaultList,
+		playAllowed,
+		playBlockedReason,
 		similar,
 		cast: castEntries,
 		seasons,
@@ -135,7 +137,12 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		const frame = requestAnimationFrame(() => setSectionsReady(true));
 		return () => cancelAnimationFrame(frame);
 	}, []);
-	const onOpenEpisode = useCallback((mediaFileId: string) => router.push(`/player/${mediaFileId}`), [router]);
+	const onOpenEpisode = useCallback(
+		(mediaFileId: string) => {
+			if (playAllowed) router.push(`/player/${mediaFileId}`);
+		},
+		[playAllowed, router],
+	);
 	const onRetrySeasons = useCallback(() => detach(retrySeasons()), [retrySeasons]);
 	const onRetryCast = useCallback(() => detach(retryCast()), [retryCast]);
 	const onRetrySimilar = useCallback(() => detach(retrySimilar()), [retrySimilar]);
@@ -252,8 +259,11 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 						watchableFileIds={watchableIds}
 						isWatched={isWatched}
 						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
-						playDisabled={hero.playTarget.mediaFileId === undefined}
-						playbackFailure={playbackLoadFailure(hero.playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed)}
+						playDisabled={!playAllowed || hero.playTarget.mediaFileId === undefined}
+						playBlockedReason={playBlockedReason}
+						playbackFailure={
+							playAllowed ? playbackLoadFailure(hero.playTarget.mediaFileId === undefined, progressLoadFailed, mediaFilesLoadFailed) : null
+						}
 						onRetryPlay={onRetryPlay}
 						progressPercent={
 							hero.playTarget.resumeFileId !== undefined && progress !== undefined
@@ -261,7 +271,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 								: 0
 						}
 						onPlay={() => {
-							if (hero.playTarget.mediaFileId !== undefined) router.push(`/player/${hero.playTarget.mediaFileId}`);
+							if (playAllowed && hero.playTarget.mediaFileId !== undefined) router.push(`/player/${hero.playTarget.mediaFileId}`);
 						}}
 						inWatchlist={inDefaultList}
 						watchlistPending={toggleWatchlist.isPending}

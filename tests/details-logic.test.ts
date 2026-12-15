@@ -5,7 +5,7 @@ await mock.module("expo-constants", () => ({
 	expoConfig: null,
 }));
 
-const { episodeWindow, playbackLoadFailure } = await import("@/common/features/details/details-logic");
+const { episodeWindow, playbackLoadFailure, titleActionGates } = await import("@/common/features/details/details-logic");
 
 const episodes = Array.from({ length: 100 }, (_unused, index) => index + 1);
 
@@ -42,5 +42,41 @@ describe("playbackLoadFailure", () => {
 	test("healthy queries need no explanation, whatever the Play state", () => {
 		expect(playbackLoadFailure(true, false, false)).toBeNull();
 		expect(playbackLoadFailure(false, false, false)).toBeNull();
+	});
+});
+
+describe("titleActionGates", () => {
+	test("server-allowed play and download pass when the downloads capability is on", () => {
+		expect(titleActionGates({ play: { allowed: true }, download: { allowed: true } }, true)).toEqual({
+			play: { allowed: true, code: undefined },
+			download: { allowed: true, code: undefined },
+		});
+	});
+
+	test("a playback-blocked profile denies play and download with the server's code", () => {
+		const gates = titleActionGates(
+			{ play: { allowed: false, code: "profile.playback_blocked" }, download: { allowed: false, code: "profile.playback_blocked" } },
+			true,
+		);
+		expect(gates.play).toEqual({ allowed: false, code: "profile.playback_blocked" });
+		expect(gates.download).toEqual({ allowed: false, code: "profile.playback_blocked" });
+	});
+
+	test("a downloads-blocked profile denies only download, with the server's code", () => {
+		const gates = titleActionGates({ play: { allowed: true }, download: { allowed: false, code: "profile.downloads_blocked" } }, true);
+		expect(gates.play.allowed).toBe(true);
+		expect(gates.download).toEqual({ allowed: false, code: "profile.downloads_blocked" });
+	});
+
+	test("a missing downloads capability denies an otherwise allowed download", () => {
+		const gates = titleActionGates({ play: { allowed: true }, download: { allowed: true } }, false);
+		expect(gates.download).toEqual({ allowed: false, code: "download.disabled" });
+	});
+
+	test("missing server decisions deny both actions without a code", () => {
+		expect(titleActionGates(undefined, true)).toEqual({
+			play: { allowed: false, code: undefined },
+			download: { allowed: false, code: undefined },
+		});
 	});
 });

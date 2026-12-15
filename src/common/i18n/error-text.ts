@@ -1,7 +1,11 @@
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+import type { ErrorCode } from "@reelvault/sdk/common";
 import { t } from "@/common/i18n/messages";
 
 const KNOWN_SERVER_ERROR_TEXT: Readonly<Record<string, () => string>> = {
+	"profile.playback_blocked": () => t().profilePlaybackBlocked(),
+	"profile.downloads_blocked": () => t().profileDownloadsBlocked(),
+	"permission.denied": () => t().actionNotAllowed(),
 	"profile.switch_locked": () => t().profileSwitchLocked(),
 	"profile.name_conflict": () => t().profileNameTaken(),
 	"auth.invalid_current_password": () => t().errorPasswordIncorrect(),
@@ -23,6 +27,15 @@ export function translateKnownServerError(error: unknown): string | undefined {
 		return typeof attempts === "number" ? t().pinIncorrectAttempts(attempts) : t().pinIncorrect();
 	}
 	return KNOWN_SERVER_ERROR_TEXT[error.code]?.();
+}
+
+/**
+ * The explanation for a refused server action decision, by its stable code. A code the
+ * catalog does not know yet falls back to the generic denial, never the raw code.
+ */
+export function translateActionCode(code: ErrorCode | undefined): string {
+	const text = code === undefined ? undefined : KNOWN_SERVER_ERROR_TEXT[code]?.();
+	return text ?? t().actionNotAllowed();
 }
 
 export function translateError(error: unknown, fallback = t().errorGeneric()): string {

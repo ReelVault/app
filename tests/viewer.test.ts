@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthProfile, AuthUser, MePermissions } from "@reelvault/sdk/common";
 import { createQueryKeys } from "@/common/api/queries/query-keys";
-import { capabilityEnabled, hasViewerPermission, viewerSessionFrom } from "@/common/features/viewer/viewer-logic";
+import { capabilityEnabled, hasViewerPermission, resolveAction, viewerSessionFrom } from "@/common/features/viewer/viewer-logic";
 
 const USER: AuthUser = {
 	id: "user-1",
@@ -68,6 +68,25 @@ describe("viewer slice mapping", () => {
 		expect(capabilityEnabled(PERMISSIONS.capabilities, "trickplay")).toBe(false);
 		expect(capabilityEnabled(undefined, "downloads")).toBe(false);
 		expect(capabilityEnabled({}, "downloads")).toBe(false);
+	});
+});
+
+describe("resolveAction", () => {
+	test("an explicitly allowed decision allows", () => {
+		expect(resolveAction({ play: { allowed: true } }, "play")).toEqual({ allowed: true, code: undefined });
+	});
+
+	test("a refused decision carries the server's stable code", () => {
+		expect(resolveAction({ download: { allowed: false, code: "profile.downloads_blocked" } }, "download")).toEqual({
+			allowed: false,
+			code: "profile.downloads_blocked",
+		});
+	});
+
+	test("a missing action map or a missing decision is a denial without a code", () => {
+		expect(resolveAction(undefined, "play")).toEqual({ allowed: false, code: undefined });
+		expect(resolveAction({}, "play")).toEqual({ allowed: false, code: undefined });
+		expect(resolveAction({ download: { allowed: true } }, "play")).toEqual({ allowed: false, code: undefined });
 	});
 });
 

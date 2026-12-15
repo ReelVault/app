@@ -163,8 +163,26 @@ describe("statusLabel", () => {
 });
 
 describe("jobActions", () => {
+	// The server's per-job decisions (admin-actions.service downloadActions):
+	// refresh retries a failed/cancelled job, cancel stops an active one, delete always allowed with permission.
+	const ACTIVE = {
+		refresh: { allowed: false, code: "download.not_retryable" },
+		cancel: { allowed: true },
+		delete: { allowed: true },
+	} as const;
+	const RETRYABLE = {
+		refresh: { allowed: true },
+		cancel: { allowed: false, code: "download.cancel_unavailable" },
+		delete: { allowed: true },
+	} as const;
+	const FINISHED = {
+		refresh: { allowed: false, code: "download.not_retryable" },
+		cancel: { allowed: false, code: "download.cancel_unavailable" },
+		delete: { allowed: true },
+	} as const;
+
 	test("phone still loading copies offers neither saving nor offline playback nor streaming", () => {
-		expect(jobActions({ status: "completed" }, { surface: "phone", saved: undefined })).toMatchObject({
+		expect(jobActions({ status: "completed", actions: FINISHED }, { surface: "phone", saved: undefined })).toMatchObject({
 			saveToPhone: false,
 			playOffline: false,
 			removeLocal: false,
@@ -173,27 +191,29 @@ describe("jobActions", () => {
 	});
 
 	test("phone without a copy offers saving a completed job, not streaming it", () => {
-		expect(jobActions({ status: "completed" }, { surface: "phone", saved: false })).toMatchObject({
+		expect(jobActions({ status: "completed", actions: FINISHED }, { surface: "phone", saved: false })).toMatchObject({
 			saveToPhone: true,
 			playOffline: false,
 			removeLocal: false,
 			play: false,
+			removeFromServer: true,
 		});
 	});
 
-	test("phone without a copy offers no saving for a job still in progress", () => {
-		expect(jobActions({ status: "pending" }, { surface: "phone", saved: false })).toMatchObject({
+	test("phone without a copy offers no saving for a job still in progress, but the server cancel", () => {
+		expect(jobActions({ status: "pending", actions: ACTIVE }, { surface: "phone", saved: false })).toMatchObject({
 			inProgress: true,
 			saveToPhone: false,
 			playOffline: false,
 			removeLocal: false,
 			play: false,
 			cancel: true,
+			retry: false,
 		});
 	});
 
 	test("phone with a copy offers offline playback and removal, not saving or streaming", () => {
-		expect(jobActions({ status: "completed" }, { surface: "phone", saved: true })).toMatchObject({
+		expect(jobActions({ status: "completed", actions: FINISHED }, { surface: "phone", saved: true })).toMatchObject({
 			saveToPhone: false,
 			playOffline: true,
 			removeLocal: true,
@@ -201,8 +221,8 @@ describe("jobActions", () => {
 		});
 	});
 
-	test("phone with a copy of a failed job still offers retry on the server", () => {
-		expect(jobActions({ status: "failed" }, { surface: "phone", saved: true })).toMatchObject({
+	test("phone with a copy of a failed job still offers the server retry and removal", () => {
+		expect(jobActions({ status: "failed", actions: RETRYABLE }, { surface: "phone", saved: true })).toMatchObject({
 			saveToPhone: false,
 			play: false,
 			retry: true,
@@ -210,8 +230,43 @@ describe("jobActions", () => {
 		});
 	});
 
+	test("a cancelled job is retryable when the server allows the refresh", () => {
+		expect(jobActions({ status: "cancelled", actions: RETRYABLE }, { surface: "phone", saved: false })).toMatchObject({
+			retry: true,
+			cancel: false,
+		});
+	});
+
+	test("status alone never offers a server action the server refused", () => {
+		expect(jobActions({ status: "failed", actions: FINISHED }, { surface: "tv" })).toMatchObject({
+			retry: false,
+			removeFromServer: true,
+		});
+		expect(jobActions({ status: "processing", actions: FINISHED }, { surface: "tv" })).toMatchObject({ cancel: false });
+	});
+
+	test("a job without server decisions offers no server actions, whatever its status", () => {
+		expect(jobActions({ status: "failed" }, { surface: "phone", saved: false })).toMatchObject({
+			retry: false,
+			cancel: false,
+			removeFromServer: false,
+		});
+	});
+
+	test("a permission refusal hides server removal even for a completed job", () => {
+		const refused = {
+			cancel: { allowed: false, code: "permission.denied" },
+			delete: { allowed: false, code: "permission.denied" },
+		} as const;
+		expect(jobActions({ status: "completed", actions: refused }, { surface: "tv" })).toMatchObject({
+			play: true,
+			removeFromServer: false,
+			cancel: false,
+		});
+	});
+
 	test("tv offers streaming a completed job and no offline actions", () => {
-		expect(jobActions({ status: "completed" }, { surface: "tv" })).toMatchObject({
+		expect(jobActions({ status: "completed", actions: FINISHED }, { surface: "tv" })).toMatchObject({
 			saveToPhone: false,
 			playOffline: false,
 			removeLocal: false,
@@ -220,7 +275,7 @@ describe("jobActions", () => {
 	});
 
 	test("tv offers no streaming for a job still in progress", () => {
-		expect(jobActions({ status: "processing" }, { surface: "tv" })).toMatchObject({
+		expect(jobActions({ status: "processing", actions: ACTIVE }, { surface: "tv" })).toMatchObject({
 			inProgress: true,
 			play: false,
 			cancel: true,
@@ -228,7 +283,7 @@ describe("jobActions", () => {
 	});
 
 	test("tv offers retry for a failed job and never the phone actions even when saved is passed", () => {
-		expect(jobActions({ status: "failed" }, { surface: "tv", saved: true })).toMatchObject({
+		expect(jobActions({ status: "failed", actions: RETRYABLE }, { surface: "tv", saved: true })).toMatchObject({
 			saveToPhone: false,
 			playOffline: false,
 			removeLocal: false,
