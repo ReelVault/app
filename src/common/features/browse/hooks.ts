@@ -2,15 +2,12 @@ import type { CollectionSortMode } from "@reelvault/sdk/common";
 import { type InfiniteData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import { watchlistOperationKey } from "@/common/api/mutation-outbox";
-import { withDefaultListState } from "@/common/api/optimistic-updates";
+import { withDefaultListState, withMetadataStates } from "@/common/api/optimistic-updates";
 import {
 	cardImagesInclude,
 	castFields,
 	collectionListFields,
-	detailsEpisodeFields,
 	detailsMediaFileFields,
-	detailsSeasonFields,
-	detailsSeasonsFragmentFields,
 	homeShelfFields,
 	libraryFields,
 	metadataCardFields,
@@ -22,7 +19,9 @@ import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { findRowInListQueries } from "@/common/features/browse/infinite-list";
-import { groupEpisodesBySeason } from "@/common/features/details/details-logic";
+import { metadataStatesQuery } from "@/common/features/browse/metadata-states";
+import { groupEpisodesBySeason, selectedSeasonId } from "@/common/features/details/details-logic";
+import { DETAILS_QUERY_STALE_TIME, detailsSeasonEpisodesQuery, detailsSeasonsListQuery } from "@/common/features/details/season-queries";
 import { anyHomeShelfFailed } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
@@ -153,6 +152,22 @@ export function usePopular(limit = 12) {
 			}),
 		staleTime: 300_000,
 		enabled: ready,
+	});
+}
+
+function fetchMetadataStates(metadataIds: readonly string[]) {
+	return reelvault.metadata.list(metadataStatesQuery(metadataIds));
+}
+
+/** One minimal state read for a batch of titles (e.g. the TV hero slides), shared across slides instead of a details query per slide. */
+export function useMetadataStates(metadataIds: readonly string[]) {
+	const ready = useSessionReady();
+	const uniqueIds = [...new Set(metadataIds)].toSorted();
+	return useQuery({
+		queryKey: [...queryKeys.metadataStates, uniqueIds],
+		queryFn: () => fetchMetadataStates(uniqueIds),
+		enabled: ready && uniqueIds.length > 0,
+		staleTime: 60_000,
 	});
 }
 
@@ -415,57 +430,103 @@ export function useDetailsMediaFiles(metadataId: string | undefined, metadataTyp
 	});
 }
 
-// The server strips `mediaFiles` from episode rows unless it is included, whatever `fields` says.
-async function fetchDetailsSeasons(metadataId: string) {
-	// The by-id `seasons` fragment is the first page (20); anything beyond it pages through the seasons route.
-	const seasonsPage = async () => {
-		const fragment = await reelvault.metadata.get(metadataId, {
-			fields: detailsSeasonsFragmentFields,
-			include: ["seasons"],
-		});
-		const seasonsFragment = fragment.seasons;
-		if (seasonsFragment === undefined || !seasonsFragment.hasMore) return seasonsFragment?.data ?? [];
-		return fetchCursorPages((cursor) =>
-			reelvault.seasons.list({
-				metadataId,
-				fields: detailsSeasonFields,
-				sortBy: "seasonNumber",
-				sortOrder: "asc",
-				limit: 500,
-				...(cursor !== undefined ? { cursor } : {}),
-			}),
-		);
-	};
-	const [seasons, episodes] = await Promise.all([
-		seasonsPage(),
-		fetchCursorPages((cursor) =>
-			reelvault.episodes.list({
-				metadataId,
-				fields: detailsEpisodeFields,
-				include: ["mediaFiles"],
-				sortBy: "episodeNumber",
-				sortOrder: "asc",
-				limit: 500,
-				...(cursor !== undefined ? { cursor } : {}),
-			}),
-		),
-	]);
-	// The server applies the active profile's effective episode order and specials policy to this
-	// metadata-scoped episodes read (including the explicit episodeNumber/asc sort above), and hidden
-	// specials are already filtered out. Grouping only attaches episodes to their season, preserving
-	// the server order within each season; it must not re-sort or re-filter.
-	return groupEpisodesBySeason(seasons, episodes);
+function detailsSeasonsKey(metadataId: string) {
+	return [...queryKeys.details(metadataId), "seasons"] as const;
 }
 
-/** The episode tree on its own request, so the header and the play button never wait for every episode. */
-export function useDetailsSeasons(metadataId: string | undefined, metadataType: string | undefined) {
+function detailsSeasonEpisodesKey(metadataId: string, seasonId: string) {
+	return [...queryKeys.details(metadataId), "seasons", seasonId, "episodes"] as const;
+}
+
+async function fetchDetailsSeasonsList(metadataId: string) {
+	return await fetchCursorPages((cursor) => reelvault.seasons.list(detailsSeasonsListQuery(metadataId, cursor)));
+}
+
+// The server strips `mediaFiles` from episode rows unless it is included, whatever `fields` says.
+async function fetchSeasonEpisodes(seasonId: string) {
+	// The server applies the active profile's effective episode order and specials policy to this
+	// series-scoped read (including the explicit episodeNumber/asc sort above), and hidden specials
+	// are already filtered out. Ordering inside the returned season is the server's, never re-sorted.
+	return await fetchCursorPages((cursor) => reelvault.episodes.list(detailsSeasonEpisodesQuery(seasonId, cursor)));
+}
+
+const NO_SEASON_ROWS: Awaited<ReturnType<typeof fetchDetailsSeasonsList>> = [];
+const NO_SEASON_EPISODES: Awaited<ReturnType<typeof fetchSeasonEpisodes>> = [];
+
+function seasonEpisodesQueryOptions(metadataId: string | undefined, seasonId: string | undefined, enabled: boolean) {
+	return {
+		queryKey: detailsSeasonEpisodesKey(metadataId ?? "", seasonId ?? ""),
+		queryFn: () => fetchSeasonEpisodes(seasonId ?? ""),
+		enabled: enabled && seasonId !== undefined,
+		staleTime: DETAILS_QUERY_STALE_TIME,
+	};
+}
+
+function seasonTree(
+	seasonRows: typeof NO_SEASON_ROWS,
+	firstSeasonId: string | undefined,
+	firstEpisodes: typeof NO_SEASON_EPISODES,
+	activeSeasonId: string | undefined,
+	selectedEpisodes: typeof NO_SEASON_EPISODES,
+) {
+	const extraEpisodes = activeSeasonId === firstSeasonId ? NO_SEASON_EPISODES : selectedEpisodes;
+	return groupEpisodesBySeason(seasonRows, [...firstEpisodes, ...extraEpisodes]);
+}
+
+function useRefetchSeasons(
+	refetchList: () => Promise<unknown>,
+	firstSeasonId: string | undefined,
+	refetchFirst: () => Promise<unknown>,
+	activeSeasonId: string | undefined,
+	refetchSelected: () => Promise<unknown>,
+) {
+	return useCallback(async (): Promise<unknown> => {
+		const pending: Array<Promise<unknown>> = [refetchList()];
+		if (firstSeasonId !== undefined) pending.push(refetchFirst());
+		if (activeSeasonId !== undefined && activeSeasonId !== firstSeasonId) pending.push(refetchSelected());
+		return await Promise.all(pending);
+	}, [refetchList, refetchFirst, refetchSelected, firstSeasonId, activeSeasonId]);
+}
+
+/**
+ * The seasons list plus only the selected season's episodes (and the first season's when the user
+ * switches away, so the series hero keeps its first-episode play fallback). Seasons not opened yet
+ * stay empty and are fetched lazily when selected.
+ */
+export function useDetailsSeasons(metadataId: string | undefined, metadataType: string | undefined, selectedSeasonIndex: number) {
 	const ready = useSessionReady();
-	return useQuery({
-		queryKey: [...queryKeys.details(metadataId ?? ""), "seasons"],
-		queryFn: () => fetchDetailsSeasons(metadataId ?? ""),
-		enabled: ready && Boolean(metadataId) && metadataType === "tv_show",
-		staleTime: 300_000,
+	const enabled = ready && Boolean(metadataId) && metadataType === "tv_show";
+	const seasonsListQuery = useQuery({
+		queryKey: detailsSeasonsKey(metadataId ?? ""),
+		queryFn: () => fetchDetailsSeasonsList(metadataId ?? ""),
+		enabled,
+		staleTime: DETAILS_QUERY_STALE_TIME,
 	});
+	const seasonRows = seasonsListQuery.data ?? NO_SEASON_ROWS;
+	const firstSeasonId = seasonRows.at(0)?.id;
+	const activeSeasonId = selectedSeasonId(seasonRows, selectedSeasonIndex);
+	const firstEpisodesQuery = useQuery(seasonEpisodesQueryOptions(metadataId, firstSeasonId, enabled));
+	const selectedEpisodesQuery = useQuery(seasonEpisodesQueryOptions(metadataId, activeSeasonId, enabled));
+	const data = seasonTree(
+		seasonRows,
+		firstSeasonId,
+		firstEpisodesQuery.data ?? NO_SEASON_EPISODES,
+		activeSeasonId,
+		selectedEpisodesQuery.data ?? NO_SEASON_EPISODES,
+	);
+	const refetch = useRefetchSeasons(
+		seasonsListQuery.refetch,
+		firstSeasonId,
+		firstEpisodesQuery.refetch,
+		activeSeasonId,
+		selectedEpisodesQuery.refetch,
+	);
+	return {
+		data,
+		isLoading: seasonsListQuery.isLoading || selectedEpisodesQuery.isLoading,
+		isError: seasonsListQuery.isError || selectedEpisodesQuery.isError || firstEpisodesQuery.isError,
+		refetch,
+	};
 }
 
 /** The cast of a title from its own request; the details screen draws without it and fills the cast section in. */
@@ -498,8 +559,21 @@ export async function prefetchDetails(metadataId: string): Promise<void> {
 			.catch(noop);
 		return;
 	}
+	const seasons = await queryClient
+		.query({
+			queryKey: detailsSeasonsKey(metadataId),
+			queryFn: () => fetchDetailsSeasonsList(metadataId),
+			staleTime: DETAILS_QUERY_STALE_TIME,
+		})
+		.catch(noop);
+	const firstSeasonId = seasons?.at(0)?.id;
+	if (firstSeasonId === undefined) return;
 	await queryClient
-		.query({ queryKey: [...queryKeys.details(metadataId), "seasons"], queryFn: () => fetchDetailsSeasons(metadataId) })
+		.query({
+			queryKey: detailsSeasonEpisodesKey(metadataId, firstSeasonId),
+			queryFn: () => fetchSeasonEpisodes(firstSeasonId),
+			staleTime: DETAILS_QUERY_STALE_TIME,
+		})
 		.catch(noop);
 }
 
@@ -549,13 +623,18 @@ export function useWatchlist() {
 	});
 }
 
+interface ToggleWatchlistContext {
+	previousDetails: Awaited<ReturnType<typeof fetchDetails>> | undefined;
+	previousStates: Array<[readonly unknown[], Awaited<ReturnType<typeof fetchMetadataStates>> | undefined]>;
+}
+
 export function useToggleWatchlist(metadataId: string) {
 	// The provider client of the identity active when the mutation runs: the
 	// optimistic write and its rollback stay in that identity's cache even if
 	// the identity switches while the request is in flight.
 	const client = useQueryClient();
 	const detailsKey = queryKeys.details(metadataId);
-	return useAppMutation<unknown, boolean, { previousDetails: Awaited<ReturnType<typeof fetchDetails>> | undefined }>({
+	return useAppMutation<unknown, boolean, ToggleWatchlistContext>({
 		mutationFn: async (inDefaultList: boolean) =>
 			inDefaultList ? reelvault.playlists.deleteFromDefaultList(metadataId) : reelvault.playlists.addToDefaultList(metadataId),
 		outbox: (inDefaultList) => ({
@@ -564,15 +643,27 @@ export function useToggleWatchlist(metadataId: string) {
 			payload: { metadataId, inDefaultList: !inDefaultList },
 		}),
 		onMutate: async (inDefaultList) => {
-			await client.cancelQueries({ queryKey: detailsKey, exact: true });
+			await Promise.all([
+				client.cancelQueries({ queryKey: detailsKey, exact: true }),
+				client.cancelQueries({ queryKey: queryKeys.metadataStates }),
+			]);
 			const previousDetails = client.getQueryData<Awaited<ReturnType<typeof fetchDetails>>>(detailsKey);
+			const previousStates = client.getQueriesData<Awaited<ReturnType<typeof fetchMetadataStates>>>({
+				queryKey: queryKeys.metadataStates,
+			});
 			const optimistic = withDefaultListState(previousDetails, !inDefaultList);
 			if (optimistic !== undefined) client.setQueryData(detailsKey, optimistic);
-			return { previousDetails };
+			if (previousStates.length > 0) {
+				client.setQueriesData<Awaited<ReturnType<typeof fetchMetadataStates>>>({ queryKey: queryKeys.metadataStates }, (previous) =>
+					withMetadataStates(previous, metadataId, !inDefaultList),
+				);
+			}
+			return { previousDetails, previousStates };
 		},
 		onError: (_error, _variables, context) => {
 			if (context?.previousDetails !== undefined) client.setQueryData(detailsKey, context.previousDetails);
+			for (const [queryKey, data] of context?.previousStates ?? []) client.setQueryData(queryKey, data);
 		},
-		invalidateOnSettled: [detailsKey, queryKeys.watchlist],
+		invalidateOnSettled: [detailsKey, queryKeys.watchlist, queryKeys.metadataStates],
 	});
 }

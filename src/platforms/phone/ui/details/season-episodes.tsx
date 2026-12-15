@@ -70,6 +70,7 @@ export function SeasonEpisodes({
 	}
 	if (seasons.length === 0) return null;
 	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
+	const selectedSeasonLoading = loading && selectedSeason.episodes.length === 0;
 	const visibleEpisodes = episodeWindow(selectedSeason.episodes, visibleCount);
 	const seasonChipActive = { backgroundColor: colors.accent, borderColor: colors.accent };
 	const seasonChipTextActive = { color: colors.onAccent };
@@ -104,58 +105,60 @@ export function SeasonEpisodes({
 					}}
 				/>
 			) : null}
-			{visibleEpisodes.map((episode) => {
-				const preferredFile = preferredPlayableFile(episode.mediaFiles, episode.preferredMediaFileId);
-				const progressInfo = progress === undefined ? null : episodeProgress(episode.id, progress);
-				const episodeLabel = `${episode.episodeNumber}. ${episode.title ?? t().detailsEpisodeLabel(episode.episodeNumber, null)}`;
-				return (
-					<AppPressable
-						key={episode.id}
-						style={detailsStyles.episode}
-						disabled={preferredFile === undefined}
-						onPress={() => {
-							if (preferredFile !== undefined) onOpenEpisode(preferredFile.id);
-						}}
-					>
-						<View style={[detailsStyles.episodeThumb, { backgroundColor: colors.surfaceElevated }]}>
-							{episode.imageId !== null ? (
-								<Image
-									source={{ uri: resolveImageUrl(serverUrl, episode.imageId, { width: 300 }) }}
-									style={StyleSheet.absoluteFill}
-									contentFit="cover"
-									cachePolicy="memory-disk"
-								/>
-							) : null}
-							{preferredFile !== undefined ? (
-								<View style={detailsStyles.playBadge}>
-									<Play size={iconSize.xs} color={overlay.white} />
-								</View>
-							) : null}
-						</View>
-						<View style={detailsStyles.episodeBody}>
-							<AppText variant="body" numberOfLines={1}>
-								{episodeLabel}
-							</AppText>
-							{episode.overview !== null ? (
-								<AppText variant="caption" numberOfLines={2} color={colors.textMuted}>
-									{episode.overview}
-								</AppText>
-							) : null}
-							{progressInfo !== null && progressInfo.percent > 0 ? (
-								<View style={[detailsStyles.episodeProgress, { backgroundColor: colors.border }]}>
-									<View
-										style={{
-											width: `${progressInfo.percent}%`,
-											height: layout.progressHeight,
-											backgroundColor: colors.accent,
-										}}
+			{selectedSeasonLoading ? <SkeletonGrid rows={1} /> : null}
+			{!selectedSeasonLoading &&
+				visibleEpisodes.map((episode) => {
+					const preferredFile = preferredPlayableFile(episode.mediaFiles, episode.preferredMediaFileId);
+					const progressInfo = progress === undefined ? null : episodeProgress(episode.id, progress);
+					const episodeLabel = `${episode.episodeNumber}. ${episode.title ?? t().detailsEpisodeLabel(episode.episodeNumber, null)}`;
+					return (
+						<AppPressable
+							key={episode.id}
+							style={detailsStyles.episode}
+							disabled={preferredFile === undefined}
+							onPress={() => {
+								if (preferredFile !== undefined) onOpenEpisode(preferredFile.id);
+							}}
+						>
+							<View style={[detailsStyles.episodeThumb, { backgroundColor: colors.surfaceElevated }]}>
+								{episode.imageId !== null ? (
+									<Image
+										source={{ uri: resolveImageUrl(serverUrl, episode.imageId, { width: 300 }) }}
+										style={StyleSheet.absoluteFill}
+										contentFit="cover"
+										cachePolicy="memory-disk"
 									/>
-								</View>
-							) : null}
-						</View>
-					</AppPressable>
-				);
-			})}
+								) : null}
+								{preferredFile !== undefined ? (
+									<View style={detailsStyles.playBadge}>
+										<Play size={iconSize.xs} color={overlay.white} />
+									</View>
+								) : null}
+							</View>
+							<View style={detailsStyles.episodeBody}>
+								<AppText variant="body" numberOfLines={1}>
+									{episodeLabel}
+								</AppText>
+								{episode.overview !== null ? (
+									<AppText variant="caption" numberOfLines={2} color={colors.textMuted}>
+										{episode.overview}
+									</AppText>
+								) : null}
+								{progressInfo !== null && progressInfo.percent > 0 ? (
+									<View style={[detailsStyles.episodeProgress, { backgroundColor: colors.border }]}>
+										<View
+											style={{
+												width: `${progressInfo.percent}%`,
+												height: layout.progressHeight,
+												backgroundColor: colors.accent,
+											}}
+										/>
+									</View>
+								) : null}
+							</View>
+						</AppPressable>
+					);
+				})}
 			{visibleCount < selectedSeason.episodes.length ? (
 				<AppButton label={t().searchLoadMore()} variant="ghost" onPress={() => setVisibleCount((count) => count + EPISODE_PAGE_SIZE)} />
 			) : null}

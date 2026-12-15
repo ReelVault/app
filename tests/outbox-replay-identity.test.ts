@@ -70,7 +70,7 @@ await mock.module("react-native-mmkv", () => ({
 }));
 
 const { detach } = await import("@/common/lib/detach");
-const { continueWatchingOperationKey, MAX_QUEUED_CONFLICT_ATTEMPTS, playbackProgressOperationKey } = await import(
+const { continueWatchingOperationKey, MAX_QUEUED_CONFLICT_ATTEMPTS, playbackProgressOperationKey, watchedTitleOperationKey } = await import(
 	"@/common/api/mutation-outbox"
 );
 const { enqueueOperation, flushMutationOutbox } = await import("@/common/api/outbox-runtime");
@@ -199,6 +199,38 @@ describe("outbox replay identity", () => {
 		expect(requests).toHaveLength(1);
 		expect(requests[0]?.method).toBe("POST");
 		expect(requests[0]?.url).toContain("/me/watched-history/bulk-create");
+	}, 10_000);
+
+	test("a queued whole-series watched toggle resolves the series' file ids and replays as bulk watched-history", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: watchedTitleOperationKey("meta-1"),
+			kind: "watched",
+			payload: { metadataId: "meta-1", watched: true },
+		});
+		respond = (request) =>
+			request.method === "GET" && request.url.includes("/episodes")
+				? Response.json({
+						data: [{ id: "ep-1", mediaFiles: [{ id: "file-1" }, { id: "file-2" }] }],
+						page: 1,
+						limit: 500,
+						total: 1,
+						totalPages: 1,
+						hasMore: false,
+					})
+				: Response.json({ updated: 2 });
+
+		const result = await flushMutationOutbox();
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(requests).toHaveLength(2);
+		expect(requests[0]?.method).toBe("GET");
+		expect(requests[0]?.url).toContain("/episodes");
+		expect(requests[0]?.url).toContain("metadataId=meta-1");
+		expect(requests[1]?.method).toBe("POST");
+		expect(requests[1]?.url).toContain("/me/watched-history/bulk-create");
 	}, 10_000);
 
 	test("a definitive 403 during replay drops its operation with a visible signal and the flush continues", async () => {

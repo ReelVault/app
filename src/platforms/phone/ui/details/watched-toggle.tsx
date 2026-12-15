@@ -10,14 +10,16 @@ export function WatchedToggle({
 	metadataId,
 	fileIds,
 	isWatched,
+	wholeSeries = false,
 }: {
 	metadataId: string;
 	fileIds: string[];
 	isWatched: boolean | undefined;
+	wholeSeries?: boolean;
 }): ReactNode {
 	const { colors } = useTheme();
-	const { watched, pending, toggle } = useWatchedToggle(metadataId, fileIds, isWatched);
-	if (watched === null || fileIds.length === 0) return null;
+	const { watched, pending, toggle } = useWatchedToggle(metadataId, fileIds, isWatched, wholeSeries);
+	if (watched === null || (!wholeSeries && fileIds.length === 0)) return null;
 
 	return (
 		<ActionItem

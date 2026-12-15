@@ -149,10 +149,10 @@ function neighborEntry(episodeId: string, mediaFileId: string | null, overrides:
 
 describe("1.7 playback resource queries", () => {
 	test("ask for the media streams, minimal title field, file progress, episode context and subtitle filter", () => {
-		expect(mediaStreamsQuery()).toEqual({ include: ["streams"] });
+		expect(mediaStreamsQuery()).toEqual({ fields: "id,metadataId,episodeId,duration", include: ["streams"] });
 		expect(playbackTitleQuery()).toEqual({ fields: "title" });
 		expect(playbackProgressQuery("meta-1")).toEqual({ metadataId: "meta-1", include: ["fileProgress"] });
-		expect(episodeDetailsQuery()).toEqual({ include: ["mediaFiles"] });
+		expect(episodeDetailsQuery()).toEqual({ fields: "id,seasonId,episodeNumber,title" });
 		expect(subtitleListQuery("file-1")).toEqual({ mediaFileId: "file-1" });
 	});
 });

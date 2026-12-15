@@ -20,3 +20,22 @@ export function withProgressRating<T extends { rating: number | null }>(progress
 	if (progress === undefined) return progress;
 	return { ...progress, rating };
 }
+
+interface MetadataStateRow {
+	id: string;
+	state?: { inDefaultList: boolean } | undefined;
+}
+
+/** Rewrites one title's `inDefaultList` inside a metadata state list response, leaving other rows untouched. */
+export function withMetadataStates<T extends { data: MetadataStateRow[] }>(
+	page: T | undefined,
+	metadataId: string,
+	inDefaultList: boolean,
+): T | undefined {
+	if (page === undefined) return page;
+	const data = page.data.map((row) => {
+		if (row.id !== metadataId || row.state === undefined) return row;
+		return { ...row, state: { ...row.state, inDefaultList } };
+	});
+	return data.some((row, index) => row !== page.data[index]) ? { ...page, data } : page;
+}

@@ -15,7 +15,9 @@ interface RatingOperationPayload {
 }
 
 interface WatchedOperationPayload {
-	ids: string[];
+	/** Concrete media file ids, or the series metadataId whose files are resolved at replay. */
+	ids?: string[];
+	metadataId?: string;
 	watched: boolean;
 }
 
@@ -84,6 +86,10 @@ export function watchedOperationKey(ids: readonly string[]): string {
 	return `watched:${[...ids].toSorted().join(",")}`;
 }
 
+export function watchedTitleOperationKey(metadataId: string): string {
+	return `watched-title:${metadataId}`;
+}
+
 export function playbackProgressOperationKey(mediaFileId: string): string {
 	return `playback-progress:${mediaFileId}`;
 }
@@ -127,7 +133,10 @@ function isValidPayload(kind: string, payload: unknown): boolean {
 		case "rating":
 			return typeof payload.metadataId === "string" && (typeof payload.rating === "number" || payload.rating === null);
 		case "watched":
-			return isStringArray(payload.ids) && typeof payload.watched === "boolean";
+			return (
+				typeof payload.watched === "boolean" &&
+				(isStringArray(payload.ids) || (typeof payload.metadataId === "string" && payload.metadataId.length > 0))
+			);
 		case "playback-progress":
 			return (
 				typeof payload.mediaFileId === "string" &&

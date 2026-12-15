@@ -31,6 +31,11 @@ type DetailsSeason = SelectFields<Season, DetailsSeasonFields> & { episodes: Det
 
 export type DetailsSeasons = DetailsSeason[];
 
+/** The season the picker shows: the selected index, or the first season when the index is out of range. */
+export function selectedSeasonId(seasons: ReadonlyArray<{ id: string }>, selectedSeasonIndex: number): string | undefined {
+	return (seasons.at(selectedSeasonIndex) ?? seasons.at(0))?.id;
+}
+
 const CAST_LIMIT = 20;
 
 export interface EpisodeProgressInfo {

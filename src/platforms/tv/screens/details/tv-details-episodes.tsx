@@ -138,6 +138,7 @@ const TvEpisodeCard = memo(function TvEpisodeCard({
 
 export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	seasons,
+	loading,
 	loadFailed,
 	onRetry,
 	selectedSeasonIndex,
@@ -148,6 +149,7 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 	onFocusSection,
 }: {
 	seasons: DetailsSeasons;
+	loading: boolean;
 	loadFailed: boolean;
 	onRetry: () => void;
 	selectedSeasonIndex: number;
@@ -168,8 +170,17 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 			</View>
 		);
 	}
+	if (loading && seasons.length === 0) {
+		return (
+			<View style={{ gap: tvMetrics.gap, paddingLeft: tvMetrics.contentX }}>
+				<TvText variant="heading">{t().detailsEpisodes()}</TvText>
+				<TvText variant="body">{t().loadingGeneric()}</TvText>
+			</View>
+		);
+	}
 	if (seasons.length === 0) return null;
 	const selectedSeason = seasons.at(selectedSeasonIndex) ?? seasons[0];
+	const selectedSeasonLoading = loading && selectedSeason.episodes.length === 0;
 	return (
 		<View style={{ gap: tvMetrics.gap }}>
 			<TvText variant="heading" style={{ paddingLeft: tvMetrics.contentX }}>
@@ -206,29 +217,35 @@ export const TvEpisodesShelf = memo(function TvEpisodesShelf({
 					)}
 				/>
 			) : null}
-			<FlatList
-				removeClippedSubviews={false}
-				fadingEdgeLength={tvMetrics.safeX}
-				horizontal
-				showsHorizontalScrollIndicator={false}
-				data={selectedSeason.episodes}
-				keyExtractor={(episode) => episode.id}
-				initialNumToRender={5}
-				maxToRenderPerBatch={3}
-				windowSize={3}
-				updateCellsBatchingPeriod={50}
-				getItemLayout={(_data, index) => ({ length: EPISODE_WIDTH, offset: tvMetrics.contentX + index * (EPISODE_WIDTH + 16), index })}
-				contentContainerStyle={{ paddingLeft: tvMetrics.contentX, paddingRight: tvMetrics.safeX, paddingVertical: 8, gap: 16 }}
-				renderItem={({ item: episode }) => (
-					<TvEpisodeCard
-						episode={episode}
-						serverUrl={serverUrl}
-						progressPercent={progress === undefined ? 0 : (episodeProgress(episode.id, progress)?.percent ?? 0)}
-						onOpen={onOpenEpisode}
-						onFocus={onFocusSection}
-					/>
-				)}
-			/>
+			{selectedSeasonLoading ? (
+				<TvText variant="body" style={{ paddingLeft: tvMetrics.contentX }}>
+					{t().loadingGeneric()}
+				</TvText>
+			) : (
+				<FlatList
+					removeClippedSubviews={false}
+					fadingEdgeLength={tvMetrics.safeX}
+					horizontal
+					showsHorizontalScrollIndicator={false}
+					data={selectedSeason.episodes}
+					keyExtractor={(episode) => episode.id}
+					initialNumToRender={5}
+					maxToRenderPerBatch={3}
+					windowSize={3}
+					updateCellsBatchingPeriod={50}
+					getItemLayout={(_data, index) => ({ length: EPISODE_WIDTH, offset: tvMetrics.contentX + index * (EPISODE_WIDTH + 16), index })}
+					contentContainerStyle={{ paddingLeft: tvMetrics.contentX, paddingRight: tvMetrics.safeX, paddingVertical: 8, gap: 16 }}
+					renderItem={({ item: episode }) => (
+						<TvEpisodeCard
+							episode={episode}
+							serverUrl={serverUrl}
+							progressPercent={progress === undefined ? 0 : (episodeProgress(episode.id, progress)?.percent ?? 0)}
+							onOpen={onOpenEpisode}
+							onFocus={onFocusSection}
+						/>
+					)}
+				/>
+			)}
 		</View>
 	);
 });

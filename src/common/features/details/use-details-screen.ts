@@ -17,7 +17,7 @@ import {
 	useSimilar,
 	useToggleWatchlist,
 } from "@/common/features/browse/hooks";
-import type { DetailsCast, DetailsMediaFile, DetailsSeasons } from "@/common/features/details/details-logic";
+import type { DetailsCast, DetailsMediaFile } from "@/common/features/details/details-logic";
 import { titleActionGates } from "@/common/features/details/details-logic";
 import { useViewer } from "@/common/features/viewer/use-viewer";
 import { translateActionCode } from "@/common/i18n/error-text";
@@ -32,7 +32,6 @@ function desiredRating({ rating, current }: { rating: number; current: number | 
 }
 
 const NO_CAST: DetailsCast = [];
-const NO_SEASONS: DetailsSeasons = [];
 const NO_MEDIA_FILES: DetailsMediaFile[] = [];
 
 export function useDetailsScreen() {
@@ -40,13 +39,14 @@ export function useDetailsScreen() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const metadataId = typeof id === "string" ? id : "";
 	const serverUrl = useServerUrl();
+	const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(0);
 	const details = useDetails(metadataId);
 	const metadataType = details.data?.type;
 	const progressQuery = useDetailsProgress(metadataId);
 	const mediaFilesQuery = useDetailsMediaFiles(metadataId, metadataType);
 	const similar = useSimilar(metadataId);
 	const castQuery = useCast(metadataId);
-	const seasonsQuery = useDetailsSeasons(metadataId, metadataType);
+	const seasonsQuery = useDetailsSeasons(metadataId, metadataType, selectedSeasonIndex);
 	const { refetch: refetchSeasons } = seasonsQuery;
 	const retrySeasons = useCallback((): Promise<unknown> => refetchSeasons(), [refetchSeasons]);
 	const { refetch: refetchProgress } = progressQuery;
@@ -92,8 +92,6 @@ export function useDetailsScreen() {
 		},
 		invalidateOnSettled: [progressKey],
 	});
-	const [selectedSeasonIndex, setSelectedSeasonIndex] = useState(0);
-
 	const detailsState = details.data?.state;
 	const { capability } = useViewer();
 	const gates = titleActionGates(details.data?.actions, capability("downloads"));
@@ -114,7 +112,7 @@ export function useDetailsScreen() {
 		downloadBlockedReason: gates.download.allowed ? undefined : translateActionCode(gates.download.code),
 		similar,
 		cast: castQuery.data ?? NO_CAST,
-		seasons: seasonsQuery.data ?? NO_SEASONS,
+		seasons: seasonsQuery.data,
 		seasonsLoading: seasonsQuery.isLoading,
 		seasonsLoadFailed: seasonsQuery.isError,
 		retrySeasons,

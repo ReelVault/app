@@ -60,15 +60,6 @@ export const detailsSeasonFields = defineFields<Season>()("id", "seasonNumber");
 
 export type DetailsSeasonFields = typeof detailsSeasonFields;
 
-/** The `seasons` page fragment of Q4: core identity plus the fragment rows the episode tree groups by. */
-export const detailsSeasonsFragmentFields = defineFields<MetadataByIdResponse>()(
-	"id",
-	"type",
-	"seasons.data.id",
-	"seasons.data.seasonNumber",
-	"seasons.hasMore",
-);
-
 export const detailsEpisodeFields = defineFields<EpisodeWithRelations>()(
 	"id",
 	"seasonId",

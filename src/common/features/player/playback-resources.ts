@@ -1,8 +1,10 @@
 import type {
+	Episode,
 	EpisodeByIdQuery,
 	EpisodeByIdResponse,
 	EpisodeNeighborsResponse,
 	MediaChapter,
+	MediaFile,
 	MediaFileByIdQuery,
 	MediaFileByIdResponse,
 	MediaFilePreferences,
@@ -23,8 +25,12 @@ import { noop } from "@/common/lib/noop";
 
 export const playbackTitleFields = defineFields<Metadata>()("title");
 
-export function mediaStreamsQuery(): MediaFileByIdQuery {
-	return { include: ["streams"] };
+const playbackMediaFileFields = defineFields<MediaFile>()("id", "metadataId", "episodeId", "duration");
+
+const playbackEpisodeFields = defineFields<Episode>()("id", "seasonId", "episodeNumber", "title");
+
+export function mediaStreamsQuery(): MediaFileByIdQuery<typeof playbackMediaFileFields> {
+	return { fields: playbackMediaFileFields, include: ["streams"] };
 }
 
 export function playbackTitleQuery(): MetadataByIdQuery<typeof playbackTitleFields> {
@@ -35,8 +41,8 @@ export function playbackProgressQuery(metadataId: string): MetadataPlaybackProgr
 	return { metadataId, include: ["fileProgress"] };
 }
 
-export function episodeDetailsQuery(): EpisodeByIdQuery {
-	return { include: ["mediaFiles"] };
+export function episodeDetailsQuery(): EpisodeByIdQuery<typeof playbackEpisodeFields> {
+	return { fields: playbackEpisodeFields };
 }
 
 export function subtitleListQuery(mediaFileId: string): SubtitleFilters {

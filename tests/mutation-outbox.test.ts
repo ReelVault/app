@@ -12,6 +12,7 @@ import {
 	type QueuedOperation,
 	type QueuedOperationDraft,
 	serializeOutbox,
+	watchedTitleOperationKey,
 	watchlistOperationKey,
 	withOwner,
 } from "@/common/api/mutation-outbox";
@@ -39,6 +40,7 @@ describe("withOwner", () => {
 		{ key: "watchlist:meta-1", kind: "watchlist", payload: { metadataId: "meta-1", inDefaultList: true } },
 		{ key: "rating:meta-1", kind: "rating", payload: { metadataId: "meta-1", rating: null } },
 		{ key: "watched:meta-1", kind: "watched", payload: { ids: ["meta-1"], watched: false } },
+		{ key: watchedTitleOperationKey("meta-1"), kind: "watched", payload: { metadataId: "meta-1", watched: true } },
 		{ key: "playback-progress:file-1", kind: "playback-progress", payload: { mediaFileId: "file-1", position: 42 } },
 		{
 			key: "continue-watching:dismiss:meta-1",
@@ -148,6 +150,21 @@ describe("MutationOutbox persistence", () => {
 			kind: "continue-watching",
 			payload: { action: "watched", metadataId: "meta-1", mediaFileId: "file-1" },
 		});
+	});
+
+	test("a whole-series watched operation stores its metadataId and parses without concrete file ids", () => {
+		const operation = {
+			id: "op-series-watched",
+			key: watchedTitleOperationKey("meta-1"),
+			owner: OWNER,
+			queuedAt: 1,
+			kind: "watched" as const,
+			payload: { metadataId: "meta-1", watched: true },
+		};
+
+		expect(parseOutbox(JSON.stringify([operation]))).toEqual([operation]);
+		expect(parseOutbox(JSON.stringify([{ ...operation, payload: { watched: true } }]))).toEqual([]);
+		expect(parseOutbox(JSON.stringify([{ ...operation, payload: { metadataId: "", watched: true } }]))).toEqual([]);
 	});
 
 	test("an operation stored before conflict attempts were counted still parses", () => {

@@ -21,6 +21,7 @@ export interface QueryKeys {
 	similar: (metadataId: string) => readonly string[];
 	universalSearch: (query: string) => readonly string[];
 	watchlist: readonly string[];
+	metadataStates: readonly string[];
 	popular: readonly string[];
 	subtitleContent: (subtitleId: string) => readonly string[];
 	notifications: readonly string[];
@@ -62,6 +63,7 @@ export const queryKeys: QueryKeys = {
 	similar: (metadataId: string) => ["similar", metadataId],
 	universalSearch: (query: string) => ["search", "universal", query],
 	watchlist: ["watchlist"],
+	metadataStates: ["metadata", "states"],
 	popular: ["metadata", "popular"],
 	subtitleContent: (subtitleId: string) => ["subtitle-content", subtitleId],
 	notifications: ["notifications"],

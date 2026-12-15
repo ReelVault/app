@@ -30,6 +30,7 @@ function rateIconFor(rating: number | null): LucideIcon {
 export interface TvDetailsActionsProps {
 	metadataId: string;
 	watchableFileIds: string[];
+	wholeSeries: boolean;
 	isWatched: boolean | undefined;
 	resumeAvailable: boolean;
 	playDisabled: boolean;
@@ -49,6 +50,7 @@ export interface TvDetailsActionsProps {
 export function TvDetailsActions({
 	metadataId,
 	watchableFileIds,
+	wholeSeries,
 	isWatched,
 	resumeAvailable,
 	playDisabled,
@@ -92,7 +94,7 @@ export function TvDetailsActions({
 					disabled={watchlistPending}
 					onPress={onToggleWatchlist}
 				/>
-				<TvWatchedButton metadataId={metadataId} fileIds={watchableFileIds} isWatched={isWatched} />
+				<TvWatchedButton metadataId={metadataId} fileIds={watchableFileIds} isWatched={isWatched} wholeSeries={wholeSeries} />
 				<TvActionPill
 					compact
 					label={t().detailsRateAction()}

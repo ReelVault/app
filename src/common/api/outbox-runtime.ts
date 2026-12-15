@@ -1,5 +1,6 @@
 import { type ReelVaultClient, ReelVaultError, type RequestOptions } from "@reelvault/sdk/client";
 import { onlineManager } from "@tanstack/react-query";
+import { fetchWatchableFileIds } from "@/common/features/details/watchable-files";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
@@ -56,10 +57,13 @@ async function executeOperation(operation: QueuedOperation, client: ReelVaultCli
 			else await client.me.rate(metadataId, { rating }, requestOptions);
 			return;
 		}
-		case "watched":
-			if (operation.payload.watched) await client.me.bulkCreateWatchedHistory(operation.payload.ids, requestOptions);
-			else await client.me.bulkDeleteWatchedHistory(operation.payload.ids, requestOptions);
+		case "watched": {
+			const ids = operation.payload.ids ?? (await fetchWatchableFileIds(operation.payload.metadataId ?? "", client));
+			if (ids.length === 0) return;
+			if (operation.payload.watched) await client.me.bulkCreateWatchedHistory(ids, requestOptions);
+			else await client.me.bulkDeleteWatchedHistory(ids, requestOptions);
 			return;
+		}
 		case "playback-progress": {
 			const { mediaFileId, audioStreamIndex, subtitleId } = operation.payload;
 			const body: { position: number; audioStreamIndex?: number; subtitleId?: string | null } = {
@@ -99,6 +103,7 @@ function invalidateForOperation(operation: QueuedOperation): void {
 		case "watchlist":
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(operation.payload.metadataId), exact: true }));
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.watchlist }));
+			detach(queryClient.invalidateQueries({ queryKey: queryKeys.metadataStates }));
 			return;
 		case "rating":
 			detach(queryClient.invalidateQueries({ queryKey: [...queryKeys.details(operation.payload.metadataId), "progress"] }));
@@ -112,6 +117,7 @@ function invalidateForOperation(operation: QueuedOperation): void {
 		case "continue-watching":
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }));
 			detach(queryClient.invalidateQueries({ queryKey: queryKeys.details(operation.payload.metadataId) }));
+			detach(queryClient.invalidateQueries({ queryKey: queryKeys.metadataStates }));
 			return;
 		default:
 			return;

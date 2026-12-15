@@ -11,6 +11,15 @@ interface TestPage<T> {
 	page: number;
 	total: number | null;
 	hasMore: boolean;
+	totalPages?: number;
+}
+
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+	let resolveRead!: (value: T) => void;
+	const promise = new Promise<T>((resolve) => {
+		resolveRead = resolve;
+	});
+	return { promise, resolve: resolveRead };
 }
 
 function playlistItem(index: number): { id: string; position: number } {
@@ -38,6 +47,36 @@ describe("fetchAllPlaylistPages", () => {
 		expect(items[499]?.id).toBe("item-499");
 		expect(items[500]?.id).toBe("item-500");
 		expect(items[501]?.id).toBe("item-501");
+	});
+
+	test("starts every page after the first in parallel when the first page announces totalPages", async () => {
+		const page2 = deferred<TestPage<{ id: string; position: number }>>();
+		const page3 = deferred<TestPage<{ id: string; position: number }>>();
+		const requested: number[] = [];
+		const fetched = fetchAllPlaylistPages((page) => {
+			requested.push(page);
+			if (page === 1) {
+				return Promise.resolve({
+					data: [playlistItem(0)],
+					page: 1,
+					total: 3,
+					hasMore: true,
+					totalPages: 3,
+				});
+			}
+			return page === 2 ? page2.promise : page3.promise;
+		});
+
+		await Promise.resolve();
+		await Promise.resolve();
+		// Both remaining pages are requested before page 2 resolves.
+		expect(requested).toEqual([1, 2, 3]);
+
+		page3.resolve({ data: [playlistItem(2)], page: 3, total: 3, hasMore: false });
+		page2.resolve({ data: [playlistItem(1)], page: 2, total: 3, hasMore: true });
+		const items = await fetched;
+
+		expect(items.map((item) => item.id)).toEqual(["item-0", "item-1", "item-2"]);
 	});
 
 	test("preserves the server-provided order instead of re-sorting by position", async () => {
@@ -91,6 +130,15 @@ describe("fetchAllPlaylistPages", () => {
 		await expect(
 			fetchAllPlaylistPages(() => Promise.resolve({ data: [playlistItem(0)], page: 99, total: null, hasMore: true })),
 		).rejects.toThrow("page 99");
+		await expect(
+			fetchAllPlaylistPages((page) =>
+				Promise.resolve(
+					page === 1
+						? { data: [playlistItem(0)], page: 1, total: 2, hasMore: true, totalPages: 2 }
+						: { data: [playlistItem(1)], page: 9, total: 2, hasMore: false },
+				),
+			),
+		).rejects.toThrow("page 9");
 	});
 
 	test("dedupes an id repeated across pages when the unique count still matches the total", async () => {

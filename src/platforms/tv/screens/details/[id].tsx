@@ -98,6 +98,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		similar,
 		cast: castEntries,
 		seasons,
+		seasonsLoading,
 		seasonsLoadFailed,
 		retrySeasons,
 		progressLoadFailed,
@@ -164,6 +165,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 				return (
 					<TvEpisodesShelf
 						seasons={seasons}
+						loading={seasonsLoading}
 						loadFailed={seasonsLoadFailed}
 						onRetry={onRetrySeasons}
 						selectedSeasonIndex={selectedSeasonIndex}
@@ -212,6 +214,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		},
 		[
 			seasons,
+			seasonsLoading,
 			seasonsLoadFailed,
 			onRetrySeasons,
 			selectedSeasonIndex,
@@ -257,6 +260,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 					<TvDetailsActions
 						metadataId={metadataId}
 						watchableFileIds={watchableIds}
+						wholeSeries={metadata.type === "tv_show"}
 						isWatched={isWatched}
 						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
 						playDisabled={!playAllowed || hero.playTarget.mediaFileId === undefined}

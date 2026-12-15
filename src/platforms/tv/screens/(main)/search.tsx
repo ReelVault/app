@@ -277,9 +277,9 @@ export default function TvSearchScreen() {
 		() => (collectionSearch.data?.data ?? []).map((collection) => ({ id: collection.id, title: collection.name })),
 		[collectionSearch.data?.data],
 	);
-	const genresQuery = useGenres();
-	const genreList = useMemo(() => genresQuery.data?.data ?? [], [genresQuery.data?.data]);
 	const hasQuery = query.trim().length >= MIN_QUERY_LENGTH;
+	const genresQuery = useGenres({ enabled: !hasQuery });
+	const genreList = useMemo(() => genresQuery.data?.data ?? [], [genresQuery.data?.data]);
 	const results = useMemo(() => flattenPages(search.data?.pages), [search.data?.pages]);
 	const groups = useMemo(() => groupResults(results), [results]);
 	const titleItems = useMemo(() => groups.titles.map((result) => toTitleItem(serverUrl, result)), [groups.titles, serverUrl]);

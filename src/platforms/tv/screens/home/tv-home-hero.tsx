@@ -8,7 +8,7 @@ import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Star from "lucide-react-native/icons/star";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import { useDetails, useToggleWatchlist } from "@/common/features/browse/hooks";
+import { useMetadataStates, useToggleWatchlist } from "@/common/features/browse/hooks";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
@@ -184,12 +184,12 @@ export function TvHomeHeroHeader({ height, slides, onPlay, onDetails, onActionsF
 	const item = slides.at(slide);
 	const rotating = useTvHomeHeroStore((state) => state.rotating) && slides.length > 1;
 	const nextSlide = useTvHomeHeroStore((state) => state.nextSlide);
-	const detailsQuery = useDetails(item?.metadataId);
-	const state = detailsQuery.data?.state;
+	const statesQuery = useMetadataStates(slides.map((hero) => hero.metadataId));
+	const state = statesQuery.data?.data.find((row) => row.id === item?.metadataId)?.state;
 	const toggleWatchlist = useToggleWatchlist(item?.metadataId ?? "");
 	const inWatchlist = state?.inDefaultList ?? false;
 	const watchlistAction = heroWatchlistAction({
-		queryFailed: detailsQuery.isError,
+		queryFailed: statesQuery.isError,
 		hasState: state !== undefined,
 		togglePending: toggleWatchlist.isPending,
 	});
@@ -215,7 +215,7 @@ export function TvHomeHeroHeader({ height, slides, onPlay, onDetails, onActionsF
 			inWatchlist={inWatchlist}
 			watchlistAction={watchlistAction}
 			onToggleWatchlist={() => toggleWatchlist.mutate(inWatchlist)}
-			onRetryWatchlist={() => detach(detailsQuery.refetch())}
+			onRetryWatchlist={() => detach(statesQuery.refetch())}
 			onActionsFocus={onActionsFocus}
 		/>
 	);
