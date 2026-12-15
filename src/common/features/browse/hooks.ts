@@ -22,6 +22,7 @@ import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 import { findRowInListQueries } from "@/common/features/browse/infinite-list";
+import { groupEpisodesBySeason } from "@/common/features/details/details-logic";
 import { anyHomeShelfFailed } from "@/common/features/home/home-model";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type CollectionSort, collectionSort } from "@/common/lib/collection-sort";
@@ -449,14 +450,11 @@ async function fetchDetailsSeasons(metadataId: string) {
 			}),
 		),
 	]);
-	// Raw episodes are aired order including specials; the removed details view applied the profile ordering policy.
-	const episodesBySeason = new Map<string, Array<(typeof episodes)[number]>>();
-	for (const episode of episodes) {
-		const grouped = episodesBySeason.get(episode.seasonId);
-		if (grouped === undefined) episodesBySeason.set(episode.seasonId, [episode]);
-		else grouped.push(episode);
-	}
-	return seasons.map((season) => ({ ...season, episodes: episodesBySeason.get(season.id) ?? [] }));
+	// The server applies the active profile's effective episode order and specials policy to this
+	// metadata-scoped episodes read (including the explicit episodeNumber/asc sort above), and hidden
+	// specials are already filtered out. Grouping only attaches episodes to their season, preserving
+	// the server order within each season; it must not re-sort or re-filter.
+	return groupEpisodesBySeason(seasons, episodes);
 }
 
 /** The episode tree on its own request, so the header and the play button never wait for every episode. */

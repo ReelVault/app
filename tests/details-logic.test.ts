@@ -5,9 +5,8 @@ await mock.module("expo-constants", () => ({
 	expoConfig: null,
 }));
 
-const { episodeWindow, playbackLoadFailure, preferredPlayableFile, resolvePlayTarget, titleActionGates } = await import(
-	"@/common/features/details/details-logic"
-);
+const { episodeWindow, groupEpisodesBySeason, playbackLoadFailure, preferredPlayableFile, resolvePlayTarget, titleActionGates } =
+	await import("@/common/features/details/details-logic");
 
 const episodes = Array.from({ length: 100 }, (_unused, index) => index + 1);
 
@@ -26,6 +25,44 @@ describe("episodeWindow", () => {
 		expect(episodeWindow([], 15)).toEqual([]);
 		expect(episodeWindow(episodes, 0)).toEqual([]);
 		expect(episodeWindow(episodes, -5)).toEqual([]);
+	});
+});
+
+describe("groupEpisodesBySeason", () => {
+	// Server-applied profile order (e.g. manual) need not match episodeNumber; grouping preserves it.
+	const serverSeasons = [{ id: "season-1" }, { id: "season-2" }, { id: "season-3" }];
+	const serverEpisodes = [
+		{ id: "ep-a", seasonId: "season-1", episodeNumber: 3 },
+		{ id: "ep-b", seasonId: "season-2", episodeNumber: 2 },
+		{ id: "ep-c", seasonId: "season-1", episodeNumber: 1 },
+		{ id: "ep-d", seasonId: "season-1", episodeNumber: 2 },
+		{ id: "ep-e", seasonId: "season-2", episodeNumber: 1 },
+	];
+
+	test("preserves the server order of seasons and of episodes within each season", () => {
+		const grouped = groupEpisodesBySeason(serverSeasons, serverEpisodes);
+		expect(grouped.map((season) => season.id)).toEqual(["season-1", "season-2", "season-3"]);
+		expect(grouped[0]?.episodes.map((episode) => episode.id)).toEqual(["ep-a", "ep-c", "ep-d"]);
+		expect(grouped[1]?.episodes.map((episode) => episode.id)).toEqual(["ep-b", "ep-e"]);
+		// A season the server sent without episodes stays empty instead of vanishing.
+		expect(grouped[2]?.episodes).toEqual([]);
+	});
+
+	test("keeps exactly the episodes the server sent: hidden specials stay absent, orphans unattached", () => {
+		// The server filters hidden specials out of the scoped read, so the input has none to group.
+		const grouped = groupEpisodesBySeason(serverSeasons, serverEpisodes);
+		const groupedIds = grouped.flatMap((season) => season.episodes.map((episode) => episode.id));
+		expect(groupedIds.toSorted()).toEqual(serverEpisodes.map((episode) => episode.id).toSorted());
+		expect(groupedIds).toHaveLength(serverEpisodes.length);
+
+		const withOrphan = groupEpisodesBySeason(serverSeasons, [
+			...serverEpisodes,
+			{ id: "ep-orphan", seasonId: "season-missing", episodeNumber: 9 },
+		]);
+		expect(withOrphan.flatMap((season) => season.episodes.map((episode) => episode.id))).not.toContain("ep-orphan");
+
+		expect(groupEpisodesBySeason([], serverEpisodes)).toEqual([]);
+		expect(groupEpisodesBySeason(serverSeasons, [])).toEqual(serverSeasons.map((season) => ({ ...season, episodes: [] })));
 	});
 });
 

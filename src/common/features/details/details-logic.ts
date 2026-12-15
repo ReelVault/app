@@ -109,6 +109,24 @@ export function preferredPlayableFile<T extends { id: string; isDefault: boolean
 	return files.find((file) => file.isDefault) ?? files.at(0);
 }
 
+/**
+ * Episodes grouped under their season, in the order the server sent both lists.
+ * The server applies the active profile's episode order and specials policy to
+ * the scoped episodes read, so grouping must not re-sort or filter episodes.
+ */
+export function groupEpisodesBySeason<S extends { id: string }, E extends { seasonId: string }>(
+	seasons: readonly S[],
+	episodes: readonly E[],
+): Array<S & { episodes: E[] }> {
+	const episodesBySeason = new Map<string, E[]>();
+	for (const episode of episodes) {
+		const grouped = episodesBySeason.get(episode.seasonId);
+		if (grouped === undefined) episodesBySeason.set(episode.seasonId, [episode]);
+		else grouped.push(episode);
+	}
+	return seasons.map((season) => ({ ...season, episodes: episodesBySeason.get(season.id) ?? [] }));
+}
+
 /** The first `visibleCount` episodes; expanding a long season mounts them in pages, never all at once. */
 export function episodeWindow<T>(episodes: readonly T[], visibleCount: number): T[] {
 	return episodes.slice(0, Math.max(0, visibleCount));
