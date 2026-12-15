@@ -9,8 +9,10 @@ import {
 	parseOutbox,
 	playbackProgressOperationKey,
 	type QueuedOperation,
+	type QueuedOperationDraft,
 	serializeOutbox,
 	watchlistOperationKey,
+	withOwner,
 } from "@/common/api/mutation-outbox";
 import { withDefaultListState, withProgressRating } from "@/common/api/optimistic-updates";
 import { InMemoryPersistentStore } from "./fixtures/in-memory-persistent-store";
@@ -30,6 +32,60 @@ function watchlistOp(inDefaultList: boolean, owner = OWNER): Omit<Extract<Queued
 		payload: { metadataId: "meta-1", inDefaultList },
 	};
 }
+
+describe("withOwner", () => {
+	const drafts: QueuedOperationDraft[] = [
+		{ key: "watchlist:meta-1", kind: "watchlist", payload: { metadataId: "meta-1", inDefaultList: true } },
+		{ key: "rating:meta-1", kind: "rating", payload: { metadataId: "meta-1", rating: null } },
+		{ key: "watched:meta-1", kind: "watched", payload: { ids: ["meta-1"], watched: false } },
+		{ key: "playback-progress:file-1", kind: "playback-progress", payload: { mediaFileId: "file-1", position: 42 } },
+		{
+			key: "continue-watching:dismiss:meta-1",
+			kind: "continue-watching",
+			payload: { action: "dismiss", metadataId: "meta-1", mediaFileId: "file-1" },
+		},
+	];
+
+	test("stamps the owner on every kind without mutating the draft", () => {
+		for (const draft of drafts) {
+			const before = structuredClone(draft);
+			const stamped = withOwner(draft, OWNER);
+			expect(stamped).toEqual({ ...before, owner: OWNER });
+			expect(draft).toEqual(before);
+			expect(stamped).not.toBe(draft);
+		}
+	});
+
+	test("an unknown kind still throws, as the switches did", () => {
+		const corrupt = { key: "bogus:1", kind: "bogus", payload: {} } as unknown as QueuedOperationDraft;
+		expect(() => withOwner(corrupt, OWNER)).toThrow("Unknown queued operation kind");
+	});
+
+	test("enqueue stamps id and queuedAt from the injected factories, once per operation", async () => {
+		let nowCalls = 0;
+		let idCalls = 0;
+		const outbox = new MutationOutbox(new InMemoryPersistentStore(), {
+			now: () => {
+				nowCalls += 1;
+				return 4242;
+			},
+			createId: () => {
+				idCalls += 1;
+				return "op-42";
+			},
+		});
+
+		const input = watchlistOp(true);
+		const before = structuredClone(input);
+		const operation = await outbox.enqueue(input);
+
+		expect(operation).toEqual({ ...before, id: "op-42", queuedAt: 4242 });
+		expect(input).toEqual(before);
+		expect(nowCalls).toBe(1);
+		expect(idCalls).toBe(1);
+		expect(await outbox.peek()).toEqual([operation]);
+	});
+});
 
 describe("MutationOutbox persistence", () => {
 	test("queued operations survive a restart over the same store", async () => {

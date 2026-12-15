@@ -42,41 +42,30 @@ interface QueuedOperationBase {
 	queuedAt: number;
 }
 
-export type QueuedOperation = QueuedOperationBase &
-	(
-		| { kind: "watchlist"; payload: WatchlistOperationPayload }
-		| { kind: "rating"; payload: RatingOperationPayload }
-		| { kind: "watched"; payload: WatchedOperationPayload }
-		| { kind: "playback-progress"; payload: PlaybackProgressOperationPayload }
-		| { kind: "continue-watching"; payload: ContinueWatchingOperationPayload }
-	);
-
-/** An operation before its owner (the active server and profile) is stamped on it. */
-export type QueuedOperationDraft = { key: string } & (
+type QueuedOperationVariant =
 	| { kind: "watchlist"; payload: WatchlistOperationPayload }
 	| { kind: "rating"; payload: RatingOperationPayload }
 	| { kind: "watched"; payload: WatchedOperationPayload }
 	| { kind: "playback-progress"; payload: PlaybackProgressOperationPayload }
-	| { kind: "continue-watching"; payload: ContinueWatchingOperationPayload }
-);
+	| { kind: "continue-watching"; payload: ContinueWatchingOperationPayload };
+
+export type QueuedOperation = QueuedOperationBase & QueuedOperationVariant;
+
+/** An operation before its owner (the active server and profile) is stamped on it. */
+export type QueuedOperationDraft = { key: string } & QueuedOperationVariant;
 
 export type QueuedOperationInput = QueuedOperationDraft & { owner: string };
 
+const OPERATION_KINDS: ReadonlySet<string> = new Set(["watchlist", "rating", "watched", "playback-progress", "continue-watching"]);
+
+/** Returns a copy of the operation with the envelope fields stamped on; the kind check keeps the old throw for corrupt values. */
+function withEnvelope<T extends { kind: string }, E extends object>(operation: T, envelope: E): T & E {
+	if (!OPERATION_KINDS.has(operation.kind)) throw new Error("Unknown queued operation kind");
+	return { ...operation, ...envelope };
+}
+
 export function withOwner(draft: QueuedOperationDraft, owner: string): QueuedOperationInput {
-	switch (draft.kind) {
-		case "watchlist":
-			return { ...draft, owner };
-		case "rating":
-			return { ...draft, owner };
-		case "watched":
-			return { ...draft, owner };
-		case "playback-progress":
-			return { ...draft, owner };
-		case "continue-watching":
-			return { ...draft, owner };
-		default:
-			throw new Error("Unknown queued operation kind");
-	}
+	return withEnvelope(draft, { owner });
 }
 
 export function watchlistOperationKey(metadataId: string): string {
@@ -156,8 +145,6 @@ function isValidPayload(kind: string, payload: unknown): boolean {
 			return false;
 	}
 }
-
-const OPERATION_KINDS: ReadonlySet<string> = new Set(["watchlist", "rating", "watched", "playback-progress", "continue-watching"]);
 
 function isQueuedOperation(value: unknown): value is QueuedOperation {
 	if (!isRecord(value)) return false;
@@ -245,20 +232,7 @@ async function settled(task: Promise<unknown>): Promise<void> {
 }
 
 function withIdAndTime(input: QueuedOperationInput, id: string, queuedAt: number): QueuedOperation {
-	switch (input.kind) {
-		case "watchlist":
-			return { ...input, id, queuedAt };
-		case "rating":
-			return { ...input, id, queuedAt };
-		case "watched":
-			return { ...input, id, queuedAt };
-		case "playback-progress":
-			return { ...input, id, queuedAt };
-		case "continue-watching":
-			return { ...input, id, queuedAt };
-		default:
-			throw new Error("Unknown queued operation kind");
-	}
+	return withEnvelope(input, { id, queuedAt });
 }
 
 /**
