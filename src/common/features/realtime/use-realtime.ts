@@ -1,4 +1,10 @@
-import type { DownloadsListResponse, RealtimeEnvelope, RealtimeEventMap, RealtimeResyncFrame } from "@reelvault/sdk/common";
+import {
+	DOWNLOAD_STATUSES,
+	type DownloadsListResponse,
+	type RealtimeEnvelope,
+	type RealtimeEventMap,
+	type RealtimeResyncFrame,
+} from "@reelvault/sdk/common";
 import type { InfiniteData } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppState } from "react-native";
@@ -56,7 +62,7 @@ function isRealtimeEnvelope(value: unknown): value is RealtimeEnvelope {
 	);
 }
 
-const DOWNLOAD_STATUSES: ReadonlySet<string> = new Set(["pending", "processing", "completed", "failed", "cancelled"]);
+const DOWNLOAD_STATUS_SET: ReadonlySet<string> = new Set(DOWNLOAD_STATUSES);
 
 function isDownloadProgressEvent(data: unknown): data is RealtimeEventMap["download:progress"] {
 	return (
@@ -68,7 +74,7 @@ function isDownloadProgressEvent(data: unknown): data is RealtimeEventMap["downl
 		typeof data.percent === "number" &&
 		"state" in data &&
 		typeof data.state === "string" &&
-		DOWNLOAD_STATUSES.has(data.state)
+		DOWNLOAD_STATUS_SET.has(data.state)
 	);
 }
 

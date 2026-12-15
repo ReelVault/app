@@ -1,18 +1,12 @@
 import type { ReelVaultClient } from "@reelvault/sdk/client";
-import { type EpisodeListQuery, type EpisodeWithRelations, WatchStateBulkIdsSchema } from "@reelvault/sdk/common";
+import { type EpisodeListQuery, type EpisodeWithRelations, WATCHED_HISTORY_MAX_BULK_IDS } from "@reelvault/sdk/common";
 import { defineFields } from "@reelvault/sdk/common/fields";
 import { fetchCursorPages } from "@/common/features/browse/cursor-pages";
 
 const WATCHABLE_EPISODE_PAGE_LIMIT = 500;
 
-function watchStateBulkMaxIds(): number {
-	const maxIds = WatchStateBulkIdsSchema.properties.ids.maxItems;
-	if (maxIds === undefined) throw new Error("Watch state bulk request schema has no maxItems limit");
-	return maxIds;
-}
-
 /** The SDK contract's per-request watched-history id cap. */
-export const WATCHED_HISTORY_BULK_MAX_IDS = watchStateBulkMaxIds();
+export const WATCHED_HISTORY_BULK_MAX_IDS = WATCHED_HISTORY_MAX_BULK_IDS;
 
 export const watchableEpisodeFields = defineFields<EpisodeWithRelations>()("id", "mediaFiles.id");
 
