@@ -1,6 +1,6 @@
 import type { PlaybackCommand } from "@reelvault/sdk/common";
 
-export interface TvPlaybackCommandActions {
+export interface PlaybackCommandActions {
 	play: () => void;
 	pause: () => void;
 	seekTo: (positionSeconds: number) => void;
@@ -12,7 +12,7 @@ export interface TvPlaybackCommandActions {
 const MIN_VOLUME = 0;
 const MAX_VOLUME = 1;
 
-export function runTvPlaybackCommand(command: PlaybackCommand, actions: TvPlaybackCommandActions): void {
+export function runPlaybackCommand(command: PlaybackCommand, actions: PlaybackCommandActions): void {
 	switch (command.type) {
 		case "play":
 			actions.play();

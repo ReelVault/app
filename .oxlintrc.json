@@ -225,21 +225,6 @@
 			}
 		},
 		{
-			"files": ["app/**", "pages/**"],
-			"plugins": ["typescript", "unicorn", "react", "react-perf", "promise", "import", "node", "nextjs"],
-			"rules": {
-				"nextjs/no-img-element": "warn",
-				"nextjs/no-html-link-for-pages": "warn",
-				"nextjs/no-document-import-in-page": "error",
-				"nextjs/no-head-import-in-document": "error",
-				"nextjs/no-duplicate-head": "error",
-				"nextjs/no-async-client-component": "error",
-				"nextjs/no-title-in-document-head": "error",
-				"nextjs/google-font-display": "warn",
-				"nextjs/google-font-preconnect": "warn"
-			}
-		},
-		{
 			"files": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "tests/**"],
 			"rules": {
 				"typescript/no-explicit-any": "off",
@@ -268,7 +253,7 @@
 			}
 		},
 		{
-			"files": ["**/*.config.ts", "**/*.config.js", "vite.config.ts"],
+			"files": ["**/*.config.ts", "**/*.config.js"],
 			"rules": {
 				"import/no-default-export": "off"
 			}
@@ -284,49 +269,6 @@
 			"rules": {
 				"import/no-named-as-default": "off",
 				"import/no-named-as-default-member": "off"
-			}
-		},
-		{
-			"files": ["server/**", "api/**", "backend/**", "src/routes/**", "src/server/**"],
-			"rules": {
-				"node/no-process-env": "warn"
-			}
-		},
-		{
-			"files": [
-				"src/pages/admin/collections/$id/page.tsx",
-				"src/pages/admin/media/$id/page.tsx",
-				"src/pages/admin/media/media-page.tsx",
-				"src/pages/admin/metadata/metadata-page.tsx",
-				"src/pages/admin/plugins/by-id/plugins-by-id-page.tsx",
-				"src/pages/admin/providers/providers-page.tsx",
-				"src/pages/admin/subtitles/components/edit-subtitle-dialog.tsx",
-				"src/pages/admin/users/$id/components/profile-preferences-editor.tsx",
-				"src/pages/admin/worker/components/task-triggers-dialog.tsx",
-				"src/pages/player/hooks/use-player-controller.hook.ts",
-				"src/pages/player/player-page.tsx",
-				"src/pages/web/_libraries/components/library-layout.tsx"
-			],
-			"rules": {
-				"react/set-state-in-effect": "off"
-			}
-		},
-		{
-			"files": ["src/pages/player/components/player-subtitle-overlay.tsx"],
-			"rules": {
-				"react/no-danger": "off"
-			}
-		},
-		{
-			"files": ["src/pages/player/hooks/use-player-controller.hook.ts"],
-			"rules": {
-				"typescript/no-deprecated": "off"
-			}
-		},
-		{
-			"files": ["src/plugin-host/schema/renderer.tsx"],
-			"rules": {
-				"react/no-array-index-key": "off"
 			}
 		}
 	]

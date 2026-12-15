@@ -1,13 +1,17 @@
 import type {
 	CollectionWithRelations,
+	Company,
 	EpisodeWithRelations,
 	LibraryWithRelations,
 	MediaFileWithRelation,
+	Metadata,
 	MetadataByIdResponse,
 	MetadataNewContentFields,
 	MetadataWithRelation,
 	PersonByIdResponse,
+	Profile,
 	Season,
+	UserRating,
 	WatchedHistoryWithRelations,
 } from "@reelvault/sdk/common";
 import { defineFields, type SelectFields } from "@reelvault/sdk/common/fields";
@@ -109,6 +113,24 @@ export const watchedHistoryFields = defineFields<WatchedHistoryWithRelations>()(
 	"backdrop.id",
 	"backdrop.updatedAt",
 );
+
+/** Company rows for the browse list: identity, name and poster only. */
+export const companyListFields = defineFields<Company>()("id", "name", "imageId");
+
+/** The current profile's rating bucket for one title (details progress read). */
+export const userRatingFields = defineFields<UserRating>()("id", "rating");
+
+/** Whether a profile requires its PIN, asked before routing the selection. */
+export const profileHasPinFields = defineFields<Profile>()("hasPin");
+
+/** Identity only: the core row every metadata list state read projects to (card states ride along via `include`). */
+export const metadataListIdFields = defineFields<Metadata>()("id");
+
+/** Identity only: the core row the play-`actions` read projects to. */
+export const metadataActionsFields = defineFields<MetadataByIdResponse>()("id");
+
+/** Identity plus owning title, to resolve a random episode pick to its series. */
+export const randomPickMediaFileFields = defineFields<MediaFileWithRelation>()("id", "metadataId");
 
 export const collectionListFields: string = defineFields<CollectionWithRelations>()(
 	"id",

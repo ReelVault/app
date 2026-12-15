@@ -7,11 +7,13 @@ import {
 	cardImagesInclude,
 	castFields,
 	collectionListFields,
+	companyListFields,
 	detailsMediaFileFields,
 	homeShelfFields,
 	libraryFields,
 	metadataCardFields,
 	metadataDetailsFields,
+	userRatingFields,
 } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
@@ -206,7 +208,7 @@ export function useLibraries() {
 const COMPANIES_PAGE_SIZE = 60;
 
 function fetchCompaniesPage(page: number) {
-	return reelvault.companies.list({ fields: "id,name,imageId", sortBy: "name", sortOrder: "asc", limit: COMPANIES_PAGE_SIZE, page });
+	return reelvault.companies.list({ fields: companyListFields, sortBy: "name", sortOrder: "asc", limit: COMPANIES_PAGE_SIZE, page });
 }
 
 type CompaniesPage = Awaited<ReturnType<typeof fetchCompaniesPage>>;
@@ -393,7 +395,8 @@ export function useDetails(metadataId: string | undefined) {
 const detailsProgressSource: DetailsProgressSource = {
 	getPlaybackProgress: (metadataId) => reelvault.me.getPlaybackProgress({ metadataId, include: ["episodes", "fileProgress"] }),
 	getSmartPlay: async (metadataId) => (await reelvault.me.getPlaybackSuggestions(metadataId)).suggestion,
-	listRating: async (metadataId) => (await reelvault.me.listRatings({ metadataId, fields: "id,rating", limit: 1 })).data[0]?.rating ?? null,
+	listRating: async (metadataId) =>
+		(await reelvault.me.listRatings({ metadataId, fields: userRatingFields, limit: 1 })).data[0]?.rating ?? null,
 };
 
 /**

@@ -1,8 +1,9 @@
 import type { MetadataListInclude } from "@reelvault/sdk/common";
+import { metadataListIdFields } from "@/common/api/queries/fields";
 
 export interface MetadataStatesQuery {
 	metadataIds: string;
-	fields: "id";
+	fields: typeof metadataListIdFields;
 	include: MetadataListInclude[];
 }
 
@@ -11,7 +12,7 @@ export function metadataStatesQuery(metadataIds: readonly string[]): MetadataSta
 	const uniqueIds = [...new Set(metadataIds)].toSorted();
 	return {
 		metadataIds: uniqueIds.join(","),
-		fields: "id",
+		fields: metadataListIdFields,
 		include: ["state"],
 	};
 }

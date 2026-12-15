@@ -15,6 +15,8 @@ import {
 	playNextEpisode,
 	textSubtitles,
 } from "@/common/features/player/player-logic";
+import { usePlayerPlaybackActions } from "@/common/features/player/use-playback-actions";
+import { usePlaybackCommands } from "@/common/features/player/use-playback-commands";
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import { t } from "@/common/i18n/messages";
@@ -201,6 +203,17 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		bumpInteraction();
 		if (next) flushProgress();
 	}, [bumpInteraction, flushProgress, pausedRef, setPaused]);
+
+	const { setPlayback, stopPlayback } = usePlayerPlaybackActions({ router, ended, pausedRef, setPaused, flushProgress });
+
+	usePlaybackCommands({
+		sessionId: ended ? undefined : playback.session?.sessionId,
+		setPlayback,
+		stopPlayback,
+		applySeek: seekTo,
+		readCurrentSeconds,
+		videoRef,
+	});
 
 	const handleTapLayer = useCallback(
 		(locationX: number): void => {

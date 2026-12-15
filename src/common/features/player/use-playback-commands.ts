@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { subscribePlaybackSessionCommands } from "@/common/features/realtime/playback-session-commands";
 import { noop } from "@/common/lib/noop";
-import { runTvPlaybackCommand, type TvPlaybackCommandActions } from "./tv-playback-commands";
+import { type PlaybackCommandActions, runPlaybackCommand } from "./playback-commands";
 
-interface TvPlaybackCommandOptions {
+interface PlaybackCommandOptions {
 	sessionId: string | undefined;
 	setPlayback: (paused: boolean) => void;
 	stopPlayback: () => void;
@@ -13,15 +13,15 @@ interface TvPlaybackCommandOptions {
 	videoRef: { current: EngineVideoRef | null };
 }
 
-export function useTvPlaybackCommands({
+export function usePlaybackCommands({
 	sessionId,
 	setPlayback,
 	stopPlayback,
 	applySeek,
 	readCurrentSeconds,
 	videoRef,
-}: TvPlaybackCommandOptions): void {
-	const actionsRef = useRef<TvPlaybackCommandActions>({
+}: PlaybackCommandOptions): void {
+	const actionsRef = useRef<PlaybackCommandActions>({
 		play: noop,
 		pause: noop,
 		seekTo: noop,
@@ -44,7 +44,7 @@ export function useTvPlaybackCommands({
 	useEffect(() => {
 		if (sessionId === undefined || sessionId.length === 0) return noop;
 		return subscribePlaybackSessionCommands(sessionId, (event) => {
-			runTvPlaybackCommand(event.command, actionsRef.current);
+			runPlaybackCommand(event.command, actionsRef.current);
 		});
 	}, [sessionId]);
 }

@@ -1,6 +1,7 @@
 import type { Profile } from "@reelvault/sdk/common";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { profileHasPinFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { isValidPin, sanitizePin } from "@/common/features/session/pin-policy";
@@ -76,7 +77,7 @@ export function useProfileSelection(options: {
 		await withCleanup(
 			async () => {
 				try {
-					const { hasPin } = await reelvault.profiles.get(profile.id, { fields: "hasPin" });
+					const { hasPin } = await reelvault.profiles.get(profile.id, { fields: profileHasPinFields });
 					if (hasPin) {
 						onPinRequired(profile);
 						return;

@@ -1,5 +1,6 @@
 import type { ContinueWatchingItem } from "@reelvault/sdk/common";
 import type { useRouter } from "expo-router";
+import { metadataActionsFields, randomPickMediaFileFields } from "@/common/api/queries/fields";
 import { reelvault } from "@/common/api/runtime";
 import { resolveAction } from "@/common/features/viewer/viewer-logic";
 import { translateActionCode } from "@/common/i18n/error-text";
@@ -186,13 +187,13 @@ export function homeShelfDescriptors(sources: HomeShelfSources, options: HomeShe
 }
 
 export interface MetadataActionsQuery {
-	fields: "id";
+	fields: typeof metadataActionsFields;
 	include: ["actions"];
 }
 
 /** The play decision reads only `actions`, so the core row is projected to its id. */
 export function metadataActionsQuery(): MetadataActionsQuery {
-	return { fields: "id", include: ["actions"] };
+	return { fields: metadataActionsFields, include: ["actions"] };
 }
 
 export async function playMetadata(router: ReturnType<typeof useRouter>, metadataId: string, knownFileId?: string): Promise<void> {
@@ -234,7 +235,7 @@ export async function openRandomPick(router: ReturnType<typeof useRouter>): Prom
 			router.push(`/details/${pick.id}`);
 			return;
 		}
-		const file = (await reelvault.media.list({ episodeId: pick.id, fields: "id,metadataId", limit: 1 })).data.at(0);
+		const file = (await reelvault.media.list({ episodeId: pick.id, fields: randomPickMediaFileFields, limit: 1 })).data.at(0);
 		if (file !== undefined) router.push(`/details/${file.metadataId}`);
 		else showToast(t().errorGeneric(), "error");
 	} catch {

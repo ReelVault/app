@@ -67,6 +67,7 @@ export function usePlayerScreen(fileId: string) {
 		completePlayback,
 		consumePendingSeekOnLoad,
 		seekAbsolute,
+		setPlaybackPaused,
 		syncHeartbeat,
 		streamStartTime,
 		subtitleDelayMs,
@@ -76,6 +77,7 @@ export function usePlayerScreen(fileId: string) {
 	const nextEpisode = playback.nextEpisode;
 	const autoplayNext = Boolean(preferences.data?.autoplay);
 	const shownDuration = shownDurationFor(playback.mediaFile?.duration, engineDuration);
+	const hasSession = playback.session !== undefined;
 
 	useEffect(() => {
 		detach(activateKeepAwakeSafely());
@@ -100,7 +102,10 @@ export function usePlayerScreen(fileId: string) {
 
 	useEffect(() => {
 		pausedRef.current = paused;
-	}, [paused]);
+		if (!hasSession) return;
+		setPlaybackPaused(paused);
+		syncHeartbeat();
+	}, [paused, hasSession, setPlaybackPaused, syncHeartbeat]);
 
 	useEffect(() => {
 		const subscription = AppState.addEventListener("change", (next) => {

@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { endPlayback } from "@/common/features/player/playback-invalidations";
 import { SEEK_STEP_SECONDS, textSubtitles } from "@/common/features/player/player-logic";
+import { usePlayerPlaybackActions } from "@/common/features/player/use-playback-actions";
+import { usePlaybackCommands } from "@/common/features/player/use-playback-commands";
 import type { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { t } from "@/common/i18n/messages";
 import { backOr } from "@/common/lib/back-or";
@@ -19,7 +21,6 @@ import {
 import { pickerPanelFor, type TvPickerKind } from "./tv-player-options";
 import { decideTvRemoteCommand } from "./tv-player-remote";
 import { useTvControlsVisibility } from "./use-tv-controls-visibility";
-import { useTvPlaybackCommands } from "./use-tv-playback-commands";
 import { useTvBackPress, useTvRemoteKeys } from "./use-tv-player-input";
 import { useTvSeek } from "./use-tv-seek";
 import { useTvSkipPrompts } from "./use-tv-skip-prompts";
@@ -91,11 +92,10 @@ function useFocusModel(
 }
 
 export function useTvPlayerController(player: Player, onRetry: () => void) {
-	const { router, playback, paused, setPaused, ended, engineError, nextEpisode, flushProgress, pausedRef, finishAndClose } = player;
-	const { setPlaybackPaused, syncHeartbeat } = playback;
+	const { router, playback, paused, ended, engineError, nextEpisode, pausedRef, finishAndClose } = player;
 	const [picker, setPicker] = useState<TvPickerKind | null>(null);
 	const [focusedId, setFocusedId] = useState<string | null>(null);
-	const leavingRef = useRef(false);
+	const { leavingRef, setPlayback, stopPlayback } = usePlayerPlaybackActions(player);
 	const {
 		visible: visibleControls,
 		reveal: revealControls,
@@ -129,31 +129,12 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 
 	const { prompts, pickerContent, focusRows, effectiveFocus } = useFocusModel(player, picker, focusedId, controlsShown, closePicker);
 
-	const setPlayback = useCallback(
-		(next: boolean): void => {
-			if (ended) return;
-			pausedRef.current = next;
-			setPaused(next);
-			setPlaybackPaused(next);
-			syncHeartbeat();
-			if (next) flushProgress();
-		},
-		[ended, flushProgress, pausedRef, setPaused, setPlaybackPaused, syncHeartbeat],
-	);
-
 	const togglePause = useCallback((): void => {
 		setPlayback(!pausedRef.current);
 		showControls();
 	}, [pausedRef, setPlayback, showControls]);
 
-	const stopPlayback = useCallback((): void => {
-		if (leavingRef.current) return;
-		leavingRef.current = true;
-		setPlayback(true);
-		backOr(router, "/(main)/home");
-	}, [router, setPlayback]);
-
-	useTvPlaybackCommands({
+	usePlaybackCommands({
 		sessionId: ended ? undefined : playback.session?.sessionId,
 		setPlayback,
 		stopPlayback,

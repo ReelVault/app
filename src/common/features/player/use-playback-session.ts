@@ -381,7 +381,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 						position: positionRef.current,
 						duration: reportedDuration(fullDurationRef.current, durationRef.current),
 						isPaused: pausedRef.current,
-						subtitleId: subtitleOverrideRef.current ?? current.subtitleId,
+						subtitleId: subtitleOverrideRef.current !== undefined ? subtitleOverrideRef.current : current.subtitleId,
 					});
 				} catch (keepAliveError: unknown) {
 					if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === currentSessionId) {

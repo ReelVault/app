@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { PlaybackCommand } from "@reelvault/sdk/common";
-import type { TvPlaybackCommandActions } from "@/platforms/tv/screens/player/tv-playback-commands";
-import { runTvPlaybackCommand } from "@/platforms/tv/screens/player/tv-playback-commands";
+import type { PlaybackCommandActions } from "@/common/features/player/playback-commands";
+import { runPlaybackCommand } from "@/common/features/player/playback-commands";
 
-function recordingActions(): { actions: TvPlaybackCommandActions; calls: string[]; seeks: number[]; volumes: number[] } {
+function recordingActions(): { actions: PlaybackCommandActions; calls: string[]; seeks: number[]; volumes: number[] } {
 	const calls: string[] = [];
 	const seeks: number[] = [];
 	const volumes: number[] = [];
@@ -31,13 +31,13 @@ function recordingActions(): { actions: TvPlaybackCommandActions; calls: string[
 	};
 }
 
-describe("runTvPlaybackCommand", () => {
+describe("runPlaybackCommand", () => {
 	test("maps play, pause and stop to their playback actions", () => {
 		const { actions, calls } = recordingActions();
 
-		runTvPlaybackCommand({ type: "play" }, actions);
-		runTvPlaybackCommand({ type: "pause" }, actions);
-		runTvPlaybackCommand({ type: "stop" }, actions);
+		runPlaybackCommand({ type: "play" }, actions);
+		runPlaybackCommand({ type: "pause" }, actions);
+		runPlaybackCommand({ type: "stop" }, actions);
 
 		expect(calls).toEqual(["play", "pause", "stop"]);
 	});
@@ -45,8 +45,8 @@ describe("runTvPlaybackCommand", () => {
 	test("seeks to an absolute position and falls back to a relative offset", () => {
 		const { actions, seeks } = recordingActions();
 
-		runTvPlaybackCommand({ type: "seek", position: 42 }, actions);
-		runTvPlaybackCommand({ type: "seek", relative: -10 }, actions);
+		runPlaybackCommand({ type: "seek", position: 42 }, actions);
+		runPlaybackCommand({ type: "seek", relative: -10 }, actions);
 
 		expect(seeks).toEqual([42, -10]);
 	});
@@ -54,9 +54,9 @@ describe("runTvPlaybackCommand", () => {
 	test("prefers an absolute seek over a relative one and ignores a seek without a target", () => {
 		const { actions, calls, seeks } = recordingActions();
 
-		runTvPlaybackCommand({ type: "seek", position: 42, relative: 10 }, actions);
-		runTvPlaybackCommand({ type: "seek" }, actions);
-		runTvPlaybackCommand({ type: "seek", position: Number.NaN }, actions);
+		runPlaybackCommand({ type: "seek", position: 42, relative: 10 }, actions);
+		runPlaybackCommand({ type: "seek" }, actions);
+		runPlaybackCommand({ type: "seek", position: Number.NaN }, actions);
 
 		expect(calls).toEqual(["seek"]);
 		expect(seeks).toEqual([42]);
@@ -65,10 +65,10 @@ describe("runTvPlaybackCommand", () => {
 	test("clamps the requested volume to the protocol range and ignores a missing volume", () => {
 		const { actions, calls, volumes } = recordingActions();
 
-		runTvPlaybackCommand({ type: "setVolume", volume: 0.4 }, actions);
-		runTvPlaybackCommand({ type: "setVolume", volume: -1 }, actions);
-		runTvPlaybackCommand({ type: "setVolume", volume: 2 }, actions);
-		runTvPlaybackCommand({ type: "setVolume" }, actions);
+		runPlaybackCommand({ type: "setVolume", volume: 0.4 }, actions);
+		runPlaybackCommand({ type: "setVolume", volume: -1 }, actions);
+		runPlaybackCommand({ type: "setVolume", volume: 2 }, actions);
+		runPlaybackCommand({ type: "setVolume" }, actions);
 
 		expect(calls).toEqual(["setVolume", "setVolume", "setVolume"]);
 		expect(volumes).toEqual([0.4, 0, 1]);
@@ -77,7 +77,7 @@ describe("runTvPlaybackCommand", () => {
 	test("ignores an unknown command instead of acting on it", () => {
 		const { actions, calls } = recordingActions();
 
-		runTvPlaybackCommand({ type: "unknown" } as unknown as PlaybackCommand, actions);
+		runPlaybackCommand({ type: "unknown" } as unknown as PlaybackCommand, actions);
 
 		expect(calls).toEqual([]);
 	});
