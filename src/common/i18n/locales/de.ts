@@ -129,6 +129,7 @@ export const de: AppMessages = {
 	profileSectionLibrary: () => "Mediathek",
 	profileSectionDevice: () => "Gerät und Modus",
 	detailsWatchedAction: () => "Gesehen",
+	detailsMarkAllWatched: () => "Alle als gesehen markieren",
 	detailsUnwatchAction: () => "Markierung entfernen",
 	detailsSeriesProgress: () => "Serienfortschritt",
 	detailsNextUpReject: () => "Aus „Als Nächstes“ ausblenden",

@@ -104,7 +104,7 @@ export function useDetailsScreen() {
 		progress: progressQuery.data?.progress,
 		smartPlay: progressQuery.data?.smartPlay,
 		rating: progressQuery.data?.rating ?? null,
-		isWatched: progressQuery.data?.isWatched,
+		watchStatus: detailsState?.status,
 		inDefaultList: detailsState?.inDefaultList ?? false,
 		playAllowed: gates.play.allowed,
 		playBlockedReason: gates.play.allowed ? undefined : translateActionCode(gates.play.code),

@@ -308,19 +308,14 @@ describe("toPlaybackEpisode", () => {
 });
 
 describe("loadPlaybackEssentials", () => {
-	test("loads media first, then title and progress in parallel without waiting on background sections", async () => {
+	test("loads media first, then progress without waiting on the title or background sections", async () => {
 		const media = deferred<PlaybackMediaFileResponse>();
-		const metadata = deferred<PlaybackTitleMetadata>();
 		const progress = deferred<PlaybackProgressAggregate>();
 		const calls: string[] = [];
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: (mediaFileId) => {
 				calls.push(`media:${mediaFileId}`);
 				return media.promise;
-			},
-			getTitleMetadata: (metadataId) => {
-				calls.push(`title:${metadataId}`);
-				return metadata.promise;
 			},
 			getPlaybackProgress: (metadataId) => {
 				calls.push(`progress:${metadataId}`);
@@ -337,15 +332,13 @@ describe("loadPlaybackEssentials", () => {
 		await Promise.resolve();
 		await Promise.resolve();
 
-		expect(calls).toEqual(["media:file-1", "title:meta-1", "progress:meta-1"]);
+		expect(calls).toEqual(["media:file-1", "progress:meta-1"]);
 		expect(resolved).toBeUndefined();
 
 		const saved = progressItem({ mediaFileId: "file-1", position: 30, duration: 120 });
-		metadata.resolve({ title: "Film" });
 		progress.resolve({ progress: saved, fileProgress: {} });
 		await loading;
 
-		expect(resolved?.title).toBe("Film");
 		expect(resolved?.mediaFile).toEqual({
 			id: "file-1",
 			metadataId: "meta-1",
@@ -363,7 +356,6 @@ describe("loadPlaybackEssentials", () => {
 	test("does not resume from local progress when the server resume field is absent, mid-progress or near-end", async () => {
 		const sourceFor = (position: number): PlaybackEssentialsSource => ({
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
-			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 			getPlaybackProgress: () =>
 				Promise.resolve({
 					progress: progressItem({ mediaFileId: "file-1", position, duration: 120 }),
@@ -384,7 +376,6 @@ describe("loadPlaybackEssentials", () => {
 	test("maps the opened file's server resume ahead of the title-level value for a movie", async () => {
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
-			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 			getPlaybackProgress: () =>
 				Promise.resolve({
 					progress: progressItem({ mediaFileId: "file-1", position: 10, duration: 120 }),
@@ -404,7 +395,6 @@ describe("loadPlaybackEssentials", () => {
 		const withTitleResume = await loadPlaybackEssentials(
 			{
 				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
-				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 				getPlaybackProgress: () =>
 					Promise.resolve({
 						progress: progressItem({ mediaFileId: "file-1", position: 10, duration: 120 }),
@@ -419,7 +409,6 @@ describe("loadPlaybackEssentials", () => {
 		const withNullResume = await loadPlaybackEssentials(
 			{
 				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
-				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 				getPlaybackProgress: () =>
 					Promise.resolve({
 						progress: progressItem({ mediaFileId: "file-1", position: 42, duration: 120 }),
@@ -435,7 +424,6 @@ describe("loadPlaybackEssentials", () => {
 	test("does not borrow the title-level resume for an episode file", async () => {
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", episodeId: "episode-1", duration: 120 })),
-			getTitleMetadata: () => Promise.resolve({ title: "Series" }),
 			getPlaybackProgress: () =>
 				Promise.resolve({
 					progress: progressItem({ mediaFileId: "file-other", position: 42, duration: 300 }),
@@ -469,7 +457,6 @@ describe("loadPlaybackEssentials", () => {
 	test("refuses a per-file resume saved against a different runtime (3600s saved vs 1800s opened)", async () => {
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
-			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 			getPlaybackProgress: () =>
 				Promise.resolve({
 					progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 3600 }),
@@ -494,7 +481,6 @@ describe("loadPlaybackEssentials", () => {
 	test("accepts a per-file resume whose saved duration fits within 2s, rewind applied after the guard", async () => {
 		const sourceFor = (savedDuration: number): PlaybackEssentialsSource => ({
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
-			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 			getPlaybackProgress: () =>
 				Promise.resolve({
 					progress: progressItem({ mediaFileId: "file-1", position: 900, duration: savedDuration }),
@@ -519,7 +505,6 @@ describe("loadPlaybackEssentials", () => {
 		const unknownSaved = await loadPlaybackEssentials(
 			{
 				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
-				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 				getPlaybackProgress: () =>
 					Promise.resolve({
 						progress: null,
@@ -535,7 +520,6 @@ describe("loadPlaybackEssentials", () => {
 		const unknownOpened = await loadPlaybackEssentials(
 			{
 				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: null })),
-				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 				getPlaybackProgress: () =>
 					Promise.resolve({
 						progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 3600 }),
@@ -557,7 +541,6 @@ describe("loadPlaybackEssentials", () => {
 		const incompatible = await loadPlaybackEssentials(
 			{
 				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
-				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 				getPlaybackProgress: () =>
 					Promise.resolve({
 						progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 3600 }),
@@ -572,7 +555,6 @@ describe("loadPlaybackEssentials", () => {
 		const fits = await loadPlaybackEssentials(
 			{
 				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 1800 })),
-				getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 				getPlaybackProgress: () =>
 					Promise.resolve({
 						progress: progressItem({ mediaFileId: "file-1", position: 900, duration: 1799 }),
@@ -588,7 +570,6 @@ describe("loadPlaybackEssentials", () => {
 	test("applies the profile resume-rewind preference to the opened file's server resume", async () => {
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
-			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 			getPlaybackProgress: () =>
 				Promise.resolve({
 					progress: progressItem({ mediaFileId: "file-1", position: 40, duration: 120 }),
@@ -607,7 +588,6 @@ describe("loadPlaybackEssentials", () => {
 	test("starts at the server resume when the rewind preference cannot be read", async () => {
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
-			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 			getPlaybackProgress: () =>
 				Promise.resolve({
 					progress: progressItem({ mediaFileId: "file-1", position: 40, duration: 120 }),
@@ -626,7 +606,6 @@ describe("loadPlaybackEssentials", () => {
 	test("rejects when an essential resource fails instead of substituting defaults", async () => {
 		const source: PlaybackEssentialsSource = {
 			getMediaFile: () => Promise.reject(new Error("media unavailable")),
-			getTitleMetadata: () => Promise.reject(new Error("must not be called")),
 			getPlaybackProgress: () => Promise.reject(new Error("must not be called")),
 		};
 
@@ -635,6 +614,7 @@ describe("loadPlaybackEssentials", () => {
 });
 
 interface BackgroundSourceOverrides {
+	getTitleMetadata?: PlaybackBackgroundSource["getTitleMetadata"];
 	getEpisode?: PlaybackBackgroundSource["getEpisode"];
 	listMarkers?: PlaybackBackgroundSource["listMarkers"];
 	listChapters?: PlaybackBackgroundSource["listChapters"];
@@ -645,6 +625,7 @@ interface BackgroundSourceOverrides {
 
 function backgroundSource(overrides: BackgroundSourceOverrides = {}): PlaybackBackgroundSource {
 	return {
+		getTitleMetadata: () => Promise.resolve({ title: "Film" }),
 		getEpisode: () => Promise.resolve({ episodeNumber: 1, title: "Pilot" }),
 		listMarkers: () => Promise.resolve([marker()]),
 		listChapters: () => Promise.resolve([chapter()]),
@@ -657,6 +638,7 @@ function backgroundSource(overrides: BackgroundSourceOverrides = {}): PlaybackBa
 
 describe("loadPlaybackBackground", () => {
 	test("applies each section independently as soon as it resolves", async () => {
+		const title = deferred<PlaybackTitleMetadata>();
 		const markers = deferred<MediaMarker[]>();
 		const chapters = deferred<MediaChapter[]>();
 		const subtitles = deferred<Subtitle[]>();
@@ -664,6 +646,7 @@ describe("loadPlaybackBackground", () => {
 		const neighbors = deferred<{ next: EpisodeSummary | null }>();
 		const preferences = deferred<{ subtitleDelayMs: number }>();
 		const source: PlaybackBackgroundSource = {
+			getTitleMetadata: () => title.promise,
 			getEpisode: () => episode.promise,
 			listMarkers: () => markers.promise,
 			listChapters: () => chapters.promise,
@@ -672,6 +655,7 @@ describe("loadPlaybackBackground", () => {
 			getPreferences: () => preferences.promise,
 		};
 		const applied: {
+			title?: string;
 			episode?: ReturnType<typeof toPlaybackEpisode>;
 			markers?: MediaMarker[];
 			chapters?: MediaChapter[];
@@ -681,6 +665,9 @@ describe("loadPlaybackBackground", () => {
 		} = {};
 		const markerApplied = deferred<void>();
 		const apply: PlaybackBackgroundApply = {
+			title: (value) => {
+				applied.title = value;
+			},
 			episode: (value) => {
 				applied.episode = value;
 			},
@@ -712,6 +699,7 @@ describe("loadPlaybackBackground", () => {
 		await markerApplied.promise;
 
 		expect(applied.markers).toEqual(markerFixture);
+		expect(applied.title).toBeUndefined();
 		expect(applied.chapters).toBeUndefined();
 		expect(applied.subtitles).toBeUndefined();
 		expect(applied.episode).toBeUndefined();
@@ -720,6 +708,7 @@ describe("loadPlaybackBackground", () => {
 
 		const chapterFixture = [chapter()];
 		const subtitleFixture = [subtitle()];
+		title.resolve({ title: "Film" });
 		chapters.resolve(chapterFixture);
 		subtitles.resolve(subtitleFixture);
 		episode.resolve({ episodeNumber: 1, title: "Pilot" });
@@ -727,6 +716,7 @@ describe("loadPlaybackBackground", () => {
 		preferences.resolve({ subtitleDelayMs: 250 });
 		await loading;
 
+		expect(applied.title).toBe("Film");
 		expect(applied.chapters).toEqual(chapterFixture);
 		expect(applied.subtitles).toEqual(subtitleFixture);
 		expect(applied.episode).toEqual({ episodeNumber: 1, title: "Pilot" });
@@ -736,6 +726,7 @@ describe("loadPlaybackBackground", () => {
 
 	test("a failed section leaves its default in place while the other sections still apply", async () => {
 		const applied: {
+			title?: string;
 			episode?: ReturnType<typeof toPlaybackEpisode>;
 			markers?: MediaMarker[];
 			chapters?: MediaChapter[];
@@ -744,6 +735,9 @@ describe("loadPlaybackBackground", () => {
 			subtitleDelayMs?: number;
 		} = {};
 		const apply: PlaybackBackgroundApply = {
+			title: (value) => {
+				applied.title = value;
+			},
 			episode: (value) => {
 				applied.episode = value;
 			},
@@ -764,6 +758,7 @@ describe("loadPlaybackBackground", () => {
 			},
 		};
 		const source = backgroundSource({
+			getTitleMetadata: () => Promise.reject(new Error("title down")),
 			listMarkers: () => Promise.reject(new Error("markers down")),
 			getPreferences: () => Promise.reject(new Error("preferences down")),
 		});
@@ -772,6 +767,7 @@ describe("loadPlaybackBackground", () => {
 			loadPlaybackBackground(source, { mediaFile: mediaResource({ episodeId: "episode-1" }), isCancelled: () => false }, apply),
 		).resolves.toBeUndefined();
 
+		expect(applied.title).toBeUndefined();
 		expect(applied.markers).toBeUndefined();
 		expect(applied.subtitleDelayMs).toBeUndefined();
 		expect(applied.chapters).toEqual([chapter()]);
@@ -780,9 +776,45 @@ describe("loadPlaybackBackground", () => {
 		expect(applied.nextEpisode).toEqual({ mediaFileId: "file-2", episodeId: "episode-2" });
 	});
 
+	test("a failing title read still starts playback with the essentials already loaded", async () => {
+		const essentials = await loadPlaybackEssentials(
+			{
+				getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
+				getPlaybackProgress: () => Promise.resolve({ progress: progressItem({ mediaFileId: "file-1" }), fileProgress: {} }),
+			},
+			"file-1",
+		);
+		const applied: { title?: string; markers?: MediaMarker[] } = {};
+
+		await expect(
+			loadPlaybackBackground(
+				backgroundSource({ getTitleMetadata: () => Promise.reject(new Error("title unavailable")) }),
+				{ mediaFile: essentials.mediaFile, isCancelled: () => false },
+				{
+					title: (value) => {
+						applied.title = value;
+					},
+					episode: noop,
+					markers: (value) => {
+						applied.markers = value;
+					},
+					chapters: noop,
+					subtitles: noop,
+					nextEpisode: noop,
+					subtitleDelayMs: noop,
+				},
+			),
+		).resolves.toBeUndefined();
+
+		expect(essentials.mediaFile.id).toBe("file-1");
+		expect(applied.title).toBeUndefined();
+		expect(applied.markers).toEqual([marker()]);
+	});
+
 	test("a failed neighbors read leaves next unset instead of substituting another episode", async () => {
 		const applied: { nextEpisode?: PlaybackNextEpisode | null } = {};
 		const apply: PlaybackBackgroundApply = {
+			title: noop,
 			episode: noop,
 			markers: noop,
 			chapters: noop,
@@ -806,6 +838,7 @@ describe("loadPlaybackBackground", () => {
 	test("movies skip episode and neighbors reads", async () => {
 		const calls: string[] = [];
 		const apply: PlaybackBackgroundApply = {
+			title: noop,
 			episode: noop,
 			markers: noop,
 			chapters: noop,
@@ -837,6 +870,7 @@ describe("loadPlaybackBackground", () => {
 		});
 		const values: MediaMarker[][] = [];
 		const apply: PlaybackBackgroundApply = {
+			title: noop,
 			episode: noop,
 			markers: (value) => {
 				values.push(value);
@@ -868,6 +902,7 @@ describe("loadPlaybackBackground", () => {
 			},
 		});
 		const apply: PlaybackBackgroundApply = {
+			title: noop,
 			episode: noop,
 			markers: noop,
 			chapters: noop,

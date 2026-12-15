@@ -44,6 +44,8 @@ export const metadataDetailsFields = defineFields<MetadataByIdResponse>()(
 	"overview",
 	"releaseDate",
 	"state.inDefaultList",
+	"state.status",
+	"state.progressPercent",
 	"genres.id",
 	"genres.name",
 	"collection.id",

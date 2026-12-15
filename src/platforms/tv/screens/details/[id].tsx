@@ -91,7 +91,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 		progress,
 		smartPlay,
 		rating,
-		isWatched,
+		watchStatus,
 		inDefaultList,
 		playAllowed,
 		playBlockedReason,
@@ -261,7 +261,7 @@ function TvDetailsBody({ screen, data }: { screen: DetailsScreen; data: DetailsD
 						metadataId={metadataId}
 						watchableFileIds={watchableIds}
 						wholeSeries={metadata.type === "tv_show"}
-						isWatched={isWatched}
+						watchStatus={watchStatus}
 						resumeAvailable={hero.playTarget.resumeFileId !== undefined}
 						playDisabled={!playAllowed || hero.playTarget.mediaFileId === undefined}
 						playBlockedReason={playBlockedReason}

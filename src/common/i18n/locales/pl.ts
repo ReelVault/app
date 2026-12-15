@@ -127,6 +127,7 @@ export const pl = {
 	profileSectionLibrary: () => "Biblioteka",
 	profileSectionDevice: () => "Urządzenie i tryb",
 	detailsWatchedAction: () => "Obejrzane",
+	detailsMarkAllWatched: () => "Oznacz wszystkie jako obejrzane",
 	detailsUnwatchAction: () => "Odznacz",
 	detailsSeriesProgress: () => "Postęp serialu",
 	detailsNextUpReject: () => "Nie pokazuj w „Dalej”",

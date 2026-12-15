@@ -3,6 +3,7 @@ import type {
 	MediaFileWithRelation,
 	MetadataByIdResponse,
 	MetadataPlaybackProgressItem,
+	MetadataState,
 	ResourceActions,
 	Season,
 	SmartPlaySuggestion,
@@ -41,6 +42,28 @@ const CAST_LIMIT = 20;
 export interface EpisodeProgressInfo {
 	percent: number;
 	watched: boolean;
+}
+
+export type WatchedToggleLabelKey = "detailsWatchedAction" | "detailsUnwatchAction" | "detailsMarkAllWatched";
+
+export interface WatchedToggleModel {
+	active: boolean;
+	intent: "mark" | "unmark";
+	labelKey: WatchedToggleLabelKey;
+}
+
+/**
+ * The title's watched action, decided by the server aggregate status. Only a fully
+ * watched title offers unmark; an in-progress series offers an explicit mark-all
+ * instead of a destructive unmark of its partial progress.
+ */
+export function watchedToggleModel(status: MetadataState["status"] | undefined, wholeSeries: boolean): WatchedToggleModel | null {
+	if (status === undefined) return null;
+	if (status === "watched") return { active: true, intent: "unmark", labelKey: "detailsUnwatchAction" };
+	if (status === "in_progress") {
+		return { active: false, intent: "mark", labelKey: wholeSeries ? "detailsMarkAllWatched" : "detailsWatchedAction" };
+	}
+	return { active: false, intent: "mark", labelKey: "detailsWatchedAction" };
 }
 
 export function episodeProgress(episodeId: string, progress: DetailsUserProgress): EpisodeProgressInfo | null {

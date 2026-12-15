@@ -385,21 +385,20 @@ export function useDetails(metadataId: string | undefined) {
 }
 
 /**
- * Playback progress, the smart-play suggestion, the user's rating bucket and whether any file was
- * ever watched, in parallel so the play button and the per-episode bars fill in together.
+ * Playback progress, the smart-play suggestion and the user's rating bucket, in parallel so the
+ * play button and the per-episode bars fill in together. Watch status comes from the title's
+ * server aggregate (`state.status` on the details query), never from a local history read.
  */
 async function fetchDetailsProgress(metadataId: string) {
-	const [progress, suggestions, ratings, watchedHistory] = await Promise.all([
+	const [progress, suggestions, ratings] = await Promise.all([
 		reelvault.me.getPlaybackProgress({ metadataId, include: ["episodes", "fileProgress"] }),
 		reelvault.me.getPlaybackSuggestions(metadataId),
 		reelvault.me.listRatings({ metadataId, fields: "id,rating", limit: 1 }),
-		reelvault.me.listWatchedHistory({ metadataId, fields: "id", limit: 1 }),
 	]);
 	return {
 		progress,
 		smartPlay: suggestions.suggestion,
 		rating: ratings.data[0]?.rating ?? null,
-		isWatched: (watchedHistory.total ?? 0) > 0,
 	};
 }
 

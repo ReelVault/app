@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { fetchWatchableFileIds, watchableEpisodesQuery } from "@/common/features/details/watchable-files";
+import {
+	chunkWatchableFileIds,
+	fetchWatchableFileIds,
+	WATCHED_HISTORY_BULK_MAX_IDS,
+	watchableEpisodesQuery,
+} from "@/common/features/details/watchable-files";
 
 describe("watchableEpisodesQuery", () => {
 	test("asks for every episode of the series with only the id and media file ids", () => {
@@ -63,5 +68,23 @@ describe("fetchWatchableFileIds", () => {
 		} as unknown as Parameters<typeof fetchWatchableFileIds>[1];
 
 		expect(await fetchWatchableFileIds("show-empty", client)).toEqual([]);
+	});
+});
+
+describe("chunkWatchableFileIds", () => {
+	test("splits 501 ids at the SDK contract limit while preserving their order", () => {
+		const ids = Array.from({ length: 501 }, (_unused, index) => `file-${index}`);
+
+		const chunks = chunkWatchableFileIds(ids);
+
+		expect(WATCHED_HISTORY_BULK_MAX_IDS).toBe(500);
+		expect(chunks.map((chunk) => chunk.length)).toEqual([500, 1]);
+		expect(chunks.flat()).toEqual(ids);
+		expect(chunks[1]).toEqual(["file-500"]);
+	});
+
+	test("keeps a list within the limit in one chunk and an empty list in none", () => {
+		expect(chunkWatchableFileIds(["file-1", "file-2"])).toEqual([["file-1", "file-2"]]);
+		expect(chunkWatchableFileIds([])).toEqual([]);
 	});
 });

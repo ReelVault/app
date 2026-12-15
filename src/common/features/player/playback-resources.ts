@@ -66,7 +66,6 @@ export type PlaybackProgressAggregate = Pick<MetadataPlaybackProgressItem, "prog
 
 export interface PlaybackEssentials {
 	mediaFile: PlaybackMediaResource;
-	title: string;
 	progress: PlaybackProgressItem | null;
 	/** Server-decided start position in seconds (0 = from the beginning), resolved by `resumeTargetFor`. */
 	resumePositionSeconds: number;
@@ -74,7 +73,6 @@ export interface PlaybackEssentials {
 
 export interface PlaybackEssentialsSource {
 	getMediaFile: (mediaFileId: string) => Promise<PlaybackMediaFileResponse>;
-	getTitleMetadata: (metadataId: string) => Promise<PlaybackTitleMetadata>;
 	getPlaybackProgress: (metadataId: string) => Promise<PlaybackProgressAggregate>;
 	/** The profile's resume-rewind preference in seconds; absent or unreadable means no rewind. */
 	getResumeRewindSeconds?: () => Promise<number | undefined>;
@@ -95,6 +93,7 @@ type PlaybackSubtitlePage = Pick<Page<Subtitle>, "data">;
 type PlaybackPreferencesResponse = Pick<MediaFilePreferences, "subtitleDelayMs">;
 
 export interface PlaybackBackgroundSource {
+	getTitleMetadata: (metadataId: string) => Promise<PlaybackTitleMetadata>;
 	getEpisode: (episodeId: string) => Promise<PlaybackEpisodeResponse>;
 	listMarkers: (mediaFileId: string) => Promise<MediaMarker[]>;
 	listChapters: (mediaFileId: string) => Promise<MediaChapter[]>;
@@ -104,6 +103,7 @@ export interface PlaybackBackgroundSource {
 }
 
 export interface PlaybackBackgroundApply {
+	title: (title: string) => void;
 	episode: (episode: PlaybackEpisode) => void;
 	markers: (markers: MediaMarker[]) => void;
 	chapters: (chapters: MediaChapter[]) => void;
@@ -182,11 +182,7 @@ export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, m
 		}
 		return resumeRewindSeconds;
 	};
-	const [metadata, progress, resumeRewindSeconds] = await Promise.all([
-		source.getTitleMetadata(mediaFile.metadataId),
-		source.getPlaybackProgress(mediaFile.metadataId),
-		loadResumeRewindSeconds(),
-	]);
+	const [progress, resumeRewindSeconds] = await Promise.all([source.getPlaybackProgress(mediaFile.metadataId), loadResumeRewindSeconds()]);
 	const selectedProgress = selectPlaybackProgress(progress, mediaFile);
 	// The opened file's own server resume wins; the title-level value applies
 	// only to a movie (no episode), never across episodes of a series. Either
@@ -206,7 +202,6 @@ export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, m
 	}
 	return {
 		mediaFile,
-		title: metadata.title,
 		progress: selectedProgress,
 		resumePositionSeconds: resumeTargetFor(serverResumePositionSeconds, resumeRewindSeconds),
 	};
@@ -230,6 +225,13 @@ export async function loadPlaybackBackground(
 	if (target.isCancelled()) return;
 	const { mediaFile, isCancelled } = target;
 	const tasks = [
+		loadSection(
+			() => source.getTitleMetadata(mediaFile.metadataId),
+			(metadata) => {
+				apply.title(metadata.title);
+			},
+			isCancelled,
+		),
 		loadSection(() => source.listMarkers(mediaFile.id), apply.markers, isCancelled),
 		loadSection(() => source.listChapters(mediaFile.id), apply.chapters, isCancelled),
 		loadSection(

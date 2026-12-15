@@ -46,7 +46,7 @@ export default function DetailsScreen() {
 		progress,
 		smartPlay,
 		rating,
-		isWatched,
+		watchStatus,
 		inDefaultList,
 		playAllowed,
 		playBlockedReason,
@@ -157,7 +157,7 @@ export default function DetailsScreen() {
 					<WatchedToggle
 						metadataId={metadataId}
 						fileIds={watchableFileIds(metadata, mediaFiles, seasons)}
-						isWatched={isWatched}
+						watchStatus={watchStatus}
 						wholeSeries={metadata.type === "tv_show"}
 					/>
 				}

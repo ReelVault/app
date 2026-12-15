@@ -125,6 +125,7 @@ export const en = {
 	profileSectionLibrary: () => "Library",
 	profileSectionDevice: () => "Device and mode",
 	detailsWatchedAction: () => "Watched",
+	detailsMarkAllWatched: () => "Mark all watched",
 	detailsUnwatchAction: () => "Unmark",
 	detailsSeriesProgress: () => "Series progress",
 	detailsNextUpReject: () => "Hide from Up next",

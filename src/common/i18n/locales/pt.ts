@@ -127,6 +127,7 @@ export const pt: AppMessages = {
 	profileSectionLibrary: () => "Biblioteca",
 	profileSectionDevice: () => "Dispositivo e modo",
 	detailsWatchedAction: () => "Assistido",
+	detailsMarkAllWatched: () => "Marcar todos como assistidos",
 	detailsUnwatchAction: () => "Desmarcar",
 	detailsSeriesProgress: () => "Progresso da série",
 	detailsNextUpReject: () => "Ocultar de A seguir",

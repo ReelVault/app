@@ -11,9 +11,25 @@ export function withDefaultListState<T extends { state?: { inDefaultList: boolea
 	return { ...details, state: { ...details.state, inDefaultList } };
 }
 
-export function withProgressWatched<T extends { isWatched: boolean }>(progress: T | undefined, isWatched: boolean): T | undefined {
-	if (progress === undefined) return progress;
-	return { ...progress, isWatched };
+interface WatchStateFields {
+	status: string;
+	progressPercent: number | null;
+}
+
+export function withWatchedState<T extends { state: WatchStateFields }>(
+	details: T,
+	watched: boolean,
+): Omit<T, "state"> & { state: Omit<T["state"], keyof WatchStateFields> & WatchStateFields };
+export function withWatchedState<T extends { state?: WatchStateFields }>(details: T | undefined, watched: boolean): T | undefined;
+export function withWatchedState(
+	details: { state?: WatchStateFields } | undefined,
+	watched: boolean,
+): { state?: WatchStateFields } | undefined {
+	if (details?.state === undefined) return details;
+	return {
+		...details,
+		state: { ...details.state, status: watched ? "watched" : "unwatched", progressPercent: null },
+	};
 }
 
 export function withProgressRating<T extends { rating: number | null }>(progress: T | undefined, rating: number | null): T | undefined {

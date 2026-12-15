@@ -128,6 +128,7 @@ export const es: AppMessages = {
 	profileSectionLibrary: () => "Biblioteca",
 	profileSectionDevice: () => "Dispositivo y modo",
 	detailsWatchedAction: () => "Vista",
+	detailsMarkAllWatched: () => "Marcar todos como vistos",
 	detailsUnwatchAction: () => "Desmarcar",
 	detailsSeriesProgress: () => "Progreso de la serie",
 	detailsNextUpReject: () => "Ocultar de A continuación",

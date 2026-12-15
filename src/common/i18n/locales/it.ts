@@ -128,6 +128,7 @@ export const it: AppMessages = {
 	profileSectionLibrary: () => "Libreria",
 	profileSectionDevice: () => "Dispositivo e modalità",
 	detailsWatchedAction: () => "Visto",
+	detailsMarkAllWatched: () => "Segna tutti come visti",
 	detailsUnwatchAction: () => "Rimuovi segno",
 	detailsSeriesProgress: () => "Avanzamento della serie",
 	detailsNextUpReject: () => "Nascondi da Prossimo",

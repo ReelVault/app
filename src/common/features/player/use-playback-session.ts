@@ -51,7 +51,6 @@ const CREATE_RETRY_DELAYS_MS = [300, 600, 900, 1200];
 
 const playbackEssentialsSource: PlaybackEssentialsSource = {
 	getMediaFile: (mediaFileId) => reelvault.media.get(mediaFileId, mediaStreamsQuery()),
-	getTitleMetadata: (metadataId) => reelvault.metadata.get(metadataId, playbackTitleQuery()),
 	getPlaybackProgress: (metadataId) => reelvault.me.getPlaybackProgress(playbackProgressQuery(metadataId)),
 	getResumeRewindSeconds: async () => {
 		const profileId = sessionController.currentProfileId;
@@ -65,6 +64,7 @@ const playbackEssentialsSource: PlaybackEssentialsSource = {
 };
 
 const playbackBackgroundSource: PlaybackBackgroundSource = {
+	getTitleMetadata: (metadataId) => reelvault.metadata.get(metadataId, playbackTitleQuery()),
 	getEpisode: (episodeId) => reelvault.episodes.get(episodeId, episodeDetailsQuery()),
 	listMarkers: (mediaFileId) => reelvault.media.listMarkersForMediaFile(mediaFileId),
 	listChapters: (mediaFileId) => reelvault.media.listChapters(mediaFileId),
@@ -160,6 +160,7 @@ function markWatched(mediaFileId: string): Promise<void> {
 export function usePlaybackSession(mediaFileId: string): PlaybackSessionController {
 	const ready = useSessionStore((state) => state.status === "ready");
 	const [essentials, setEssentials] = useState<PlaybackEssentials | undefined>();
+	const [title, setTitle] = useState<string | undefined>();
 	const [episode, setEpisode] = useState<PlaybackEpisode | undefined>();
 	const [markers, setMarkers] = useState<MediaMarker[]>(NO_MARKERS);
 	const [chapters, setChapters] = useState<MediaChapter[]>(NO_CHAPTERS);
@@ -207,6 +208,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		const flags = { cancelled: false };
 		const loadEssentials = async (): Promise<void> => {
 			try {
+				setTitle(undefined);
 				const loaded = await loadPlaybackEssentials(playbackEssentialsSource, mediaFileId);
 				if (flags.cancelled) return;
 				setEssentials(loaded);
@@ -320,6 +322,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				playbackBackgroundSource,
 				{ mediaFile, isCancelled: () => flags.cancelled },
 				{
+					title: setTitle,
 					episode: setEpisode,
 					markers: setMarkers,
 					chapters: setChapters,
@@ -477,7 +480,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 
 	return {
 		mediaFile,
-		title: essentials?.title,
+		title,
 		episode,
 		markers,
 		chapters,

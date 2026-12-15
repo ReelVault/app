@@ -5,8 +5,15 @@ await mock.module("expo-constants", () => ({
 	expoConfig: null,
 }));
 
-const { episodeWindow, groupEpisodesBySeason, playbackLoadFailure, preferredPlayableFile, resolvePlayTarget, titleActionGates } =
-	await import("@/common/features/details/details-logic");
+const {
+	episodeWindow,
+	groupEpisodesBySeason,
+	playbackLoadFailure,
+	preferredPlayableFile,
+	resolvePlayTarget,
+	titleActionGates,
+	watchedToggleModel,
+} = await import("@/common/features/details/details-logic");
 
 const episodes = Array.from({ length: 100 }, (_unused, index) => index + 1);
 
@@ -171,6 +178,47 @@ describe("resolvePlayTarget", () => {
 		expect(resolvePlayTarget(files, null, null)).toEqual({ mediaFileId: undefined, resumeFileId: undefined });
 		// A movie has no episode preferred field: a null suggestion must not revive the old local default-file fallback.
 		expect(resolvePlayTarget(files, undefined, null)).toEqual({ mediaFileId: undefined, resumeFileId: undefined });
+	});
+});
+
+describe("watchedToggleModel", () => {
+	test("a series with one of several episodes watched offers mark-all instead of a destructive unmark", () => {
+		// Server aggregate: 1 of N episodes watched is in_progress, never "watched".
+		expect(watchedToggleModel("in_progress", true)).toEqual({
+			active: false,
+			intent: "mark",
+			labelKey: "detailsMarkAllWatched",
+		});
+	});
+
+	test("a fully watched title offers unmark", () => {
+		expect(watchedToggleModel("watched", true)).toEqual({
+			active: true,
+			intent: "unmark",
+			labelKey: "detailsUnwatchAction",
+		});
+		expect(watchedToggleModel("watched", false)).toEqual({
+			active: true,
+			intent: "unmark",
+			labelKey: "detailsUnwatchAction",
+		});
+	});
+
+	test("an unwatched title and an in-progress movie offer marking watched", () => {
+		expect(watchedToggleModel("unwatched", false)).toEqual({
+			active: false,
+			intent: "mark",
+			labelKey: "detailsWatchedAction",
+		});
+		expect(watchedToggleModel("in_progress", false)).toEqual({
+			active: false,
+			intent: "mark",
+			labelKey: "detailsWatchedAction",
+		});
+	});
+
+	test("an absent server state hides the action", () => {
+		expect(watchedToggleModel(undefined, false)).toBeNull();
 	});
 });
 

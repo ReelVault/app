@@ -1,31 +1,22 @@
+import type { MetadataState } from "@reelvault/sdk/common";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import type { ReactNode } from "react";
 import { useWatchedToggle } from "@/common/features/details/use-watched-toggle";
-import { t } from "@/common/i18n/messages";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 
 export function TvWatchedButton({
 	metadataId,
 	fileIds,
-	isWatched,
+	watchStatus,
 	wholeSeries = false,
 }: {
 	metadataId: string;
 	fileIds: string[];
-	isWatched: boolean | undefined;
+	watchStatus: MetadataState["status"] | undefined;
 	wholeSeries?: boolean;
 }): ReactNode {
-	const { watched, pending, toggle } = useWatchedToggle(metadataId, fileIds, isWatched, wholeSeries);
-	if (watched === null || (!wholeSeries && fileIds.length === 0)) return null;
+	const { watched, label, pending, toggle } = useWatchedToggle(metadataId, fileIds, watchStatus, wholeSeries);
+	if (watched === null || label === null || (!wholeSeries && fileIds.length === 0)) return null;
 
-	return (
-		<TvActionPill
-			compact
-			label={watched ? t().detailsUnwatchAction() : t().detailsWatchedAction()}
-			icon={CircleCheck}
-			active={watched}
-			disabled={pending}
-			onPress={toggle}
-		/>
-	);
+	return <TvActionPill compact label={label} icon={CircleCheck} active={watched} disabled={pending} onPress={toggle} />;
 }

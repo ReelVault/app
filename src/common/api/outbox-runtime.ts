@@ -1,6 +1,6 @@
 import { type ReelVaultClient, ReelVaultError, type RequestOptions } from "@reelvault/sdk/client";
 import { onlineManager } from "@tanstack/react-query";
-import { fetchWatchableFileIds } from "@/common/features/details/watchable-files";
+import { chunkWatchableFileIds, fetchWatchableFileIds } from "@/common/features/details/watchable-files";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
@@ -58,10 +58,15 @@ async function executeOperation(operation: QueuedOperation, client: ReelVaultCli
 			return;
 		}
 		case "watched": {
+			const watched = operation.payload.watched;
 			const ids = operation.payload.ids ?? (await fetchWatchableFileIds(operation.payload.metadataId ?? "", client));
 			if (ids.length === 0) return;
-			if (operation.payload.watched) await client.me.bulkCreateWatchedHistory(ids, requestOptions);
-			else await client.me.bulkDeleteWatchedHistory(ids, requestOptions);
+			await Promise.all(
+				chunkWatchableFileIds(ids).map(async (chunk) => {
+					if (watched) await client.me.bulkCreateWatchedHistory(chunk, requestOptions);
+					else await client.me.bulkDeleteWatchedHistory(chunk, requestOptions);
+				}),
+			);
 			return;
 		}
 		case "playback-progress": {

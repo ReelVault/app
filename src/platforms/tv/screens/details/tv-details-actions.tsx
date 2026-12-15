@@ -1,3 +1,4 @@
+import type { MetadataState } from "@reelvault/sdk/common";
 import type { LucideIcon } from "lucide-react-native";
 import Check from "lucide-react-native/icons/check";
 import Heart from "lucide-react-native/icons/heart";
@@ -31,7 +32,7 @@ export interface TvDetailsActionsProps {
 	metadataId: string;
 	watchableFileIds: string[];
 	wholeSeries: boolean;
-	isWatched: boolean | undefined;
+	watchStatus: MetadataState["status"] | undefined;
 	resumeAvailable: boolean;
 	playDisabled: boolean;
 	playBlockedReason?: string | undefined;
@@ -51,7 +52,7 @@ export function TvDetailsActions({
 	metadataId,
 	watchableFileIds,
 	wholeSeries,
-	isWatched,
+	watchStatus,
 	resumeAvailable,
 	playDisabled,
 	playBlockedReason,
@@ -94,7 +95,7 @@ export function TvDetailsActions({
 					disabled={watchlistPending}
 					onPress={onToggleWatchlist}
 				/>
-				<TvWatchedButton metadataId={metadataId} fileIds={watchableFileIds} isWatched={isWatched} wholeSeries={wholeSeries} />
+				<TvWatchedButton metadataId={metadataId} fileIds={watchableFileIds} watchStatus={watchStatus} wholeSeries={wholeSeries} />
 				<TvActionPill
 					compact
 					label={t().detailsRateAction()}

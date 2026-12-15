@@ -7,6 +7,7 @@ interface RecordedRequest {
 	method: string;
 	url: string;
 	cookie: string | null;
+	body: string | null;
 }
 
 const requests: RecordedRequest[] = [];
@@ -28,6 +29,7 @@ globalThis.fetch = Object.assign(
 			method: init?.method ?? "GET",
 			url: urlOf(input),
 			cookie: new Headers(init?.headers).get("cookie"),
+			body: typeof init?.body === "string" ? init.body : null,
 		};
 		requests.push(request);
 		return Promise.resolve(respond(request));
@@ -231,6 +233,61 @@ describe("outbox replay identity", () => {
 		expect(requests[0]?.url).toContain("metadataId=meta-1");
 		expect(requests[1]?.method).toBe("POST");
 		expect(requests[1]?.url).toContain("/me/watched-history/bulk-create");
+	}, 10_000);
+
+	test("a queued whole-series watched toggle with 501 files replays in contract-sized chunks", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: watchedTitleOperationKey("meta-1"),
+			kind: "watched",
+			payload: { metadataId: "meta-1", watched: true },
+		});
+		const mediaFiles = Array.from({ length: 501 }, (_unused, index) => ({ id: `file-${index}` }));
+		respond = (request) =>
+			request.method === "GET" && request.url.includes("/episodes")
+				? Response.json({
+						data: [{ id: "ep-1", mediaFiles }],
+						page: 1,
+						limit: 500,
+						total: 1,
+						totalPages: 1,
+						hasMore: false,
+					})
+				: Response.json({ updated: mediaFiles.length });
+
+		const result = await flushMutationOutbox();
+
+		const posts = requests.filter((request) => request.method === "POST");
+		const chunks = posts.map((request) => (JSON.parse(request.body ?? "{}") as { ids: string[] }).ids);
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(chunks.map((ids) => ids.length)).toEqual([500, 1]);
+		expect(chunks.flat()).toEqual(mediaFiles.map((file) => file.id));
+		expect(useToastStore.getState().toast).toBeUndefined();
+	}, 10_000);
+
+	test("a queued watched operation with concrete ids splits 501 files into contract-sized requests", async () => {
+		await sessionController.addServer(SERVER);
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		const ids = Array.from({ length: 501 }, (_unused, index) => `file-${index}`);
+		const { watchedOperationKey } = await import("@/common/api/mutation-outbox");
+		await enqueueOperation({
+			key: watchedOperationKey(ids),
+			kind: "watched",
+			payload: { ids, watched: false },
+		});
+		respond = () => Response.json({ updated: 1 });
+
+		const result = await flushMutationOutbox();
+
+		const posts = requests.filter((request) => request.method === "POST");
+		const chunks = posts.map((request) => (JSON.parse(request.body ?? "{}") as { ids: string[] }).ids);
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(posts.every((request) => request.url.includes("/me/watched-history/bulk-delete"))).toBe(true);
+		expect(chunks.map((chunk) => chunk.length)).toEqual([500, 1]);
+		expect(chunks.flat()).toEqual(ids);
 	}, 10_000);
 
 	test("a definitive 403 during replay drops its operation with a visible signal and the flush continues", async () => {

@@ -1,6 +1,39 @@
 import { describe, expect, test } from "bun:test";
-import { withMetadataStates } from "@/common/api/optimistic-updates";
+import { withMetadataStates, withWatchedState } from "@/common/api/optimistic-updates";
+import { metadataDetailsFields } from "@/common/api/queries/fields";
 import { metadataStatesQuery } from "@/common/features/browse/metadata-states";
+
+describe("metadataDetailsFields", () => {
+	test("projects the title's server aggregate watch status and progress alongside the default-list flag", () => {
+		expect(metadataDetailsFields.split(",")).toContain("state.inDefaultList");
+		expect(metadataDetailsFields.split(",")).toContain("state.status");
+		expect(metadataDetailsFields.split(",")).toContain("state.progressPercent");
+	});
+});
+
+describe("withWatchedState", () => {
+	const details = {
+		id: "meta-1",
+		state: { inDefaultList: true, status: "in_progress", progressPercent: 25 },
+	};
+
+	test("optimistically sets the server aggregate status while preserving other fields", () => {
+		expect(withWatchedState(details, true)).toEqual({
+			id: "meta-1",
+			state: { inDefaultList: true, status: "watched", progressPercent: null },
+		});
+		expect(withWatchedState(details, false)).toEqual({
+			id: "meta-1",
+			state: { inDefaultList: true, status: "unwatched", progressPercent: null },
+		});
+	});
+
+	test("returns the same details when state is absent", () => {
+		const withoutState: { id: string; state?: { status: string; progressPercent: number | null } } = { id: "meta-1" };
+		expect(withWatchedState(withoutState, true)).toBe(withoutState);
+		expect(withWatchedState(undefined, true)).toBeUndefined();
+	});
+});
 
 describe("metadataStatesQuery", () => {
 	test("requests only the ids and state fragment for the unique titles in a stable order", () => {
