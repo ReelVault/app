@@ -56,8 +56,8 @@ function useFocusModel(
 	const controlRows = controlFocusRows({
 		ended,
 		hasNext: nextEpisode !== null,
-		showSubtitles: (playback.view?.subtitles ?? []).length > 0,
-		showAudio: (playback.view?.mediaFile.audioStreams ?? []).length > 1,
+		showSubtitles: playback.subtitles.length > 0,
+		showAudio: (playback.mediaFile?.audioStreams ?? []).length > 1,
 		skipVisible: prompts.skipVisible,
 		promptNextVisible: prompts.nextVisible,
 	});
@@ -206,8 +206,8 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		return true;
 	}, failure === undefined);
 
-	const episode = playback.view?.episode ?? null;
-	const episodeLabel = episode?.episodeNumber === undefined ? null : t().detailsEpisodeLabel(episode.episodeNumber, episode.title ?? null);
+	const episode = playback.episode;
+	const episodeLabel = episode === undefined ? null : t().detailsEpisodeLabel(episode.episodeNumber, episode.title);
 
 	return {
 		controlsShown,
@@ -218,9 +218,9 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		skipVisible: prompts.skipVisible,
 		nextVisible: prompts.nextVisible,
 		handleEnd,
-		mediaTitle: playback.view?.metadata.title ?? null,
+		mediaTitle: playback.title ?? null,
 		episodeLabel,
-		showSubtitles: (playback.view?.subtitles ?? []).length > 0,
-		showAudio: (playback.view?.mediaFile.audioStreams ?? []).length > 1,
+		showSubtitles: playback.subtitles.length > 0,
+		showAudio: (playback.mediaFile?.audioStreams ?? []).length > 1,
 	};
 }

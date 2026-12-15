@@ -1,4 +1,4 @@
-import type { PlaybackViewResponse } from "@reelvault/sdk/common";
+import type { Subtitle } from "@reelvault/sdk/common";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { queryKeys } from "@/common/api/queries/query-keys";
@@ -32,7 +32,7 @@ export interface SubtitleTrack {
 
 export interface UseSubtitleTrackArgs {
 	ready: boolean;
-	subtitles: PlaybackViewResponse["subtitles"];
+	subtitles: readonly Subtitle[];
 	subtitleOverride: string | null | undefined;
 	sessionSubtitleId: string | null | undefined;
 	subtitlesEnabled: boolean | undefined;

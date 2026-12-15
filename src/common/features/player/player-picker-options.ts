@@ -17,7 +17,7 @@ export function selectedOptionIndex(options: readonly PickerOption[]): number | 
 }
 
 export function audioPickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
-	return (playback.view?.mediaFile.audioStreams ?? []).map((stream, listIndex) => {
+	return (playback.mediaFile?.audioStreams ?? []).map((stream, listIndex) => {
 		const baseLabel = stream.title ?? stream.language ?? t().playerAudioTrackNo(listIndex + 1);
 		return {
 			key: String(stream.index),
@@ -34,7 +34,7 @@ export function audioPickerOptions(playback: PlaybackController, onDone: () => v
 export const SUBTITLE_RETRY_OPTION_KEY = "__retry_subtitles";
 
 export function subtitlePickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
-	const trackOptions = (playback.view?.subtitles ?? []).map((track) => {
+	const trackOptions = playback.subtitles.map((track) => {
 		const tags = [
 			track.isForced ? t().playerForcedTag() : null,
 			track.isHearingImpaired ? "SDH" : null,

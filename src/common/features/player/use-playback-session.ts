@@ -1,4 +1,4 @@
-import type { PlaybackSession, PlaybackViewResponse } from "@reelvault/sdk/common";
+import type { MediaChapter, MediaMarker, PlaybackSession, Subtitle } from "@reelvault/sdk/common";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { currentOutboxOwner, queuePlaybackProgress } from "@/common/api/outbox-runtime";
 import { reelvault, sessionController } from "@/common/api/runtime";
@@ -19,17 +19,50 @@ import {
 	transitionPlayback,
 } from "./playback-machine";
 import { type PlaybackProgressBody, savePlaybackProgressWithOutbox } from "./playback-progress";
+import {
+	audioStreamIndexFor,
+	episodeDetailsQuery,
+	loadPlaybackBackground,
+	loadPlaybackEssentials,
+	mediaStreamsQuery,
+	type PlaybackBackgroundSource,
+	type PlaybackEpisode,
+	type PlaybackEssentials,
+	type PlaybackEssentialsSource,
+	type PlaybackMediaResource,
+	type PlaybackNextEpisode,
+	playbackProgressQuery,
+	playbackTitleQuery,
+	resumeTargetFor,
+	subtitleListQuery,
+} from "./playback-resources";
 import { pickHttpStatus, releasePlaybackSession, retryOnConflict } from "./player-logic";
 import { createSeekCommandQueue } from "./seek-queue";
 import { useSubtitleTrack } from "./use-subtitle-track";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
-// Resume inside the closing seconds restarts from zero — same rule as the web player.
-const RESUME_TAIL_SECONDS = 5;
 const WATCHED_FALLBACK_POSITION = Number.MAX_SAFE_INTEGER;
+const NO_MARKERS: MediaMarker[] = [];
+const NO_CHAPTERS: MediaChapter[] = [];
+const NO_SUBTITLES: Subtitle[] = [];
 // The server frees a session slot only after ffmpeg teardown finishes, so a
 // create racing a fresh release (next-episode, quality change) can 409.
 const CREATE_RETRY_DELAYS_MS = [300, 600, 900, 1200];
+
+const playbackEssentialsSource: PlaybackEssentialsSource = {
+	getMediaFile: (mediaFileId) => reelvault.media.get(mediaFileId, mediaStreamsQuery()),
+	getTitleMetadata: (metadataId) => reelvault.metadata.get(metadataId, playbackTitleQuery()),
+	getPlaybackProgress: (metadataId) => reelvault.me.getPlaybackProgress(playbackProgressQuery(metadataId)),
+};
+
+const playbackBackgroundSource: PlaybackBackgroundSource = {
+	getEpisode: (episodeId) => reelvault.episodes.get(episodeId, episodeDetailsQuery()),
+	listMarkers: (mediaFileId) => reelvault.media.listMarkersForMediaFile(mediaFileId),
+	listChapters: (mediaFileId) => reelvault.media.listChapters(mediaFileId),
+	listSubtitles: (mediaFileId) => reelvault.subtitles.list(subtitleListQuery(mediaFileId)),
+	getUpNext: (metadataId) => reelvault.me.getSeriesUpNext(metadataId),
+	getPreferences: (mediaFileId) => reelvault.me.getMediaFilePreferences(mediaFileId),
+};
 
 function isConflict(error: unknown): boolean {
 	return pickHttpStatus(error) === 409;
@@ -48,7 +81,13 @@ function sleep(ms: number): Promise<void> {
 }
 
 export interface PlaybackSessionController {
-	view: PlaybackViewResponse | undefined;
+	mediaFile: PlaybackMediaResource | undefined;
+	title: string | undefined;
+	episode: PlaybackEpisode | undefined;
+	markers: readonly MediaMarker[];
+	chapters: MediaChapter[];
+	subtitles: readonly Subtitle[];
+	nextEpisode: PlaybackNextEpisode | null;
 	session: PlaybackSession | undefined;
 	playlistUrl: string | undefined;
 	requestHeaders: Record<string, string>;
@@ -100,8 +139,15 @@ function savePlaybackProgress(mediaFileId: string, body: PlaybackProgressBody): 
 
 export function usePlaybackSession(mediaFileId: string): PlaybackSessionController {
 	const ready = useSessionStore((state) => state.status === "ready");
-	const [view, setView] = useState<PlaybackViewResponse | undefined>();
+	const [essentials, setEssentials] = useState<PlaybackEssentials | undefined>();
+	const [episode, setEpisode] = useState<PlaybackEpisode | undefined>();
+	const [markers, setMarkers] = useState<MediaMarker[]>(NO_MARKERS);
+	const [chapters, setChapters] = useState<MediaChapter[]>(NO_CHAPTERS);
+	const [subtitles, setSubtitles] = useState<Subtitle[]>(NO_SUBTITLES);
+	const [nextEpisode, setNextEpisode] = useState<PlaybackNextEpisode | null>(null);
+	const [subtitleDelayMs, setSubtitleDelayMs] = useState(0);
 	const [session, setSession] = useState<PlaybackSession | undefined>();
+	const [startedFileId, setStartedFileId] = useState<string | undefined>();
 	const [error, setError] = useState<string | undefined>();
 	const [audioStreamIndex, setAudioStreamIndex] = useState<number | undefined>();
 	const [subtitleOverride, setSubtitleOverride] = useState<string | null | undefined>();
@@ -127,6 +173,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const livePlaylistUrl = session
 		? `${reelvault.playbackSessions.getPlaylistUrl(session.sessionId)}?revision=${playlistRevision}`
 		: undefined;
+	const mediaFile = essentials?.mediaFile;
 
 	useEffect(() => {
 		audioIndexRef.current = audioStreamIndex ?? null;
@@ -138,34 +185,24 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 
 	useEffect(() => {
 		const flags = { cancelled: false };
-		const loadView = async (): Promise<void> => {
+		const loadEssentials = async (): Promise<void> => {
 			try {
-				// Only the sections the player reads; the view omits the rest (core: mediaFile, metadata, effectivePreferences).
-				const viewData = await reelvault.playbackSessions.getView(mediaFileId, {
-					include: ["episode", "markers", "subtitles", "progress", "nextEpisode", "chapters", "subtitleDelayMs"],
-				});
+				const loaded = await loadPlaybackEssentials(playbackEssentialsSource, mediaFileId);
 				if (flags.cancelled) return;
-				setView(viewData);
+				setEssentials(loaded);
 				dispatchPlayback(playbackStateRef, { type: "VIEW_LOADED" });
-				const progress = viewData.progress;
-				if (
-					progress !== null &&
-					progress !== undefined &&
-					!progress.completed &&
-					progress.position > 1 &&
-					progress.duration > progress.position + RESUME_TAIL_SECONDS
-				) {
-					setSeekTarget(progress.position);
-				}
-				if (typeof progress?.audioStreamIndex === "number") setAudioStreamIndex(progress.audioStreamIndex);
-			} catch (viewError: unknown) {
+				const resumeTarget = resumeTargetFor(loaded.progress);
+				if (resumeTarget > 0) setSeekTarget(resumeTarget);
+				const audioIndex = audioStreamIndexFor(loaded.progress);
+				if (audioIndex !== undefined) setAudioStreamIndex(audioIndex);
+			} catch (loadError: unknown) {
 				if (!flags.cancelled) {
 					dispatchPlayback(playbackStateRef, { type: "VIEW_FAILED" });
-					setError(translateError(viewError, t().playerStartFailed()));
+					setError(translateError(loadError, t().playerStartFailed()));
 				}
 			}
 		};
-		detach(loadView());
+		detach(loadEssentials());
 		return () => {
 			flags.cancelled = true;
 		};
@@ -182,7 +219,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	}, []);
 
 	useEffect(() => {
-		if (view === undefined) return noop;
+		if (essentials === undefined) return noop;
 		const flags = { cancelled: false };
 		if (createdOnceRef.current) {
 			if (positionRef.current > 1) pendingSeekRef.current = positionRef.current;
@@ -230,6 +267,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				sessionModeRef.current = created.mode;
 				dispatchPlayback(playbackStateRef, { type: "SESSION_CREATED" });
 				setSession(created);
+				setStartedFileId(mediaFileId);
 			} catch (createError: unknown) {
 				if (!flags.cancelled) {
 					dispatchPlayback(playbackStateRef, { type: "SESSION_CREATE_FAILED" });
@@ -253,11 +291,33 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 			// Terminal phases ignore TEARDOWN; their last session id must still be released.
 			releaseLiveSession();
 		};
-	}, [view, mediaFileId, audioStreamIndex, subtitlesEnabledForCreate]);
+	}, [essentials, mediaFileId, audioStreamIndex, subtitlesEnabledForCreate]);
+
+	useEffect(() => {
+		if (mediaFile === undefined || startedFileId !== mediaFileId) return noop;
+		const flags = { cancelled: false };
+		detach(
+			loadPlaybackBackground(
+				playbackBackgroundSource,
+				{ mediaFile, isCancelled: () => flags.cancelled },
+				{
+					episode: setEpisode,
+					markers: setMarkers,
+					chapters: setChapters,
+					subtitles: setSubtitles,
+					nextEpisode: setNextEpisode,
+					subtitleDelayMs: setSubtitleDelayMs,
+				},
+			),
+		);
+		return () => {
+			flags.cancelled = true;
+		};
+	}, [mediaFile, mediaFileId, startedFileId]);
 
 	const subtitleTrack = useSubtitleTrack({
 		ready,
-		subtitles: view?.subtitles,
+		subtitles,
 		subtitleOverride,
 		sessionSubtitleId: session?.subtitleId,
 		subtitlesEnabled: session?.subtitlesEnabled,
@@ -276,12 +336,12 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				});
 			} catch (keepAliveError: unknown) {
 				if (pickHttpStatus(keepAliveError) === 404 && sessionIdRef.current === current.sessionId) {
-					// The machine owns the revival cap; setView stays the executor: it is what re-runs the session effect.
+					// The machine owns the revival cap; the essentials reference is what re-runs the session effect.
 					const { state: next } = dispatchPlayback(playbackStateRef, { type: "SESSION_LOST" });
 					if (next.phase === "failed") {
 						setError(t().playerStartFailed());
 					} else if (next.phase === "recovering") {
-						setView((latest) => (latest === undefined ? latest : { ...latest }));
+						setEssentials((latest) => (latest === undefined ? latest : { ...latest }));
 					}
 				}
 			}
@@ -305,7 +365,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		detach(savePlaybackProgress(mediaFileId, body));
 	}, [mediaFileId]);
 
-	const fullDuration = view?.mediaFile.duration ?? 0;
+	const fullDuration = mediaFile?.duration ?? 0;
 	useEffect(() => {
 		fullDurationRef.current = fullDuration;
 	}, [fullDuration]);
@@ -370,7 +430,7 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 				escalateCompatibility(mediaFileId, classifyPlaybackFailure(engineMessage));
 			const { commands } = dispatchPlayback(playbackStateRef, { type: "DECODE_FAILED", canRecover });
 			if (!commands.some((command) => command.type === "retryDecode")) return false;
-			setView((latest) => (latest === undefined ? latest : { ...latest }));
+			setEssentials((latest) => (latest === undefined ? latest : { ...latest }));
 
 			return true;
 		},
@@ -397,10 +457,15 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 		if (cookieHeader !== undefined) headers.Cookie = cookieHeader;
 		return headers;
 	}, [cookieHeader]);
-	const subtitleDelayMs = view?.subtitleDelayMs ?? 0;
 
 	return {
-		view,
+		mediaFile,
+		title: essentials?.title,
+		episode,
+		markers,
+		chapters,
+		subtitles,
+		nextEpisode,
 		session,
 		playlistUrl: livePlaylistUrl,
 		requestHeaders,

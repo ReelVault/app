@@ -198,8 +198,8 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		[bumpInteraction, seekBy, tapTimer, windowWidth],
 	);
 
-	const audioStreams = playback.view?.mediaFile.audioStreams ?? [];
-	const subtitleTracks = playback.view?.subtitles ?? [];
+	const audioStreams = playback.mediaFile?.audioStreams ?? [];
+	const subtitleTracks = playback.subtitles;
 
 	if (playback.error !== undefined || engineError !== undefined) {
 		return (

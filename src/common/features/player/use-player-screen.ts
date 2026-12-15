@@ -1,4 +1,3 @@
-import type { MediaChapter } from "@reelvault/sdk/common";
 import { useQueryClient } from "@tanstack/react-query";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
@@ -6,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { createPlaybackClock, usePlaybackDuration } from "@/common/features/player/playback-clock";
-import { clampSeekTarget, type SkipMarker, shownDurationFor, takeAutoSkipMarker } from "@/common/features/player/player-logic";
+import { clampSeekTarget, shownDurationFor, takeAutoSkipMarker } from "@/common/features/player/player-logic";
 import { usePlaybackSession } from "@/common/features/player/use-playback-session";
 import type { EngineVideoRef } from "@/common/features/player/video-engine-types";
 import { useProfilePreferences } from "@/common/features/settings/hooks";
@@ -16,9 +15,6 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { showToast } from "@/common/lib/toast-store";
 import { drainSeekQueue, type SeekQueueState } from "./seek-queue";
-
-const NO_MARKERS: readonly SkipMarker[] = [];
-const NO_CHAPTERS: MediaChapter[] = [];
 
 interface AutoSkipPreferences {
 	intro: boolean;
@@ -67,11 +63,11 @@ export function usePlayerScreen(fileId: string) {
 
 	const { reportPlayback, flushProgress, completePlayback, consumePendingSeekOnLoad, seekAbsolute, streamStartTime, subtitleDelayMs } =
 		playback;
-	const markers = playback.view?.markers ?? NO_MARKERS;
-	const chapters = playback.view?.chapters ?? NO_CHAPTERS;
-	const nextEpisode = playback.view?.nextEpisode ?? null;
+	const markers = playback.markers;
+	const chapters = playback.chapters;
+	const nextEpisode = playback.nextEpisode;
 	const autoplayNext = Boolean(preferences.data?.autoplay);
-	const shownDuration = shownDurationFor(playback.view?.mediaFile.duration, engineDuration);
+	const shownDuration = shownDurationFor(playback.mediaFile?.duration, engineDuration);
 
 	useEffect(() => {
 		detach(activateKeepAwakeSafely());
