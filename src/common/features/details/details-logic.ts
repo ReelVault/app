@@ -139,12 +139,12 @@ export function resolvePlayTarget(
 	// until it does, so no file ever pre-empts a resume/next-episode target.
 	if (smartPlay === undefined) return { mediaFileId: undefined, resumeFileId: undefined };
 	if (smartPlay !== null) {
-		// The server resume position decides the Resume label when present
-		// (null/0 = start from the beginning); absent keeps the type-based label.
+		// Only a positive server resume position earns the Resume label. Null,
+		// 0 and absent (unresolved on a 1.7 server, which always resolves one)
+		// all start from the beginning, so none of them claims a resume — the
+		// suggestion type alone never decides the label.
 		const serverResume = smartPlay.resumePositionSeconds;
-		let resumeFileId: string | undefined;
-		if (serverResume === undefined) resumeFileId = smartPlay.type !== "new" ? smartPlay.mediaFileId : undefined;
-		else if (serverResume !== null && serverResume > 0) resumeFileId = smartPlay.mediaFileId;
+		const resumeFileId = typeof serverResume === "number" && serverResume > 0 ? smartPlay.mediaFileId : undefined;
 		return { mediaFileId: smartPlay.mediaFileId, resumeFileId };
 	}
 	// A null suggestion is the server saying there is no target; the only other

@@ -138,21 +138,16 @@ export function selectPlaybackProgress(
 	return selectCompatibleProgress([progress.progress, progress.fileProgress?.[mediaFile.id]?.progress], mediaFile.duration);
 }
 
-// Only for servers that predate `resumePositionSeconds` (absent field): the
-// previous local rule, kept so an older server still resumes sensibly.
-const LEGACY_RESUME_TAIL_SECONDS = 5;
-
 /**
- * The start position for playback. A present server value is authoritative —
- * a number (>= 0) seek target, null = start from the beginning — and never
- * re-derived locally. An absent value falls back to the legacy local rule
- * over the selected progress, solely for old servers during rollout.
+ * The start position for playback, decided by the server. A present value is
+ * authoritative — a number (>= 0) seek target, null = start from the
+ * beginning. An absent value means the server has not resolved a resume
+ * target (never the case on a 1.7 server, which always resolves one), so
+ * playback starts from the beginning; the client never re-derives a resume
+ * point (near-end, completed, position) from raw progress.
  */
-export function resumeTargetFor(serverResumePositionSeconds: number | null | undefined, progress: PlaybackProgressItem | null): number {
-	if (serverResumePositionSeconds !== undefined) return serverResumePositionSeconds ?? 0;
-	if (progress === null || progress.completed) return 0;
-	if (progress.position <= 1 || progress.duration <= progress.position + LEGACY_RESUME_TAIL_SECONDS) return 0;
-	return progress.position;
+export function resumeTargetFor(serverResumePositionSeconds: number | null | undefined): number {
+	return serverResumePositionSeconds ?? 0;
 }
 
 export function audioStreamIndexFor(progress: PlaybackProgressItem | null): number | undefined {
@@ -192,7 +187,7 @@ export async function loadPlaybackEssentials(source: PlaybackEssentialsSource, m
 		mediaFile,
 		title: metadata.title,
 		progress: selectedProgress,
-		resumePositionSeconds: resumeTargetFor(serverResumePositionSeconds, selectedProgress),
+		resumePositionSeconds: resumeTargetFor(serverResumePositionSeconds),
 	};
 }
 

@@ -107,10 +107,18 @@ describe("resolvePlayTarget", () => {
 		});
 	});
 
-	test("keeps the type-based Resume label only when the server resume position is absent", () => {
+	test("does not claim the Resume label when the server resume position is absent, whatever the suggestion type", () => {
+		// 1.7 contract (D-14): the server always resolves `resumePositionSeconds`
+		// (number, or null = start over) on suggestions. Absent is unresolved —
+		// the player starts from the beginning, so the label must not claim a
+		// resume from the suggestion type alone.
 		expect(resolvePlayTarget(files, undefined, { type: "continue", mediaFileId: "file-3" })).toEqual({
 			mediaFileId: "file-3",
-			resumeFileId: "file-3",
+			resumeFileId: undefined,
+		});
+		expect(resolvePlayTarget(files, undefined, { type: "next_episode", mediaFileId: "file-3" })).toEqual({
+			mediaFileId: "file-3",
+			resumeFileId: undefined,
 		});
 		expect(resolvePlayTarget(files, undefined, { type: "new", mediaFileId: "file-3" })).toEqual({
 			mediaFileId: "file-3",

@@ -225,30 +225,23 @@ describe("selectPlaybackProgress", () => {
 });
 
 describe("resumeTargetFor", () => {
-	test("uses the server resume position verbatim, ahead of any local progress rule", () => {
-		expect(resumeTargetFor(42, progressItem({ position: 10, duration: 120 }))).toBe(42);
-		expect(resumeTargetFor(84, progressItem({ position: 115, duration: 120 }))).toBe(84);
-		expect(resumeTargetFor(7, null)).toBe(7);
-		expect(resumeTargetFor(0, progressItem({ position: 42, duration: 120 }))).toBe(0);
+	test("uses a present server resume position verbatim", () => {
+		expect(resumeTargetFor(42)).toBe(42);
+		expect(resumeTargetFor(84)).toBe(84);
+		expect(resumeTargetFor(7)).toBe(7);
+		expect(resumeTargetFor(0)).toBe(0);
 	});
 
-	test("maps a null server resume to the beginning instead of guessing from progress", () => {
-		expect(resumeTargetFor(null, progressItem({ position: 42, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(null, progressItem({ position: 114, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(null, null)).toBe(0);
+	test("maps a null server resume to the beginning", () => {
+		expect(resumeTargetFor(null)).toBe(0);
 	});
 
-	test("falls back to the legacy local rule only when the server field is absent", () => {
-		expect(resumeTargetFor(undefined, progressItem({ position: 42, duration: 120 }))).toBe(42);
-		expect(resumeTargetFor(undefined, progressItem({ position: 42, duration: 120, completed: true }))).toBe(0);
-		expect(resumeTargetFor(undefined, progressItem({ position: 1, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(undefined, progressItem({ position: 0, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(undefined, null)).toBe(0);
-	});
-
-	test("the absent-field fallback ignores a position inside the five-second resume tail", () => {
-		expect(resumeTargetFor(undefined, progressItem({ position: 115, duration: 120 }))).toBe(0);
-		expect(resumeTargetFor(undefined, progressItem({ position: 114, duration: 120 }))).toBe(114);
+	test("treats an absent server resume as not resolved and starts from the beginning, without deriving a position from progress", () => {
+		// 1.7 contract (D-14): the server always resolves `resumePositionSeconds`
+		// (number, or null = start over) for progress items and suggestions.
+		// An absent field is unresolved, never a cue to re-derive the old local
+		// near-end/resume rule from raw progress.
+		expect(resumeTargetFor(undefined)).toBe(0);
 	});
 });
 
@@ -341,8 +334,31 @@ describe("loadPlaybackEssentials", () => {
 			audioStreams: [audioStream()],
 		});
 		expect(resolved?.progress).toBe(saved);
-		// No server resume field on this aggregate: the absent-field fallback reads saved progress.
-		expect(resolved?.resumePositionSeconds).toBe(30);
+		// No server resume field on this aggregate: absent means not resolved, so
+		// playback starts from the beginning instead of resuming at the saved
+		// mid-progress position via a local rule.
+		expect(resolved?.resumePositionSeconds).toBe(0);
+	});
+
+	test("does not resume from local progress when the server resume field is absent, mid-progress or near-end", async () => {
+		const sourceFor = (position: number): PlaybackEssentialsSource => ({
+			getMediaFile: () => Promise.resolve(mediaFile({ metadataId: "meta-1", duration: 120 })),
+			getTitleMetadata: () => Promise.resolve({ title: "Film" }),
+			getPlaybackProgress: () =>
+				Promise.resolve({
+					progress: progressItem({ mediaFileId: "file-1", position, duration: 120 }),
+					fileProgress: {
+						"file-1": { status: "in_progress", progress: progressItem({ position, duration: 120 }) },
+					},
+				}),
+		});
+
+		// Mid-progress: the legacy local rule would have resumed at 42.
+		expect((await loadPlaybackEssentials(sourceFor(42), "file-1")).resumePositionSeconds).toBe(0);
+		// Just outside the old five-second tail: the legacy rule would have resumed at 114.
+		expect((await loadPlaybackEssentials(sourceFor(114), "file-1")).resumePositionSeconds).toBe(0);
+		// Inside the old tail: 0 either way, but still never a locally derived seek.
+		expect((await loadPlaybackEssentials(sourceFor(115), "file-1")).resumePositionSeconds).toBe(0);
 	});
 
 	test("maps the opened file's server resume ahead of the title-level value for a movie", async () => {
