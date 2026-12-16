@@ -7,6 +7,7 @@ import {
 	isTransientMutationError,
 	MutationOutbox,
 	mergePlaybackProgress,
+	type PlaybackProgressOperationPayload,
 	parseOutbox,
 	playbackProgressOperationKey,
 	type QueuedOperation,
@@ -405,19 +406,19 @@ describe("MutationOutbox flush", () => {
 });
 
 describe("playback progress coalescing", () => {
-	test("merge keeps the furthest position and the newest stream preferences", () => {
+	test("merge keeps the latest position and the newest stream preferences", () => {
 		const merged = mergePlaybackProgress(
 			{ mediaFileId: "file-1", position: 900, subtitleId: "sub-a" },
 			{ mediaFileId: "file-1", position: 120, audioStreamIndex: 1 },
 		);
-		expect(merged).toEqual({ mediaFileId: "file-1", position: 900, audioStreamIndex: 1, subtitleId: "sub-a" });
+		expect(merged).toEqual({ mediaFileId: "file-1", position: 120, audioStreamIndex: 1, subtitleId: "sub-a" });
 	});
 
-	test("queued progress writes coalesce to the furthest position per file", async () => {
+	test("queued progress writes coalesce to the latest position per file", async () => {
 		const outbox = createOutbox();
 		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 300 }, OWNER);
-		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 120 }, OWNER);
 		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 450 }, OWNER);
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 120 }, OWNER);
 		await outbox.enqueueProgress({ mediaFileId: "file-2", position: 10 }, OWNER);
 
 		const queued = await outbox.peek();
@@ -428,7 +429,26 @@ describe("playback progress coalescing", () => {
 			playbackProgressOperationKey("file-2"),
 		]);
 		const fileOne = progress.find((operation) => operation.key === playbackProgressOperationKey("file-1"));
-		if (fileOne?.kind === "playback-progress") expect(fileOne.payload.position).toBe(450);
+		if (fileOne?.kind === "playback-progress") expect(fileOne.payload.position).toBe(120);
+	});
+
+	test("replay sends one merged progress mutation per file", async () => {
+		const outbox = createOutbox();
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 300 }, OWNER);
+		await outbox.enqueueProgress({ mediaFileId: "file-1", position: 120 }, OWNER);
+		await outbox.enqueueProgress({ mediaFileId: "file-2", position: 10 }, OWNER);
+
+		const replayed: PlaybackProgressOperationPayload[] = [];
+		const result = await outbox.flush((operation) => {
+			if (operation.kind === "playback-progress") replayed.push(operation.payload);
+			return Promise.resolve();
+		}, OWNER);
+
+		expect(result).toEqual({ flushed: 2, remaining: 0 });
+		expect(replayed).toEqual([
+			{ mediaFileId: "file-1", position: 120 },
+			{ mediaFileId: "file-2", position: 10 },
+		]);
 	});
 
 	test("progress writes under different owners never merge", async () => {

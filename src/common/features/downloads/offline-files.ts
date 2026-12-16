@@ -76,9 +76,7 @@ async function cleanupOrphanedFiles(copies: readonly OfflineCopy[]): Promise<voi
 		const jobId = offlineJobIdFromFileName(name);
 		if (jobId !== undefined && !indexedJobIds.has(jobId)) removedJobIds.add(jobId);
 	}
-	for (const jobId of removedJobIds) {
-		await clearOfflinePosition(jobId);
-	}
+	await Promise.all([...removedJobIds].map((jobId) => clearOfflinePosition(jobId)));
 }
 
 function isSavedOffline(jobId: string): boolean {
@@ -114,13 +112,15 @@ async function restoreInterruptedReplacements(copies: readonly OfflineCopy[]): P
 		return;
 	}
 	const fileNames = entries.filter((entry): entry is File => entry instanceof File).map((file) => file.name);
-	for (const jobId of offlineRecoveryJobIds(fileNames, copies, inFlightJobIds)) {
-		try {
-			await replacedFileFor(jobId).move(offlineFileFor(jobId));
-		} catch {
-			noop();
-		}
-	}
+	await Promise.all(
+		offlineRecoveryJobIds(fileNames, copies, inFlightJobIds).map(async (jobId) => {
+			try {
+				await replacedFileFor(jobId).move(offlineFileFor(jobId));
+			} catch {
+				noop();
+			}
+		}),
+	);
 }
 
 export async function listOfflineCopies(): Promise<OfflineCopy[]> {

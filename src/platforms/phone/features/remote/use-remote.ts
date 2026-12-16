@@ -30,11 +30,11 @@ interface RemoteCommandInput {
 
 export function useRemoteCommand() {
 	const queryClient = useQueryClient();
-	const followUpTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const followUpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(
 		() => () => {
-			if (followUpTimer.current !== undefined) clearTimeout(followUpTimer.current);
+			if (followUpTimer.current !== null) clearTimeout(followUpTimer.current);
 		},
 		[],
 	);
@@ -44,7 +44,7 @@ export function useRemoteCommand() {
 		onSuccess: async (result) => {
 			if (!result.delivered) showToast(t().remoteOffline(), "error");
 			await queryClient.invalidateQueries({ queryKey: queryKeys.playbackSessions });
-			if (followUpTimer.current !== undefined) clearTimeout(followUpTimer.current);
+			if (followUpTimer.current !== null) clearTimeout(followUpTimer.current);
 			followUpTimer.current = setTimeout(
 				() => detach(queryClient.invalidateQueries({ queryKey: queryKeys.playbackSessions })),
 				FOLLOW_UP_REFRESH_MS,

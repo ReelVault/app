@@ -5,7 +5,7 @@ import Play from "lucide-react-native/icons/play";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import X from "lucide-react-native/icons/x";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { queuePlaybackProgress } from "@/common/api/outbox-runtime";
@@ -121,26 +121,20 @@ function PlayStateIcon({ ended, paused, color }: { ended: boolean; paused: boole
 	return <Pause size={iconSize.xl} color={color} />;
 }
 
-function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
-	const router = useRouter();
-	const { colors } = useTheme();
-	const insets = useSafeAreaInsets();
-	const videoRef = useRef<EngineVideoRef | null>(null);
-	const [clock] = useState(createPlaybackClock);
+interface OfflineSource {
+	availability: Availability;
+	uri: string | null;
+	mediaFileId: string | undefined;
+	owner: string | undefined;
+	savedPositionRef: RefObject<number | null>;
+}
+
+function useOfflineSource(id: string): OfflineSource {
 	const [availability, setAvailability] = useState<Availability>(() => (isSafeOfflineJobId(id) ? "checking" : "missing"));
 	const [uri, setUri] = useState<string | null>(null);
-	const [paused, setPaused] = useState(false);
-	const [ended, setEnded] = useState(false);
-	const [controlsVisible, setControlsVisible] = useState(true);
-	const [engineError, setEngineError] = useState<string | null>(null);
-	const [engineRetryKey, setEngineRetryKey] = useState(0);
-	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const pausedRef = useRef(false);
-	const savedPositionRef = useRef<number | undefined>(undefined);
 	const [mediaFileId, setMediaFileId] = useState<string | undefined>();
 	const [owner, setOwner] = useState<string | undefined>();
-	const restoreAppliedRef = useRef(false);
-	const lastPositionSaveRef = useRef(0);
+	const savedPositionRef = useRef<number | null>(null);
 
 	// A deep link plays only a copy the offline index owns (listing the copies also restores
 	// an interrupted replacement), and only for an id that names one file in the offline folder.
@@ -164,7 +158,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 					}
 					setMediaFileId(copy.mediaFileId);
 					setOwner(copy.owner);
-					savedPositionRef.current = await loadOfflinePosition(id);
+					savedPositionRef.current = (await loadOfflinePosition(id)) ?? null;
 					if (isCancelled()) return;
 					setUri(offlineFileFor(id).uri);
 					setAvailability("ready");
@@ -177,6 +171,73 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 			cancelled.value = true;
 		};
 	}, [id]);
+
+	return { availability, uri, mediaFileId, owner, savedPositionRef };
+}
+
+interface PlayerControlsProps {
+	ended: boolean;
+	paused: boolean;
+	playLabel: string;
+	clock: PlaybackClock;
+	onBack: () => void;
+	onTogglePlay: () => void;
+	onSeekBy: (delta: number) => void;
+}
+
+function PlayerControls({ ended, paused, playLabel, clock, onBack, onTogglePlay, onSeekBy }: PlayerControlsProps): ReactNode {
+	const { colors } = useTheme();
+	const insets = useSafeAreaInsets();
+	return (
+		<>
+			<Row gap="md" align="center" justify="flex-start" style={[styles.topBar, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
+				<AppPressable style={styles.round} onPress={onBack} accessibilityRole="button" accessibilityLabel={t().offlineBack()}>
+					<X size={iconSize.lg} color={colors.textPrimary} />
+				</AppPressable>
+				<AppText variant="label">{t().offlineBadge()}</AppText>
+			</Row>
+			<View style={styles.center} pointerEvents="box-none">
+				<AppPressable
+					style={styles.round}
+					onPress={() => onSeekBy(-SEEK_STEP_SECONDS)}
+					accessibilityRole="button"
+					accessibilityLabel={t().playerSeekBack()}
+				>
+					<RotateCcw size={iconSize.lg} color={colors.textPrimary} />
+				</AppPressable>
+				<AppPressable style={styles.round} onPress={onTogglePlay} accessibilityRole="button" accessibilityLabel={playLabel}>
+					<PlayStateIcon ended={ended} paused={paused} color={colors.textPrimary} />
+				</AppPressable>
+				<AppPressable
+					style={styles.round}
+					onPress={() => onSeekBy(SEEK_STEP_SECONDS)}
+					accessibilityRole="button"
+					accessibilityLabel={t().playerSeekForward()}
+				>
+					<RotateCw size={iconSize.lg} color={colors.textPrimary} />
+				</AppPressable>
+			</View>
+			<View style={styles.bottomBar} pointerEvents="none">
+				<ClockLabel clock={clock} />
+			</View>
+		</>
+	);
+}
+
+function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
+	const router = useRouter();
+	const videoRef = useRef<EngineVideoRef | null>(null);
+	const [clock] = useState(createPlaybackClock);
+	const { availability, uri, mediaFileId, owner, savedPositionRef } = useOfflineSource(id);
+	const [paused, setPaused] = useState(false);
+	const [ended, setEnded] = useState(false);
+	const [controlsVisible, setControlsVisible] = useState(true);
+	const [engineError, setEngineError] = useState<string | null>(null);
+	const [engineRetryKey, setEngineRetryKey] = useState(0);
+	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const pausedRef = useRef(false);
+	const restoreAppliedRef = useRef(false);
+	const lastPositionSaveRef = useRef(0);
 
 	useEffect(() => {
 		pausedRef.current = paused;
@@ -191,16 +252,16 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	}, []);
 
 	const clearHideTimer = useCallback(() => {
-		if (hideTimerRef.current !== undefined) {
+		if (hideTimerRef.current !== null) {
 			clearTimeout(hideTimerRef.current);
-			hideTimerRef.current = undefined;
+			hideTimerRef.current = null;
 		}
 	}, []);
 
 	const scheduleHide = useCallback(() => {
 		clearHideTimer();
 		hideTimerRef.current = setTimeout(() => {
-			hideTimerRef.current = undefined;
+			hideTimerRef.current = null;
 			setControlsVisible(false);
 		}, AUTO_HIDE_MS);
 	}, [clearHideTimer]);
@@ -220,7 +281,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 		return clearHideTimer;
 	}, [availability, clearHideTimer, ended, engineError, paused, scheduleHide]);
 
-	// The furthest offline position queues for upload; copies saved before the media
+	// The latest offline position queues for upload; copies saved before the media
 	// file id was recorded keep their position local only. Progress is queued under the
 	// identity that saved the copy: after a server or profile switch the active identity
 	// cannot own the media file, so the write waits for its owner instead of landing on
@@ -280,13 +341,13 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 			clock.setDuration(durationSeconds);
 			if (restoreAppliedRef.current) return;
 			restoreAppliedRef.current = true;
-			const target = restoreOfflinePosition(savedPositionRef.current, durationSeconds);
+			const target = restoreOfflinePosition(savedPositionRef.current ?? undefined, durationSeconds);
 			if (target > 0) {
 				videoRef.current?.seek(target);
 				clock.setPosition(target);
 			}
 		},
-		[clock],
+		[clock, savedPositionRef],
 	);
 	const handleProgress = useCallback(
 		(positionSeconds: number, durationSeconds: number) => {
@@ -316,7 +377,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 		setEnded(false);
 		setEngineError(null);
 		setEngineRetryKey((key) => key + 1);
-	}, [clock]);
+	}, [clock, savedPositionRef]);
 
 	const replay = useCallback(() => {
 		videoRef.current?.seek(0);
@@ -411,44 +472,15 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 				accessibilityLabel={t().playerToggleControls()}
 			/>
 			{controlsVisible ? (
-				<>
-					<Row
-						gap="md"
-						align="center"
-						justify="flex-start"
-						style={[styles.topBar, { paddingTop: insets.top + 12 }]}
-						pointerEvents="box-none"
-					>
-						<AppPressable style={styles.round} onPress={goBack} accessibilityRole="button" accessibilityLabel={t().offlineBack()}>
-							<X size={iconSize.lg} color={colors.textPrimary} />
-						</AppPressable>
-						<AppText variant="label">{t().offlineBadge()}</AppText>
-					</Row>
-					<View style={styles.center} pointerEvents="box-none">
-						<AppPressable
-							style={styles.round}
-							onPress={() => seekBy(-SEEK_STEP_SECONDS)}
-							accessibilityRole="button"
-							accessibilityLabel={t().playerSeekBack()}
-						>
-							<RotateCcw size={iconSize.lg} color={colors.textPrimary} />
-						</AppPressable>
-						<AppPressable style={styles.round} onPress={togglePlay} accessibilityRole="button" accessibilityLabel={playLabel}>
-							<PlayStateIcon ended={ended} paused={paused} color={colors.textPrimary} />
-						</AppPressable>
-						<AppPressable
-							style={styles.round}
-							onPress={() => seekBy(SEEK_STEP_SECONDS)}
-							accessibilityRole="button"
-							accessibilityLabel={t().playerSeekForward()}
-						>
-							<RotateCw size={iconSize.lg} color={colors.textPrimary} />
-						</AppPressable>
-					</View>
-					<View style={styles.bottomBar} pointerEvents="none">
-						<ClockLabel clock={clock} />
-					</View>
-				</>
+				<PlayerControls
+					ended={ended}
+					paused={paused}
+					playLabel={playLabel}
+					clock={clock}
+					onBack={goBack}
+					onTogglePlay={togglePlay}
+					onSeekBy={seekBy}
+				/>
 			) : null}
 		</View>
 	);

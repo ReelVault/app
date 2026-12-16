@@ -100,8 +100,10 @@ export function continueWatchingOperationKey(action: ContinueWatchingAction, met
 }
 
 /**
- * The coalescing rule for playback progress: the furthest position wins, while the
- * stream preferences come from the newest write that carries them.
+ * The coalescing rule for playback progress: the latest position wins (queue order,
+ * not wall-clock), while the stream preferences come from the newest write that
+ * carries them. The server accepts rewinds, so a later rewind must not be replaced
+ * by an earlier, further position.
  */
 export function mergePlaybackProgress(
 	existing: PlaybackProgressOperationPayload,
@@ -109,7 +111,7 @@ export function mergePlaybackProgress(
 ): PlaybackProgressOperationPayload {
 	const merged: PlaybackProgressOperationPayload = {
 		mediaFileId: incoming.mediaFileId,
-		position: Math.max(existing.position, incoming.position),
+		position: incoming.position,
 	};
 	const audioStreamIndex = incoming.audioStreamIndex ?? existing.audioStreamIndex;
 	if (audioStreamIndex !== undefined) merged.audioStreamIndex = audioStreamIndex;

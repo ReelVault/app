@@ -28,14 +28,17 @@ export function useAnnouncement(): {
 	useEffect(() => {
 		let active = true;
 		const loadDismissed = async (): Promise<void> => {
+			let stored: string | undefined;
+			let read = false;
 			try {
-				const stored = await store.get(DISMISSED_KEY);
-				if (active) setDismissedRevision(stored);
+				stored = await store.get(DISMISSED_KEY);
+				read = true;
 			} catch {
 				noop();
-			} finally {
-				if (active) setDismissedLoaded(true);
 			}
+			if (!active) return;
+			if (read) setDismissedRevision(stored);
+			setDismissedLoaded(true);
 		};
 		detach(loadDismissed());
 		return () => {

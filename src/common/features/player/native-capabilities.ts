@@ -86,8 +86,10 @@ export async function readHdrTransfers(module: NativeDecodersModule | null, vide
 export async function readNativeCapabilities(module: NativeDecodersModule | null): Promise<NativeCapabilities> {
 	if (module === null) return FALLBACK_CAPABILITIES;
 
-	const videoCodecs = await probe(module.videoCodecs, VIDEO_CODEC_KEYS);
-	const audioCodecs = await probe(module.audioCodecs, AUDIO_CODEC_KEYS);
+	const [videoCodecs, audioCodecs] = await Promise.all([
+		probe(module.videoCodecs, VIDEO_CODEC_KEYS),
+		probe(module.audioCodecs, AUDIO_CODEC_KEYS),
+	]);
 	// h264 is the server's own transcode target: a probe without it is broken, not a codec-poor device.
 	const probeWorked = videoCodecs.includes("h264") && audioCodecs.length > 0;
 	if (!probeWorked) return FALLBACK_CAPABILITIES;

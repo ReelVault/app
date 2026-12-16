@@ -73,7 +73,7 @@ export interface SavePlaybackProgressDeps {
 }
 
 /**
- * Best-effort progress save: a transient failure queues the furthest position
+ * Best-effort progress save: a transient failure queues the latest position
  * for replay on reconnect; a definitive refusal is dropped.
  */
 export async function savePlaybackProgressWithOutbox(

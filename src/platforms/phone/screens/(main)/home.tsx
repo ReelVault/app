@@ -544,6 +544,77 @@ function HomeHero({
 	);
 }
 
+interface HomeRailsProps {
+	cwItems: ContinueWatchingItem[];
+	discover: ReturnType<typeof useDiscover>;
+	popular: ReturnType<typeof usePopular>;
+	serverUrl: string | undefined;
+	onPlay: (mediaFileId: string) => void;
+	onOpenDetails: (metadataId: string) => void;
+	onCwLongPress: (item: ContinueWatchingItem) => void;
+}
+
+function HomeRails({ cwItems, discover, popular, serverUrl, onPlay, onOpenDetails, onCwLongPress }: HomeRailsProps): ReactNode {
+	return useMemo((): ReactNode => {
+		const descriptors = homeShelfDescriptors(
+			{
+				continueItems: cwItems,
+				recentlyAddedMovies: discover.data.recentlyAddedMovies,
+				recentlyAddedShows: discover.data.recentlyAddedShows,
+				recommendations: discover.data.recommendations,
+				popularItems: popular.data?.data ?? [],
+				trendingItems: discover.data.trending,
+				top10Items: discover.data.top10.map((item) => ({ rank: item.rank, metadata: item.metadata })),
+			},
+			{
+				order: ["continue", "popular", "recommended", "trending", "top10", "recentMovies", "recentShows"],
+				recommendationsOffset: HERO_SLIDES_MAX,
+			},
+		);
+		return (
+			<>
+				{descriptors.map((descriptor) => {
+					if (descriptor.key === "continue") {
+						return (
+							<View key={descriptor.key} style={styles.section}>
+								<AppText variant="heading" style={styles.sectionHeader}>
+									{descriptor.title}
+								</AppText>
+								<CwRail
+									items={descriptor.items}
+									serverUrl={serverUrl}
+									onPlay={(item) => onPlay(item.mediaFileId)}
+									onLongPress={onCwLongPress}
+								/>
+							</View>
+						);
+					}
+					if (descriptor.key === "top10") {
+						return (
+							<View key={descriptor.key} style={styles.section}>
+								<MediaRow
+									title={descriptor.title}
+									items={descriptor.items.map((item) => ({ ...toCardItem(serverUrl, item.metadata), rank: item.rank }))}
+									onPressItem={onOpenDetails}
+								/>
+							</View>
+						);
+					}
+					return (
+						<View key={descriptor.key} style={styles.section}>
+							<MediaRow
+								title={descriptor.title}
+								items={descriptor.items.map((item) => toCardItem(serverUrl, item))}
+								onPressItem={onOpenDetails}
+							/>
+						</View>
+					);
+				})}
+			</>
+		);
+	}, [cwItems, discover.data, popular.data, serverUrl, onPlay, onOpenDetails, onCwLongPress]);
+}
+
 export default function HomeScreen() {
 	const router = useRouter();
 	const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
@@ -617,65 +688,6 @@ export default function HomeScreen() {
 		detach(popular.refetch());
 	}, [continueWatching, discover, popular]);
 
-	const rails = useMemo((): ReactNode => {
-		const descriptors = homeShelfDescriptors(
-			{
-				continueItems: cwItems,
-				recentlyAddedMovies: discover.data.recentlyAddedMovies,
-				recentlyAddedShows: discover.data.recentlyAddedShows,
-				recommendations: discover.data.recommendations,
-				popularItems: popular.data?.data ?? [],
-				trendingItems: discover.data.trending,
-				top10Items: discover.data.top10.map((item) => ({ rank: item.rank, metadata: item.metadata })),
-			},
-			{
-				order: ["continue", "popular", "recommended", "trending", "top10", "recentMovies", "recentShows"],
-				recommendationsOffset: HERO_SLIDES_MAX,
-			},
-		);
-		return (
-			<>
-				{descriptors.map((descriptor) => {
-					if (descriptor.key === "continue") {
-						return (
-							<View key={descriptor.key} style={styles.section}>
-								<AppText variant="heading" style={styles.sectionHeader}>
-									{descriptor.title}
-								</AppText>
-								<CwRail
-									items={descriptor.items}
-									serverUrl={serverUrl}
-									onPlay={(item) => openPlayer(item.mediaFileId)}
-									onLongPress={setCwMenuItem}
-								/>
-							</View>
-						);
-					}
-					if (descriptor.key === "top10") {
-						return (
-							<View key={descriptor.key} style={styles.section}>
-								<MediaRow
-									title={descriptor.title}
-									items={descriptor.items.map((item) => ({ ...toCardItem(serverUrl, item.metadata), rank: item.rank }))}
-									onPressItem={openDetails}
-								/>
-							</View>
-						);
-					}
-					return (
-						<View key={descriptor.key} style={styles.section}>
-							<MediaRow
-								title={descriptor.title}
-								items={descriptor.items.map((item) => toCardItem(serverUrl, item))}
-								onPressItem={openDetails}
-							/>
-						</View>
-					);
-				})}
-			</>
-		);
-	}, [cwItems, discover.data, popular.data, serverUrl, openPlayer, openDetails, setCwMenuItem]);
-
 	const renderBody = (): ReactNode => (
 		<View style={loading || failed || slides.length === 0 ? { paddingTop: headerHeight } : undefined}>
 			<QueryState
@@ -708,7 +720,17 @@ export default function HomeScreen() {
 				{announcementState.announcement !== undefined && !announcementState.dismissed ? (
 					<AnnouncementBanner announcement={announcementState.announcement} serverUrl={serverUrl} onDismiss={announcementState.dismiss} />
 				) : null}
-				{railsReady ? rails : null}
+				{railsReady ? (
+					<HomeRails
+						cwItems={cwItems}
+						discover={discover}
+						popular={popular}
+						serverUrl={serverUrl}
+						onPlay={openPlayer}
+						onOpenDetails={openDetails}
+						onCwLongPress={setCwMenuItem}
+					/>
+				) : null}
 			</QueryState>
 		</View>
 	);

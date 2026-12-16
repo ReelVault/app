@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import Plus from "lucide-react-native/icons/plus";
-import { ScrollView, View } from "react-native";
+import { FlatList, View } from "react-native";
 import type { ServerSummary } from "@/common/api/session-controller";
 import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
@@ -107,11 +107,14 @@ export default function TvServersScreen() {
 
 	return (
 		<TvPage title={t().serversTitle()}>
-			<ScrollView contentContainerStyle={{ width: LIST_WIDTH, alignSelf: "center", gap: tvMetrics.rowGap, paddingBottom: 24 }}>
-				{servers.length === 0 ? <TvText variant="body">{t().serversEmpty()}</TvText> : null}
-				{servers.map((server) => (
+			<FlatList
+				removeClippedSubviews={false}
+				data={servers}
+				keyExtractor={(server) => server.id}
+				contentContainerStyle={{ width: LIST_WIDTH, alignSelf: "center", gap: tvMetrics.rowGap, paddingBottom: 24 }}
+				ListEmptyComponent={<TvText variant="body">{t().serversEmpty()}</TvText>}
+				renderItem={({ item: server }) => (
 					<ServerRow
-						key={server.id}
 						server={server}
 						state={reachability[server.id] ?? "checking"}
 						active={server.serverUrl === activeServerUrl}
@@ -119,17 +122,21 @@ export default function TvServersScreen() {
 						onPick={() => pick(server)}
 						onRemove={() => requestRemoval(server)}
 					/>
-				))}
-				<View style={{ alignItems: "flex-start" }}>
-					<TvButton primary label={t().serversAdd()} icon={Plus} onPress={() => router.push("/connect")} />
-				</View>
-				{errorMessage ? (
-					<TvText variant="caption" color={tvColors.danger}>
-						{errorMessage}
-					</TvText>
-				) : null}
-				{switchingId !== undefined || removingId !== undefined ? <TvText variant="caption">{t().loadingGeneric()}</TvText> : null}
-			</ScrollView>
+				)}
+				ListFooterComponent={
+					<>
+						<View style={{ alignItems: "flex-start" }}>
+							<TvButton primary label={t().serversAdd()} icon={Plus} onPress={() => router.push("/connect")} />
+						</View>
+						{errorMessage ? (
+							<TvText variant="caption" color={tvColors.danger}>
+								{errorMessage}
+							</TvText>
+						) : null}
+						{switchingId !== undefined || removingId !== undefined ? <TvText variant="caption">{t().loadingGeneric()}</TvText> : null}
+					</>
+				}
+			/>
 			{removalTarget !== undefined ? (
 				<TvConfirmDialog
 					title={t().serversRemoveConfirmTitle()}

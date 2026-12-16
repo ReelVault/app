@@ -295,8 +295,10 @@ export class SessionController {
 	private async hydrateFromIndex(): Promise<boolean> {
 		const index = migrateServersIndex(parseJson(await this.store.get(STORAGE_KEYS.serversIndex)));
 		if (index === undefined) return false;
-		const rawJars = await Promise.all(index.servers.map((summary) => this.store.get(serverJarKey(summary.id))));
-		const legacy = await this.store.get(STORAGE_KEYS.serversLegacyV2);
+		const [rawJars, legacy] = await Promise.all([
+			Promise.all(index.servers.map((summary) => this.store.get(serverJarKey(summary.id)))),
+			this.store.get(STORAGE_KEYS.serversLegacyV2),
+		]);
 		if (legacy !== undefined && rawJars.some((raw) => raw === undefined)) return false;
 		this.servers = index.servers.map((summary, position) => ({
 			...summary,
