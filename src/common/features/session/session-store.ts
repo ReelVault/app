@@ -1,5 +1,5 @@
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
-import type { AuthProfile, AuthUser, Profile } from "@reelvault/sdk/common";
+import { type AuthProfile, type AuthUser, ERROR_CODES, type Profile } from "@reelvault/sdk/common";
 import { create } from "zustand";
 import { normalizeIdentity, type QueryIdentity } from "@/common/api/identity";
 import { activateQueryIdentity, dropQueryIdentity, dropQueryServer } from "@/common/api/queries/query-client";
@@ -759,7 +759,7 @@ export function quickConnectStartErrorMessage(error: unknown): string {
 	if (error instanceof NetworkError || error instanceof TimeoutError) return t().errorNetwork();
 	if (error instanceof ReelVaultError) {
 		if (error.status === 429) return t().quickConnectRateLimited();
-		if (error.code === "quick_connect.code_generation_failed") return t().quickConnectStartFailed();
+		if (error.code === ERROR_CODES.quickConnectCodeGenerationFailed) return t().quickConnectStartFailed();
 	}
 	return t().errorGeneric();
 }

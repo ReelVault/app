@@ -1,3 +1,5 @@
+import { ERROR_CODES } from "@reelvault/sdk/common";
+
 export type PushStatus =
 	| { readonly kind: "idle" }
 	| { readonly kind: "unsupported" }
@@ -88,10 +90,10 @@ export function pushStatusText(status: PushStatus, messages: PushStatusMessages)
 		case "unsupported":
 			return { message: messages.settingsPushStatusUnsupported(), canRetry: true };
 		case "refused":
-			if (status.code === "notifications.push_disabled") {
+			if (status.code === ERROR_CODES.notificationsPushDisabled) {
 				return { message: messages.settingsPushStatusRefusedDisabled(), canRetry: true };
 			}
-			if (status.code === "notifications.push_device_limit") {
+			if (status.code === ERROR_CODES.notificationsPushDeviceLimit) {
 				return { message: messages.settingsPushStatusRefusedLimit(), canRetry: true };
 			}
 			return { message: messages.settingsPushStatusRefused(status.code), canRetry: true };

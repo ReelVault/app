@@ -138,6 +138,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	const pausedRef = useRef(false);
 	const savedPositionRef = useRef<number | undefined>(undefined);
 	const [mediaFileId, setMediaFileId] = useState<string | undefined>();
+	const [owner, setOwner] = useState<string | undefined>();
 	const restoreAppliedRef = useRef(false);
 	const lastPositionSaveRef = useRef(0);
 
@@ -162,6 +163,7 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 						return;
 					}
 					setMediaFileId(copy.mediaFileId);
+					setOwner(copy.owner);
 					savedPositionRef.current = await loadOfflinePosition(id);
 					if (isCancelled()) return;
 					setUri(offlineFileFor(id).uri);
@@ -219,13 +221,16 @@ function OfflinePlayerForJob({ jobId: id }: { jobId: string }) {
 	}, [availability, clearHideTimer, ended, engineError, paused, scheduleHide]);
 
 	// The furthest offline position queues for upload; copies saved before the media
-	// file id was recorded keep their position local only.
+	// file id was recorded keep their position local only. Progress is queued under the
+	// identity that saved the copy: after a server or profile switch the active identity
+	// cannot own the media file, so the write waits for its owner instead of landing on
+	// the wrong profile. Copies saved before the owner was recorded use the active identity.
 	const queueProgress = useCallback(
 		(position: number) => {
 			if (mediaFileId === undefined || position <= 0) return;
-			detach(queuePlaybackProgress({ mediaFileId, position }));
+			detach(queuePlaybackProgress({ mediaFileId, position }, owner));
 		},
-		[mediaFileId],
+		[mediaFileId, owner],
 	);
 
 	const savePositionNow = useCallback(() => {

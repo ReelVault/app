@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
+import { currentOutboxOwner } from "@/common/api/outbox-runtime";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { noop } from "@/common/lib/noop";
 import {
@@ -141,6 +142,9 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	// The download runs on the identity active at its start; if the user switches
 	// server or profile mid-save, the landed file must not be indexed under the new identity.
 	const identityAtStart = { serverUrl: sessionController.serverUrl, profileId: sessionController.currentProfileId };
+	// Recorded with the copy so its playback progress is queued for the identity that
+	// owns the media file, not whichever one is active when the copy is played.
+	const ownerAtStart = currentOutboxOwner();
 	try {
 		const temporary = temporaryFileFor(copy.jobId);
 		deleteIfPresent(temporary);
@@ -179,7 +183,7 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 				identity.changed = true;
 				return copies;
 			}
-			return withOfflineCopy(copies, copy);
+			return withOfflineCopy(copies, { ...copy, owner: ownerAtStart });
 		});
 		if (identity.changed) {
 			deleteIfPresent(target);

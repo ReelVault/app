@@ -1,4 +1,5 @@
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+import { ERROR_CODES } from "@reelvault/sdk/common";
 
 /** Who the stored/server session says the user is, independent of connectivity. */
 export type SessionIdentity = "onboarding" | "anonymous" | "profileRequired" | "ready";
@@ -66,7 +67,7 @@ export type AuthErrorKind = "profile-required" | "expired" | "other";
 /** Cold and warm 401s classify the same: credential rejected, unless a profile choice is required. */
 export function classifyAuthError(error: unknown): AuthErrorKind {
 	if (error instanceof ReelVaultError && error.status === 401) {
-		return error.code === "auth.profile_required" ? "profile-required" : "expired";
+		return error.code === ERROR_CODES.authProfileRequired ? "profile-required" : "expired";
 	}
 	return "other";
 }

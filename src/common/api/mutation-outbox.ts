@@ -1,4 +1,5 @@
 import { NetworkError, ReelVaultError, ReelVaultValidationError, TimeoutError } from "@reelvault/sdk/client";
+import { ERROR_CODES } from "@reelvault/sdk/common";
 import { safeUuid } from "@/common/lib/uuid";
 import type { PersistentStore } from "./persistent-store";
 
@@ -207,7 +208,7 @@ const KEEP_QUEUED_STATUSES: ReadonlySet<number> = new Set([401, 409, 423]);
  * is already in the playlist, or the playlist holds its maximum. Other conflicts
  * (a concurrent edit, spare stream capacity) may clear and get a bounded replay.
  */
-const DEFINITIVE_CONFLICT_CODES: ReadonlySet<string> = new Set(["playlists.item_duplicate", "playlists.item_limit_reached"]);
+const DEFINITIVE_CONFLICT_CODES: ReadonlySet<string> = new Set([ERROR_CODES.playlistsItemDuplicate, ERROR_CODES.playlistsItemLimitReached]);
 
 /** How many transient conflicts one operation may survive before it is dropped with a visible signal. */
 export const MAX_QUEUED_CONFLICT_ATTEMPTS = 3;

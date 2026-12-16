@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **Queued changes and playback requests keep unique ids** — the app now installs the crypto source its id generation expects at startup, so ids no longer fall back to `Math.random` on devices that provide no crypto API.
 - **[tv] The TV player works with the phone remote** — play, pause, seek, stop and volume commands sent from the phone now reach the TV player and run there, and the remote list shows the new state right away.
 - **Progress saved on another device refreshes the app** — playback progress updates from another device now refresh the title's progress, Continue Watching and series progress instead of keeping old values.
 - **Resetting progress from Continue Watching keeps the series in sync** — resetting a title now refreshes its series progress and cards like marking watched, including when the queued reset replays offline.

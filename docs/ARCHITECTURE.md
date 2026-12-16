@@ -87,8 +87,8 @@ actually built:
 
 1. add `platforms/<surface>/app` as a router root selected in `app.config.ts`,
 2. reuse screens through `common`, never by importing another platform,
-3. keep native-only modules behind capability adapters in `common` (the `PlayerEngine`
-   abstraction is the reference pattern).
+3. keep native-only modules behind capability adapters in `common` (the `VideoEngine`
+   component / `EngineVideoRef` seam in `video-engine-types.ts` is the reference pattern).
 
 Tablet is not a separate surface: iPad and Android tablets run the touch build, so tablet
 work is responsive layout inside `platforms/phone`.

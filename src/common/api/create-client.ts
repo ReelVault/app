@@ -1,4 +1,5 @@
 import { ReelVaultClient } from "@reelvault/sdk/client";
+import { ERROR_CODES } from "@reelvault/sdk/common";
 import type { Fetcher } from "./session-fetch";
 
 export interface CreateClientOptions {
@@ -29,7 +30,7 @@ export function createReelVaultClient(options: CreateClientOptions): ReelVaultCl
 					try {
 						const problem: unknown = await response.clone().json();
 						isProfileRequired =
-							typeof problem === "object" && problem !== null && "code" in problem && problem.code === "auth.profile_required";
+							typeof problem === "object" && problem !== null && "code" in problem && problem.code === ERROR_CODES.authProfileRequired;
 					} catch {
 						isProfileRequired = false;
 					}

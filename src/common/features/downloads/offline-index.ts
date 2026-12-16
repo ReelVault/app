@@ -4,6 +4,8 @@ export interface OfflineCopy {
 	quality: string;
 	/** The media file the copy was downloaded from; absent on copies saved before it was recorded. */
 	mediaFileId?: string | undefined;
+	/** The outbox owner (server URL and profile) that saved the copy; absent on copies saved before it was recorded. */
+	owner?: string | undefined;
 }
 
 function isOfflineCopy(value: unknown): value is OfflineCopy {
@@ -16,7 +18,8 @@ function isOfflineCopy(value: unknown): value is OfflineCopy {
 		typeof value.title === "string" &&
 		"quality" in value &&
 		typeof value.quality === "string" &&
-		(!("mediaFileId" in value) || value.mediaFileId === undefined || typeof value.mediaFileId === "string")
+		(!("mediaFileId" in value) || value.mediaFileId === undefined || typeof value.mediaFileId === "string") &&
+		(!("owner" in value) || value.owner === undefined || typeof value.owner === "string")
 	);
 }
 
@@ -131,7 +134,9 @@ export function restoreOfflinePosition(saved: number | undefined, durationSecond
  * Files in the offline directory that nothing owns. A saved file is kept while its job is
  * indexed; a temp or replaced file is kept while its job downloads, and a replaced file also
  * survives for an indexed job whose saved file is gone (a replace interrupted mid-flight),
- * so the last good copy is never swept before it can be restored or superseded.
+ * so the last good copy is never swept before it can be restored or superseded. A running
+ * download also keeps its saved file: the download lands it before the index records it,
+ * and a sweep in that window would delete a completed copy.
  */
 export function orphanedOfflineFileNames(
 	fileNames: readonly string[],
@@ -145,6 +150,7 @@ export function orphanedOfflineFileNames(
 		if (!present.has(offlineFileName(copy.jobId))) kept.add(replacedOfflineFileName(copy.jobId));
 	}
 	for (const jobId of inFlightJobIds) {
+		kept.add(offlineFileName(jobId));
 		kept.add(temporaryOfflineFileName(jobId));
 		kept.add(replacedOfflineFileName(jobId));
 	}

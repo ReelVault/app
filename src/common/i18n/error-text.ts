@@ -1,5 +1,5 @@
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
-import type { ErrorCode } from "@reelvault/sdk/common";
+import { ERROR_CODES, type ErrorCode } from "@reelvault/sdk/common";
 import { t } from "@/common/i18n/messages";
 
 const KNOWN_SERVER_ERROR_TEXT: Partial<Record<ErrorCode, () => string>> = {
@@ -23,11 +23,11 @@ const KNOWN_SERVER_ERROR_TEXT: Partial<Record<ErrorCode, () => string>> = {
 
 export function translateKnownServerError(error: unknown): string | undefined {
 	if (!(error instanceof ReelVaultError) || error.code === undefined) return undefined;
-	if (error.code === "profile.pin_invalid") {
+	if (error.code === ERROR_CODES.profilePinInvalid) {
 		const attempts = error.params?.attemptsRemaining;
 		return typeof attempts === "number" ? t().pinIncorrectAttempts(attempts) : t().pinIncorrect();
 	}
-	if (error.code === "profile.pin_locked") {
+	if (error.code === ERROR_CODES.profilePinLocked) {
 		const retryAfterSeconds = error.params?.retryAfterSeconds;
 		return typeof retryAfterSeconds === "number" ? t().pinLockedRetryAfter(retryAfterSeconds) : t().pinLocked();
 	}

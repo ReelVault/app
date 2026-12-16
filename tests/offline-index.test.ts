@@ -45,6 +45,22 @@ describe("parseOfflineIndex", () => {
 		const withMedia: OfflineCopy = { jobId: "job-3", title: "Heat.mkv", quality: "1080p", mediaFileId: "file-1" };
 		expect(parseOfflineIndex(serializeOfflineIndex([withMedia, movie]))).toEqual({ copies: [withMedia, movie], corrupt: false });
 	});
+
+	test("a copy with an owner round-trips, and copies saved before it stay valid", () => {
+		const withOwner: OfflineCopy = {
+			jobId: "job-4",
+			title: "Heat.mkv",
+			quality: "1080p",
+			mediaFileId: "file-1",
+			owner: "http://192.168.1.10:3030#profile-1",
+		};
+		expect(parseOfflineIndex(serializeOfflineIndex([withOwner, movie]))).toEqual({ copies: [withOwner, movie], corrupt: false });
+	});
+
+	test("an entry with a malformed owner is dropped and flags the index corrupt", () => {
+		const raw = JSON.stringify([{ ...movie, owner: 7 }]);
+		expect(parseOfflineIndex(raw)).toEqual({ copies: [], corrupt: true });
+	});
 });
 
 describe("withOfflineCopy", () => {
@@ -85,6 +101,16 @@ describe("orphanedOfflineFileNames", () => {
 		const names = [temporaryOfflineFileName("job-1"), replacedOfflineFileName("job-1")];
 
 		expect(orphanedOfflineFileNames(names, [movie], new Set(["job-1"]))).toEqual([]);
+	});
+
+	test("keeps the saved file a running download has landed but not indexed yet", () => {
+		// The download moves its temp file to the saved name before the index write; a sweep
+		// in that window must not take the completed file for an orphan.
+		const names = [offlineFileName("job-1")];
+
+		expect(orphanedOfflineFileNames(names, [], new Set(["job-1"]))).toEqual([]);
+		// Once the job stops running an unindexed saved file is an orphan again.
+		expect(orphanedOfflineFileNames(names, [], new Set())).toEqual(names);
 	});
 
 	test("keeps the replaced copy only while the saved file is missing", () => {
