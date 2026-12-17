@@ -8,14 +8,19 @@ import { t } from "@/common/i18n/messages";
 import { runWithFailureReport, withCleanup } from "@/common/lib/async";
 import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
-import { serverHost, serverWasRemoved } from "@/common/lib/server-url";
+import { isInsecureHttpUrl, serverHost, serverWasRemoved } from "@/common/lib/server-url";
 import { showToast } from "@/common/lib/toast-store";
 
-export type Reachability = "checking" | "online" | "offline";
+export type Reachability = "checking" | "online" | "offline" | "blocked";
+
+function isBlockedServer(server: ServerSummary): boolean {
+	return isInsecureHttpUrl(server.serverUrl);
+}
 
 export function reachabilityLabel(state: Reachability): string {
 	if (state === "online") return t().serversOnline();
 	if (state === "offline") return t().serversOffline();
+	if (state === "blocked") return t().serversInsecureLabel();
 	return t().serversChecking();
 }
 
@@ -72,18 +77,20 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 			const check = async (): Promise<void> => {
 				setReachability((previous) => {
 					const next = { ...previous };
-					for (const server of entries) next[server.id] = "checking";
+					for (const server of entries) next[server.id] = isBlockedServer(server) ? "blocked" : "checking";
 					return next;
 				});
 				await Promise.all(
-					entries.map(async (server) => {
-						const probe = createProbeClient(server.serverUrl);
-						const reachable = await probe.health.check().then(
-							() => true,
-							() => false,
-						);
-						if (!cancelled) setReachability((previous) => ({ ...previous, [server.id]: reachable ? "online" : "offline" }));
-					}),
+					entries
+						.filter((server) => !isBlockedServer(server))
+						.map(async (server) => {
+							const probe = createProbeClient(server.serverUrl);
+							const reachable = await probe.health.check().then(
+								() => true,
+								() => false,
+							);
+							if (!cancelled) setReachability((previous) => ({ ...previous, [server.id]: reachable ? "online" : "offline" }));
+						}),
 				);
 			};
 			detach(check());
@@ -95,6 +102,10 @@ export function useServersScreen(options: ServersScreenOptions = {}) {
 
 	const pick = (server: ServerSummary): void => {
 		if (switchingId !== undefined || removingId !== undefined) return;
+		if (isBlockedServer(server)) {
+			showToast(t().serversInsecureWarning(), "error");
+			return;
+		}
 		if (server.id === sessionController.activeServer()?.id) return;
 		setSwitchingId(server.id);
 		detach(

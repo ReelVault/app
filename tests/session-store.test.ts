@@ -286,6 +286,39 @@ describe("launch with the server unreachable", () => {
 	});
 });
 
+describe("launch with a stored cleartext public-HTTP server", () => {
+	test("keeps the active server selected, marks it blocked, and sends no request", async () => {
+		const publicServer = "http://media.example.com:3030";
+		keychain.set(
+			"servers.index",
+			JSON.stringify({
+				version: 1,
+				activeId: publicServer,
+				servers: [{ id: publicServer, serverUrl: publicServer, lastUsedAt: "2026-01-01T00:00:00.000Z" }],
+			}),
+		);
+		keychain.set(
+			`server.${publicServer}.jar`,
+			JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-http", current_profile_id: "profile-a" } }),
+		);
+
+		await useSessionStore.getState().hydrate();
+
+		const state = useSessionStore.getState();
+		expect(state.serverUrl).toBe(publicServer);
+		expect(state.status).toBe("serverUnreachable");
+		expect(state.expiry).toBe("valid");
+		expect(sessionController.listServers().map((server) => server.id)).toContain(publicServer);
+		expect(sessionController.getCookieHeader()).toContain("better-auth.session_token=tok-http");
+		expect(requests).toEqual([]);
+
+		await useSessionStore.getState().login("ana@example.test", "secret");
+
+		expect(useSessionStore.getState().errorMessage).toBe(t().connectHttpsRequired());
+		expect(requests).toEqual([]);
+	});
+});
+
 describe("launch with a rejected session", () => {
 	test("a cold-start 401 marks the session expired, with the server reachable", async () => {
 		await signIn(SERVER_A, "tok-a");
@@ -747,6 +780,14 @@ describe("selectProfile when confirmation fails after the switch saved", () => {
 });
 
 describe("connect to an address that does not answer", () => {
+	test("refuses cleartext HTTP to a public host before probing", async () => {
+		const connected = await useSessionStore.getState().connect("http://media.example.com:3030");
+
+		expect(connected).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe(t().connectHttpsRequired());
+		expect(requests).toEqual([]);
+	});
+
 	test("gives up after one probe, reports the server unreachable, and a later connect succeeds", async () => {
 		stalled = true;
 
@@ -807,7 +848,45 @@ describe("login with the server unreachable", () => {
 });
 
 describe("verifyTotp", () => {
-	test("signs in when the code is accepted and the session confirms a profile", async () => {
+	test("carries the two-factor challenge cookie from login to the verify request and clears it after success", async () => {
+		const LOGIN = `${SERVER_A}/v1/auth/login`;
+		const VERIFY = `${SERVER_A}/v1/auth/two-factor/verify`;
+		const ME = `${SERVER_A}/v1/me`;
+		respond = (request) => {
+			if (request.url === LOGIN) {
+				const headers = new Headers();
+				headers.append("set-cookie", "better-auth.two_factor=challenge-sig; Path=/; HttpOnly; SameSite=Lax");
+				return Response.json({ twoFactorRedirect: true, twoFactorMethods: ["totp"] }, { headers });
+			}
+			if (request.url === VERIFY) {
+				const headers = new Headers();
+				headers.append("set-cookie", "better-auth.session_token=tok-verified; Path=/; HttpOnly; SameSite=Lax");
+				headers.append("set-cookie", "better-auth.two_factor=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+				return Response.json({ token: "tok-verified" }, { headers });
+			}
+			if (request.url === ME) return Response.json(sessionFor("user-a", "profile-a", "Ana"));
+			return Response.json({ code: "not.found" }, { status: 404 });
+		};
+		await sessionController.addServer(SERVER_A);
+		setSession({ identity: "anonymous", serverUrl: SERVER_A });
+
+		await useSessionStore.getState().login("ana@example.test", "secret");
+
+		expect(useSessionStore.getState().totpRequired).toBe(true);
+		expect(sessionController.getCookieHeader()).toBe("better-auth.two_factor=challenge-sig");
+		expect(requests.find((request) => request.url === LOGIN)?.cookie).toBeNull();
+
+		await useSessionStore.getState().verifyTotp("123456");
+
+		expect(requests.find((request) => request.url === VERIFY)?.cookie).toBe("better-auth.two_factor=challenge-sig");
+		const state = useSessionStore.getState();
+		expect(state.status).toBe("ready");
+		expect(state.totpRequired).toBe(false);
+		expect(state.activeProfile?.id).toBe("profile-a");
+		expect(sessionController.getCookieHeader()).toBe("better-auth.session_token=tok-verified");
+	});
+
+	test("signs in when the code is accepted and the session confirms the profile", async () => {
 		await signIn(SERVER_A, "tok-a");
 		setSession({ identity: "anonymous", totpRequired: true });
 		respond = answering({

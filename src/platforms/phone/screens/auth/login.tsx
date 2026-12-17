@@ -42,6 +42,8 @@ export default function LoginScreen() {
 		loading,
 		serverUrl,
 		setServerUrl,
+		insecureHttp,
+		activeServerInsecure,
 		serverVisible,
 		setServerVisible,
 		serverConnecting,
@@ -63,6 +65,11 @@ export default function LoginScreen() {
 						variant="ghost"
 						onPress={() => setServerVisible((visible) => !visible)}
 					/>
+					{activeServerInsecure ? (
+						<AppText variant="caption" color={colors.warning}>
+							{t().serversInsecureWarning()}
+						</AppText>
+					) : null}
 					{serverVisible ? (
 						<>
 							<AppTextInput
@@ -73,6 +80,11 @@ export default function LoginScreen() {
 								autoCorrect={false}
 								keyboardType="url"
 							/>
+							{insecureHttp ? (
+								<AppText variant="caption" color={colors.warning}>
+									{t().connectInsecureWarning()}
+								</AppText>
+							) : null}
 							<AppButton label={t().connectButton()} loading={serverConnecting} onPress={() => detach(connectServer())} />
 							{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
 						</>

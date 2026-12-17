@@ -4,7 +4,7 @@ import { FlatList, View } from "react-native";
 import type { ServerSummary } from "@/common/api/session-controller";
 import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
-import { serverHost } from "@/common/lib/server-url";
+import { isInsecureHttpUrl, serverHost } from "@/common/lib/server-url";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -18,6 +18,7 @@ const DOT_SIZE = 12;
 function reachabilityColor(state: Reachability): string {
 	if (state === "online") return tvColors.online;
 	if (state === "offline") return tvColors.offline;
+	if (state === "blocked") return tvColors.warning;
 	return tvColors.border;
 }
 
@@ -36,6 +37,7 @@ interface ServerRowProps {
 }
 
 function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: ServerRowProps) {
+	const insecure = isInsecureHttpUrl(server.serverUrl);
 	const rowLabel = [server.userLabel ?? serverHost(server.serverUrl), active ? t().serversActive() : undefined, reachabilityLabel(state)]
 		.filter((part): part is string => part !== undefined)
 		.join(", ");
@@ -46,6 +48,14 @@ function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: 
 					{({ focused }) => {
 						const primary = focused ? tvColors.focusText : tvColors.textPrimary;
 						const secondary = focused ? tvColors.focusText : tvColors.textSecondary;
+						let caption = server.serverUrl;
+						let captionColor: string = secondary;
+						let captionLines = 1;
+						if (insecure) {
+							caption = t().serversInsecureWarning();
+							captionColor = focused ? tvColors.focusText : tvColors.warning;
+							captionLines = 2;
+						}
 						return (
 							<View
 								style={{
@@ -70,8 +80,8 @@ function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: 
 									<TvText variant="label" color={primary} numberOfLines={1}>
 										{server.userLabel ?? serverHost(server.serverUrl)}
 									</TvText>
-									<TvText variant="caption" color={secondary} numberOfLines={1}>
-										{server.serverUrl}
+									<TvText variant="caption" color={captionColor} numberOfLines={captionLines}>
+										{caption}
 									</TvText>
 								</View>
 								{active ? (

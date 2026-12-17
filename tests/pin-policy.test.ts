@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isValidPin, sanitizePin } from "@/common/features/session/pin-policy";
+import { isValidPin, isValidUnlockPin, sanitizePin, sanitizeUnlockPin } from "@/common/features/session/pin-policy";
 
 describe("sanitizePin", () => {
 	test("removes letters and other non-digits", () => {
@@ -35,5 +35,30 @@ describe("isValidPin", () => {
 
 	test("rejects PINs longer than eight digits", () => {
 		expect(isValidPin("123456789")).toBe(false);
+	});
+});
+
+describe("legacy profile unlock PINs", () => {
+	test("keeps letters and other characters instead of stripping them to digits", () => {
+		expect(sanitizeUnlockPin("ab12")).toBe("ab12");
+		expect(sanitizeUnlockPin("A1-b2")).toBe("A1-b2");
+		expect(sanitizeUnlockPin("abc")).toBe("abc");
+	});
+
+	test("caps the length at eight characters and preserves the characters", () => {
+		expect(sanitizeUnlockPin("legacy99")).toBe("legacy99");
+		expect(sanitizeUnlockPin("abcdefghij")).toBe("abcdefgh");
+	});
+
+	test("accepts any four-to-eight-character PIN the server's switch contract accepts", () => {
+		expect(isValidUnlockPin("ab12")).toBe(true);
+		expect(isValidUnlockPin("1234")).toBe(true);
+		expect(isValidUnlockPin("a-b_12")).toBe(true);
+	});
+
+	test("rejects unlock PINs outside the four-to-eight-character contract", () => {
+		expect(isValidUnlockPin("")).toBe(false);
+		expect(isValidUnlockPin("abc")).toBe(false);
+		expect(isValidUnlockPin("123456789")).toBe(false);
 	});
 });

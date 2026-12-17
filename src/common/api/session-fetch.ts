@@ -1,3 +1,4 @@
+import { isInsecureHttpUrl } from "@/common/lib/server-url";
 import { extractSetCookies } from "./cookie-jar";
 import type { SessionController } from "./session-controller";
 
@@ -24,6 +25,9 @@ export function createSessionFetcher(options: SessionFetcherOptions): Fetcher {
 	return async (url, init) => {
 		if (options.isCurrent !== undefined && !options.isCurrent()) {
 			throw new Error("Refusing a request captured under a session identity that is no longer current");
+		}
+		if (isInsecureHttpUrl(url)) {
+			throw new Error("Refusing to send a request over cleartext HTTP to a non-local server");
 		}
 		const sameOrigin =
 			boundServerId === undefined ? options.controller.isSameOrigin(url) : options.controller.isSameOriginForServer(url, boundServerId);

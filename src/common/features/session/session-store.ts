@@ -33,7 +33,7 @@ import { translateError, translateKnownServerError } from "@/common/i18n/error-t
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { normalizeServerUrl } from "@/common/lib/server-url";
+import { inspectServerUrl, isInsecureHttpUrl } from "@/common/lib/server-url";
 
 type QuickConnectApproval = { status: "approved" } | { status: "signed-in" } | { status: "failed" } | { status: "notice"; text: string };
 
@@ -206,8 +206,16 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					await sessionController.hydrate();
 					if (!isCurrentIdentity(epoch)) return;
 					const identity = storedIdentity();
-					apply({ serverUrl: sessionController.serverUrl, identity, expiry: "valid", setupRequired: false, availability: "unknown" });
-					if (identity === "onboarding") return;
+					const serverUrl = sessionController.serverUrl;
+					const insecureServer = serverUrl !== undefined && isInsecureHttpUrl(serverUrl);
+					apply({
+						serverUrl,
+						identity,
+						expiry: "valid",
+						setupRequired: false,
+						availability: insecureServer ? "unreachable" : "unknown",
+					});
+					if (identity === "onboarding" || insecureServer) return;
 					detach(get().validateActive());
 				} catch {
 					if (isCurrentIdentity(epoch)) {
@@ -232,6 +240,10 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 			validationController?.abort();
 			validationController = controller;
 			apply({ errorMessage: undefined });
+			if (isInsecureHttpUrl(sessionController.serverUrl ?? "")) {
+				apply({ availability: "unreachable", user: undefined, activeProfile: undefined });
+				return;
+			}
 			try {
 				const derived = await deriveSessionState(controller.signal);
 				if (!isCurrentIdentity(epoch) || controller.signal.aborted) return;
@@ -284,11 +296,14 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 		},
 
 		connect: async (rawUrl) => {
-			const url = normalizeServerUrl(rawUrl);
-			if (url === undefined) {
-				apply({ errorMessage: t().connectInvalidAddress() });
+			const inspected = inspectServerUrl(rawUrl);
+			if (!("url" in inspected)) {
+				apply({
+					errorMessage: inspected.problem === "insecure_http" ? t().connectHttpsRequired() : t().connectInvalidAddress(),
+				});
 				return false;
 			}
+			const url = inspected.url;
 			apply({ errorMessage: undefined });
 			const epoch = bumpIdentityEpoch();
 			let serverAnswered = false;
@@ -329,6 +344,10 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 
 		login: async (email, password) => {
 			apply({ errorMessage: undefined });
+			if (isInsecureHttpUrl(sessionController.serverUrl ?? "")) {
+				apply({ errorMessage: t().connectHttpsRequired() });
+				return;
+			}
 			const epoch = bumpIdentityEpoch();
 			try {
 				const response = await reelvault.auth.login({ email, password });
@@ -360,6 +379,10 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 
 		register: async (username, email, password) => {
 			apply({ errorMessage: undefined });
+			if (isInsecureHttpUrl(sessionController.serverUrl ?? "")) {
+				apply({ errorMessage: t().connectHttpsRequired() });
+				return;
+			}
 			const epoch = bumpIdentityEpoch();
 			try {
 				const response = await reelvault.auth.register({ username, email, password });
@@ -386,6 +409,10 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 
 		verifyTotp: async (code) => {
 			apply({ errorMessage: undefined });
+			if (isInsecureHttpUrl(sessionController.serverUrl ?? "")) {
+				apply({ errorMessage: t().connectHttpsRequired() });
+				return;
+			}
 			const epoch = bumpIdentityEpoch();
 			try {
 				const result = await reelvault.auth.verifyTwoFactor({ method: "totp", code });

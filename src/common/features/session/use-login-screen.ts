@@ -6,7 +6,7 @@ import { withBusy } from "@/common/lib/async";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
-import { serverHost } from "@/common/lib/server-url";
+import { isInsecureHttpUrl, serverAddressUsesCleartext, serverHost } from "@/common/lib/server-url";
 
 interface LoginScreenOptions {
 	onServerConnected?: (host: string) => void;
@@ -77,6 +77,8 @@ export function useLoginScreen(options: LoginScreenOptions = {}) {
 		loading,
 		serverUrl,
 		setServerUrl,
+		insecureHttp: serverAddressUsesCleartext(serverUrl),
+		activeServerInsecure: activeServerUrl !== undefined && isInsecureHttpUrl(activeServerUrl),
 		serverVisible,
 		setServerVisible,
 		serverConnecting,

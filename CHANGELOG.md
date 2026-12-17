@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **Two-factor sign-in works in the app** — password sign-in with two-factor authentication now carries the challenge cookie through the verification step instead of failing every code.
+- **Profiles with letter PINs unlock again** — unlocking an existing profile accepts the same four-to-eight-character PIN the server accepts, while creating or changing a PIN still requires digits.
+- **Plain HTTP is refused for public servers and warned on the local network** — the app blocks unencrypted HTTP to public hosts, warns before connecting over LAN HTTP, trusts local CA certificates only where scoped, and keeps saved HTTP servers listed with an "HTTPS required" notice instead of silently dropping them.
 - **Queued changes and playback requests keep unique ids** — the app now installs the crypto source its id generation expects at startup, so ids no longer fall back to `Math.random` on devices that provide no crypto API.
 - **[tv] The TV player works with the phone remote** — play, pause, seek, stop and volume commands sent from the phone now reach the TV player and run there, and the remote list shows the new state right away.
 - **Progress saved on another device refreshes the app** — playback progress updates from another device now refresh the title's progress, Continue Watching and series progress instead of keeping old values.

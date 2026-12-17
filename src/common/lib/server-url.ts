@@ -1,7 +1,16 @@
+import { allowsInsecureDevHttp, isLocalNetworkHostName } from "./local-network";
+
 const SCHEME_REGEX = /^https?:\/\//i;
 const WHITESPACE_REGEX = /\s/;
-const OCTET_REGEX = /^\d{1,3}$/;
 const AUTHORITY_END_REGEX = /[/?#]/;
+
+type ServerUrlProblem = "invalid" | "insecure_http";
+
+type ServerUrlInspection = { url: string } | { problem: ServerUrlProblem };
+
+interface ServerUrlOptions {
+	allowPublicCleartext?: boolean | undefined;
+}
 
 function hostOf(value: string): string {
 	const authority = value.split(AUTHORITY_END_REGEX, 1)[0] ?? "";
@@ -15,18 +24,51 @@ function hostOf(value: string): string {
 }
 
 function isLocalHost(value: string): boolean {
-	const host = hostOf(value).toLowerCase();
-	if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]") return true;
-	if (host.endsWith(".local")) return true;
-	const parts = host.split(".");
-	if (parts.length !== 4 || !parts.every((part) => OCTET_REGEX.test(part) && Number(part) <= 255)) return false;
-	const [first, second] = parts.map(Number);
-	return (
-		first === 10 ||
-		(first === 192 && second === 168) ||
-		(first === 172 && second >= 16 && second <= 31) ||
-		(first === 169 && second === 254)
-	);
+	return isLocalNetworkHostName(hostOf(value));
+}
+
+function allowPublicCleartext(options: ServerUrlOptions | undefined): boolean {
+	return options?.allowPublicCleartext ?? allowsInsecureDevHttp();
+}
+
+export function inspectServerUrl(input: string, options?: ServerUrlOptions): ServerUrlInspection {
+	const trimmed = input.trim();
+	if (trimmed.length === 0) return { problem: "invalid" };
+	const hasScheme = SCHEME_REGEX.test(trimmed);
+	if (!hasScheme && trimmed.includes("://")) return { problem: "invalid" };
+	const candidate = hasScheme ? trimmed : `${isLocalHost(trimmed) ? "http" : "https"}://${trimmed}`;
+	try {
+		const url = new URL(candidate);
+		if (url.protocol !== "http:" && url.protocol !== "https:") return { problem: "invalid" };
+		if (url.hostname.length === 0 || WHITESPACE_REGEX.test(url.hostname)) return { problem: "invalid" };
+		if (url.protocol === "http:" && !isLocalNetworkHostName(url.hostname) && !allowPublicCleartext(options)) {
+			return { problem: "insecure_http" };
+		}
+		return { url: url.origin };
+	} catch {
+		return { problem: "invalid" };
+	}
+}
+
+export function normalizeServerUrl(input: string, options?: ServerUrlOptions): string | undefined {
+	const result = inspectServerUrl(input, options);
+	return "url" in result ? result.url : undefined;
+}
+
+export function isInsecureHttpUrl(value: string, options?: ServerUrlOptions): boolean {
+	try {
+		const url = new URL(value);
+		if (url.protocol !== "http:") return false;
+		return !(isLocalNetworkHostName(url.hostname) || allowPublicCleartext(options));
+	} catch {
+		return false;
+	}
+}
+
+export function serverAddressUsesCleartext(input: string): boolean {
+	const result = inspectServerUrl(input);
+	if ("url" in result) return result.url.startsWith("http://");
+	return result.problem === "insecure_http";
 }
 
 /** True when the server is gone from the saved list — the only proof a removal really happened. */
@@ -41,21 +83,5 @@ export function serverHost(value: string | undefined): string {
 		return host.length === 0 ? "—" : host;
 	} catch {
 		return "—";
-	}
-}
-
-export function normalizeServerUrl(input: string): string | undefined {
-	const trimmed = input.trim();
-	if (trimmed.length === 0) return undefined;
-	const hasScheme = SCHEME_REGEX.test(trimmed);
-	if (!hasScheme && trimmed.includes("://")) return undefined;
-	const candidate = hasScheme ? trimmed : `${isLocalHost(trimmed) ? "http" : "https"}://${trimmed}`;
-	try {
-		const url = new URL(candidate);
-		if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
-		if (url.hostname.length === 0 || WHITESPACE_REGEX.test(url.hostname)) return undefined;
-		return url.origin;
-	} catch {
-		return undefined;
 	}
 }

@@ -6,6 +6,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
+import { serverAddressUsesCleartext } from "@/common/lib/server-url";
 
 /**
  * Shared state of the connect screens: the redirect once a session settles,
@@ -36,5 +37,16 @@ export function useConnectScreen() {
 			await connect(url);
 		});
 
-	return { router, status, errorMessage, url, setUrl, connecting, discovery, hasSavedServers, submit };
+	return {
+		router,
+		status,
+		errorMessage,
+		url,
+		setUrl,
+		insecureHttp: serverAddressUsesCleartext(url),
+		connecting,
+		discovery,
+		hasSavedServers,
+		submit,
+	};
 }

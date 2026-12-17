@@ -206,6 +206,19 @@ describe("createSessionFetcher", () => {
 		expect(seen).toEqual(["http://server:3030/v1/me"]);
 	});
 
+	test("refuses cleartext HTTP to a non-local host without calling the fetcher", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.addServer("https://media.example.com");
+		let calls = 0;
+		const fetcher: Fetcher = () => {
+			calls += 1;
+			return Promise.resolve(makeResponse([]));
+		};
+		const fetchWithSession = createSessionFetcher({ controller, fetcher });
+		await expect(fetchWithSession("http://media.example.com/v1/me", { method: "GET" })).rejects.toThrow("cleartext HTTP");
+		expect(calls).toBe(0);
+	});
+
 	test("refuses the request without calling the fetcher when the captured identity is no longer current", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
 		await controller.addServer("http://server:3030");

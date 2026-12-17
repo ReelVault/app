@@ -5,6 +5,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useHasSavedLibrary } from "@/common/features/session/use-saved-library";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
+import { isInsecureHttpUrl } from "@/common/lib/server-url";
 
 /**
  * Shared state of the unreachable-server screens: the redirect once the
@@ -18,6 +19,8 @@ export function useServerUnreachableScreen() {
 	const availability = useSessionStore((state) => state.availability);
 	const expiry = useSessionStore((state) => state.expiry);
 	const setupRequired = useSessionStore((state) => state.setupRequired);
+	const serverUrl = useSessionStore((state) => state.serverUrl);
+	const insecureServer = serverUrl !== undefined && isInsecureHttpUrl(serverUrl);
 	const validateActive = useSessionStore((state) => state.validateActive);
 	const hasSavedLibrary = useHasSavedLibrary();
 	const [validating, setValidating] = useState(false);
@@ -40,5 +43,5 @@ export function useServerUnreachableScreen() {
 		setValidating(false);
 	};
 
-	return { router, validating, retry, hasSavedLibrary };
+	return { router, validating, retry, hasSavedLibrary, insecureServer };
 }

@@ -1,5 +1,11 @@
 const SESSION_COOKIE_PATTERN = /^(?:__Secure-)?better-auth\.session_token$/;
-const ALLOWED_COOKIE_PATTERNS: readonly RegExp[] = [SESSION_COOKIE_PATTERN, /^current_profile_id$/, /^profile_unlock$/];
+const TWO_FACTOR_COOKIE_PATTERN = /^(?:__Secure-)?better-auth\.two_factor$/;
+const ALLOWED_COOKIE_PATTERNS: readonly RegExp[] = [
+	SESSION_COOKIE_PATTERN,
+	TWO_FACTOR_COOKIE_PATTERN,
+	/^current_profile_id$/,
+	/^profile_unlock$/,
+];
 const MULTI_COOKIE_SPLIT_REGEX = /,(?=\s*[-\w.]+=)/;
 const INTEGER_REGEX = /^-?\d+$/;
 

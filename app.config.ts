@@ -1,9 +1,13 @@
 import type { ExpoConfig } from "expo/config";
 import packageJson from "./package.json";
+import { buildIosAppTransportSecurity } from "./plugins/with-network-security";
+import { allowsInsecureDevHttp } from "./src/common/lib/local-network";
 
 const version = packageJson.version;
 const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
 const isTv = process.env.EXPO_TV === "1";
+// Arbitrary cleartext stays an explicit dev-only opt-in, matching the runtime URL policy.
+const allowDevArbitraryCleartext = allowsInsecureDevHttp();
 
 const FIGTREE_FONTS = {
 	regular: "./node_modules/@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf",
@@ -60,10 +64,7 @@ const config: ExpoConfig = {
 		bundleIdentifier: "app.reelvault.mobile",
 		supportsTablet: true,
 		infoPlist: {
-			NSAppTransportSecurity: {
-				NSAllowsArbitraryLoads: true,
-				NSAllowsLocalNetworking: true,
-			},
+			NSAppTransportSecurity: buildIosAppTransportSecurity(allowDevArbitraryCleartext),
 			NSLocalNetworkUsageDescription: "ReelVault connects to your media server on the local network.",
 		},
 	},
@@ -112,7 +113,6 @@ const config: ExpoConfig = {
 			"expo-build-properties",
 			{
 				android: {
-					usesCleartextTraffic: true,
 					buildArchs: isTv ? ["arm64-v8a", "armeabi-v7a"] : ["arm64-v8a"],
 					enableBundleCompression: false,
 					enableMinifyInReleaseBuilds: true,
@@ -126,6 +126,7 @@ const config: ExpoConfig = {
 				},
 			},
 		],
+		"./plugins/with-network-security.ts",
 		...phonePlugins,
 	],
 	experiments: {

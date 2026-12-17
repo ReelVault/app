@@ -10,7 +10,7 @@ import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
 export default function TvConnectScreen() {
-	const { router, status, errorMessage, url, setUrl, connecting, discovery, hasSavedServers, submit } = useConnectScreen();
+	const { router, status, errorMessage, url, setUrl, insecureHttp, connecting, discovery, hasSavedServers, submit } = useConnectScreen();
 
 	return (
 		<TvSplitLayout
@@ -37,6 +37,11 @@ export default function TvConnectScreen() {
 				returnKeyType="go"
 				onSubmitEditing={() => detach(submit())}
 			/>
+			{insecureHttp ? (
+				<TvText variant="caption" color={tvColors.warning}>
+					{t().connectInsecureWarning()}
+				</TvText>
+			) : null}
 			{errorMessage ? (
 				<TvText variant="caption" color={tvColors.danger}>
 					{errorMessage}

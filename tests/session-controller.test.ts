@@ -478,6 +478,30 @@ describe("SessionController", () => {
 		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
 	});
 
+	test("hydrate keeps stored public-HTTP servers, their active selection and their cookie jars", async () => {
+		const store = new InMemoryPersistentStore();
+		const publicServer = "http://media.example.com:3030";
+		await store.set(
+			"servers.index",
+			JSON.stringify({
+				version: 1,
+				activeId: publicServer,
+				servers: [
+					{ id: publicServer, serverUrl: publicServer, lastUsedAt: "2026-02-01T00:00:00.000Z" },
+					{ id: "https://media.example.com", serverUrl: "https://media.example.com", lastUsedAt: "2026-01-01T00:00:00.000Z" },
+				],
+			}),
+		);
+		await store.set(`server.${publicServer}.jar`, JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-http" } }));
+		await store.set("server.https://media.example.com.jar", JSON.stringify({ version: 1, cookieJar: {} }));
+		const controller = new SessionController(store);
+		await controller.hydrate();
+		expect(controller.listServers().map((server) => server.id)).toEqual([publicServer, "https://media.example.com"]);
+		expect(controller.serverUrl).toBe(publicServer);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok-http");
+		expect(await store.get(`server.${publicServer}.jar`)).toContain("tok-http");
+	});
+
 	test("a corrupt jar in the new index signs out only that server", async () => {
 		const store = new InMemoryPersistentStore();
 		await store.set(

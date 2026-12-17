@@ -10,7 +10,7 @@ import { StyleSheet } from "react-native";
 import { profileHasPinFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { isValidPin, PIN_MAX_LENGTH, sanitizePin } from "@/common/features/session/pin-policy";
+import { isValidPin, PIN_MAX_LENGTH, sanitizePin, UNLOCK_PIN_MAX_LENGTH } from "@/common/features/session/pin-policy";
 import { deleteProfileAndSyncSession } from "@/common/features/session/profile-deletion";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
@@ -157,8 +157,9 @@ function PinDialog({ profile, onClose, onSelected }: { profile: Profile; onClose
 				value={pin}
 				onChangeText={setPin}
 				secureTextEntry
-				keyboardType="number-pad"
-				maxLength={PIN_MAX_LENGTH}
+				autoCapitalize="none"
+				autoCorrect={false}
+				maxLength={UNLOCK_PIN_MAX_LENGTH}
 				onSubmitEditing={submit}
 			/>
 			{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}

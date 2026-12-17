@@ -28,6 +28,8 @@ export default function TvLoginScreen() {
 		loading,
 		serverUrl,
 		setServerUrl,
+		insecureHttp,
+		activeServerInsecure,
 		serverVisible,
 		setServerVisible,
 		serverConnecting,
@@ -59,6 +61,11 @@ export default function TvLoginScreen() {
 							selected={serverVisible}
 							onPress={() => setServerVisible((visible) => !visible)}
 						/>
+						{activeServerInsecure ? (
+							<TvText variant="caption" color={tvColors.warning}>
+								{t().serversInsecureWarning()}
+							</TvText>
+						) : null}
 						{serverVisible ? (
 							<View style={{ gap: 12 }}>
 								<TvTextField
@@ -71,6 +78,11 @@ export default function TvLoginScreen() {
 									returnKeyType="go"
 									onSubmitEditing={() => detach(connectServer())}
 								/>
+								{insecureHttp ? (
+									<TvText variant="caption" color={tvColors.warning}>
+										{t().connectInsecureWarning()}
+									</TvText>
+								) : null}
 								<TvButton primary label={t().connectButton()} disabled={serverConnecting} onPress={() => detach(connectServer())} />
 								{errorMessage ? (
 									<TvText variant="caption" color={tvColors.danger}>

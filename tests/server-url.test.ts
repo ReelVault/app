@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeServerUrl, serverHost, serverWasRemoved } from "@/common/lib/server-url";
+import {
+	inspectServerUrl,
+	isInsecureHttpUrl,
+	normalizeServerUrl,
+	serverAddressUsesCleartext,
+	serverHost,
+	serverWasRemoved,
+} from "@/common/lib/server-url";
 
 describe("normalizeServerUrl", () => {
 	test("adds https scheme when missing", () => {
@@ -46,6 +53,53 @@ describe("normalizeServerUrl", () => {
 
 	test("keeps explicit https on a private IP", () => {
 		expect(normalizeServerUrl("https://192.168.1.20:3030")).toBe("https://192.168.1.20:3030");
+	});
+
+	test("rejects explicit cleartext to a public host in release", () => {
+		expect(normalizeServerUrl("http://example.com")).toBeUndefined();
+		expect(normalizeServerUrl("http://media.example:3030")).toBeUndefined();
+		expect(inspectServerUrl("http://example.com")).toEqual({ problem: "insecure_http" });
+	});
+
+	test("allows explicit public cleartext only with the dev opt-in", () => {
+		expect(normalizeServerUrl("http://example.com", { allowPublicCleartext: true })).toBe("http://example.com");
+		expect(inspectServerUrl("http://example.com", { allowPublicCleartext: true })).toEqual({ url: "http://example.com" });
+	});
+
+	test("keeps explicit http to local and single-label LAN hosts", () => {
+		expect(normalizeServerUrl("http://media.lan:3030")).toBe("http://media.lan:3030");
+		expect(normalizeServerUrl("http://reelvault:3030")).toBe("http://reelvault:3030");
+	});
+
+	test("aligns local-network hosts with the server: CGNAT/Tailscale, IPv6 local ranges and local suffixes", () => {
+		expect(normalizeServerUrl("100.64.0.1:3030")).toBe("http://100.64.0.1:3030");
+		expect(normalizeServerUrl("http://100.120.10.5:3030")).toBe("http://100.120.10.5:3030");
+		expect(normalizeServerUrl("http://[fd00::1]:3030")).toBe("http://[fd00::1]:3030");
+		expect(normalizeServerUrl("http://[fe80::1]:3030")).toBe("http://[fe80::1]:3030");
+		expect(normalizeServerUrl("http://mybox.home:3030")).toBe("http://mybox.home:3030");
+		expect(normalizeServerUrl("http://nas.localdomain:3030")).toBe("http://nas.localdomain:3030");
+		expect(normalizeServerUrl("http://api.localhost:3030")).toBe("http://api.localhost:3030");
+		expect(normalizeServerUrl("http://100.128.0.1:3030")).toBeUndefined();
+		expect(normalizeServerUrl("http://[2606:4700:4700::1111]")).toBeUndefined();
+	});
+});
+
+describe("insecure cleartext detection", () => {
+	test("flags cleartext requests to public hosts only", () => {
+		expect(isInsecureHttpUrl("http://example.com/v1/me")).toBe(true);
+		expect(isInsecureHttpUrl("http://192.168.1.10:3030/v1/me")).toBe(false);
+		expect(isInsecureHttpUrl("http://reelvault:3030/v1/me")).toBe(false);
+		expect(isInsecureHttpUrl("http://100.100.1.2:3030/v1/me")).toBe(false);
+		expect(isInsecureHttpUrl("http://[fd12::1]:3030/v1/me")).toBe(false);
+		expect(isInsecureHttpUrl("https://example.com/v1/me")).toBe(false);
+		expect(isInsecureHttpUrl("http://example.com/v1/me", { allowPublicCleartext: true })).toBe(false);
+	});
+
+	test("warns whenever the address uses cleartext HTTP", () => {
+		expect(serverAddressUsesCleartext("192.168.1.10:3030")).toBe(true);
+		expect(serverAddressUsesCleartext("http://example.com")).toBe(true);
+		expect(serverAddressUsesCleartext("https://example.com")).toBe(false);
+		expect(serverAddressUsesCleartext("not a url at all??")).toBe(false);
 	});
 });
 

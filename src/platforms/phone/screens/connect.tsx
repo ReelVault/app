@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
 
 export default function ConnectScreen() {
 	const { colors } = useTheme();
-	const { router, status, errorMessage, url, setUrl, connecting, discovery, hasSavedServers, submit } = useConnectScreen();
+	const { router, status, errorMessage, url, setUrl, insecureHttp, connecting, discovery, hasSavedServers, submit } = useConnectScreen();
 
 	return (
 		<Screen scroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
@@ -50,6 +50,11 @@ export default function ConnectScreen() {
 					keyboardType="url"
 					placeholder="http://192.168.1.10:3030"
 				/>
+				{insecureHttp ? (
+					<AppText variant="caption" color={colors.warning}>
+						{t().connectInsecureWarning()}
+					</AppText>
+				) : null}
 				<AppButton label={t().connectButton()} style={styles.connectButton} loading={connecting} onPress={() => detach(submit())} />
 				{discovery.available ? (
 					<Stack gap="sm">

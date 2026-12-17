@@ -6,7 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
-import { serverHost } from "@/common/lib/server-url";
+import { isInsecureHttpUrl, serverHost } from "@/common/lib/server-url";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
@@ -18,9 +18,10 @@ import { Screen } from "@/platforms/phone/ui/screen";
 import { Stack } from "@/platforms/phone/ui/stack";
 import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
-function dotColor(state: Reachability, colors: { online: string; offline: string; border: string }): string {
+function dotColor(state: Reachability, colors: { online: string; offline: string; border: string; warning: string }): string {
 	if (state === "online") return colors.online;
 	if (state === "offline") return colors.offline;
+	if (state === "blocked") return colors.warning;
 	return colors.border;
 }
 
@@ -95,6 +96,7 @@ export default function ServersScreen() {
 				{servers.map((server) => {
 					const state = reachability[server.id] ?? "checking";
 					const isActive = server.serverUrl === activeServerUrl;
+					const insecure = isInsecureHttpUrl(server.serverUrl);
 					const rowLabel = [serverHost(server.serverUrl), isActive ? t().serversActive() : undefined, reachabilityLabel(state)]
 						.filter((part): part is string => part !== undefined)
 						.join(", ");
@@ -110,9 +112,15 @@ export default function ServersScreen() {
 								<AppText variant="label" numberOfLines={1}>
 									{serverHost(server.serverUrl)}
 								</AppText>
-								<AppText variant="caption" numberOfLines={1}>
-									{server.userLabel ?? server.serverUrl}
-								</AppText>
+								{insecure ? (
+									<AppText variant="caption" color={colors.warning} numberOfLines={2}>
+										{t().serversInsecureWarning()}
+									</AppText>
+								) : (
+									<AppText variant="caption" numberOfLines={1}>
+										{server.userLabel ?? server.serverUrl}
+									</AppText>
+								)}
 							</View>
 							{isActive ? (
 								<AppText variant="label" color={colors.accent}>

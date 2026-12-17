@@ -32,6 +32,12 @@ describe("parseSetCookie", () => {
 		expect(parseSetCookie("profile_unlock=unlock-token; Path=/")?.name).toBe("profile_unlock");
 	});
 
+	test("parses the two-factor challenge cookie with and without the secure prefix", () => {
+		expect(parseSetCookie("better-auth.two_factor=challenge; Path=/; HttpOnly")?.name).toBe("better-auth.two_factor");
+		expect(parseSetCookie("__Secure-better-auth.two_factor=challenge; Path=/; Secure")?.name).toBe("__Secure-better-auth.two_factor");
+		expect(parseSetCookie("better-auth.two_factor.evil=challenge; Path=/")).toBeUndefined();
+	});
+
 	test("rejects foreign cookies", () => {
 		expect(parseSetCookie("other=1; Path=/")).toBeUndefined();
 		expect(parseSetCookie("__Host-tracker=1; Path=/")).toBeUndefined();
@@ -109,12 +115,19 @@ describe("serializeJar / deserializeJar", () => {
 	test("drops names outside the allowlist instead of replaying them", () => {
 		const restored = deserializeJar({
 			"better-auth.session_token": "tok",
+			"better-auth.two_factor": "challenge",
 			evil: "1",
 			"__Host-tracker": "2",
 			"better-auth.session_token.bak": "3",
+			"better-auth.two_factor.bak": "4",
 		});
-		expect(restored).toEqual(new Map([["better-auth.session_token", "tok"]]));
-		expect(buildCookieHeader(restored)).toBe("better-auth.session_token=tok");
+		expect(restored).toEqual(
+			new Map([
+				["better-auth.session_token", "tok"],
+				["better-auth.two_factor", "challenge"],
+			]),
+		);
+		expect(buildCookieHeader(restored)).toBe("better-auth.session_token=tok; better-auth.two_factor=challenge");
 	});
 
 	test("drops values that would inject another cookie into the header", () => {
@@ -187,13 +200,20 @@ describe("extractSetCookies", () => {
 	});
 });
 
-const ALLOWED_NAMES = [/^(?:__Secure-)?better-auth\.session_token$/, /^current_profile_id$/, /^profile_unlock$/];
+const ALLOWED_NAMES = [
+	/^(?:__Secure-)?better-auth\.session_token$/,
+	/^(?:__Secure-)?better-auth\.two_factor$/,
+	/^current_profile_id$/,
+	/^profile_unlock$/,
+];
 
 describe("cookie jar properties", () => {
 	const VALUE_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'()*+-./:<=>?@[]^_`{|}~";
 	const NAMES = [
 		"better-auth.session_token",
 		"__Secure-better-auth.session_token",
+		"better-auth.two_factor",
+		"__Secure-better-auth.two_factor",
 		"current_profile_id",
 		"profile_unlock",
 		"foreign",

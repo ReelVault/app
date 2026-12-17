@@ -22,15 +22,23 @@ const styles = StyleSheet.create({
 });
 
 export default function ServerUnreachableScreen() {
-	const { router, validating, retry, hasSavedLibrary } = useServerUnreachableScreen();
+	const { router, validating, retry, hasSavedLibrary, insecureServer } = useServerUnreachableScreen();
 	const { navigation } = useMeNavigation();
 
 	return (
 		<Screen>
 			<Stack gap="xl" justify="center" style={styles.container}>
-				<StateView icon={CloudOff} title={t().errorGeneric()} message={t().errorNetwork()} />
+				<StateView
+					icon={CloudOff}
+					title={insecureServer ? t().serversInsecureLabel() : t().errorGeneric()}
+					message={insecureServer ? t().serversInsecureWarning() : t().errorNetwork()}
+				/>
 				<View style={styles.buttons}>
-					<AppButton label={t().retryButton()} loading={validating} onPress={() => detach(retry())} />
+					{insecureServer ? (
+						<AppButton label={t().serversAdd()} onPress={() => router.push("/connect")} />
+					) : (
+						<AppButton label={t().retryButton()} loading={validating} onPress={() => detach(retry())} />
+					)}
 					{hasSavedLibrary ? (
 						<AppButton label={t().serverUnreachableLibrary()} variant="tonal" onPress={() => router.replace("/(main)/home")} />
 					) : null}

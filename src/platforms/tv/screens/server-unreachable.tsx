@@ -6,11 +6,19 @@ import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvStatePanel } from "@/platforms/tv/ui/tv-panels";
 
 export default function TvServerUnreachableScreen() {
-	const { router, validating, retry, hasSavedLibrary } = useServerUnreachableScreen();
+	const { router, validating, retry, hasSavedLibrary, insecureServer } = useServerUnreachableScreen();
 
 	return (
-		<TvStatePanel icon={CloudOff} title={t().errorGeneric()} message={t().errorNetwork()}>
-			<TvButton primary label={t().retryButton()} disabled={validating} onPress={() => detach(retry())} />
+		<TvStatePanel
+			icon={CloudOff}
+			title={insecureServer ? t().serversInsecureLabel() : t().errorGeneric()}
+			message={insecureServer ? t().serversInsecureWarning() : t().errorNetwork()}
+		>
+			{insecureServer ? (
+				<TvButton primary label={t().serversAdd()} onPress={() => router.push("/connect")} />
+			) : (
+				<TvButton primary label={t().retryButton()} disabled={validating} onPress={() => detach(retry())} />
+			)}
 			{hasSavedLibrary ? <TvButton label={t().serverUnreachableLibrary()} onPress={() => router.replace("/(main)/home")} /> : null}
 			<TvButton label={t().sessionExpiredServers()} onPress={() => router.replace("/servers")} />
 		</TvStatePanel>

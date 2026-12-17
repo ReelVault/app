@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { profileHasPinFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
-import { isValidPin, sanitizePin } from "@/common/features/session/pin-policy";
+import { isValidPin, isValidUnlockPin, sanitizePin, sanitizeUnlockPin } from "@/common/features/session/pin-policy";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { profileSwitchNeedsPin } from "@/common/features/viewer/viewer-logic";
 import { translateError } from "@/common/i18n/error-text";
@@ -35,11 +35,11 @@ export function usePinUnlock(profile: Profile | undefined, onSelected: () => voi
 	const [selecting, setSelecting] = useState(false);
 
 	const setPin = (value: string): void => {
-		setPinState(sanitizePin(value));
+		setPinState(sanitizeUnlockPin(value));
 	};
 
 	const submit = (): void => {
-		if (profile === undefined || selecting || pin.length === 0) return;
+		if (profile === undefined || selecting || !isValidUnlockPin(pin)) return;
 		detach(
 			withBusy(setSelecting, async () => {
 				const switched = await selectProfile(profile.id, pin);
@@ -52,7 +52,7 @@ export function usePinUnlock(profile: Profile | undefined, onSelected: () => voi
 		);
 	};
 
-	return { pin, setPin, selecting, errorMessage, submit, canSubmit: pin.length > 0 && !selecting };
+	return { pin, setPin, selecting, errorMessage, submit, canSubmit: isValidUnlockPin(pin) && !selecting };
 }
 
 export function useProfileSelection(options: {
