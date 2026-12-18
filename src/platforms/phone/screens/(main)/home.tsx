@@ -27,6 +27,8 @@ import {
 	anyHomeShelfFailed,
 	continueWatchingEpisodeLabel,
 	continueWatchingHeroMeta,
+	type HomeShelfSources,
+	homeHasShelfContent,
 	homeShelfDescriptors,
 	metadataHeroMeta,
 	openRandomPick,
@@ -545,32 +547,19 @@ function HomeHero({
 }
 
 interface HomeRailsProps {
-	cwItems: ContinueWatchingItem[];
-	discover: ReturnType<typeof useDiscover>;
-	popular: ReturnType<typeof usePopular>;
+	sources: HomeShelfSources;
 	serverUrl: string | undefined;
 	onPlay: (mediaFileId: string) => void;
 	onOpenDetails: (metadataId: string) => void;
 	onCwLongPress: (item: ContinueWatchingItem) => void;
 }
 
-function HomeRails({ cwItems, discover, popular, serverUrl, onPlay, onOpenDetails, onCwLongPress }: HomeRailsProps): ReactNode {
+function HomeRails({ sources, serverUrl, onPlay, onOpenDetails, onCwLongPress }: HomeRailsProps): ReactNode {
 	return useMemo((): ReactNode => {
-		const descriptors = homeShelfDescriptors(
-			{
-				continueItems: cwItems,
-				recentlyAddedMovies: discover.data.recentlyAddedMovies,
-				recentlyAddedShows: discover.data.recentlyAddedShows,
-				recommendations: discover.data.recommendations,
-				popularItems: popular.data?.data ?? [],
-				trendingItems: discover.data.trending,
-				top10Items: discover.data.top10.map((item) => ({ rank: item.rank, metadata: item.metadata })),
-			},
-			{
-				order: ["continue", "popular", "recommended", "trending", "top10", "recentMovies", "recentShows"],
-				recommendationsOffset: HERO_SLIDES_MAX,
-			},
-		);
+		const descriptors = homeShelfDescriptors(sources, {
+			order: ["continue", "popular", "recommended", "trending", "top10", "recentMovies", "recentShows"],
+			recommendationsOffset: HERO_SLIDES_MAX,
+		});
 		return (
 			<>
 				{descriptors.map((descriptor) => {
@@ -612,7 +601,7 @@ function HomeRails({ cwItems, discover, popular, serverUrl, onPlay, onOpenDetail
 				})}
 			</>
 		);
-	}, [cwItems, discover.data, popular.data, serverUrl, onPlay, onOpenDetails, onCwLongPress]);
+	}, [sources, serverUrl, onPlay, onOpenDetails, onCwLongPress]);
 }
 
 export default function HomeScreen() {
@@ -641,11 +630,23 @@ export default function HomeScreen() {
 
 	const cwItems = useMemo(() => continueWatching.data?.data ?? [], [continueWatching.data]);
 	const anyShelfFailed = anyHomeShelfFailed([discover.anyShelfFailed, continueWatching.isError, popular.isError]);
+	const shelfSources = useMemo<HomeShelfSources>(
+		() => ({
+			continueItems: cwItems,
+			recentlyAddedMovies: discover.data.recentlyAddedMovies,
+			recentlyAddedShows: discover.data.recentlyAddedShows,
+			recommendations: discover.data.recommendations,
+			popularItems: popular.data?.data ?? [],
+			trendingItems: discover.data.trending,
+			top10Items: discover.data.top10.map((item) => ({ rank: item.rank, metadata: item.metadata })),
+		}),
+		[cwItems, discover.data, popular.data],
+	);
 	const slides = useMemo(() => buildHeroSlides(serverUrl, discover.data, cwItems), [serverUrl, discover.data, cwItems]);
 	const recommendations = discover.data.recommendations;
 	const loading = discover.isLoading || (recommendations.length === 0 && continueWatching.isLoading);
 	const failed = discover.isError && slides.length === 0 && cwItems.length === 0;
-	const empty = !discover.isLoading && slides.length === 0 && (recommendations.length > 0 || !continueWatching.isLoading);
+	const empty = !(loading || homeHasShelfContent(shelfSources));
 
 	const cwMutation = useAppMutation({
 		mutationFn: ({ item, kind }: { item: ContinueWatchingItem; kind: CwActionKind }) => cwActions[kind](item),
@@ -708,10 +709,7 @@ export default function HomeScreen() {
 				}
 			>
 				<HomeHero slides={slides} onOpenDetails={openDetails} onPlay={(metadataId) => detach(playMetadata(router, metadataId))} />
-				{staleErrorVisible({
-					queryFailed: anyShelfFailed,
-					hasData: slides.length > 0 || cwItems.length > 0 || (popular.data?.data.length ?? 0) > 0,
-				}) ? (
+				{staleErrorVisible({ queryFailed: anyShelfFailed, hasData: homeHasShelfContent(shelfSources) }) ? (
 					<Stack gap="sm" style={styles.staleError}>
 						<AppText variant="caption">{t().errorGeneric()}</AppText>
 						<AppButton label={t().retryButton()} variant="ghost" onPress={refreshAll} />
@@ -722,9 +720,7 @@ export default function HomeScreen() {
 				) : null}
 				{railsReady ? (
 					<HomeRails
-						cwItems={cwItems}
-						discover={discover}
-						popular={popular}
+						sources={shelfSources}
 						serverUrl={serverUrl}
 						onPlay={openPlayer}
 						onOpenDetails={openDetails}

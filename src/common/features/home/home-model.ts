@@ -64,6 +64,19 @@ export interface HomeShelfSources {
 	top10Items: readonly RankedHomeMetadataSource[];
 }
 
+/** True when any home shelf carries at least one item, so the empty gate never hides available rails. */
+export function homeHasShelfContent(sources: HomeShelfSources): boolean {
+	return (
+		sources.continueItems.length > 0 ||
+		sources.recentlyAddedMovies.length > 0 ||
+		sources.recentlyAddedShows.length > 0 ||
+		sources.recommendations.length > 0 ||
+		sources.popularItems.length > 0 ||
+		sources.trendingItems.length > 0 ||
+		sources.top10Items.length > 0
+	);
+}
+
 export type HomeShelfDescriptor =
 	| { key: "continue"; title: string; eyebrow: string; items: readonly ContinueWatchingItem[] }
 	| { key: "top10"; title: string; eyebrow: string; items: readonly RankedHomeMetadataSource[] }

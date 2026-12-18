@@ -334,7 +334,9 @@ export default function LibraryScreen() {
 						empty={items.length === 0}
 						icon={Popcorn}
 						errorIcon={CloudOff}
-						emptyTitle={t().libraryEmpty()}
+						emptyTitle={genreId === undefined ? t().libraryEmpty() : t().browseEmpty()}
+						emptyActionLabel={genreId === undefined ? undefined : t().filterClear()}
+						onEmptyAction={genreId === undefined ? undefined : () => pickGenre()}
 						skeleton={<SkeletonGrid rows={2} />}
 					>
 						{null}

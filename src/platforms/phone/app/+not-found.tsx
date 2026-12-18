@@ -1,5 +1,3 @@
-import { Redirect } from "expo-router";
+import RouteScreen from "@/platforms/phone/screens/not-found";
 
-export default function NotFoundScreen() {
-	return <Redirect href="/" />;
-}
+export default RouteScreen;

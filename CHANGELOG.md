@@ -2,6 +2,10 @@
 
 ### Fixes
 
+- **Unknown links open a "page not found" screen** — an unknown route now shows a "Page not found" screen with a way home on phone and TV instead of silently redirecting to the start screen.
+- **Filtered library and collection lists explain an empty result** — an active genre filter or collection filter that matches nothing now says so and offers to clear the filter instead of claiming the library or collections are empty.
+- **The home screen no longer hides shelves when recommendations are empty** — the empty gate now checks every home shelf, including popular titles, so the screen shows available shelves instead of "Nothing here yet".
+- **Failed requests that cannot succeed are no longer retried** — a 400/401/403/404/409/422 query answer settles after one attempt instead of retrying, while transient server and network failures still retry once.
 - **A refused profile lands on a "no access" screen** — when the server refuses a screen for the active profile (403), the app now opens a dedicated no-access screen with a way back instead of a generic error or an empty list, and a failed retry no longer bounces off it.
 - **The player keeps its controls inside the safe area in landscape** — controls, seek row, skip and next-episode buttons respect the notch insets, and the option sheets size their lists from the window height instead of a fixed 420 px.
 - **Offline requests fail fast instead of hanging** — with no connection, list and action requests settle to an error state instead of staying pending forever; the player shows a rebuffering indicator until playback resumes, and saving a title to the phone shows progress and can be cancelled.

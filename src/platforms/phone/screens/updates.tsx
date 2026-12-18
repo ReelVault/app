@@ -250,9 +250,7 @@ function UpdateContent({
 			retryLabel={t().updatesCheckAgain()}
 			errorTitle={t().updatesError()}
 			errorMessage=""
-			empty={false}
 			icon={CircleAlert}
-			emptyTitle=""
 			skeleton={
 				<View style={styles.loading}>
 					<ActivityIndicator color={colors.accent} />

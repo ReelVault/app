@@ -80,6 +80,7 @@ export default function CollectionsScreen() {
 	const [filter, setFilter] = useState("");
 	const query = useCollections(useDebouncedValue(filter, SEARCH_DEBOUNCE_MS));
 	const collections = flattenPages(query.data?.pages);
+	const filtering = filter.trim().length > 0;
 
 	const loadMore = (): void => {
 		loadNextPage(query);
@@ -116,7 +117,9 @@ export default function CollectionsScreen() {
 				onRetry={() => detach(query.refetch())}
 				empty={collections.length === 0}
 				icon={Layers}
-				emptyTitle={t().collectionsEmpty()}
+				emptyTitle={filtering ? t().collectionsFilterEmpty() : t().collectionsEmpty()}
+				emptyActionLabel={filtering ? t().filterClear() : undefined}
+				onEmptyAction={filtering ? () => setFilter("") : undefined}
 			>
 				<FlashList
 					data={collections}

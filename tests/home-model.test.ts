@@ -1,4 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { HomeShelfSources } from "@/common/features/home/home-model";
 
 await mock.module("expo-secure-store", () => ({
 	WHEN_UNLOCKED_THIS_DEVICE_ONLY: "whenUnlockedThisDeviceOnly",
@@ -31,7 +34,55 @@ await mock.module("expo-constants", () => ({
 	default: { expoConfig: { extra: {} } },
 }));
 
-const { anyHomeShelfFailed, metadataActionsQuery } = await import("@/common/features/home/home-model");
+const { anyHomeShelfFailed, homeHasShelfContent, metadataActionsQuery } = await import("@/common/features/home/home-model");
+
+const EMPTY_SOURCES: HomeShelfSources = {
+	continueItems: [],
+	recentlyAddedMovies: [],
+	recentlyAddedShows: [],
+	recommendations: [],
+	popularItems: [],
+	trendingItems: [],
+	top10Items: [],
+};
+const METADATA = { id: "m1", title: "Title", type: "movie" } as const;
+const CONTINUE_ITEM = {
+	mediaFileId: "f1",
+	metadata: METADATA,
+	backdropId: null,
+	backdropUpdatedAt: null,
+	episode: null,
+	position: 0,
+	duration: 1,
+	progressPercent: 0,
+	pinned: false,
+} as const;
+
+function withShelf(sources: Partial<HomeShelfSources>): HomeShelfSources {
+	return { ...EMPTY_SOURCES, ...sources };
+}
+
+describe("homeHasShelfContent", () => {
+	test("no shelf items means empty", () => {
+		expect(homeHasShelfContent(EMPTY_SOURCES)).toBe(false);
+	});
+
+	test("every shelf, including popular, keeps the home content gate open", () => {
+		expect(homeHasShelfContent(withShelf({ continueItems: [CONTINUE_ITEM] }))).toBe(true);
+		expect(homeHasShelfContent(withShelf({ recentlyAddedMovies: [METADATA] }))).toBe(true);
+		expect(homeHasShelfContent(withShelf({ recentlyAddedShows: [METADATA] }))).toBe(true);
+		expect(homeHasShelfContent(withShelf({ recommendations: [METADATA] }))).toBe(true);
+		expect(homeHasShelfContent(withShelf({ popularItems: [METADATA] }))).toBe(true);
+		expect(homeHasShelfContent(withShelf({ trendingItems: [METADATA] }))).toBe(true);
+		expect(homeHasShelfContent(withShelf({ top10Items: [{ rank: 1, metadata: METADATA }] }))).toBe(true);
+	});
+
+	test("the phone home empty gate reads the same shelf sources as the rails", () => {
+		const source = readFileSync(join(import.meta.dir, "..", "src/platforms/phone/screens/(main)/home.tsx"), "utf8").replace(/\s+/g, "");
+		expect(source).toContain("constempty=!(loading||homeHasShelfContent(shelfSources));");
+		expect(source).toContain("<HomeRailssources={shelfSources}");
+	});
+});
 
 describe("anyHomeShelfFailed", () => {
 	test("no failed shelf is healthy", () => {

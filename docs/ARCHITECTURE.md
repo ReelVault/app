@@ -81,9 +81,9 @@ entries under `### TV fixes`.
 
 ## Adding another surface
 
-The layered layout leaves room for `platforms/web` (Expo web) or `platforms/desktop` later,
-but no empty platform directories are created in advance. A new surface is added when it is
-actually built:
+The layered layout leaves room for `platforms/desktop` later, but no empty platform directories are created in advance. Expo web is not a supported target: the native session fetcher sends the session as an explicit `Cookie` header, which browsers forbid, and the SDK client uses `credentials: "omit"`. A web build would need its own cookie-session transport (`credentials: "include"`, no manual `Cookie` header) instead of reusing `common/api/session-fetch.ts`.
+
+A new native surface is added when it is actually built:
 
 1. add `platforms/<surface>/app` as a router root selected in `app.config.ts`,
 2. reuse screens through `common`, never by importing another platform,

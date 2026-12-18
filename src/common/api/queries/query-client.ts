@@ -1,3 +1,4 @@
+import { ReelVaultError, ReelVaultValidationError } from "@reelvault/sdk/client";
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { ANONYMOUS_QUERY_IDENTITY, identityKey, normalizeIdentity, type QueryIdentity } from "../identity";
 
@@ -7,10 +8,16 @@ const MAX_IDENTITY_CLIENTS = 3;
  * Offline queries still attempt their first request, so a dead connection settles into an
  * error state instead of a paused query that screens read as empty or loading forever.
  * Retrying while offline would pause the retry chain, so skip it until the link is back.
+ * Settled HTTP verdicts (401/403/404/409/422, ...) are not retried; only SDK-retryable
+ * server answers and transport failures get the single retry.
  */
-export function retryQueryWhileOnline(failureCount: number): boolean {
+export function retryQueryWhileOnline(failureCount: number, error?: unknown): boolean {
 	if (!onlineManager.isOnline()) return false;
-	return failureCount < 1;
+	if (failureCount >= 1) return false;
+	if (error === undefined) return true;
+	if (error instanceof ReelVaultError) return error.retryable;
+	if (error instanceof ReelVaultValidationError) return false;
+	return true;
 }
 
 function createIdentityQueryClient(): QueryClient {
