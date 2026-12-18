@@ -21,7 +21,9 @@ export function TvPage({ title, children }: TvPageProps) {
 				backgroundColor: tvColors.background,
 			}}
 		>
-			<TvText variant="title">{title}</TvText>
+			<TvText variant="title" accessibilityRole="header">
+				{title}
+			</TvText>
 			<View style={{ flex: 1 }}>{children}</View>
 		</View>
 	);

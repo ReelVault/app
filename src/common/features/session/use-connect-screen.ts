@@ -32,10 +32,13 @@ export function useConnectScreen() {
 		else if (status === "ready") router.replace(returnTo ?? "/(main)/home");
 	}, [status, router, returnTo]);
 
-	const submit = (): Promise<void> =>
-		withBusy(setConnecting, async () => {
+	const canSubmit = url.trim().length > 0;
+	const submit = (): Promise<void> => {
+		if (!canSubmit) return Promise.resolve();
+		return withBusy(setConnecting, async () => {
 			await connect(url);
 		});
+	};
 
 	return {
 		router,
@@ -45,6 +48,7 @@ export function useConnectScreen() {
 		setUrl,
 		insecureHttp: serverAddressUsesCleartext(url),
 		connecting,
+		canSubmit,
 		discovery,
 		hasSavedServers,
 		submit,

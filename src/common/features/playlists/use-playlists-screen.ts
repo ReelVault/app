@@ -1,14 +1,12 @@
 import type { Playlist } from "@reelvault/sdk/common";
 import { useState } from "react";
 import { useCreatePlaylist, useDeletePlaylist, usePlaylists, useRenamePlaylist } from "@/common/features/playlists/hooks";
+import { canSavePlaylistName } from "@/common/features/playlists/playlist-logic";
+import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { showToast } from "@/common/lib/toast-store";
 
 export type PlaylistEditor = { mode: "create" } | { mode: "rename"; playlist: Playlist };
-
-function onSaveError(): void {
-	showToast(t().errorGeneric(), "error");
-}
 
 /**
  * Shared state of the playlists screens: the list query and the create /
@@ -22,26 +20,40 @@ export function usePlaylistsScreen() {
 	const deletePlaylist = useDeletePlaylist();
 	const playlists = query.data?.data ?? [];
 	const [editor, setEditor] = useState<PlaylistEditor>();
-	const [name, setName] = useState("");
+	const [name, setNameState] = useState("");
+	const [error, setError] = useState<string>();
 	const [deleting, setDeleting] = useState<Playlist>();
 
+	const setName = (value: string): void => {
+		setNameState(value);
+		setError(undefined);
+	};
+
 	const openCreate = (): void => {
-		setName("");
+		setNameState("");
+		setError(undefined);
 		setEditor({ mode: "create" });
 	};
 
 	const openRename = (playlist: Playlist): void => {
-		setName(playlist.name ?? "");
+		setNameState(playlist.name ?? "");
+		setError(undefined);
 		setEditor({ mode: "rename", playlist });
 	};
 
 	const closeEditor = (): void => {
 		setEditor(undefined);
+		setError(undefined);
+	};
+
+	const onSaveError = (saveError: unknown): void => {
+		setError(translateError(saveError));
 	};
 
 	const saveEditor = (): void => {
 		const trimmed = name.trim();
-		if (trimmed.length === 0 || editor === undefined) return;
+		if (editor === undefined || !canSavePlaylistName(name)) return;
+		setError(undefined);
 		const onSuccess = (): void => {
 			showToast(editor.mode === "create" ? t().playlistCreated() : t().playlistRenamed(), "success");
 			setEditor(undefined);
@@ -65,6 +77,7 @@ export function usePlaylistsScreen() {
 	};
 
 	const busy = createPlaylist.isPending || renamePlaylist.isPending;
+	const canSave = canSavePlaylistName(name) && !busy;
 
 	return {
 		query,
@@ -72,6 +85,7 @@ export function usePlaylistsScreen() {
 		editor,
 		name,
 		setName,
+		error,
 		deleting,
 		setDeleting,
 		openCreate,
@@ -80,6 +94,7 @@ export function usePlaylistsScreen() {
 		saveEditor,
 		confirmDelete,
 		busy,
+		canSave,
 		deletePending: deletePlaylist.isPending,
 	};
 }

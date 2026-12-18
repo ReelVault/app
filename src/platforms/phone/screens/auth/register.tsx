@@ -1,4 +1,5 @@
 import { StyleSheet, View } from "react-native";
+import { REGISTER_PASSWORD_MIN_LENGTH } from "@/common/features/session/auth-validation";
 import { useRegisterScreen } from "@/common/features/session/use-register-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -42,7 +43,14 @@ export default function RegisterScreen() {
 						keyboardType="email-address"
 						placeholder={t().emailLabel()}
 					/>
-					<AppTextInput value={password} onChangeText={setPassword} secureTextEntry placeholder={t().passwordLabel()} />
+					<AppTextInput
+						value={password}
+						onChangeText={setPassword}
+						secureTextEntry
+						textContentType="newPassword"
+						placeholder={t().passwordLabel()}
+					/>
+					<AppText variant="caption">{t().passwordMinHint(REGISTER_PASSWORD_MIN_LENGTH)}</AppText>
 					{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
 					<AppButton label={t().registerButton()} loading={loading} disabled={loading || !canSubmit} onPress={() => detach(submit())} />
 				</AuthLayout>

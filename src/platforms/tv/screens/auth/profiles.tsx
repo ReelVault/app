@@ -38,7 +38,9 @@ function PinEntry({ profile, onCancel, onSelected }: { profile: Profile; onCance
 	const { pin, setPin, errorMessage, submit, canSubmit } = usePinUnlock(profile, onSelected);
 	return (
 		<View style={{ width: FORM_WIDTH, gap: 16 }}>
-			<TvText variant="heading">{t().pinForTitle(profile.name)}</TvText>
+			<TvText variant="heading" accessibilityRole="header">
+				{t().pinForTitle(profile.name)}
+			</TvText>
 			<TvTextField
 				label={t().pinLabel()}
 				value={pin}
@@ -74,7 +76,7 @@ function CreateProfileForm({
 	onDone: () => void;
 	onCancel: () => void;
 }): ReactNode {
-	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, create } = useCreateProfile({
+	const { name, setName, pin, setPin, policyId, setPolicyId, displayedError, canSubmit, create } = useCreateProfile({
 		onCreated: onDone,
 		policiesLoadFailed: policiesFailed,
 	});
@@ -99,7 +101,9 @@ function CreateProfileForm({
 	}
 	return (
 		<View style={{ width: FORM_WIDTH, gap: 16 }}>
-			<TvText variant="heading">{t().addProfile()}</TvText>
+			<TvText variant="heading" accessibilityRole="header">
+				{t().addProfile()}
+			</TvText>
 			<TvTextField label={t().profileNameLabel()} value={name} onChangeText={setName} returnKeyType="next" />
 			<TvTextField
 				label={t().pinOptional()}
@@ -118,7 +122,7 @@ function CreateProfileForm({
 					{displayedError}
 				</TvText>
 			) : null}
-			<TvButton primary label={t().createProfileButton()} disabled={creating || policiesFailed} onPress={create} />
+			<TvButton primary label={t().createProfileButton()} disabled={!canSubmit} onPress={create} />
 			<TvButton label={t().confirmCancel()} onPress={onCancel} />
 		</View>
 	);
@@ -272,7 +276,11 @@ export default function TvProfilesScreen() {
 				backgroundColor: tvColors.background,
 			}}
 		>
-			{mode === "pick" ? <TvText variant="hero">{t().profilesTitle()}</TvText> : null}
+			{mode === "pick" ? (
+				<TvText variant="hero" accessibilityRole="header">
+					{t().profilesTitle()}
+				</TvText>
+			) : null}
 			{logoutConfirm.loggingOut ? <TvText variant="body">{t().loadingGeneric()}</TvText> : null}
 			{content}
 			{logoutConfirm.visible ? (

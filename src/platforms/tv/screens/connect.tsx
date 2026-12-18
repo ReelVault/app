@@ -10,7 +10,8 @@ import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
 export default function TvConnectScreen() {
-	const { router, status, errorMessage, url, setUrl, insecureHttp, connecting, discovery, hasSavedServers, submit } = useConnectScreen();
+	const { router, status, errorMessage, url, setUrl, insecureHttp, connecting, canSubmit, discovery, hasSavedServers, submit } =
+		useConnectScreen();
 
 	return (
 		<TvSplitLayout
@@ -47,7 +48,7 @@ export default function TvConnectScreen() {
 					{errorMessage}
 				</TvText>
 			) : null}
-			<TvButton primary label={t().connectButton()} disabled={connecting} onPress={() => detach(submit())} />
+			<TvButton primary label={t().connectButton()} disabled={connecting || !canSubmit} onPress={() => detach(submit())} />
 			{discovery.available ? (
 				<>
 					<TvButton label={t().discoveryScan()} disabled={discovery.scanning} onPress={() => detach(discovery.scan())} />

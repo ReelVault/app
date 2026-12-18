@@ -558,5 +558,10 @@ export const it: AppMessages = {
 	discoveryScan: () => "Cerca server su questa rete",
 	discoveryNone: () => "Nessun server trovato su questa rete.",
 	discoveryFailed: () => "La ricerca dei server non è riuscita. Controlla la connessione di rete e riprova.",
+	profileNameRequired: () => "Inserisci un nome del profilo",
+	passwordMinHint: (min: number) => `Almeno ${min} caratteri`,
+	securityCurrentPasswordRequired: () => "Inserisci la password attuale",
+	securityPasswordRequired: () => "Inserisci la password",
+	totpCodeLength: (digits: number) => `Inserisci il codice di ${digits} cifre`,
 	dialogClose: () => "Chiudi",
 };

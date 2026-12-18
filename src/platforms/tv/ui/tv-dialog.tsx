@@ -22,7 +22,7 @@ export function TvDialog({ title, onClose, width = DIALOG_WIDTH, children }: TvD
 				<View
 					style={{ width, maxHeight: "86%", gap: 16, padding: 32, borderRadius: tvMetrics.radiusLg, backgroundColor: tvColors.surface }}
 				>
-					<TvText variant="heading" style={{ textAlign: "center" }}>
+					<TvText variant="heading" accessibilityRole="header" style={{ textAlign: "center" }}>
 						{title}
 					</TvText>
 					{children}

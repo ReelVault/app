@@ -67,7 +67,7 @@ export function TvStatePanel({ icon: Icon, title, message, children }: TvStatePa
 			>
 				<Icon size={STATE_ICON_SIZE} color={tvColors.textSecondary} />
 			</View>
-			<TvText variant="title" style={{ textAlign: "center" }}>
+			<TvText variant="title" accessibilityRole="header" style={{ textAlign: "center" }}>
 				{title}
 			</TvText>
 			<TvText variant="body" style={{ textAlign: "center", maxWidth: 560 }}>

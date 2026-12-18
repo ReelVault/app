@@ -64,3 +64,91 @@ describe("phone accessibility states and labels", () => {
 		expect(compactSource("src/platforms/phone/ui/pager-dots.tsx")).toContain("accessibilityState={{selected:active}}");
 	});
 });
+
+describe("announcements and navigation roles", () => {
+	test("both toast hosts expose a live region and route iOS announcements through one hook", () => {
+		for (const path of ["src/platforms/phone/ui/toast.tsx", "src/platforms/tv/ui/tv-toast.tsx"]) {
+			const source = compactSource(path);
+
+			expect(source).toContain("useToastAnnouncement(toast)");
+			expect(source).toContain('accessibilityLiveRegion={toast.variant==="error"?"assertive":"polite"}');
+			expect(source).toContain('accessibilityRole={toast.variant==="error"?"alert":"text"}');
+		}
+		expect(compactSource("src/common/ui/use-toast-announcement.ts")).toContain("AccessibilityInfo.announceForAccessibility(toast.message)");
+	});
+
+	test("the bottom bar items are navigation buttons, not tabs without a tablist", () => {
+		const source = compactSource("src/platforms/phone/ui/main-tab-bar.tsx");
+
+		expect(source).toContain('accessibilityRole="button"');
+		expect(source).not.toContain('accessibilityRole="tab"');
+	});
+
+	test("TV screen titles expose a header role", () => {
+		const screens = [
+			"src/platforms/tv/ui/tv-page.tsx",
+			"src/platforms/tv/ui/tv-page-shell.tsx",
+			"src/platforms/tv/ui/tv-panels.tsx",
+			"src/platforms/tv/ui/tv-dialog.tsx",
+			"src/platforms/tv/ui/tv-grid-screen.tsx",
+			"src/platforms/tv/screens/settings.tsx",
+			"src/platforms/tv/screens/auth/login.tsx",
+			"src/platforms/tv/screens/auth/register.tsx",
+			"src/platforms/tv/screens/auth/quick-connect.tsx",
+			"src/platforms/tv/screens/auth/profiles.tsx",
+		];
+
+		for (const path of screens) {
+			expect({ path, hasHeader: compactSource(path).includes('accessibilityRole="header"') }).toEqual({ path, hasHeader: true });
+		}
+	});
+});
+
+describe("TV player accessibility", () => {
+	test("the visual buttons and panel rows are labelled actionable elements", () => {
+		const buttons = compactSource("src/platforms/tv/screens/player/tv-player-buttons.tsx");
+		expect(buttons).toContain("accessible");
+		expect(buttons).toContain('accessibilityRole="button"');
+		expect(buttons).toContain("accessibilityLabel={accessibilityLabel??label}");
+		expect(buttons).toContain("accessibilityLabel={label}");
+		expect(buttons).toContain("accessibilityState={{selected:focused}}");
+		expect(buttons).toContain("accessibilityActions={ACTIVATE_ACTIONS}");
+		expect(buttons).toContain('event.nativeEvent.actionName==="activate"');
+
+		const panel = compactSource("src/platforms/tv/screens/player/tv-player-panel.tsx");
+		expect(panel).toContain("accessible");
+		expect(panel).toContain('accessibilityRole="button"');
+		expect(panel).toContain("accessibilityLabel={label}");
+		expect(panel).toContain("accessibilityState={{selected}}");
+		expect(panel).toContain("accessibilityActions={panelRowActions}");
+		expect(panel).toContain("onSelect={item.onSelect}");
+	});
+
+	test("the progress row is an adjustable control with seek actions", () => {
+		const controls = compactSource("src/platforms/tv/screens/player/tv-player-controls.tsx");
+		expect(controls).toContain('accessibilityRole="adjustable"');
+		expect(controls).toContain(
+			"accessibilityValue={{min:0,max:Math.round(shownDuration),now:Math.round(absolutePosition),text:positionLabel,}}",
+		);
+		expect(controls).toContain('constSEEK_ACTIONS=[{name:"increment"},{name:"decrement"}];');
+		expect(controls).toContain("onSeek(SEEK_STEP_SECONDS)");
+		expect(controls).toContain("onSeek(-SEEK_STEP_SECONDS)");
+		expect(controls).toContain("onSeek={onSeekBy}");
+	});
+
+	test("controls and prompts activate the shared virtual-focus action, and the empty surface is hidden", () => {
+		const screen = compactSource("src/platforms/tv/screens/player/[mediaFileId].tsx");
+		expect(screen).toContain("accessible={false}");
+		expect(screen).toContain('importantForAccessibility="no"');
+		expect(screen).toContain("onActivate={activateFocus}");
+		expect(screen).toContain("onSeekBy={seekBy}");
+
+		const controller = compactSource("src/platforms/tv/screens/player/use-tv-player-controller.ts");
+		expect(controller).toContain("activateFocus,seekBy:accessibilitySeekBy");
+		expect(controller).toContain("seekBy(deltaSeconds);releaseSeek();");
+
+		const prompts = compactSource("src/platforms/tv/screens/player/tv-skip-button.tsx");
+		expect(prompts).toContain("onActivate(TV_FOCUS.skip)");
+		expect(prompts).toContain("onActivate(TV_FOCUS.promptNext)");
+	});
+});

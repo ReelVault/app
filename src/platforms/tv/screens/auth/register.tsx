@@ -1,3 +1,4 @@
+import { REGISTER_PASSWORD_MIN_LENGTH } from "@/common/features/session/auth-validation";
 import { useRegisterScreen } from "@/common/features/session/use-register-screen";
 import { t } from "@/common/i18n/messages";
 import { BrandLogo } from "@/common/ui/brand-logo";
@@ -13,7 +14,9 @@ export default function TvRegisterScreen() {
 
 	return (
 		<TvSplitLayout brand={<BrandLogo size={36} />}>
-			<TvText variant="heading">{t().registerTitle()}</TvText>
+			<TvText variant="heading" accessibilityRole="header">
+				{t().registerTitle()}
+			</TvText>
 			<TvTextField
 				label={t().registerName()}
 				value={username}
@@ -36,9 +39,11 @@ export default function TvRegisterScreen() {
 				value={password}
 				onChangeText={setPassword}
 				secureTextEntry
+				textContentType="newPassword"
 				returnKeyType="go"
 				onSubmitEditing={submitIfReady}
 			/>
+			<TvText variant="caption">{t().passwordMinHint(REGISTER_PASSWORD_MIN_LENGTH)}</TvText>
 			{errorMessage ? (
 				<TvText variant="caption" color={tvColors.danger}>
 					{errorMessage}

@@ -435,7 +435,9 @@ export function TvGridScreen<T extends TvGridItem>({
 		<View style={styles.screen}>
 			<View style={styles.titleRow}>
 				<View style={styles.heading}>
-					<TvText variant="title">{title}</TvText>
+					<TvText variant="title" accessibilityRole="header">
+						{title}
+					</TvText>
 					{subtitle !== undefined ? <TvText variant="body">{subtitle}</TvText> : null}
 				</View>
 				{titleAction}

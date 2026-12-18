@@ -559,5 +559,10 @@ export const de: AppMessages = {
 	discoveryScan: () => "Server in diesem Netzwerk suchen",
 	discoveryNone: () => "In diesem Netzwerk wurden keine Server gefunden.",
 	discoveryFailed: () => "Die Serversuche ist fehlgeschlagen. Überprüfe die Netzwerkverbindung und versuche es erneut.",
+	profileNameRequired: () => "Profilnamen eingeben",
+	passwordMinHint: (min: number) => `Mindestens ${min} Zeichen`,
+	securityCurrentPasswordRequired: () => "Aktuelles Passwort eingeben",
+	securityPasswordRequired: () => "Passwort eingeben",
+	totpCodeLength: (digits: number) => `${digits}-stelligen Code eingeben`,
 	dialogClose: () => "Schließen",
 };

@@ -37,7 +37,9 @@ export default function TvQuickConnectScreen() {
 				</>
 			}
 		>
-			<TvText variant="heading">{t().quickConnectTitle()}</TvText>
+			<TvText variant="heading" accessibilityRole="header">
+				{t().quickConnectTitle()}
+			</TvText>
 			{mode === "choice" ? (
 				<>
 					<TvButton primary label={t().showCodeButton()} disabled={initiating} onPress={() => detach(startShow())} />

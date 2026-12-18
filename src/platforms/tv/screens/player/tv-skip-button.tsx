@@ -14,6 +14,7 @@ export interface TvSkipPromptsProps {
 	nextVisible: boolean;
 	raised: boolean;
 	focusedId: string | null;
+	onActivate: (focusId: string) => void;
 }
 
 const styles = StyleSheet.create({
@@ -26,12 +27,18 @@ const styles = StyleSheet.create({
 	},
 });
 
-export function TvSkipPrompts({ skipVisible, nextVisible, raised, focusedId }: TvSkipPromptsProps): ReactNode {
+export function TvSkipPrompts({ skipVisible, nextVisible, raised, focusedId, onActivate }: TvSkipPromptsProps): ReactNode {
 	if (!(skipVisible || nextVisible)) return null;
 	return (
-		<View pointerEvents="none" style={[styles.prompts, { bottom: raised ? RAISED_BOTTOM : LOWERED_BOTTOM }]}>
+		<View pointerEvents="box-none" style={[styles.prompts, { bottom: raised ? RAISED_BOTTOM : LOWERED_BOTTOM }]}>
 			{skipVisible ? (
-				<TvPlayerPillButton primary focused={focusedId === TV_FOCUS.skip} icon={SkipForward} label={t().playerSkip()} />
+				<TvPlayerPillButton
+					primary
+					focused={focusedId === TV_FOCUS.skip}
+					icon={SkipForward}
+					label={t().playerSkip()}
+					onActivate={() => onActivate(TV_FOCUS.skip)}
+				/>
 			) : null}
 			{nextVisible ? (
 				<TvPlayerPillButton
@@ -39,6 +46,7 @@ export function TvSkipPrompts({ skipVisible, nextVisible, raised, focusedId }: T
 					focused={focusedId === TV_FOCUS.promptNext}
 					icon={SkipForward}
 					label={t().playerNextEpisode()}
+					onActivate={() => onActivate(TV_FOCUS.promptNext)}
 				/>
 			) : null}
 		</View>

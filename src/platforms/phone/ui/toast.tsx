@@ -9,6 +9,7 @@ import { noop } from "@/common/lib/noop";
 import { useTheme } from "@/common/lib/theme-context";
 import { useToastStore } from "@/common/lib/toast-store";
 import { useOfflineBannerVisible } from "@/common/ui/offline-banner";
+import { useToastAnnouncement } from "@/common/ui/use-toast-announcement";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { offlineBannerStackTop } from "@/platforms/phone/ui/offline-banner";
 import { rowStyle } from "@/platforms/phone/ui/row-style";
@@ -43,6 +44,7 @@ export function ToastHost(): ReactNode {
 	const dismiss = useToastStore((state) => state.dismiss);
 	const offlineVisible = useOfflineBannerVisible();
 	const updateVisible = useUpdateBannerVisible();
+	useToastAnnouncement(toast);
 
 	useEffect(() => {
 		if (!toast) return noop;
@@ -57,7 +59,12 @@ export function ToastHost(): ReactNode {
 	const toastTop = insets.top + belowTop + (updateVisible ? updateBannerHeight + spacing.sm : 0);
 
 	return (
-		<View pointerEvents="none" style={[styles.host, { top: toastTop }]}>
+		<View
+			pointerEvents="none"
+			accessibilityLiveRegion={toast.variant === "error" ? "assertive" : "polite"}
+			accessibilityRole={toast.variant === "error" ? "alert" : "text"}
+			style={[styles.host, { top: toastTop }]}
+		>
 			<Animated.View
 				entering={FadeInDown.duration(180)}
 				exiting={FadeOutUp.duration(160)}

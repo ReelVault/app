@@ -1,15 +1,13 @@
-import { ChangePasswordRequestSchema } from "@reelvault/sdk/common";
 import { useState } from "react";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useChangePassword } from "@/common/features/settings/hooks";
+import { isTotpCodeReady, PASSWORD_MIN_LENGTH, passwordChangeProblem, TOTP_CODE_LENGTH } from "@/common/features/settings/security-form";
 import { translateError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { withBusy } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
-
-const MIN_PASSWORD_LENGTH = ChangePasswordRequestSchema.properties.newPassword.minLength ?? 8;
 
 interface SecurityScreenOptions {
 	separateErrors?: boolean;
@@ -95,11 +93,16 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 
 	const submitPasswordChange = (): void => {
 		setPasswordError(undefined);
-		if (newPassword.length < MIN_PASSWORD_LENGTH) {
-			setPasswordError(t().securityPasswordTooShort(MIN_PASSWORD_LENGTH));
+		const problem = passwordChangeProblem({ currentPassword, newPassword, confirmPassword });
+		if (problem === "current_required") {
+			setPasswordError(t().securityCurrentPasswordRequired());
 			return;
 		}
-		if (newPassword !== confirmPassword) {
+		if (problem === "too_short") {
+			setPasswordError(t().securityPasswordTooShort(PASSWORD_MIN_LENGTH));
+			return;
+		}
+		if (problem === "mismatch") {
 			setPasswordError(t().securityPasswordMismatch());
 			return;
 		}
@@ -120,6 +123,10 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 	};
 
 	const generateCodes = (): void => {
+		if (disablePassword.length === 0) {
+			setTwoFactorError(t().securityPasswordRequired());
+			return;
+		}
 		runTwoFactor(async () => {
 			const result = await reelvault.me.regenerateBackupCodes(disablePassword);
 			setBackupCodes(result.backupCodes);
@@ -128,6 +135,10 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 	};
 
 	const enable = (): void => {
+		if (password.length === 0) {
+			setTwoFactorError(t().securityPasswordRequired());
+			return;
+		}
 		runTwoFactor(async () => {
 			const result = await reelvault.me.startTwoFactor(password);
 			setTotpUri(result.totpURI);
@@ -137,6 +148,10 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 	};
 
 	const verify = (): void => {
+		if (!isTotpCodeReady(totpCode)) {
+			setTwoFactorError(t().totpCodeLength(TOTP_CODE_LENGTH));
+			return;
+		}
 		runTwoFactor(async () => {
 			await reelvault.me.confirmTwoFactor({ code: totpCode });
 			setTotpUri(undefined);
@@ -147,6 +162,10 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 	};
 
 	const disable = (): void => {
+		if (disablePassword.length === 0) {
+			setTwoFactorError(t().securityPasswordRequired());
+			return;
+		}
 		runTwoFactor(async () => {
 			await reelvault.me.disableTwoFactor(disablePassword);
 			setDisablePassword("");

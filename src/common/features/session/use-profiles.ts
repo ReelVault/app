@@ -130,7 +130,11 @@ export function useCreateProfile(options: {
 
 	const create = (): void => {
 		const trimmedName = name.trim();
-		if (trimmedName.length === 0 || creating) return;
+		if (creating) return;
+		if (trimmedName.length === 0) {
+			setError(t().profileNameRequired());
+			return;
+		}
 		if (!isValidPin(pin)) {
 			setError(t().pinHint());
 			return;
@@ -160,5 +164,6 @@ export function useCreateProfile(options: {
 	};
 
 	const displayedError = fallbackToSessionError ? (error ?? sessionErrorMessage) : error;
-	return { name, setName, pin, setPin, policyId, setPolicyId, creating, error, displayedError, create };
+	const canSubmit = name.trim().length > 0 && isValidPin(pin) && !creating && !policiesLoadFailed;
+	return { name, setName, pin, setPin, policyId, setPolicyId, creating, error, displayedError, canSubmit, create };
 }

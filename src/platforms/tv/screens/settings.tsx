@@ -321,7 +321,9 @@ export default function TvSettingsScreen() {
 			}}
 		>
 			<View style={{ width: SIDEBAR_WIDTH, gap: 8 }}>
-				<TvText variant="title">{t().settingsTitle()}</TvText>
+				<TvText variant="title" accessibilityRole="header">
+					{t().settingsTitle()}
+				</TvText>
 				{categories.map((entry) => (
 					<TvListRow
 						key={entry.key}

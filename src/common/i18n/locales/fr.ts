@@ -560,5 +560,10 @@ export const fr: AppMessages = {
 	discoveryScan: () => "Rechercher des serveurs sur ce réseau",
 	discoveryNone: () => "Aucun serveur trouvé sur ce réseau.",
 	discoveryFailed: () => "La recherche de serveurs a échoué. Vérifiez la connexion réseau et réessayez.",
+	profileNameRequired: () => "Saisissez un nom de profil",
+	passwordMinHint: (min: number) => `Au moins ${min} caractères`,
+	securityCurrentPasswordRequired: () => "Saisissez votre mot de passe actuel",
+	securityPasswordRequired: () => "Saisissez votre mot de passe",
+	totpCodeLength: (digits: number) => `Saisissez le code à ${digits} chiffres`,
 	dialogClose: () => "Fermer",
 };

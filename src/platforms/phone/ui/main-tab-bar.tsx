@@ -115,7 +115,7 @@ function TabItem({
 	return (
 		<AppPressable
 			style={styles.item}
-			accessibilityRole="tab"
+			accessibilityRole="button"
 			accessibilityState={{ selected: active }}
 			accessibilityLabel={label}
 			onPress={() => router.navigate(TAB_ROUTES[tab])}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { TOTP_CODE_LENGTH } from "@/common/features/settings/security-form";
 import { useSecurityScreen } from "@/common/features/settings/use-security-screen";
 import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features/settings/use-security-sessions";
 import { t } from "@/common/i18n/messages";
@@ -114,7 +115,13 @@ export default function SecurityScreen() {
 			return (
 				<SettingsBlock>
 					<AppText variant="body">{t().securityTwoFactorOn()}</AppText>
-					<AppTextInput label={t().securityPasswordLabel()} value={disablePassword} onChangeText={setDisablePassword} secureTextEntry />
+					<AppTextInput
+						label={t().securityPasswordLabel()}
+						value={disablePassword}
+						onChangeText={setDisablePassword}
+						secureTextEntry
+						textContentType="password"
+					/>
 					<AppButton label={t().securityTwoFactorDisable()} variant="danger" loading={busy} onPress={() => disable()} />
 					<AppButton label={t().securityGenerateBackupCodes()} variant="tonal" loading={busy} onPress={() => generateCodes()} />
 					{backupCodes ? (
@@ -139,7 +146,14 @@ export default function SecurityScreen() {
 							<AppText style={[styles.codesList, { color: colors.textPrimary }]}>{backupCodes.join("\n")}</AppText>
 						</Stack>
 					) : null}
-					<AppTextInput label={t().totpLabel()} value={totpCode} onChangeText={setTotpCode} keyboardType="number-pad" maxLength={8} />
+					<AppTextInput
+						label={t().totpLabel()}
+						value={totpCode}
+						onChangeText={setTotpCode}
+						keyboardType="number-pad"
+						maxLength={TOTP_CODE_LENGTH}
+						textContentType="oneTimeCode"
+					/>
 					<AppButton label={t().verifyButton()} loading={busy} onPress={() => verify()} />
 				</SettingsBlock>
 			);
@@ -147,7 +161,13 @@ export default function SecurityScreen() {
 		return (
 			<SettingsBlock>
 				<AppText variant="body">{t().securityTwoFactorOff()}</AppText>
-				<AppTextInput label={t().securityPasswordLabel()} value={password} onChangeText={setPassword} secureTextEntry />
+				<AppTextInput
+					label={t().securityPasswordLabel()}
+					value={password}
+					onChangeText={setPassword}
+					secureTextEntry
+					textContentType="password"
+				/>
 				<AppButton label={t().securityTwoFactorEnable()} loading={busy} onPress={() => enable()} />
 			</SettingsBlock>
 		);
@@ -159,9 +179,27 @@ export default function SecurityScreen() {
 			<PageBody>
 				<SettingsSection title={t().securityPasswordSection()}>
 					<SettingsBlock>
-						<AppTextInput label={t().securityCurrentPassword()} value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry />
-						<AppTextInput label={t().securityNewPassword()} value={newPassword} onChangeText={setNewPassword} secureTextEntry />
-						<AppTextInput label={t().securityConfirmPassword()} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
+						<AppTextInput
+							label={t().securityCurrentPassword()}
+							value={currentPassword}
+							onChangeText={setCurrentPassword}
+							secureTextEntry
+							textContentType="password"
+						/>
+						<AppTextInput
+							label={t().securityNewPassword()}
+							value={newPassword}
+							onChangeText={setNewPassword}
+							secureTextEntry
+							textContentType="newPassword"
+						/>
+						<AppTextInput
+							label={t().securityConfirmPassword()}
+							value={confirmPassword}
+							onChangeText={setConfirmPassword}
+							secureTextEntry
+							textContentType="newPassword"
+						/>
 						<AppButton label={t().securityChangePassword()} loading={changePassword.isPending} onPress={() => submitPasswordChange()} />
 					</SettingsBlock>
 				</SettingsSection>

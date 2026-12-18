@@ -1,13 +1,11 @@
-import { RegisterRequestSchema } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import { canSubmitRegister } from "@/common/features/session/auth-validation";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
-
-const MIN_PASSWORD_LENGTH = RegisterRequestSchema.properties.password.minLength ?? 8;
 
 /**
  * Shared state of the registration screens: the post-register redirect, the
@@ -31,11 +29,10 @@ export function useRegisterScreen() {
 		else if (status === "profileRequired") router.replace(hrefWithReturnTo("/auth/profiles", returnTo));
 	}, [status, router, returnTo]);
 
-	const canSubmit =
-		username.trim().length > 0 && email.trim().length > 0 && password.trim().length > 0 && password.length >= MIN_PASSWORD_LENGTH;
+	const canSubmit = canSubmitRegister({ username, email, password });
 	const submit = (): Promise<void> =>
 		withBusy(setLoading, async () => {
-			await register(username, email, password);
+			await register(username.trim(), email.trim(), password);
 		});
 	const submitIfReady = (): void => {
 		if (canSubmit && !loading) detach(submit());

@@ -11,13 +11,15 @@ import SkipForward from "lucide-react-native/icons/skip-forward";
 import { type ReactNode, useMemo, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 import { type PlaybackClock, usePlaybackSeconds } from "@/common/features/player/playback-clock";
-import { formatTime, type SkipMarker } from "@/common/features/player/player-logic";
+import { formatTime, SEEK_STEP_SECONDS, type SkipMarker } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import type { SeekToastStore } from "./seek-toast-store";
 import { TvPlayerPillButton, TvPlayerRoundButton } from "./tv-player-buttons";
 import { TV_FOCUS } from "./tv-player-focus";
+
+const SEEK_ACTIONS = [{ name: "increment" }, { name: "decrement" }];
 
 const TRACK_IDLE_HEIGHT = 4;
 const TRACK_FOCUSED_HEIGHT = 8;
@@ -163,12 +165,14 @@ interface TvProgressRowProps {
 	focused: boolean;
 	/** Where a seek in progress will land; shown instead of the playback position. */
 	previewSeconds: number | null;
+	onSeek: (deltaSeconds: number) => void;
 }
 
-function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused, previewSeconds }: TvProgressRowProps): ReactNode {
+function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused, previewSeconds, onSeek }: TvProgressRowProps): ReactNode {
 	const playbackSeconds = streamStartTime + usePlaybackSeconds(clock);
 	const absolutePosition = previewSeconds ?? playbackSeconds;
 	const remainingLabel = `-${formatTime(Math.max(0, shownDuration - absolutePosition))}`;
+	const positionLabel = `${formatTime(absolutePosition)} / ${formatTime(shownDuration)}`;
 	const fraction = shownDuration > 0 ? Math.min(1, Math.max(0, absolutePosition / shownDuration)) : 0;
 	const markerViews = useMemo(
 		() =>
@@ -191,7 +195,24 @@ function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused
 			<TvText variant="label" color={tvColors.textPrimary} style={styles.timeStart}>
 				{formatTime(absolutePosition)}
 			</TvText>
-			<View style={styles.progressHit}>
+			<View
+				accessible
+				accessibilityRole="adjustable"
+				accessibilityLabel={positionLabel}
+				accessibilityValue={{
+					min: 0,
+					max: Math.round(shownDuration),
+					now: Math.round(absolutePosition),
+					text: positionLabel,
+				}}
+				accessibilityState={{ selected: focused }}
+				accessibilityActions={SEEK_ACTIONS}
+				onAccessibilityAction={(event) => {
+					if (event.nativeEvent.actionName === "increment") onSeek(SEEK_STEP_SECONDS);
+					if (event.nativeEvent.actionName === "decrement") onSeek(-SEEK_STEP_SECONDS);
+				}}
+				style={styles.progressHit}
+			>
 				<View style={[styles.track, { height: focused ? TRACK_FOCUSED_HEIGHT : TRACK_IDLE_HEIGHT }]}>
 					{markerViews}
 					<View style={[styles.fill, { transform: [{ scaleX: fraction }], transformOrigin: "left center" }]} />
@@ -220,6 +241,8 @@ export interface TvPlayerControlsProps {
 	hasNext: boolean;
 	focusedId: string | null;
 	previewSeconds: number | null;
+	onActivate: (focusId: string) => void;
+	onSeekBy: (deltaSeconds: number) => void;
 }
 
 function TitleBlock({ title, episodeLabel }: { title: string | null; episodeLabel: string | null }): ReactNode {
@@ -240,7 +263,15 @@ function TitleBlock({ title, episodeLabel }: { title: string | null; episodeLabe
 	);
 }
 
-function EndCard({ hasNext, focusedId }: { hasNext: boolean; focusedId: string | null }): ReactNode {
+function EndCard({
+	hasNext,
+	focusedId,
+	onActivate,
+}: {
+	hasNext: boolean;
+	focusedId: string | null;
+	onActivate: (focusId: string) => void;
+}): ReactNode {
 	return (
 		<View pointerEvents="box-none" style={styles.endCard}>
 			<TvText variant="heading">{hasNext ? t().playerEndedTitle() : t().playerEndedMovie()}</TvText>
@@ -250,19 +281,49 @@ function EndCard({ hasNext, focusedId }: { hasNext: boolean; focusedId: string |
 					focused={focusedId === TV_FOCUS.endPrimary}
 					icon={hasNext ? SkipForward : RotateCcw}
 					label={hasNext ? t().playerNextEpisode() : t().playerReplay()}
+					onActivate={() => onActivate(TV_FOCUS.endPrimary)}
 				/>
-				<TvPlayerPillButton focused={focusedId === TV_FOCUS.endBack} icon={ChevronLeft} label={t().goBack()} />
+				<TvPlayerPillButton
+					focused={focusedId === TV_FOCUS.endBack}
+					icon={ChevronLeft}
+					label={t().goBack()}
+					onActivate={() => onActivate(TV_FOCUS.endBack)}
+				/>
 			</View>
 		</View>
 	);
 }
 
-function PlaybackButtons({ paused, focusedId }: { paused: boolean; focusedId: string | null }): ReactNode {
+function PlaybackButtons({
+	paused,
+	focusedId,
+	onActivate,
+}: {
+	paused: boolean;
+	focusedId: string | null;
+	onActivate: (focusId: string) => void;
+}): ReactNode {
 	return (
 		<>
-			<TvPlayerRoundButton primary focused={focusedId === TV_FOCUS.play} icon={paused ? Play : Pause} />
-			<TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekBack} icon={Rewind} label={t().playerSeekBack()} />
-			<TvPlayerRoundButton focused={focusedId === TV_FOCUS.seekForward} icon={FastForward} label={t().playerSeekForward()} />
+			<TvPlayerRoundButton
+				primary
+				focused={focusedId === TV_FOCUS.play}
+				icon={paused ? Play : Pause}
+				accessibilityLabel={paused ? t().playerPlayLabel() : t().playerPauseLabel()}
+				onActivate={() => onActivate(TV_FOCUS.play)}
+			/>
+			<TvPlayerRoundButton
+				focused={focusedId === TV_FOCUS.seekBack}
+				icon={Rewind}
+				label={t().playerSeekBack()}
+				onActivate={() => onActivate(TV_FOCUS.seekBack)}
+			/>
+			<TvPlayerRoundButton
+				focused={focusedId === TV_FOCUS.seekForward}
+				icon={FastForward}
+				label={t().playerSeekForward()}
+				onActivate={() => onActivate(TV_FOCUS.seekForward)}
+			/>
 		</>
 	);
 }
@@ -274,6 +335,7 @@ function ButtonRow({
 	showAudio,
 	hasNext,
 	focusedId,
+	onActivate,
 }: {
 	paused: boolean;
 	ended: boolean;
@@ -281,16 +343,34 @@ function ButtonRow({
 	showAudio: boolean;
 	hasNext: boolean;
 	focusedId: string | null;
+	onActivate: (focusId: string) => void;
 }): ReactNode {
 	return (
 		<View style={styles.buttonRow}>
-			{ended ? null : <PlaybackButtons paused={paused} focusedId={focusedId} />}
+			{ended ? null : <PlaybackButtons paused={paused} focusedId={focusedId} onActivate={onActivate} />}
 			{showSubtitles ? (
-				<TvPlayerRoundButton focused={focusedId === TV_FOCUS.subtitles} icon={Captions} label={t().playerSubtitles()} />
+				<TvPlayerRoundButton
+					focused={focusedId === TV_FOCUS.subtitles}
+					icon={Captions}
+					label={t().playerSubtitles()}
+					onActivate={() => onActivate(TV_FOCUS.subtitles)}
+				/>
 			) : null}
-			{showAudio ? <TvPlayerRoundButton focused={focusedId === TV_FOCUS.audio} icon={AudioLines} label={t().playerAudio()} /> : null}
+			{showAudio ? (
+				<TvPlayerRoundButton
+					focused={focusedId === TV_FOCUS.audio}
+					icon={AudioLines}
+					label={t().playerAudio()}
+					onActivate={() => onActivate(TV_FOCUS.audio)}
+				/>
+			) : null}
 			{hasNext && !ended ? (
-				<TvPlayerRoundButton focused={focusedId === TV_FOCUS.nextEpisode} icon={SkipForward} label={t().playerNextEpisode()} />
+				<TvPlayerRoundButton
+					focused={focusedId === TV_FOCUS.nextEpisode}
+					icon={SkipForward}
+					label={t().playerNextEpisode()}
+					onActivate={() => onActivate(TV_FOCUS.nextEpisode)}
+				/>
 			) : null}
 		</View>
 	);
@@ -311,6 +391,8 @@ export function TvPlayerControls({
 	hasNext,
 	focusedId,
 	previewSeconds,
+	onActivate,
+	onSeekBy,
 }: TvPlayerControlsProps): ReactNode {
 	if (!(visible || ended)) return null;
 	return (
@@ -321,8 +403,8 @@ export function TvPlayerControls({
 			<LinearGradient colors={TOP_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.topScrim} pointerEvents="none" />
 			<LinearGradient colors={BOTTOM_SCRIM} start={SCRIM_START} end={SCRIM_END} style={styles.bottomScrim} pointerEvents="none" />
 			<TitleBlock title={title} episodeLabel={episodeLabel} />
-			{ended ? <EndCard hasNext={hasNext} focusedId={focusedId} /> : null}
-			<View pointerEvents="none" style={styles.bottomBlock}>
+			{ended ? <EndCard hasNext={hasNext} focusedId={focusedId} onActivate={onActivate} /> : null}
+			<View pointerEvents="box-none" style={styles.bottomBlock}>
 				<TvProgressRow
 					clock={clock}
 					streamStartTime={streamStartTime}
@@ -330,6 +412,7 @@ export function TvPlayerControls({
 					markers={markers}
 					focused={focusedId === TV_FOCUS.bar}
 					previewSeconds={previewSeconds}
+					onSeek={onSeekBy}
 				/>
 				<ButtonRow
 					paused={paused}
@@ -338,6 +421,7 @@ export function TvPlayerControls({
 					showAudio={showAudio}
 					hasNext={hasNext}
 					focusedId={focusedId}
+					onActivate={onActivate}
 				/>
 			</View>
 		</View>

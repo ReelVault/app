@@ -26,7 +26,11 @@ export function TvPageShell({ title, children }: TvPageShellProps) {
 	return (
 		<View style={styles.screen}>
 			<View style={styles.content}>
-				{title !== undefined ? <TvText variant="title">{title}</TvText> : null}
+				{title !== undefined ? (
+					<TvText variant="title" accessibilityRole="header">
+						{title}
+					</TvText>
+				) : null}
 				{children}
 			</View>
 		</View>

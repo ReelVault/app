@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { noop } from "@/common/lib/noop";
 import { useToastStore } from "@/common/lib/toast-store";
 import { useOfflineBannerVisible } from "@/common/ui/offline-banner";
+import { useToastAnnouncement } from "@/common/ui/use-toast-announcement";
 import { tvColors, tvMetrics } from "./tokens";
 import { tvOfflineBannerStackTop } from "./tv-offline-banner";
 import { TvText } from "./tv-text";
@@ -48,6 +49,7 @@ export function TvToastHost(): ReactNode {
 	const toast = useToastStore((state) => state.toast);
 	const dismiss = useToastStore((state) => state.dismiss);
 	const bannerVisible = useOfflineBannerVisible();
+	useToastAnnouncement(toast);
 
 	useEffect(() => {
 		if (!toast) return noop;
@@ -60,7 +62,12 @@ export function TvToastHost(): ReactNode {
 	const Icon = ICONS[toast.variant];
 
 	return (
-		<View pointerEvents="none" style={[styles.anchor, { top: insets.top + (bannerVisible ? tvOfflineBannerStackTop : tvMetrics.safeTop) }]}>
+		<View
+			pointerEvents="none"
+			accessibilityLiveRegion={toast.variant === "error" ? "assertive" : "polite"}
+			accessibilityRole={toast.variant === "error" ? "alert" : "text"}
+			style={[styles.anchor, { top: insets.top + (bannerVisible ? tvOfflineBannerStackTop : tvMetrics.safeTop) }]}
+		>
 			<View style={[styles.toast, { backgroundColor: tvColors.surfaceElevated, borderColor: tvColors.border }]}>
 				<Icon size={20} color={TINTS[toast.variant]} />
 				<TvText variant="body" color={tvColors.textPrimary} style={styles.message} numberOfLines={3}>

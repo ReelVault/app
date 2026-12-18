@@ -91,6 +91,7 @@ export default function TvSecurityScreen() {
 						secureTextEntry
 						autoCapitalize="none"
 						autoCorrect={false}
+						textContentType="password"
 					/>
 					<TvTextField
 						label={t().securityNewPassword()}
@@ -99,6 +100,7 @@ export default function TvSecurityScreen() {
 						secureTextEntry
 						autoCapitalize="none"
 						autoCorrect={false}
+						textContentType="newPassword"
 					/>
 					<TvTextField
 						label={t().securityConfirmPassword()}
@@ -107,6 +109,7 @@ export default function TvSecurityScreen() {
 						secureTextEntry
 						autoCapitalize="none"
 						autoCorrect={false}
+						textContentType="newPassword"
 					/>
 					{passwordError ? (
 						<TvText variant="caption" color={tvColors.danger}>
@@ -134,6 +137,7 @@ export default function TvSecurityScreen() {
 										secureTextEntry
 										autoCapitalize="none"
 										autoCorrect={false}
+										textContentType="password"
 									/>
 									<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
 										<TvButton label={t().securityTwoFactorDisable()} disabled={busy} onPress={disable} />

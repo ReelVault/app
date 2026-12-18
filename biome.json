@@ -53,7 +53,6 @@
 		},
 		"rules": {
 			"preset": "recommended",
-			"a11y": "off",
 			"complexity": {
 				"noUselessStringConcat": "error",
 				"noUselessUndefinedInitialization": "error",

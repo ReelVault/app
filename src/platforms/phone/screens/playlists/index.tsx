@@ -6,6 +6,7 @@ import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { StyleSheet, View } from "react-native";
+import { PLAYLIST_NAME_MAX_LENGTH } from "@/common/features/playlists/playlist-logic";
 import { usePlaylistsScreen } from "@/common/features/playlists/use-playlists-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -115,6 +116,7 @@ export default function PlaylistsScreen() {
 		editor,
 		name,
 		setName,
+		error,
 		deleting,
 		setDeleting,
 		openCreate,
@@ -123,6 +125,7 @@ export default function PlaylistsScreen() {
 		saveEditor,
 		confirmDelete,
 		busy,
+		canSave,
 		deletePending,
 	} = usePlaylistsScreen();
 
@@ -171,19 +174,15 @@ export default function PlaylistsScreen() {
 						onChangeText={setName}
 						autoCapitalize="sentences"
 						autoCorrect={false}
+						maxLength={PLAYLIST_NAME_MAX_LENGTH}
 						returnKeyType="done"
 						onSubmitEditing={saveEditor}
 						accessibilityLabel={t().playlistNameLabel()}
 					/>
+					{error ? <AppText variant="error">{error}</AppText> : null}
 					<Row gap="sm" justify="flex-end">
 						<AppButton label={t().confirmCancel()} variant="ghost" style={styles.button} onPress={closeEditor} />
-						<AppButton
-							label={t().saveButton()}
-							style={styles.button}
-							loading={busy}
-							disabled={name.trim().length === 0}
-							onPress={saveEditor}
-						/>
+						<AppButton label={t().saveButton()} style={styles.button} loading={busy} disabled={!canSave} onPress={saveEditor} />
 					</Row>
 				</Dialog>
 			) : null}

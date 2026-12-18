@@ -1,4 +1,12 @@
+import { CreatePlaylistRequestSchema } from "@reelvault/sdk/common";
 import { staleErrorVisible } from "@/common/lib/stale-error";
+
+export const PLAYLIST_NAME_MAX_LENGTH = CreatePlaylistRequestSchema.properties.name.maxLength ?? 200;
+
+export function canSavePlaylistName(name: string): boolean {
+	const trimmed = name.trim();
+	return trimmed.length > 0 && trimmed.length <= PLAYLIST_NAME_MAX_LENGTH;
+}
 
 /** The page counters the paging loop reads; the full page envelope rides along untouched in callers. */
 export interface PlaylistItemPage<TItem> {

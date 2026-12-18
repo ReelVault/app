@@ -96,7 +96,9 @@ export default function TvLoginScreen() {
 				</>
 			}
 		>
-			<TvText variant="heading">{t().loginTitle()}</TvText>
+			<TvText variant="heading" accessibilityRole="header">
+				{t().loginTitle()}
+			</TvText>
 			{totpRequired ? (
 				<>
 					<TvText variant="body">{t().totpPrompt()}</TvText>

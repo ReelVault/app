@@ -1,6 +1,6 @@
 import Check from "lucide-react-native/icons/check";
 import { memo, type ReactNode, useCallback, useEffect, useRef } from "react";
-import { FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
+import { type AccessibilityActionEvent, FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { optionFocusId } from "./tv-player-focus";
@@ -73,12 +73,25 @@ interface PanelRowProps {
 	label: string;
 	selected: boolean;
 	focused: boolean;
+	onSelect: () => void;
 }
 
-const PanelRow = memo(function PanelRow({ label, selected, focused }: PanelRowProps): ReactNode {
+const panelRowActions = [{ name: "activate" }];
+
+const PanelRow = memo(function PanelRow({ label, selected, focused, onSelect }: PanelRowProps): ReactNode {
 	const foreground = focused ? tvColors.focusText : tvColors.textPrimary;
 	return (
-		<View style={[styles.row, { backgroundColor: rowBackground(focused, selected) }]}>
+		<View
+			accessible
+			accessibilityRole="button"
+			accessibilityLabel={label}
+			accessibilityState={{ selected }}
+			accessibilityActions={panelRowActions}
+			onAccessibilityAction={(event: AccessibilityActionEvent) => {
+				if (event.nativeEvent.actionName === "activate") onSelect();
+			}}
+			style={[styles.row, { backgroundColor: rowBackground(focused, selected) }]}
+		>
 			<View style={styles.check}>{selected ? <Check size={CHECK_SIZE} color={foreground} /> : null}</View>
 			<TvText variant="label" color={foreground} style={styles.label}>
 				{label}
@@ -98,7 +111,9 @@ export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps)
 	// The index a scheduled animation frame may still retry; a new focus target cancels it.
 	const pendingRetryIndexRef = useRef<number | null>(null);
 	const renderItem = useCallback<ListRenderItem<TvPlayerPanelOption>>(
-		({ item }) => <PanelRow label={item.label} selected={item.selected} focused={focusedId === optionFocusId(item.key)} />,
+		({ item }) => (
+			<PanelRow label={item.label} selected={item.selected} focused={focusedId === optionFocusId(item.key)} onSelect={item.onSelect} />
+		),
 		[focusedId],
 	);
 	useEffect(() => {

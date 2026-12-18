@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { sessionController } from "@/common/api/runtime";
+import { canSubmitLogin } from "@/common/features/session/auth-validation";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";
 import { isTvBuild } from "@/common/lib/build-variant";
@@ -47,11 +48,11 @@ export function useLoginScreen(options: LoginScreenOptions = {}) {
 		return () => clearError();
 	}, [clearError]);
 
-	const canSubmit = totpRequired ? totp.trim().length > 0 : email.trim().length > 0 && password.trim().length > 0;
+	const canSubmit = canSubmitLogin({ totpRequired, totp, email, password });
 	const submit = (): Promise<void> =>
 		withBusy(setLoading, async () => {
 			if (totpRequired) await verifyTotp(totp);
-			else await login(email, password);
+			else await login(email.trim(), password);
 		});
 	const submitIfReady = (): void => {
 		if (canSubmit && !loading) detach(submit());

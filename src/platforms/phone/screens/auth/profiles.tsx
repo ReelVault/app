@@ -147,7 +147,7 @@ function PolicyPicker({
 }
 
 function PinDialog({ profile, onClose, onSelected }: { profile: Profile; onClose: () => void; onSelected: () => void }): ReactNode {
-	const { pin, setPin, selecting, errorMessage, submit } = usePinUnlock(profile, onSelected);
+	const { pin, setPin, selecting, errorMessage, submit, canSubmit } = usePinUnlock(profile, onSelected);
 
 	return (
 		<Dialog onClose={onClose}>
@@ -163,7 +163,7 @@ function PinDialog({ profile, onClose, onSelected }: { profile: Profile; onClose
 				onSubmitEditing={submit}
 			/>
 			{errorMessage ? <AppText variant="error">{errorMessage}</AppText> : null}
-			<AppButton label={t().unlockButton()} loading={selecting} onPress={submit} />
+			<AppButton label={t().unlockButton()} loading={selecting} disabled={!canSubmit} onPress={submit} />
 		</Dialog>
 	);
 }
@@ -250,7 +250,7 @@ function CreateProfileDialog({
 	onRetryPolicies: () => void;
 	onClose: () => void;
 }): ReactNode {
-	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, create } = useCreateProfile({
+	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, canSubmit, create } = useCreateProfile({
 		onCreated: onClose,
 		clearSessionError: true,
 		fallbackToSessionError: true,
@@ -278,7 +278,7 @@ function CreateProfileDialog({
 				onRetryPolicies={onRetryPolicies}
 			/>
 			{displayedError ? <AppText variant="error">{displayedError}</AppText> : null}
-			<AppButton label={t().createProfileButton()} loading={creating} disabled={creating || policiesFailed} onPress={create} />
+			<AppButton label={t().createProfileButton()} loading={creating} disabled={!canSubmit} onPress={create} />
 		</Dialog>
 	);
 }
@@ -344,7 +344,7 @@ function EditProfileDialog({
 		const trimmedName = name.trim();
 		setError(undefined);
 		if (trimmedName.length === 0) {
-			setError(t().profileNameLabel());
+			setError(t().profileNameRequired());
 			return;
 		}
 		if (!isValidPin(pin)) {

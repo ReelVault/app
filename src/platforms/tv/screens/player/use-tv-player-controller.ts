@@ -108,6 +108,14 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		shownDuration: player.shownDuration,
 		clock: player.clock,
 	});
+	// Screen-reader seek actions have no hardware key-up, so each step releases the hold like a quick tap.
+	const accessibilitySeekBy = useCallback(
+		(deltaSeconds: number): void => {
+			seekBy(deltaSeconds);
+			releaseSeek();
+		},
+		[seekBy, releaseSeek],
+	);
 
 	const showControls = useCallback((): void => {
 		if (!visibleControls) setFocusedId(null);
@@ -242,6 +250,8 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 		skipVisible: prompts.skipVisible,
 		nextVisible: prompts.nextVisible,
 		handleEnd,
+		activateFocus,
+		seekBy: accessibilitySeekBy,
 		mediaTitle: playback.title ?? null,
 		episodeLabel,
 		showSubtitles: textSubtitles(playback.subtitles).length > 0,

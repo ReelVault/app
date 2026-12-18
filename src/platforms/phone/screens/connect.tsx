@@ -30,7 +30,8 @@ const styles = StyleSheet.create({
 
 export default function ConnectScreen() {
 	const { colors } = useTheme();
-	const { router, status, errorMessage, url, setUrl, insecureHttp, connecting, discovery, hasSavedServers, submit } = useConnectScreen();
+	const { router, status, errorMessage, url, setUrl, insecureHttp, connecting, canSubmit, discovery, hasSavedServers, submit } =
+		useConnectScreen();
 
 	return (
 		<Screen scroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
@@ -55,7 +56,13 @@ export default function ConnectScreen() {
 						{t().connectInsecureWarning()}
 					</AppText>
 				) : null}
-				<AppButton label={t().connectButton()} style={styles.connectButton} loading={connecting} onPress={() => detach(submit())} />
+				<AppButton
+					label={t().connectButton()}
+					style={styles.connectButton}
+					loading={connecting}
+					disabled={!canSubmit}
+					onPress={() => detach(submit())}
+				/>
 				{discovery.available ? (
 					<Stack gap="sm">
 						<AppButton label={t().discoveryScan()} variant="ghost" loading={discovery.scanning} onPress={() => detach(discovery.scan())} />

@@ -88,7 +88,8 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 		handleBufferingChange,
 	} = player;
 	const { handleLoad, handleProgress, handleEngineError } = player;
-	const { controlsShown, effectiveFocus, pickerContent, seekToastStore, skipVisible, nextVisible, handleEnd } = controller;
+	const { controlsShown, effectiveFocus, pickerContent, seekToastStore, skipVisible, nextVisible, handleEnd, activateFocus, seekBy } =
+		controller;
 	const { surfaceTag, attachSurface } = useSurfaceTag();
 
 	const onVideoEnd = useCallback(() => {
@@ -118,6 +119,8 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 			<View
 				ref={attachSurface}
 				focusable
+				accessible={false}
+				importantForAccessibility="no"
 				nextFocusUp={surfaceTag}
 				nextFocusDown={surfaceTag}
 				nextFocusLeft={surfaceTag}
@@ -139,6 +142,8 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				hasNext={nextEpisode !== null}
 				focusedId={effectiveFocus}
 				previewSeconds={controller.previewSeconds}
+				onActivate={activateFocus}
+				onSeekBy={seekBy}
 			/>
 			<TvSubtitleOverlay
 				clock={clock}
@@ -149,7 +154,13 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				raised={controlsShown}
 				preferences={preferences.data}
 			/>
-			<TvSkipPrompts skipVisible={skipVisible} nextVisible={nextVisible} raised={controlsShown} focusedId={effectiveFocus} />
+			<TvSkipPrompts
+				skipVisible={skipVisible}
+				nextVisible={nextVisible}
+				raised={controlsShown}
+				focusedId={effectiveFocus}
+				onActivate={activateFocus}
+			/>
 			{playerLoadingVisible({
 				sessionReady: playback.session !== undefined,
 				buffering: engineBuffering,

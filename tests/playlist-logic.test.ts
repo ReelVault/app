@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+	canSavePlaylistName,
 	fetchAllPlaylistPages,
 	movedPlaylistItemIds,
+	PLAYLIST_NAME_MAX_LENGTH,
 	playlistDetailFailure,
 	playlistListErrorFocus,
 } from "@/common/features/playlists/playlist-logic";
@@ -262,5 +264,19 @@ describe("playlistListErrorFocus", () => {
 
 	test("without a failure cancel keeps focus", () => {
 		expect(playlistListErrorFocus(false)).toBe("cancel");
+	});
+});
+
+describe("canSavePlaylistName", () => {
+	test("keeps names within the create/rename request schema bounds", () => {
+		expect(PLAYLIST_NAME_MAX_LENGTH).toBe(200);
+		expect(canSavePlaylistName("Favorites")).toBe(true);
+		expect(canSavePlaylistName("x".repeat(PLAYLIST_NAME_MAX_LENGTH))).toBe(true);
+	});
+
+	test("rejects empty, whitespace-only and overlong names", () => {
+		expect(canSavePlaylistName("")).toBe(false);
+		expect(canSavePlaylistName("   ")).toBe(false);
+		expect(canSavePlaylistName("x".repeat(PLAYLIST_NAME_MAX_LENGTH + 1))).toBe(false);
 	});
 });

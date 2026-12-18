@@ -5,6 +5,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useServerUrl } from "@/common/features/browse/hooks";
+import { PLAYLIST_NAME_MAX_LENGTH } from "@/common/features/playlists/playlist-logic";
 import { usePlaylistsScreen } from "@/common/features/playlists/use-playlists-screen";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
@@ -32,6 +33,61 @@ const styles = StyleSheet.create({
 	},
 });
 
+function PlaylistEditorPanel({
+	mode,
+	name,
+	error,
+	canSave,
+	onChangeName,
+	onClose,
+	onSave,
+}: {
+	mode: "create" | "rename";
+	name: string;
+	error: string | undefined;
+	canSave: boolean;
+	onChangeName: (value: string) => void;
+	onClose: () => void;
+	onSave: () => void;
+}): React.ReactNode {
+	return (
+		<View
+			style={{
+				width: PANEL_WIDTH,
+				alignSelf: "center",
+				gap: 16,
+				padding: 32,
+				borderRadius: tvMetrics.radiusLg,
+				backgroundColor: tvColors.surface,
+			}}
+		>
+			<TvText variant="heading">{mode === "create" ? t().playlistCreate() : t().playlistRename()}</TvText>
+			<TvAutoFocus active>
+				<TvTextField
+					label={t().playlistNameLabel()}
+					value={name}
+					onChangeText={onChangeName}
+					autoCapitalize="sentences"
+					autoCorrect={false}
+					maxLength={PLAYLIST_NAME_MAX_LENGTH}
+					returnKeyType="done"
+					onSubmitEditing={onSave}
+					accessibilityLabel={t().playlistNameLabel()}
+				/>
+			</TvAutoFocus>
+			{error ? (
+				<TvText variant="caption" color={tvColors.danger}>
+					{error}
+				</TvText>
+			) : null}
+			<View style={{ flexDirection: "row", gap: ROW_GAP, justifyContent: "flex-end" }}>
+				<TvButton label={t().confirmCancel()} onPress={onClose} />
+				<TvButton primary label={t().saveButton()} disabled={!canSave} onPress={onSave} />
+			</View>
+		</View>
+	);
+}
+
 export default function TvPlaylistsScreen() {
 	const router = useRouter();
 	const serverUrl = useServerUrl();
@@ -42,6 +98,7 @@ export default function TvPlaylistsScreen() {
 		editor,
 		name,
 		setName,
+		error,
 		deleting,
 		setDeleting,
 		openCreate,
@@ -49,7 +106,7 @@ export default function TvPlaylistsScreen() {
 		closeEditor,
 		saveEditor,
 		confirmDelete,
-		busy,
+		canSave,
 	} = usePlaylistsScreen();
 	const showRetry = useRetryAfterFailure(
 		query.isLoading,
@@ -60,34 +117,15 @@ export default function TvPlaylistsScreen() {
 	let body: React.ReactNode;
 	if (editor !== undefined) {
 		body = (
-			<View
-				style={{
-					width: PANEL_WIDTH,
-					alignSelf: "center",
-					gap: 16,
-					padding: 32,
-					borderRadius: tvMetrics.radiusLg,
-					backgroundColor: tvColors.surface,
-				}}
-			>
-				<TvText variant="heading">{editor.mode === "create" ? t().playlistCreate() : t().playlistRename()}</TvText>
-				<TvAutoFocus active>
-					<TvTextField
-						label={t().playlistNameLabel()}
-						value={name}
-						onChangeText={setName}
-						autoCapitalize="sentences"
-						autoCorrect={false}
-						returnKeyType="done"
-						onSubmitEditing={saveEditor}
-						accessibilityLabel={t().playlistNameLabel()}
-					/>
-				</TvAutoFocus>
-				<View style={{ flexDirection: "row", gap: ROW_GAP, justifyContent: "flex-end" }}>
-					<TvButton label={t().confirmCancel()} onPress={closeEditor} />
-					<TvButton primary label={t().saveButton()} disabled={busy || name.trim().length === 0} onPress={saveEditor} />
-				</View>
-			</View>
+			<PlaylistEditorPanel
+				mode={editor.mode}
+				name={name}
+				error={error}
+				canSave={canSave}
+				onChangeName={setName}
+				onClose={closeEditor}
+				onSave={saveEditor}
+			/>
 		);
 	} else if (showRetry) {
 		body = (

@@ -559,5 +559,10 @@ export const pl = {
 	discoveryScan: () => "Szukaj serwerów w sieci",
 	discoveryNone: () => "Nie znaleziono serwerów w tej sieci.",
 	discoveryFailed: () => "Wyszukiwanie serwerów nie powiodło się. Sprawdź połączenie z siecią i spróbuj ponownie.",
+	profileNameRequired: () => "Podaj nazwę profilu",
+	passwordMinHint: (min: number) => `Co najmniej ${min} znaków`,
+	securityCurrentPasswordRequired: () => "Podaj obecne hasło",
+	securityPasswordRequired: () => "Podaj hasło",
+	totpCodeLength: (digits: number) => `Podaj ${digits}-cyfrowy kod`,
 	dialogClose: () => "Zamknij",
 } as const;
