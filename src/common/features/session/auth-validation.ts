@@ -1,7 +1,7 @@
-import { RegisterRequestSchema } from "@reelvault/sdk/common";
+import { PASSWORD_MIN_LENGTH, RegisterRequestSchema } from "@reelvault/sdk/common";
 
 export const REGISTER_USERNAME_MIN_LENGTH = RegisterRequestSchema.properties.username.minLength ?? 3;
-export const REGISTER_PASSWORD_MIN_LENGTH = RegisterRequestSchema.properties.password.minLength ?? 8;
+export const REGISTER_PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
 
 // Mirrors EMAIL_PATTERN exported by sdk/common/schema-t.ts and registered as the
 // server's TypeBox/Elysia "email" format, so the client never blocks or admits a

@@ -36,6 +36,13 @@ describe("isValidPin", () => {
 	test("rejects PINs longer than eight digits", () => {
 		expect(isValidPin("123456789")).toBe(false);
 	});
+
+	test("rejects letters and unicode digits", () => {
+		expect(isValidPin("abcd")).toBe(false);
+		expect(isValidPin("12ab")).toBe(false);
+		expect(isValidPin("١٢٣٤")).toBe(false);
+		expect(isValidPin("１２３４")).toBe(false);
+	});
 });
 
 describe("legacy profile unlock PINs", () => {
@@ -60,5 +67,11 @@ describe("legacy profile unlock PINs", () => {
 		expect(isValidUnlockPin("")).toBe(false);
 		expect(isValidUnlockPin("abc")).toBe(false);
 		expect(isValidUnlockPin("123456789")).toBe(false);
+	});
+
+	test("accepts the length boundaries and any characters including unicode", () => {
+		expect(isValidUnlockPin("abcd")).toBe(true);
+		expect(isValidUnlockPin("abcdefgh")).toBe(true);
+		expect(isValidUnlockPin("١٢٣٤")).toBe(true);
 	});
 });

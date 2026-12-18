@@ -63,4 +63,10 @@ describe("canSubmitRegister", () => {
 		expect(canSubmitRegister({ ...valid, password: "1234567" })).toBe(false);
 		expect(canSubmitRegister({ ...valid, password: "        " })).toBe(false);
 	});
+
+	test("accepts passwords at and above the eight-character boundary regardless of content", () => {
+		expect(canSubmitRegister({ ...valid, password: "12345678" })).toBe(true);
+		expect(canSubmitRegister({ ...valid, password: "123456789" })).toBe(true);
+		expect(canSubmitRegister({ ...valid, password: "hasło123" })).toBe(true);
+	});
 });

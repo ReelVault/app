@@ -18,6 +18,12 @@ describe("passwordChangeProblem", () => {
 		expect(passwordChangeProblem({ ...valid, newPassword: "1234567", confirmPassword: "1234567" })).toBe("too_short");
 	});
 
+	test("accepts a new password at and above the eight-character boundary", () => {
+		expect(passwordChangeProblem({ ...valid, newPassword: "12345678", confirmPassword: "12345678" })).toBeUndefined();
+		expect(passwordChangeProblem({ ...valid, newPassword: "123456789", confirmPassword: "123456789" })).toBeUndefined();
+		expect(passwordChangeProblem({ ...valid, newPassword: "hasło123", confirmPassword: "hasło123" })).toBeUndefined();
+	});
+
 	test("reports a confirmation mismatch", () => {
 		expect(passwordChangeProblem({ ...valid, confirmPassword: "different" })).toBe("mismatch");
 	});

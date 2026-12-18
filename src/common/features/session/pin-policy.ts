@@ -1,10 +1,7 @@
-import { ProfilePinSchema, SwitchProfileSchema } from "@reelvault/sdk/common";
+import { isValidProfilePin, isValidProfileUnlockPin, PROFILE_PIN_MAX_LENGTH, PROFILE_UNLOCK_PIN_MAX_LENGTH } from "@reelvault/sdk/common";
 
-export const PIN_MAX_LENGTH = ProfilePinSchema.maxLength ?? 8;
-const PIN_MIN_LENGTH = ProfilePinSchema.minLength ?? 4;
-const UNLOCK_PIN_SCHEMA = SwitchProfileSchema.properties.pin;
-export const UNLOCK_PIN_MAX_LENGTH = UNLOCK_PIN_SCHEMA.maxLength ?? 8;
-const UNLOCK_PIN_MIN_LENGTH = UNLOCK_PIN_SCHEMA.minLength ?? 4;
+export const PIN_MAX_LENGTH = PROFILE_PIN_MAX_LENGTH;
+export const UNLOCK_PIN_MAX_LENGTH = PROFILE_UNLOCK_PIN_MAX_LENGTH;
 const NON_DIGIT_REGEX = /\D/g;
 
 export function sanitizePin(value: string): string {
@@ -18,9 +15,9 @@ export function sanitizeUnlockPin(value: string): string {
 
 // Empty is valid because a PIN is optional when creating or editing a profile.
 export function isValidPin(pin: string): boolean {
-	return pin.length === 0 || (pin.length >= PIN_MIN_LENGTH && pin.length <= PIN_MAX_LENGTH);
+	return pin === "" || isValidProfilePin(pin);
 }
 
 export function isValidUnlockPin(pin: string): boolean {
-	return pin.length >= UNLOCK_PIN_MIN_LENGTH && pin.length <= UNLOCK_PIN_MAX_LENGTH;
+	return isValidProfileUnlockPin(pin);
 }

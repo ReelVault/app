@@ -1,6 +1,6 @@
-import { ChangePasswordRequestSchema, TwoFactorConfirmRequestSchema } from "@reelvault/sdk/common";
+import { PASSWORD_MIN_LENGTH, TwoFactorConfirmRequestSchema } from "@reelvault/sdk/common";
 
-export const PASSWORD_MIN_LENGTH = ChangePasswordRequestSchema.properties.newPassword.minLength ?? 8;
+export { PASSWORD_MIN_LENGTH };
 export const TOTP_CODE_LENGTH = TwoFactorConfirmRequestSchema.properties.code.minLength ?? 6;
 
 export type PasswordChangeProblem = "current_required" | "too_short" | "mismatch";
