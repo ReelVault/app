@@ -26,6 +26,13 @@ describe("player horizontal safe-area padding", () => {
 		expect(source).toContain("paddingBottom:insets.bottom+12,...horizontal");
 		expect(source).toContain("right:Math.max(layout.screenX,insets.right)");
 	});
+
+	test("the next-episode action uses the same right safe-area offset", () => {
+		const button = compactSource("src/platforms/phone/ui/player/next-episode-button.tsx");
+		expect(button).toContain("right:Math.max(layout.screenX,insets.right)");
+		const screen = compactSource("src/platforms/phone/screens/player/[mediaFileId].tsx");
+		expect(screen).toContain("onPress={()=>playNextEpisode(router,nextEpisode)}insets={insets}/>");
+	});
 });
 
 describe("option sheet height", () => {

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { currentQueryClient, retryQueryWhileOnline } from "@/common/api/queries/query-client";
+
+function compactSource(relativePath: string): string {
+	return readFileSync(join(import.meta.dir, "..", relativePath), "utf8").replace(/\s+/g, "");
+}
 
 afterEach(() => {
 	onlineManager.setOnline(true);
@@ -42,5 +48,10 @@ describe("offline query behavior", () => {
 		]);
 		client.clear();
 		expect(settled).toBe("rejected");
+	});
+
+	test("per-query retry overrides use the offline-aware retry instead of scheduling offline retries", () => {
+		expect(compactSource("src/common/features/viewer/use-viewer.ts")).toContain("returnretryQueryWhileOnline(failureCount)");
+		expect(compactSource("src/common/features/app-update/use-app-update.ts")).toContain("retry:retryQueryWhileOnline");
 	});
 });

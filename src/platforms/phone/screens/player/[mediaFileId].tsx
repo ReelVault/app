@@ -330,6 +330,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				ended={ended}
 				controlsVisible={controlsVisible}
 				onPress={() => playNextEpisode(router, nextEpisode)}
+				insets={insets}
 			/>
 			{playerLoadingVisible({ sessionReady: playback.session !== undefined, buffering: engineBuffering, hasError: false }) ? (
 				<PlayerLoadingOverlay />

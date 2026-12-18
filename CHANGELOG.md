@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- **A refused profile lands on a "no access" screen** — when the server refuses a screen for the active profile (403), the app now opens a dedicated no-access screen with a way back instead of a generic error or an empty list, and a failed retry no longer bounces off it.
+- **The player keeps its controls inside the safe area in landscape** — controls, seek row, skip and next-episode buttons respect the notch insets, and the option sheets size their lists from the window height instead of a fixed 420 px.
+- **Offline requests fail fast instead of hanging** — with no connection, list and action requests settle to an error state instead of staying pending forever; the player shows a rebuffering indicator until playback resumes, and saving a title to the phone shows progress and can be cancelled.
 - **Two-factor sign-in works in the app** — password sign-in with two-factor authentication now carries the challenge cookie through the verification step instead of failing every code.
 - **Profiles with letter PINs unlock again** — unlocking an existing profile accepts the same four-to-eight-character PIN the server accepts, while creating or changing a PIN still requires digits.
 - **Plain HTTP is refused for public servers and warned on the local network** — the app blocks unencrypted HTTP to public hosts, warns before connecting over LAN HTTP, trusts local CA certificates only where scoped, and keeps saved HTTP servers listed with an "HTTPS required" notice instead of silently dropping them.

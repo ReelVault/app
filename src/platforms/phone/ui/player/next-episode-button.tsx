@@ -6,7 +6,7 @@ import { isNearEnd, shouldShowNextEpisode } from "@/common/features/player/playe
 import { t } from "@/common/i18n/messages";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppButton } from "@/platforms/phone/ui/app-button";
-import { iconSize } from "@/platforms/phone/ui/tokens";
+import { iconSize, layout } from "@/platforms/phone/ui/tokens";
 import { playerStyles } from "./player-styles";
 
 export function NextEpisodeButton({
@@ -17,6 +17,7 @@ export function NextEpisodeButton({
 	ended,
 	controlsVisible,
 	onPress,
+	insets,
 }: {
 	clock: PlaybackClock;
 	streamStartTime: number;
@@ -25,12 +26,13 @@ export function NextEpisodeButton({
 	ended: boolean;
 	controlsVisible: boolean;
 	onPress: () => void;
+	insets: { right: number };
 }): ReactNode {
 	const { colors } = useTheme();
 	const nearEnd = usePlaybackDerived(clock, () => isNearEnd(shownDuration, nextEpisode, streamStartTime + clock.getPosition()));
 	if (!shouldShowNextEpisode(nearEnd, ended, controlsVisible)) return null;
 	return (
-		<View style={[playerStyles.skipButton, { bottom: 148 }]}>
+		<View style={[playerStyles.skipButton, { bottom: 148, right: Math.max(layout.screenX, insets.right) }]}>
 			<AppButton
 				label={t().playerNextEpisode()}
 				variant="tonal"

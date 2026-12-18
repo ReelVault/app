@@ -388,6 +388,38 @@ describe("launch with a rejected session", () => {
 		expect(state.status).toBe("accessDenied");
 		expect(state.activeProfile).toBeUndefined();
 	});
+
+	test("a failed retry while offline keeps the account denied until a request succeeds", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+		expect(useSessionStore.getState().status).toBe("ready");
+
+		respond = () => Response.json({ code: "forbidden", message: "Forbidden" }, { status: 403 });
+		await useSessionStore.getState().validateActive();
+		expect(useSessionStore.getState().denied).toBe(true);
+
+		respond = () => {
+			throw new TypeError("Network request failed");
+		};
+		await useSessionStore.getState().validateActive();
+		let state = useSessionStore.getState();
+		expect(state.denied).toBe(true);
+		expect(state.status).toBe("accessDenied");
+		expect(state.availability).toBe("unreachable");
+
+		await useSessionStore.getState().refresh();
+		state = useSessionStore.getState();
+		expect(state.denied).toBe(true);
+		expect(state.status).toBe("accessDenied");
+
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().validateActive();
+		state = useSessionStore.getState();
+		expect(state.denied).toBe(false);
+		expect(state.status).toBe("ready");
+	});
 });
 
 describe("a session derive from the previous server", () => {

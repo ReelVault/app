@@ -291,8 +291,9 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					return;
 				}
 				// A network failure leaves the cached identity unusable for presentation: the
-				// unavailable server is shown instead of a stale profile.
-				apply({ availability: availabilityForError(error), denied: false, user: undefined, activeProfile: undefined });
+				// unavailable server is shown instead of a stale profile. A previous denial stays
+				// sticky until the server answers again or the user explicitly changes session.
+				apply({ availability: availabilityForError(error), user: undefined, activeProfile: undefined });
 			}
 		},
 
@@ -795,7 +796,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					});
 					return;
 				}
-				apply({ availability: availabilityForError(error), denied: false });
+				apply({ availability: availabilityForError(error) });
 			}
 		},
 

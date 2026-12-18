@@ -3,7 +3,7 @@ import { File } from "expo-file-system";
 import { useCallback, useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
-import { queryClient } from "@/common/api/queries/query-client";
+import { queryClient, retryQueryWhileOnline } from "@/common/api/queries/query-client";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
@@ -111,7 +111,7 @@ export function useAppUpdate(): AppUpdateState {
 		queryKey: ["app-update", APP_PLATFORM, installedVersion],
 		queryFn: async (): Promise<AppRelease | null> => toAppRelease(await fetchLatestRelease(), APP_PLATFORM),
 		staleTime: UPDATE_CHECK_STALE_TIME_MS,
-		retry: 1,
+		retry: retryQueryWhileOnline,
 		enabled: Platform.OS === "android",
 	});
 
