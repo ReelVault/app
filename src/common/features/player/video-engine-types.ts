@@ -12,4 +12,5 @@ export interface VideoEngineProps {
 	onProgress: (positionSeconds: number, durationSeconds: number) => void;
 	onEnd: () => void;
 	onError: (message: string) => void;
+	onBufferingChange?: (buffering: boolean) => void;
 }

@@ -1,7 +1,17 @@
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { ANONYMOUS_QUERY_IDENTITY, identityKey, normalizeIdentity, type QueryIdentity } from "../identity";
 
 const MAX_IDENTITY_CLIENTS = 3;
+
+/**
+ * Offline queries still attempt their first request, so a dead connection settles into an
+ * error state instead of a paused query that screens read as empty or loading forever.
+ * Retrying while offline would pause the retry chain, so skip it until the link is back.
+ */
+export function retryQueryWhileOnline(failureCount: number): boolean {
+	if (!onlineManager.isOnline()) return false;
+	return failureCount < 1;
+}
 
 function createIdentityQueryClient(): QueryClient {
 	return new QueryClient({
@@ -9,8 +19,12 @@ function createIdentityQueryClient(): QueryClient {
 			queries: {
 				staleTime: 30_000,
 				gcTime: 5 * 60_000,
-				retry: 1,
+				retry: retryQueryWhileOnline,
 				refetchOnWindowFocus: false,
+				networkMode: "offlineFirst",
+			},
+			mutations: {
+				networkMode: "offlineFirst",
 			},
 		},
 	});

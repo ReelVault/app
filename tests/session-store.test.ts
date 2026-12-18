@@ -165,14 +165,16 @@ function setSession(patch: Partial<SessionState>): void {
 	const availability = patch.availability ?? "reachable";
 	const setupRequired = patch.setupRequired ?? false;
 	const hydrated = patch.hydrated ?? true;
+	const denied = patch.denied ?? false;
 	useSessionStore.setState({
 		...patch,
 		identity,
 		expiry,
 		availability,
 		setupRequired,
+		denied,
 		hydrated,
-		status: deriveStatus({ hydrated, identity, availability, expiry, setupRequired }),
+		status: deriveStatus({ hydrated, identity, availability, expiry, setupRequired, denied }),
 	});
 }
 
@@ -192,6 +194,7 @@ async function resetAll(): Promise<void> {
 		availability: "unknown",
 		expiry: "valid",
 		setupRequired: false,
+		denied: false,
 		serverUrl: undefined,
 		user: undefined,
 		profiles: [],
@@ -344,6 +347,46 @@ describe("launch with a rejected session", () => {
 		expect(state.availability).toBe("serverError");
 		expect(state.expiry).toBe("valid");
 		expect(state.status).not.toBe("sessionExpired");
+	});
+
+	test("a cold-start 403 marks the account denied instead of leaving a stale main session", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = () => Response.json({ code: "forbidden", message: "Forbidden" }, { status: 403 });
+
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+
+		const state = useSessionStore.getState();
+		expect(state.denied).toBe(true);
+		expect(state.status).toBe("accessDenied");
+		expect(state.availability).toBe("reachable");
+		expect(state.expiry).toBe("valid");
+		expect(state.user).toBeUndefined();
+		expect(state.activeProfile).toBeUndefined();
+
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().validateActive();
+
+		const recovered = useSessionStore.getState();
+		expect(recovered.denied).toBe(false);
+		expect(recovered.status).toBe("ready");
+		expect(recovered.activeProfile?.id).toBe("profile-a");
+	});
+
+	test("a 403 during refresh marks the account denied", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+		expect(useSessionStore.getState().status).toBe("ready");
+
+		respond = () => Response.json({ code: "permission.denied", message: "Denied" }, { status: 403 });
+		await useSessionStore.getState().refresh();
+
+		const state = useSessionStore.getState();
+		expect(state.denied).toBe(true);
+		expect(state.status).toBe("accessDenied");
+		expect(state.activeProfile).toBeUndefined();
 	});
 });
 

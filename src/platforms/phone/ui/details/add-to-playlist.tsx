@@ -2,7 +2,7 @@ import ListVideo from "lucide-react-native/icons/list-video";
 import Plus from "lucide-react-native/icons/plus";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/features/playlists/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
@@ -15,12 +15,10 @@ import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { Dialog } from "@/platforms/phone/ui/dialog";
 import { Row } from "@/platforms/phone/ui/row";
 import { rowStyle } from "@/platforms/phone/ui/row-style";
+import { sheetListMaxHeight } from "@/platforms/phone/ui/sheet-layout";
 import { iconSize, layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
 const styles = StyleSheet.create({
-	list: {
-		maxHeight: 420,
-	},
 	option: {
 		...rowStyle({ gap: "md", align: "center", justify: "space-between" }),
 		minHeight: layout.touchTarget,
@@ -48,6 +46,7 @@ export function AddToPlaylistSheet({ metadataId, onClose }: AddToPlaylistSheetPr
 	const playlists = query.data?.data ?? [];
 	const [creating, setCreating] = useState(false);
 	const [name, setName] = useState("");
+	const { height: windowHeight } = useWindowDimensions();
 	const busy = createPlaylist.isPending || addItem.isPending;
 
 	const addTo = (playlistId: string, playlistName: string): void => {
@@ -112,7 +111,7 @@ export function AddToPlaylistSheet({ metadataId, onClose }: AddToPlaylistSheetPr
 			<FlatList
 				data={playlists}
 				keyExtractor={(item) => item.id}
-				style={styles.list}
+				style={{ maxHeight: sheetListMaxHeight(windowHeight) }}
 				ListHeaderComponent={
 					<AppPressable style={styles.option} onPress={() => setCreating(true)} disabled={busy}>
 						<View style={styles.label}>

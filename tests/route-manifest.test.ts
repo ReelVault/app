@@ -75,7 +75,14 @@ describe("route manifest", () => {
 	});
 
 	test("degraded availability admits protected routes on both surfaces, so a warm cache reaches main without a redirect loop", () => {
-		const facts: SessionFacts = { hydrated: true, identity: "ready", availability: "offline", expiry: "valid", setupRequired: false };
+		const facts: SessionFacts = {
+			hydrated: true,
+			identity: "ready",
+			availability: "offline",
+			expiry: "valid",
+			setupRequired: false,
+			denied: false,
+		};
 		const status = deriveStatus(facts);
 		expect(status).toBe("serverUnreachable");
 		// The start redirect sends a warm cache to main; the guard admitting the same
@@ -88,8 +95,20 @@ describe("route manifest", () => {
 	test("only ready and serverUnreachable admit protected routes", () => {
 		expect(canAccessProtectedRoutes("ready")).toBe(true);
 		expect(canAccessProtectedRoutes("serverUnreachable")).toBe(true);
-		for (const status of ["boot", "onboarding", "setupRequired", "anonymous", "profileRequired", "sessionExpired"]) {
+		for (const status of ["boot", "onboarding", "setupRequired", "anonymous", "profileRequired", "sessionExpired", "accessDenied"]) {
 			expect(canAccessProtectedRoutes(status)).toBe(false);
+		}
+	});
+
+	test("the no-access screen is a public fullscreen route on both surfaces", () => {
+		for (const surface of ["phone", "tv"] as const) {
+			expect(routeKeyForPathname(surface, "/access-denied")).toBe("access-denied");
+			expect(routeMetaForPathname(surface, "/access-denied")).toEqual({
+				auth: "optional",
+				chrome: "fullscreen",
+				pushLink: false,
+				fallback: "/",
+			});
 		}
 	});
 

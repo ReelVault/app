@@ -18,6 +18,7 @@ import {
 	withOfflineCopy,
 	withoutOfflineCopy,
 } from "./offline-index";
+import { beginOfflineSave, endOfflineSave, updateOfflineSaveProgress } from "./offline-save-jobs";
 
 const OFFLINE_DIRECTORY = new Directory(Paths.document, "offline");
 const OFFLINE_INDEX_KEY = "offline.copies.v1";
@@ -136,8 +137,24 @@ export async function listOfflineCopies(): Promise<OfflineCopy[]> {
 	return copies.filter((copy) => isSavedOffline(copy.jobId));
 }
 
+export class OfflineSaveCancelledError extends Error {
+	constructor() {
+		super("Offline save cancelled");
+		this.name = "OfflineSaveCancelledError";
+	}
+}
+
+export class OfflineSaveAlreadyActiveError extends Error {
+	constructor() {
+		super("An offline save is already running for this job");
+		this.name = "OfflineSaveAlreadyActiveError";
+	}
+}
+
 export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	if (!OFFLINE_DIRECTORY.exists) OFFLINE_DIRECTORY.create({ intermediates: true, idempotent: true });
+	const controller = new AbortController();
+	if (!beginOfflineSave(copy.jobId, () => controller.abort())) throw new OfflineSaveAlreadyActiveError();
 	inFlightJobIds.add(copy.jobId);
 	// The download runs on the identity active at its start; if the user switches
 	// server or profile mid-save, the landed file must not be indexed under the new identity.
@@ -145,13 +162,17 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	// Recorded with the copy so its playback progress is queued for the identity that
 	// owns the media file, not whichever one is active when the copy is played.
 	const ownerAtStart = currentOutboxOwner();
+	const temporary = temporaryFileFor(copy.jobId);
 	try {
-		const temporary = temporaryFileFor(copy.jobId);
 		deleteIfPresent(temporary);
 		const cookie = sessionController.getCookieHeader();
-		const downloaded = await File.downloadFileAsync(reelvault.downloads.getFileUrl(copy.jobId), temporary, {
+		const task = File.createDownloadTask(reelvault.downloads.getFileUrl(copy.jobId), temporary, {
 			headers: cookie !== undefined ? { Cookie: cookie } : {},
+			signal: controller.signal,
+			onProgress: ({ bytesWritten, totalBytes }) => updateOfflineSaveProgress(copy.jobId, bytesWritten, totalBytes),
 		});
+		const downloaded = await task.downloadAsync();
+		if (controller.signal.aborted || downloaded === null) throw new OfflineSaveCancelledError();
 		const target = offlineFileFor(copy.jobId);
 		const replaced = replacedFileFor(copy.jobId);
 		// The working copy stays in place until the new download is ready to land.
@@ -199,8 +220,13 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 		if (hadTarget) await clearOfflinePosition(copy.jobId);
 		deleteIfPresent(replaced);
 		return target;
+	} catch (error) {
+		if (controller.signal.aborted) throw new OfflineSaveCancelledError();
+		throw error;
 	} finally {
+		deleteIfPresent(temporary);
 		inFlightJobIds.delete(copy.jobId);
+		endOfflineSave(copy.jobId);
 	}
 }
 

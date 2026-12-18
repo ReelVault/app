@@ -13,6 +13,7 @@ const SCREEN_HREFS: Record<Exclude<SessionScreen, "boot">, string> = {
 	main: "/(main)/home",
 	"server-unreachable": "/server-unreachable",
 	"session-expired": "/session-expired",
+	"access-denied": "/access-denied",
 };
 
 export default function StartRedirect() {
@@ -21,12 +22,13 @@ export default function StartRedirect() {
 	const availability = useSessionStore((state) => state.availability);
 	const expiry = useSessionStore((state) => state.expiry);
 	const setupRequired = useSessionStore((state) => state.setupRequired);
+	const denied = useSessionStore((state) => state.denied);
 	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
 	const surface = isTvBuild ? "tv" : "phone";
 	const { navigation } = useMeNavigation();
 	const returnTo = safeReturnTo(returnToParam, surface, navigation);
 	const hasSavedLibrary = useHasSavedLibrary();
-	const screen = deriveScreen({ hydrated, identity, availability, expiry, setupRequired }, hasSavedLibrary);
+	const screen = deriveScreen({ hydrated, identity, availability, expiry, setupRequired, denied }, hasSavedLibrary);
 	if (screen === "boot") return <Redirect href="/connect" />;
 	if (screen === "main") return <Redirect href={returnTo ?? firstVisiblePrimaryPathname(surface, navigation) ?? SCREEN_HREFS.main} />;
 

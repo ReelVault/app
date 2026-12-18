@@ -19,12 +19,13 @@ export function useServerUnreachableScreen() {
 	const availability = useSessionStore((state) => state.availability);
 	const expiry = useSessionStore((state) => state.expiry);
 	const setupRequired = useSessionStore((state) => state.setupRequired);
+	const denied = useSessionStore((state) => state.denied);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
 	const insecureServer = serverUrl !== undefined && isInsecureHttpUrl(serverUrl);
 	const validateActive = useSessionStore((state) => state.validateActive);
 	const hasSavedLibrary = useHasSavedLibrary();
 	const [validating, setValidating] = useState(false);
-	const screen = deriveScreen({ hydrated, identity, availability, expiry, setupRequired }, hasSavedLibrary);
+	const screen = deriveScreen({ hydrated, identity, availability, expiry, setupRequired, denied }, hasSavedLibrary);
 
 	const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
 	const returnTo = safeReturnTo(returnToParam, isTvBuild ? "tv" : "phone");
@@ -34,6 +35,7 @@ export function useServerUnreachableScreen() {
 		else if (screen === "profiles") router.replace(hrefWithReturnTo("/auth/profiles", returnTo));
 		else if (screen === "login") router.replace(hrefWithReturnTo("/auth/login", returnTo));
 		else if (screen === "session-expired") router.replace("/session-expired");
+		else if (screen === "access-denied") router.replace("/access-denied");
 		else if (screen === "connect") router.replace(hrefWithReturnTo("/", returnTo));
 	}, [screen, router, returnTo]);
 

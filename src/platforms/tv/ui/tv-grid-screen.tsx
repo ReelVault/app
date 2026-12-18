@@ -7,6 +7,7 @@ import { t } from "@/common/i18n/messages";
 import { tvColors, tvMetrics } from "./tokens";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
+import { resolveTvEmptyAction } from "./tv-empty-action";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { firstEnabledIndex, type TvGridItem } from "./tv-grid-item";
@@ -399,6 +400,7 @@ export function TvGridScreen<T extends TvGridItem>({
 	const resetKey = retryResetKeyWithIdentity(serverUrl, activeProfileId, retryResetKey);
 	const showRetry = useRetryAfterFailure(loading, failed, resetKey);
 	const showRetryMore = useRetryAfterFailure(loadingMore, moreFailed, resetKey);
+	const resolvedEmptyAction = resolveTvEmptyAction(emptyAction, onRetry, t().retryButton());
 	let stateMessage = emptyMessage;
 	if (failed) stateMessage = t().errorGeneric();
 	if (loading) stateMessage = t().loadingGeneric();
@@ -408,7 +410,9 @@ export function TvGridScreen<T extends TvGridItem>({
 				{stateMessage}
 			</TvText>
 			{showRetry && onRetry !== undefined ? <TvButton label={t().retryButton()} primary onPress={onRetry} /> : null}
-			{!(failed || loading) && emptyAction !== undefined ? <TvButton label={emptyAction.label} onPress={emptyAction.onPress} /> : null}
+			{!(failed || loading) && resolvedEmptyAction !== undefined ? (
+				<TvButton label={resolvedEmptyAction.label} onPress={resolvedEmptyAction.onPress} />
+			) : null}
 		</View>
 	);
 	let footer: ReactElement | undefined;

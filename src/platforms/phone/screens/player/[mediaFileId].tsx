@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { endPlayback } from "@/common/features/player/playback-invalidations";
+import { playerLoadingVisible } from "@/common/features/player/player-layout";
 import {
 	clampSeekTarget,
 	controlsHeldByInteraction,
@@ -35,9 +36,18 @@ import { PlayerPickers } from "@/platforms/phone/ui/player/player-pickers";
 import { playerStyles } from "@/platforms/phone/ui/player/player-styles";
 import { PlayerSubtitleOverlay } from "@/platforms/phone/ui/player/player-subtitle-overlay";
 import { Screen } from "@/platforms/phone/ui/screen";
-import { spacing } from "@/platforms/phone/ui/tokens";
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
+
+function PlayerLoadingOverlay(): ReactNode {
+	const { colors } = useTheme();
+	return (
+		<View pointerEvents="none" style={playerStyles.loadingOverlay}>
+			<ActivityIndicator color={colors.accent} size="large" />
+			<AppText variant="caption">{t().loadingGeneric()}</AppText>
+		</View>
+	);
+}
 
 export default function PlayerScreen() {
 	const { mediaFileId } = useLocalSearchParams<{ mediaFileId: string }>();
@@ -59,6 +69,8 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		ended,
 		setEnded,
 		engineError,
+		engineBuffering,
+		handleBufferingChange,
 		markers,
 		chapters,
 		nextEpisode,
@@ -77,7 +89,6 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 		applySeek: seekTo,
 		finishAndClose,
 	} = usePlayerScreen(fileId);
-	const { colors } = useTheme();
 	const { width: windowWidth } = useWindowDimensions();
 	const [pickerKind, setPickerKind] = useState<"audio" | "subtitles" | null>(null);
 	const [scrubbing, setScrubbing] = useState(false);
@@ -259,6 +270,7 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				onProgress={handleProgress}
 				onEnd={onVideoEnd}
 				onError={onVideoError}
+				onBufferingChange={handleBufferingChange}
 			/>
 			<AppPressable
 				style={playerStyles.tapLayer}
@@ -319,23 +331,8 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 				controlsVisible={controlsVisible}
 				onPress={() => playNextEpisode(router, nextEpisode)}
 			/>
-			{playback.session === undefined ? (
-				<View
-					pointerEvents="none"
-					style={{
-						position: "absolute",
-						top: 0,
-						right: 0,
-						bottom: 0,
-						left: 0,
-						alignItems: "center",
-						justifyContent: "center",
-						gap: spacing.md,
-					}}
-				>
-					<ActivityIndicator color={colors.accent} size="large" />
-					<AppText variant="caption">{t().loadingGeneric()}</AppText>
-				</View>
+			{playerLoadingVisible({ sessionReady: playback.session !== undefined, buffering: engineBuffering, hasError: false }) ? (
+				<PlayerLoadingOverlay />
 			) : null}
 			<PlayerPickers playback={playback} pickerKind={pickerKind} onClose={closePicker} />
 		</View>

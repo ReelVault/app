@@ -1,16 +1,14 @@
 import { type ReactNode, useRef } from "react";
-import { FlatList, StyleSheet } from "react-native";
+import { FlatList, StyleSheet, useWindowDimensions } from "react-native";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 import { AppPressable } from "./app-pressable";
 import { Dialog } from "./dialog";
+import { sheetListMaxHeight } from "./sheet-layout";
 
 const styles = StyleSheet.create({
-	list: {
-		maxHeight: 420,
-	},
 	option: {
 		...rowStyle({ gap: "md", align: "center", justify: "space-between" }),
 		minHeight: layout.touchTarget,
@@ -40,6 +38,7 @@ interface OptionSheetProps {
 
 export function OptionSheet({ title, options, onClose, initialIndex, header }: OptionSheetProps) {
 	const { colors } = useTheme();
+	const { height: windowHeight } = useWindowDimensions();
 	const listRef = useRef<FlatList<SheetOption>>(null);
 	return (
 		<Dialog onClose={onClose}>
@@ -49,7 +48,7 @@ export function OptionSheet({ title, options, onClose, initialIndex, header }: O
 				ref={listRef}
 				data={options}
 				keyExtractor={(option) => option.key}
-				style={styles.list}
+				style={{ maxHeight: sheetListMaxHeight(windowHeight) }}
 				initialScrollIndex={initialIndex}
 				getItemLayout={
 					initialIndex === undefined

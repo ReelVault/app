@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type PlaybackClock, usePlaybackPosition } from "@/common/features/player/playback-clock";
+import { playerHorizontalPadding } from "@/common/features/player/player-layout";
 import { findActiveMarker, formatTime, SEEK_STEP_SECONDS, type SkipMarker } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { overlay } from "@/common/lib/theme";
@@ -13,7 +14,7 @@ import { useTheme } from "@/common/lib/theme-context";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { Scrubber } from "@/platforms/phone/ui/scrubber";
-import { iconSize } from "@/platforms/phone/ui/tokens";
+import { iconSize, layout } from "@/platforms/phone/ui/tokens";
 import { CenterToggle } from "./center-toggle";
 import { ChaptersControl } from "./chapters-control";
 import { playerStyles } from "./player-styles";
@@ -64,9 +65,10 @@ export function PlayerControls({
 	insets: ReturnType<typeof useSafeAreaInsets>;
 }): ReactNode {
 	const { colors } = useTheme();
+	const horizontal = playerHorizontalPadding(insets, layout.screenX);
 	return (
 		<View style={playerStyles.controls} pointerEvents="box-none">
-			<View style={[playerStyles.topControls, { paddingTop: insets.top + 10 }]}>
+			<View style={[playerStyles.topControls, { paddingTop: insets.top + 10, ...horizontal }]}>
 				<AppPressable
 					style={[playerStyles.backButton, { backgroundColor: overlay.medium }]}
 					onPress={onBack}
@@ -103,7 +105,7 @@ export function PlayerControls({
 				) : null}
 			</View>
 			{ended ? null : <CenterToggle paused={paused} accent={colors.accent} onPress={onTogglePause} />}
-			<View style={[playerStyles.bottomControls, { paddingBottom: insets.bottom + 12 }]}>
+			<View style={[playerStyles.bottomControls, { paddingBottom: insets.bottom + 12, ...horizontal }]}>
 				<PlaybackTimeline
 					clock={clock}
 					streamStartTime={streamStartTime}
@@ -115,6 +117,7 @@ export function PlayerControls({
 					onSeekCancel={onSeekCancel}
 					onScrubStart={onScrubStart}
 					onScrubEnd={onScrubEnd}
+					insets={insets}
 				/>
 			</View>
 		</View>
@@ -132,6 +135,7 @@ function PlaybackTimeline({
 	onSeekCancel,
 	onScrubStart,
 	onScrubEnd,
+	insets,
 }: {
 	clock: PlaybackClock;
 	streamStartTime: number;
@@ -143,13 +147,14 @@ function PlaybackTimeline({
 	onSeekCancel: () => void;
 	onScrubStart?: () => void;
 	onScrubEnd?: () => void;
+	insets: ReturnType<typeof useSafeAreaInsets>;
 }): ReactNode {
 	const absolutePosition = streamStartTime + usePlaybackPosition(clock);
 	const activeMarker = findActiveMarker(markers, absolutePosition);
 	return (
 		<>
 			{activeMarker !== null && !ended ? (
-				<View style={playerStyles.skipButton}>
+				<View style={[playerStyles.skipButton, { right: Math.max(layout.screenX, insets.right) }]}>
 					<AppButton label={t().playerSkip()} variant="tonal" onPress={() => onSkipMarker(activeMarker)} />
 				</View>
 			) : null}

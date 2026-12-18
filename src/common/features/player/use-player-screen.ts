@@ -55,6 +55,7 @@ export function usePlayerScreen(fileId: string) {
 	const [paused, setPaused] = useState(false);
 	const [ended, setEnded] = useState(false);
 	const [engineError, setEngineError] = useState<string | undefined>();
+	const [engineBuffering, setEngineBuffering] = useState(true);
 	const pausedRef = useRef(false);
 	const resumeAppliedRef = useRef(false);
 	const skippedMarkersRef = useRef<Set<string>>(new Set());
@@ -161,6 +162,10 @@ export function usePlayerScreen(fileId: string) {
 		[clock, markers, reportPlayback, seekAbsolute, streamStartTime],
 	);
 
+	const handleBufferingChange = useCallback((buffering: boolean) => {
+		setEngineBuffering(buffering);
+	}, []);
+
 	const { recoverFromDecodeFailure } = playback;
 	const handleEngineError = useCallback(
 		(message: string) => {
@@ -225,6 +230,8 @@ export function usePlayerScreen(fileId: string) {
 		ended,
 		setEnded,
 		engineError,
+		engineBuffering,
+		handleBufferingChange,
 		markers,
 		chapters,
 		nextEpisode,

@@ -2,6 +2,7 @@ import { useEventListener } from "expo";
 import { useVideoPlayer, type VideoPlayer, type VideoSource, VideoView } from "expo-video";
 import { memo, useEffect, useRef } from "react";
 import { isTvBuild } from "@/common/lib/build-variant";
+import { playerBufferingForStatus } from "./player-layout";
 import type { VideoEngineProps } from "./video-engine-types";
 
 const PROGRESS_INTERVAL_SECONDS = 0.5;
@@ -35,6 +36,7 @@ export const VideoEngine = memo(function VideoEngine({
 	onProgress,
 	onEnd,
 	onError,
+	onBufferingChange,
 }: VideoEngineProps) {
 	const player = useVideoPlayer(null, (instance) => {
 		instance.timeUpdateEventInterval = PROGRESS_INTERVAL_SECONDS;
@@ -47,14 +49,20 @@ export const VideoEngine = memo(function VideoEngine({
 	});
 	const pausedRef = useRef(paused);
 	const sourceUriRef = useRef<string | null>(null);
+	const onBufferingChangeRef = useRef(onBufferingChange);
 
 	useEffect(() => {
 		pausedRef.current = paused;
 	}, [paused]);
 
 	useEffect(() => {
+		onBufferingChangeRef.current = onBufferingChange;
+	}, [onBufferingChange]);
+
+	useEffect(() => {
 		if (uri === undefined || sourceUriRef.current === uri) return;
 		sourceUriRef.current = uri;
+		onBufferingChangeRef.current?.(true);
 		player.replace(sourceFor(uri, headers));
 		if (!pausedRef.current) player.play();
 	}, [player, uri, headers]);
@@ -99,6 +107,7 @@ export const VideoEngine = memo(function VideoEngine({
 	});
 
 	useEventListener(player, "statusChange", ({ status, error }) => {
+		onBufferingChangeRef.current?.(playerBufferingForStatus(status));
 		if (status === "error") onError(error?.message ?? "Playback error");
 	});
 

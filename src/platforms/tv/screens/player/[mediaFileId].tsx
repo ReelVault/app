@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { type ReactNode, useCallback, useState } from "react";
 import { ActivityIndicator, findNodeHandle, StyleSheet, View } from "react-native";
+import { playerLoadingVisible } from "@/common/features/player/player-layout";
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";
 import { t } from "@/common/i18n/messages";
@@ -71,8 +72,21 @@ function useSurfaceTag() {
 }
 
 function PlayerSurface({ player, controller }: { player: Player; controller: Controller }): ReactNode {
-	const { playback, preferences, videoRef, clock, paused, ended, markers, nextEpisode, shownDuration, streamStartTime, subtitleDelayMs } =
-		player;
+	const {
+		playback,
+		preferences,
+		videoRef,
+		clock,
+		paused,
+		ended,
+		markers,
+		nextEpisode,
+		shownDuration,
+		streamStartTime,
+		subtitleDelayMs,
+		engineBuffering,
+		handleBufferingChange,
+	} = player;
 	const { handleLoad, handleProgress, handleEngineError } = player;
 	const { controlsShown, effectiveFocus, pickerContent, seekToastStore, skipVisible, nextVisible, handleEnd } = controller;
 	const { surfaceTag, attachSurface } = useSurfaceTag();
@@ -99,6 +113,7 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				onProgress={handleProgress}
 				onEnd={onVideoEnd}
 				onError={onVideoError}
+				onBufferingChange={handleBufferingChange}
 			/>
 			<View
 				ref={attachSurface}
@@ -135,7 +150,13 @@ function PlayerSurface({ player, controller }: { player: Player; controller: Con
 				preferences={preferences.data}
 			/>
 			<TvSkipPrompts skipVisible={skipVisible} nextVisible={nextVisible} raised={controlsShown} focusedId={effectiveFocus} />
-			{playback.session === undefined ? <PlayerLoading /> : null}
+			{playerLoadingVisible({
+				sessionReady: playback.session !== undefined,
+				buffering: engineBuffering,
+				hasError: false,
+			}) ? (
+				<PlayerLoading />
+			) : null}
 			<TvSeekToast store={seekToastStore} />
 			{pickerContent !== null ? (
 				<TvPlayerPanel title={pickerContent.title} options={pickerContent.options} focusedId={effectiveFocus} />

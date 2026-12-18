@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
 import Play from "lucide-react-native/icons/play";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { queryClient } from "@/common/api/queries/query-client";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
@@ -15,12 +15,19 @@ import {
 	downloadsView,
 	savedJobIds,
 } from "@/common/features/downloads/downloads-view";
-import { listOfflineCopies, OFFLINE_COPIES_QUERY_KEY, removeOfflineCopy, saveJobOffline } from "@/common/features/downloads/offline-files";
+import {
+	listOfflineCopies,
+	OFFLINE_COPIES_QUERY_KEY,
+	OfflineSaveAlreadyActiveError,
+	OfflineSaveCancelledError,
+	removeOfflineCopy,
+	saveJobOffline,
+} from "@/common/features/downloads/offline-files";
 import type { OfflineCopy } from "@/common/features/downloads/offline-index";
+import { cancelOfflineSave, useOfflineSaveStore } from "@/common/features/downloads/offline-save-jobs";
 import { useDownloadsScreenCore } from "@/common/features/downloads/use-downloads";
 import { useOnline } from "@/common/features/session/use-online";
 import { t } from "@/common/i18n/messages";
-import { withCleanup } from "@/common/lib/async";
 import { detach } from "@/common/lib/detach";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
@@ -66,6 +73,20 @@ function offlineCopyOf(job: { id: string; fileName?: string | null; mediaFileId:
 	return { jobId: job.id, title: job.fileName ?? job.mediaFileId, quality: job.quality, mediaFileId: job.mediaFileId };
 }
 
+function savedCopyLocally(job: { id: string; fileName?: string | null; mediaFileId: string; quality: string }): Promise<void> {
+	return saveJobOffline(offlineCopyOf(job)).then(
+		() => {
+			showToast(t().downloadsSavedToast(), "info");
+			refreshOfflineCopies();
+		},
+		(error: unknown) => {
+			if (!(error instanceof OfflineSaveCancelledError || error instanceof OfflineSaveAlreadyActiveError)) {
+				showToast(t().errorGeneric(), "error");
+			}
+		},
+	);
+}
+
 function OfflineCopyCard({ copy, onPlay, onRemove }: { copy: OfflineCopy; onPlay: () => void; onRemove: () => void }) {
 	const { colors } = useTheme();
 	return (
@@ -92,7 +113,7 @@ export default function DownloadsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const online = useOnline();
-	const [localBusyJobId, setLocalBusyJobId] = useState<string | null>(null);
+	const saveTasks = useOfflineSaveStore((state) => state.tasks);
 	const [removeLocalJobId, setRemoveLocalJobId] = useState<string | null>(null);
 	const { query, jobs, runServerAction, busyJobId, removeJobId, requestRemove, confirmRemove, cancelRemove } = useDownloadsScreenCore();
 	const offlineCopies = useQuery({
@@ -123,22 +144,6 @@ export default function DownloadsScreen() {
 		isFetchingNextPage: query.isFetchingNextPage,
 	});
 	const playCopy = (jobId: string): void => router.push({ pathname: "/offline-player", params: { jobId } });
-
-	const saveToPhone = (copy: OfflineCopy): Promise<void> => {
-		setLocalBusyJobId(copy.jobId);
-		return withCleanup(
-			async () => {
-				try {
-					await saveJobOffline(copy);
-					showToast(t().downloadsSavedToast(), "info");
-					refreshOfflineCopies();
-				} catch {
-					showToast(t().errorGeneric(), "error");
-				}
-			},
-			() => setLocalBusyJobId(null),
-		);
-	};
 
 	return (
 		<Screen scroll>
@@ -190,7 +195,35 @@ export default function DownloadsScreen() {
 						{jobs.map((job) => {
 							const saved = offlineCopies.isLoading || offlineCopies.isError ? undefined : savedIds.has(job.id);
 							const actions = jobActions(job, { surface: "phone", saved });
-							const busy = localBusyJobId === job.id || busyJobId === job.id;
+							const saveTask = saveTasks[job.id];
+							const busy = saveTask !== undefined || busyJobId === job.id;
+							let saveAction: ReactNode = null;
+							if (saveTask !== undefined) {
+								saveAction = (
+									<>
+										<AppText variant="caption" style={styles.action}>
+											{t().downloadsSaving(saveTask.percent)}
+										</AppText>
+										<AppButton
+											label={t().downloadsCancel()}
+											variant="ghost"
+											style={styles.action}
+											onPress={() => cancelOfflineSave(job.id)}
+										/>
+									</>
+								);
+							} else if (actions.saveToPhone) {
+								saveAction = (
+									<AppButton
+										label={t().downloadsSave()}
+										variant="primary"
+										icon={<Download size={iconSize.md} color={colors.onAccent} />}
+										disabled={busy}
+										style={styles.action}
+										onPress={() => detach(savedCopyLocally(job))}
+									/>
+								);
+							}
 							return (
 								<View key={job.id} style={[styles.card, { backgroundColor: colors.surface }]}>
 									<AppText variant="heading" numberOfLines={2}>
@@ -198,17 +231,7 @@ export default function DownloadsScreen() {
 									</AppText>
 									<AppText variant="caption">{jobSummary(job, { surface: "phone", saved })}</AppText>
 									<Row gap="sm" wrap>
-										{actions.saveToPhone ? (
-											<AppButton
-												label={t().downloadsSave()}
-												variant="primary"
-												icon={<Download size={iconSize.md} color={colors.onAccent} />}
-												loading={localBusyJobId === job.id}
-												disabled={busy}
-												style={styles.action}
-												onPress={() => detach(saveToPhone(offlineCopyOf(job)))}
-											/>
-										) : null}
+										{saveAction}
 										{actions.playOffline ? (
 											<AppButton
 												label={t().offlinePlay()}

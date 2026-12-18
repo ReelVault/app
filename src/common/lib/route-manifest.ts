@@ -44,6 +44,7 @@ const BASE_MANIFEST: Readonly<Record<string, BaseRouteMeta>> = {
 	"auth/register": { auth: "optional", chrome: "fullscreen", pushLink: false, fallback: "/auth/login" },
 	"server-unreachable": { auth: "optional", chrome: "fullscreen", pushLink: false, fallback: "/" },
 	"session-expired": { auth: "optional", chrome: "fullscreen", pushLink: false, fallback: "/" },
+	"access-denied": { auth: "optional", chrome: "fullscreen", pushLink: false, fallback: "/" },
 	"offline-player": { auth: "optional", chrome: "fullscreen", pushLink: false, fallback: "/downloads" },
 	// Reachable before sign-in (connect, session-expired and unreachable screens link here).
 	servers: { auth: "optional", chrome: "primary", pushLink: true, fallback: "/" },

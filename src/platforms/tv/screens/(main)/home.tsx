@@ -286,7 +286,7 @@ export default function TvHomeScreen() {
 		return anyShelfFailed ? (
 			<TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={refreshAll} />
 		) : (
-			<TvHomeMessage text={t().homeEmpty()} />
+			<TvHomeMessage text={t().homeEmpty()} actionLabel={t().retryButton()} onAction={refreshAll} />
 		);
 	}
 

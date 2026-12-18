@@ -19,6 +19,7 @@ function facts(partial: Partial<SessionFacts> = {}): SessionFacts {
 		availability: "reachable",
 		expiry: "valid",
 		setupRequired: false,
+		denied: false,
 		...partial,
 	};
 }
@@ -83,6 +84,12 @@ describe("classifyAuthError", () => {
 		);
 	});
 
+	test("403 and denied codes classify as denied", () => {
+		expect(classifyAuthError(new ReelVaultError(403, "Forbidden", { code: "forbidden" }, "http://x"))).toBe("denied");
+		expect(classifyAuthError(new ReelVaultError(403, "Forbidden", {}, "http://x"))).toBe("denied");
+		expect(classifyAuthError(new ReelVaultError(400, "Bad Request", { code: "permission.denied" }, "http://x"))).toBe("denied");
+	});
+
 	test("non-401 failures are neither", () => {
 		expect(classifyAuthError(new ReelVaultError(500, "Internal Server Error", {}, "http://x"))).toBe("other");
 		expect(classifyAuthError(new NetworkError("down", "http://x"))).toBe("other");
@@ -105,6 +112,12 @@ describe("deriveStatus", () => {
 		expect(deriveStatus(facts({ setupRequired: true, identity: "anonymous" }))).toBe("setupRequired");
 	});
 
+	test("a denied account has its own status, after expiry and before degraded availability", () => {
+		expect(deriveStatus(facts({ denied: true }))).toBe("accessDenied");
+		expect(deriveStatus(facts({ denied: true, expiry: "expired" }))).toBe("sessionExpired");
+		expect(deriveStatus(facts({ denied: true, availability: "offline" }))).toBe("accessDenied");
+	});
+
 	test("a degraded ready session derives the legacy unreachable status", () => {
 		expect(deriveStatus(facts({ availability: "offline" }))).toBe("serverUnreachable");
 		expect(deriveStatus(facts({ availability: "unreachable" }))).toBe("serverUnreachable");
@@ -125,6 +138,12 @@ describe("deriveScreen", () => {
 	test("expiry wins over every identity", () => {
 		expect(deriveScreen(facts({ expiry: "expired" }), true)).toBe("session-expired");
 		expect(deriveScreen(facts({ expiry: "expired", identity: "anonymous", availability: "offline" }), false)).toBe("session-expired");
+	});
+
+	test("a denied account renders the no-access screen instead of main", () => {
+		expect(deriveScreen(facts({ denied: true }), true)).toBe("access-denied");
+		expect(deriveScreen(facts({ denied: true, availability: "offline" }), false)).toBe("access-denied");
+		expect(deriveScreen(facts({ denied: true, expiry: "expired" }), true)).toBe("session-expired");
 	});
 
 	test("signed-out identities ignore availability", () => {

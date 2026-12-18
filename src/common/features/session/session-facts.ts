@@ -19,9 +19,10 @@ export type SessionStatus =
 	| "profileRequired"
 	| "ready"
 	| "serverUnreachable"
-	| "sessionExpired";
+	| "sessionExpired"
+	| "accessDenied";
 
-export type SessionScreen = "boot" | "connect" | "login" | "profiles" | "main" | "server-unreachable" | "session-expired";
+export type SessionScreen = "boot" | "connect" | "login" | "profiles" | "main" | "server-unreachable" | "session-expired" | "access-denied";
 
 export interface SessionFacts {
 	hydrated: boolean;
@@ -29,6 +30,8 @@ export interface SessionFacts {
 	availability: Availability;
 	expiry: SessionExpiry;
 	setupRequired: boolean;
+	/** The server answered 403 for the signed-in account: no access to this server. */
+	denied: boolean;
 }
 
 export function isDegraded(availability: Availability): boolean {
@@ -62,12 +65,17 @@ export function reduceAvailability(current: Availability, event: AvailabilityEve
 	}
 }
 
-export type AuthErrorKind = "profile-required" | "expired" | "other";
+export type AuthErrorKind = "profile-required" | "expired" | "denied" | "other";
 
 /** Cold and warm 401s classify the same: credential rejected, unless a profile choice is required. */
 export function classifyAuthError(error: unknown): AuthErrorKind {
-	if (error instanceof ReelVaultError && error.status === 401) {
-		return error.code === ERROR_CODES.authProfileRequired ? "profile-required" : "expired";
+	if (error instanceof ReelVaultError) {
+		if (error.status === 401) {
+			return error.code === ERROR_CODES.authProfileRequired ? "profile-required" : "expired";
+		}
+		if (error.status === 403 || error.code === ERROR_CODES.forbidden || error.code === ERROR_CODES.permissionDenied) {
+			return "denied";
+		}
 	}
 	return "other";
 }
@@ -88,6 +96,7 @@ export function identityFromSnapshot(snapshot: StoredSnapshot): SessionIdentity 
 /** "boot" exists only as the store's pre-hydration initial value; every applied fact set derives past it. */
 export function deriveStatus(facts: SessionFacts): SessionStatus {
 	if (facts.expiry === "expired") return "sessionExpired";
+	if (facts.denied) return "accessDenied";
 	if (facts.setupRequired) return "setupRequired";
 	if (facts.identity === "ready" && isDegraded(facts.availability)) return "serverUnreachable";
 	return facts.identity;
@@ -96,6 +105,7 @@ export function deriveStatus(facts: SessionFacts): SessionStatus {
 export function deriveScreen(facts: SessionFacts, hasSavedLibrary: boolean): SessionScreen {
 	if (!facts.hydrated) return "boot";
 	if (facts.expiry === "expired") return "session-expired";
+	if (facts.denied) return "access-denied";
 	if (facts.setupRequired || facts.identity === "onboarding") return "connect";
 	if (facts.identity === "anonymous") return "login";
 	if (isDegraded(facts.availability) && !hasSavedLibrary) return "server-unreachable";

@@ -68,7 +68,6 @@ export const playerStyles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.md,
-		paddingHorizontal: layout.screenX,
 	},
 	timeLabel: {
 		color: overlay.white,
@@ -115,6 +114,12 @@ export const playerStyles = StyleSheet.create({
 		justifyContent: "center",
 		gap: spacing.md,
 		padding: spacing.xl,
+	},
+	loadingOverlay: {
+		...OVERLAY_FILL,
+		alignItems: "center",
+		justifyContent: "center",
+		gap: spacing.md,
 	},
 	endOverlay: {
 		...OVERLAY_FILL,

@@ -51,6 +51,7 @@ export interface SessionState {
 	availability: Availability;
 	expiry: SessionExpiry;
 	setupRequired: boolean;
+	denied: boolean;
 	serverId: string | undefined;
 	serverUrl: string | undefined;
 	user: AuthUser | undefined;
@@ -179,6 +180,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 		availability: "unknown",
 		expiry: "valid",
 		setupRequired: false,
+		denied: false,
 		serverId: undefined,
 		serverUrl: undefined,
 		user: undefined,
@@ -213,6 +215,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 						identity,
 						expiry: "valid",
 						setupRequired: false,
+						denied: false,
 						availability: insecureServer ? "unreachable" : "unknown",
 					});
 					if (identity === "onboarding" || insecureServer) return;
@@ -224,6 +227,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 							identity: sessionController.activeServer() === undefined ? "onboarding" : "anonymous",
 							expiry: "valid",
 							setupRequired: false,
+							denied: false,
 						});
 					}
 				} finally {
@@ -254,6 +258,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					expiry: "valid",
 					availability: "reachable",
 					setupRequired: false,
+					denied: false,
 				});
 			} catch (error) {
 				if (!isCurrentIdentity(epoch) || controller.signal.aborted) return;
@@ -264,18 +269,30 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 						expiry: "valid",
 						availability: "reachable",
 						setupRequired: false,
+						denied: false,
 						user: undefined,
 						activeProfile: undefined,
 					});
 					return;
 				}
 				if (kind === "expired") {
-					apply({ expiry: "expired", availability: "reachable" });
+					apply({ expiry: "expired", availability: "reachable", denied: false });
+					return;
+				}
+				if (kind === "denied") {
+					apply({
+						denied: true,
+						expiry: "valid",
+						availability: "reachable",
+						setupRequired: false,
+						user: undefined,
+						activeProfile: undefined,
+					});
 					return;
 				}
 				// A network failure leaves the cached identity unusable for presentation: the
 				// unavailable server is shown instead of a stale profile.
-				apply({ availability: availabilityForError(error), user: undefined, activeProfile: undefined });
+				apply({ availability: availabilityForError(error), denied: false, user: undefined, activeProfile: undefined });
 			}
 		},
 
@@ -322,6 +339,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					setupRequired: setup.required,
 					expiry: "valid",
 					availability: "reachable",
+					denied: false,
 					user: undefined,
 					activeProfile: undefined,
 					profiles: [],
@@ -369,6 +387,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 						expiry: "valid",
 						availability: "reachable",
 						setupRequired: false,
+						denied: false,
 						totpRequired: false,
 					});
 				} else apply({ errorMessage: t().sessionConfirmFailed() });
@@ -400,6 +419,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 						expiry: "valid",
 						availability: "reachable",
 						setupRequired: false,
+						denied: false,
 					});
 				} else apply({ errorMessage: t().sessionConfirmFailed() });
 			} catch (error) {
@@ -433,6 +453,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 						expiry: "valid",
 						availability: "reachable",
 						setupRequired: false,
+						denied: false,
 						totpRequired: false,
 					});
 				} else apply({ errorMessage: t().sessionConfirmFailed() });
@@ -455,6 +476,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					expiry: "valid",
 					availability: "reachable",
 					setupRequired: false,
+					denied: false,
 					errorMessage: undefined,
 				});
 				return true;
@@ -519,6 +541,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					expiry: "valid",
 					availability: "reachable",
 					setupRequired: false,
+					denied: false,
 				});
 				return true;
 			} catch (error) {
@@ -565,6 +588,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				expiry: "valid",
 				availability: "unknown",
 				setupRequired: false,
+				denied: false,
 				user: undefined,
 				activeProfile: undefined,
 				profiles: [],
@@ -596,6 +620,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					availability: "unknown",
 					expiry: "valid",
 					setupRequired: false,
+					denied: false,
 					serverUrl: undefined,
 					user: undefined,
 					activeProfile: undefined,
@@ -609,6 +634,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				expiry: "valid",
 				availability: "unknown",
 				setupRequired: false,
+				denied: false,
 				serverUrl: remaining.serverUrl,
 				user: undefined,
 				activeProfile: undefined,
@@ -656,6 +682,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				identity: "anonymous",
 				expiry: "valid",
 				setupRequired: false,
+				denied: false,
 				availability: "unknown",
 				user: undefined,
 				activeProfile: undefined,
@@ -671,12 +698,13 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 			bumpIdentityEpoch();
 			const serverId = sessionController.activeServer()?.id;
 			if (status === "sessionExpired") {
-				apply({ expiry: "expired", availability: "reachable", totpRequired: false });
+				apply({ expiry: "expired", availability: "reachable", denied: false, totpRequired: false });
 			} else {
 				apply({
 					identity: "anonymous",
 					expiry: "valid",
 					setupRequired: false,
+					denied: false,
 					user: undefined,
 					activeProfile: undefined,
 					profiles: [],
@@ -734,6 +762,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					expiry: "valid",
 					availability: "reachable",
 					setupRequired: false,
+					denied: false,
 				});
 			} catch (error) {
 				if (!isCurrentIdentity(epoch)) return;
@@ -746,16 +775,27 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 						expiry: "valid",
 						availability: "reachable",
 						setupRequired: false,
+						denied: false,
 						user: undefined,
 						activeProfile: undefined,
 					});
 					return;
 				}
 				if (kind === "expired") {
-					apply({ expiry: "expired", availability: "reachable" });
+					apply({ expiry: "expired", availability: "reachable", denied: false });
 					return;
 				}
-				apply({ availability: availabilityForError(error) });
+				if (kind === "denied") {
+					apply({
+						denied: true,
+						availability: "reachable",
+						setupRequired: false,
+						user: undefined,
+						activeProfile: undefined,
+					});
+					return;
+				}
+				apply({ availability: availabilityForError(error), denied: false });
 			}
 		},
 

@@ -3,6 +3,7 @@ import { useServerUrl } from "@/common/features/browse/hooks";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { TvButton } from "./tv-button";
+import { resolveTvEmptyAction } from "./tv-empty-action";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "./tv-query-retry";
 import { TvText } from "./tv-text";
 
@@ -33,10 +34,12 @@ export function TvQueryStatus({ loading, failed, emptyMessage, onRetry, retryRes
 	const serverUrl = useServerUrl();
 	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
 	const showRetry = useRetryAfterFailure(loading, failed, retryResetKeyWithIdentity(serverUrl, activeProfileId, retryResetKey));
+	const emptyAction = resolveTvEmptyAction(undefined, onRetry, t().retryButton());
 	return (
 		<View style={styles.state}>
 			<TvText variant="body">{statusMessage(loading, failed, emptyMessage)}</TvText>
 			{showRetry && onRetry !== undefined ? <TvButton label={t().retryButton()} primary onPress={onRetry} /> : null}
+			{!(loading || failed) && emptyAction !== undefined ? <TvButton label={emptyAction.label} onPress={emptyAction.onPress} /> : null}
 		</View>
 	);
 }
