@@ -3,7 +3,11 @@ import { RegisterRequestSchema } from "@reelvault/sdk/common";
 export const REGISTER_USERNAME_MIN_LENGTH = RegisterRequestSchema.properties.username.minLength ?? 3;
 export const REGISTER_PASSWORD_MIN_LENGTH = RegisterRequestSchema.properties.password.minLength ?? 8;
 
-const EMAIL_PATTERN = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
+// Mirrors EMAIL_PATTERN exported by sdk/common/schema-t.ts and registered as the
+// server's TypeBox/Elysia "email" format, so the client never blocks or admits a
+// different set of addresses than the server contract.
+const EMAIL_PATTERN =
+	/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
 
 export function isValidEmail(value: string): boolean {
 	return EMAIL_PATTERN.test(value.trim());

@@ -63,7 +63,7 @@ function PersonProfile({ person, serverUrl, staleFailed, onRetry }: PersonProfil
 	return (
 		<View style={styles.sidebar}>
 			<TvAvatar uri={avatarUri} name={person.name} size={PHOTO_SIZE} />
-			<TvText variant="title" numberOfLines={2}>
+			<TvText variant="title" accessibilityRole="header" numberOfLines={2}>
 				{person.name}
 			</TvText>
 			{birthdayLabel !== undefined ? <TvText variant="label">{birthdayLabel}</TvText> : null}
@@ -93,7 +93,7 @@ interface PersonPlaceholderProps {
 function PersonPlaceholder({ name, personId, loading, failed, onRetry }: PersonPlaceholderProps) {
 	return (
 		<View style={styles.sidebar}>
-			<TvText variant="title" numberOfLines={2}>
+			<TvText variant="title" accessibilityRole="header" numberOfLines={2}>
 				{name}
 			</TvText>
 			<TvQueryStatus loading={loading} failed={failed} emptyMessage={t().emptyGeneric()} onRetry={onRetry} retryResetKey={personId} />

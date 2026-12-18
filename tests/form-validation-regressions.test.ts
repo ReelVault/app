@@ -33,6 +33,7 @@ describe("security forms", () => {
 		expect(hook).toContain("t().securityCurrentPasswordRequired()");
 		expect(hook).toContain("isTotpCodeReady(totpCode)");
 		expect(hook).toContain("t().totpCodeLength(TOTP_CODE_LENGTH)");
+		expect(hook).toContain("confirmTwoFactor({code:totpCode.trim()})");
 		expect(occurrences(hook, "t().securityPasswordRequired()")).toBe(3);
 	});
 

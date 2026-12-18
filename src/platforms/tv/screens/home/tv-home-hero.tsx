@@ -111,7 +111,7 @@ function TvHomeHero({
 					<TvText variant="label" color={tvColors.accent}>
 						{item.eyebrow}
 					</TvText>
-					<TvText variant="hero" numberOfLines={2}>
+					<TvText variant="hero" accessibilityRole="header" numberOfLines={2}>
 						{item.title}
 					</TvText>
 					<View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

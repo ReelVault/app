@@ -80,7 +80,9 @@ export default function TvProfileScreen() {
 		>
 			<View style={{ width: HEADER_WIDTH, gap: 10, justifyContent: "center" }}>
 				<TvAvatar uri={identity.avatarUri} name={identity.avatarName} size={AVATAR_SIZE} />
-				<TvText variant="title">{identity.displayName}</TvText>
+				<TvText variant="title" accessibilityRole="header">
+					{identity.displayName}
+				</TvText>
 				{identity.policyName ? (
 					<TvText variant="label" color={tvColors.accent}>
 						{identity.policyName}

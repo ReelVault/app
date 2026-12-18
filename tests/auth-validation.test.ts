@@ -11,17 +11,22 @@ describe("isValidEmail", () => {
 	test("accepts a normal address and ignores surrounding whitespace", () => {
 		expect(isValidEmail("viewer@example.com")).toBe(true);
 		expect(isValidEmail("  viewer+tag@sub.example.org  ")).toBe(true);
+		expect(isValidEmail("user_name@my-domain.org")).toBe(true);
 	});
 
-	test("rejects empty, malformed and incomplete addresses", () => {
+	test("rejects empty, malformed, dot-damaged and single-label-domain addresses like the server pattern", () => {
 		expect(isValidEmail("")).toBe(false);
 		expect(isValidEmail("   ")).toBe(false);
 		expect(isValidEmail("viewer")).toBe(false);
 		expect(isValidEmail("viewer@example")).toBe(false);
+		expect(isValidEmail("viewer@localhost")).toBe(false);
 		expect(isValidEmail("viewer@.com")).toBe(false);
 		expect(isValidEmail("viewer@example..com")).toBe(false);
 		expect(isValidEmail("@example.com")).toBe(false);
 		expect(isValidEmail("viewer name@example.com")).toBe(false);
+		expect(isValidEmail("user..name@example.com")).toBe(false);
+		expect(isValidEmail(".user@example.com")).toBe(false);
+		expect(isValidEmail("user.@example.com")).toBe(false);
 	});
 });
 

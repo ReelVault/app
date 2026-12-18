@@ -32,7 +32,7 @@ function StatCard({ label, value }: { label: string; value: string }) {
 		<View
 			style={{ flexBasis: "47%", flexGrow: 1, gap: 6, padding: 20, borderRadius: tvMetrics.radiusLg, backgroundColor: tvColors.surface }}
 		>
-			<TvText variant="hero" numberOfLines={1}>
+			<TvText variant="hero" accessibilityRole="header" numberOfLines={1}>
 				{value}
 			</TvText>
 			<TvText variant="caption">{label}</TvText>
@@ -129,7 +129,9 @@ export default function TvInsightsScreen() {
 				{insights.topGenre !== null ? <TvText variant="body">{t().insightsTopGenre(insights.topGenre.name)}</TvText> : null}
 				{genres.length > 0 ? (
 					<View style={{ gap: tvMetrics.rowGap }}>
-						<TvText variant="heading">{t().insightsGenres()}</TvText>
+						<TvText variant="heading" accessibilityRole="header">
+							{t().insightsGenres()}
+						</TvText>
 						{genres.map((genre) => (
 							<GenreBar key={genre.name} genre={genre} />
 						))}

@@ -127,7 +127,9 @@ export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps)
 	}, [focusedId, options]);
 	return (
 		<View style={styles.panel}>
-			<TvText variant="heading">{title}</TvText>
+			<TvText variant="heading" accessibilityRole="header">
+				{title}
+			</TvText>
 			<FlatList
 				ref={listRef}
 				removeClippedSubviews={false}

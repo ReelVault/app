@@ -97,7 +97,6 @@ export const TvPlayerRoundButton = memo(function TvPlayerRoundButton({
 			accessible
 			accessibilityRole="button"
 			accessibilityLabel={accessibilityLabel ?? label}
-			accessibilityState={{ selected: focused }}
 			accessibilityActions={ACTIVATE_ACTIONS}
 			onAccessibilityAction={handleActivation(onActivate)}
 			style={styles.roundColumn}
@@ -132,7 +131,6 @@ export const TvPlayerPillButton = memo(function TvPlayerPillButton({
 			accessible
 			accessibilityRole="button"
 			accessibilityLabel={label}
-			accessibilityState={{ selected: focused }}
 			accessibilityActions={ACTIVATE_ACTIONS}
 			onAccessibilityAction={handleActivation(onActivate)}
 			style={[

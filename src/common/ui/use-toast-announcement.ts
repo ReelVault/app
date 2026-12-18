@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 
 interface AnnounceableToast {
-	id: number;
 	message: string;
 }
 

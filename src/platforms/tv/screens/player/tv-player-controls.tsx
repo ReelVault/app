@@ -205,7 +205,6 @@ function TvProgressRow({ clock, streamStartTime, shownDuration, markers, focused
 					now: Math.round(absolutePosition),
 					text: positionLabel,
 				}}
-				accessibilityState={{ selected: focused }}
 				accessibilityActions={SEEK_ACTIONS}
 				onAccessibilityAction={(event) => {
 					if (event.nativeEvent.actionName === "increment") onSeek(SEEK_STEP_SECONDS);
@@ -250,7 +249,7 @@ function TitleBlock({ title, episodeLabel }: { title: string | null; episodeLabe
 	return (
 		<View pointerEvents="none" style={styles.titleBlock}>
 			{title !== null ? (
-				<TvText variant="title" numberOfLines={1}>
+				<TvText variant="title" accessibilityRole="header" numberOfLines={1}>
 					{title}
 				</TvText>
 			) : null}
@@ -274,7 +273,9 @@ function EndCard({
 }): ReactNode {
 	return (
 		<View pointerEvents="box-none" style={styles.endCard}>
-			<TvText variant="heading">{hasNext ? t().playerEndedTitle() : t().playerEndedMovie()}</TvText>
+			<TvText variant="heading" accessibilityRole="header">
+				{hasNext ? t().playerEndedTitle() : t().playerEndedMovie()}
+			</TvText>
 			<View style={styles.endActions}>
 				<TvPlayerPillButton
 					primary

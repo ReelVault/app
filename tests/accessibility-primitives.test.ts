@@ -96,6 +96,13 @@ describe("announcements and navigation roles", () => {
 			"src/platforms/tv/screens/auth/register.tsx",
 			"src/platforms/tv/screens/auth/quick-connect.tsx",
 			"src/platforms/tv/screens/auth/profiles.tsx",
+			"src/platforms/tv/screens/person/[id].tsx",
+			"src/platforms/tv/screens/(main)/profile.tsx",
+			"src/platforms/tv/screens/details/tv-details-hero.tsx",
+			"src/platforms/tv/screens/insights.tsx",
+			"src/platforms/tv/screens/home/tv-home-hero.tsx",
+			"src/platforms/tv/screens/player/tv-player-controls.tsx",
+			"src/platforms/tv/screens/player/tv-player-panel.tsx",
 		];
 
 		for (const path of screens) {
@@ -111,7 +118,7 @@ describe("TV player accessibility", () => {
 		expect(buttons).toContain('accessibilityRole="button"');
 		expect(buttons).toContain("accessibilityLabel={accessibilityLabel??label}");
 		expect(buttons).toContain("accessibilityLabel={label}");
-		expect(buttons).toContain("accessibilityState={{selected:focused}}");
+		expect(buttons).not.toContain("accessibilityState");
 		expect(buttons).toContain("accessibilityActions={ACTIVATE_ACTIONS}");
 		expect(buttons).toContain('event.nativeEvent.actionName==="activate"');
 
@@ -134,6 +141,7 @@ describe("TV player accessibility", () => {
 		expect(controls).toContain("onSeek(SEEK_STEP_SECONDS)");
 		expect(controls).toContain("onSeek(-SEEK_STEP_SECONDS)");
 		expect(controls).toContain("onSeek={onSeekBy}");
+		expect(controls).not.toContain("accessibilityState");
 	});
 
 	test("controls and prompts activate the shared virtual-focus action, and the empty surface is hidden", () => {

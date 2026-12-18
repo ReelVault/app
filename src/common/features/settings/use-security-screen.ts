@@ -153,7 +153,7 @@ export function useSecurityScreen(options: SecurityScreenOptions = {}) {
 			return;
 		}
 		runTwoFactor(async () => {
-			await reelvault.me.confirmTwoFactor({ code: totpCode });
+			await reelvault.me.confirmTwoFactor({ code: totpCode.trim() });
 			setTotpUri(undefined);
 			setBackupCodes(undefined);
 			setTotpCode("");

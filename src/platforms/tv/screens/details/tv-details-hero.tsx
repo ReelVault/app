@@ -58,7 +58,7 @@ export function TvDetailsHero({
 				style={{ flex: 1, justifyContent: "center", paddingLeft: tvMetrics.contentX, paddingBottom: tvMetrics.safeBottom, gap: 28 }}
 			>
 				<View style={{ width: COPY_MAX_WIDTH, gap: 14 }}>
-					<TvText variant="hero" numberOfLines={2}>
+					<TvText variant="hero" accessibilityRole="header" numberOfLines={2}>
 						{title}
 					</TvText>
 					<TvText variant="label" color={tvColors.textSecondary}>
