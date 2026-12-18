@@ -556,6 +556,9 @@ export const it: AppMessages = {
 	totpInvalidCode: () => "Codice di verifica non valido",
 	serverSwitchFailed: () => "Impossibile cambiare server",
 	errorPasswordIncorrect: () => "Password errata.",
+	errorAccountBanned: () => "Questo account è stato bloccato.",
+	errorRateLimited: () => "Troppe richieste. Attendi un momento e riprova.",
+	errorRateLimitedRetryAfter: (seconds: number) => `Troppe richieste. Riprova tra ${seconds} s.`,
 	profileNameTaken: () => "Esiste già un profilo con questo nome.",
 	quickConnectCodeRequiresAuthorize: () =>
 		"Questo codice approva un accesso su un altro dispositivo. Approvalo su un telefono con accesso effettuato.",

@@ -557,6 +557,9 @@ export const de: AppMessages = {
 	totpInvalidCode: () => "Ungültiger Bestätigungscode",
 	serverSwitchFailed: () => "Der Server konnte nicht gewechselt werden",
 	errorPasswordIncorrect: () => "Falsches Passwort.",
+	errorAccountBanned: () => "Dieses Konto wurde gesperrt.",
+	errorRateLimited: () => "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
+	errorRateLimitedRetryAfter: (seconds: number) => `Zu viele Anfragen. Versuche es in ${seconds} s erneut.`,
 	profileNameTaken: () => "Ein Profil mit diesem Namen existiert bereits.",
 	quickConnectCodeRequiresAuthorize: () =>
 		"Dieser Code bestätigt eine Anmeldung auf einem anderen Gerät. Bestätige ihn auf einem angemeldeten Telefon.",

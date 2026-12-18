@@ -89,6 +89,30 @@ describe("translateKnownServerError", () => {
 		expect(translateError(required)).toBe("Ten profil musi mieć ustawiony PIN, aby można go było otworzyć z zablokowanego profilu.");
 	});
 
+	test("a blocked account reads as blocked, not as a generic failure", () => {
+		const banned = new ReelVaultError(403, "Forbidden", { code: "auth.user_banned" }, CALL_URL);
+
+		expect(translateKnownServerError(banned)).toBe("To konto zostało zablokowane.");
+		expect(translateError(banned)).toBe("To konto zostało zablokowane.");
+	});
+
+	test("a rate limit reports when to retry, from retryAfterSeconds", () => {
+		const limited = new ReelVaultError(
+			429,
+			"Too Many Requests",
+			{ code: "rate_limit.exceeded", params: { retryAfterSeconds: 12 } },
+			CALL_URL,
+		);
+
+		expect(translateKnownServerError(limited)).toBe("Zbyt wiele żądań. Spróbuj ponownie za 12 s.");
+	});
+
+	test("a rate limit without a retry hint still reads as rate limited, not generic", () => {
+		const limited = new ReelVaultError(429, "Too Many Requests", { code: "rate_limit.exceeded" }, CALL_URL);
+
+		expect(translateKnownServerError(limited)).toBe("Zbyt wiele żądań. Odczekaj chwilę i spróbuj ponownie.");
+	});
+
 	test("an expired or unknown login code and a used login code read as their own messages", () => {
 		const expired = new ReelVaultError(404, "Not Found", { code: "quick_connect.voucher_invalid" }, CALL_URL);
 		const used = new ReelVaultError(400, "Bad Request", { code: "quick_connect.voucher_already_used" }, CALL_URL);

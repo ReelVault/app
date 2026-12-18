@@ -2,6 +2,8 @@
 
 ### Fixes
 
+- **A blocked account says it is blocked** — signing in with a blocked account now explains that the account is blocked instead of showing a generic error.
+- **A rate limit says when to retry** — when the server throttles a request, the app now explains it and shows the wait from the server's retry hint instead of a generic error.
 - **Email validation follows the server contract** — sign-in and registration check addresses with the SDK's shared `isValidEmail` instead of a local copy of the pattern, still trimming surrounding whitespace at the form edge before validating and sending them.
 - **Unknown links open a "page not found" screen** — an unknown route now shows a "Page not found" screen with a way home on phone and TV instead of silently redirecting to the start screen.
 - **Filtered library and collection lists explain an empty result** — an active genre filter or collection filter that matches nothing now says so and offers to clear the filter instead of claiming the library or collections are empty.

@@ -10,6 +10,7 @@ const KNOWN_SERVER_ERROR_TEXT: Partial<Record<ErrorCode, () => string>> = {
 	"profile.pin_required": () => t().pinRequired(),
 	"profile.name_conflict": () => t().profileNameTaken(),
 	"auth.invalid_current_password": () => t().errorPasswordIncorrect(),
+	"auth.user_banned": () => t().errorAccountBanned(),
 	"auth.two_factor.invalid_password": () => t().errorPasswordIncorrect(),
 	"auth.two_factor.invalid_code": () => t().totpInvalidCode(),
 	"auth.two_factor.invalid_backup_code": () => t().totpInvalidCode(),
@@ -30,6 +31,10 @@ export function translateKnownServerError(error: unknown): string | undefined {
 	if (error.code === ERROR_CODES.profilePinLocked) {
 		const retryAfterSeconds = error.params?.retryAfterSeconds;
 		return typeof retryAfterSeconds === "number" ? t().pinLockedRetryAfter(retryAfterSeconds) : t().pinLocked();
+	}
+	if (error.code === ERROR_CODES.rateLimitExceeded) {
+		const retryAfterSeconds = error.params?.retryAfterSeconds;
+		return typeof retryAfterSeconds === "number" ? t().errorRateLimitedRetryAfter(retryAfterSeconds) : t().errorRateLimited();
 	}
 	return KNOWN_SERVER_ERROR_TEXT[error.code]?.();
 }
