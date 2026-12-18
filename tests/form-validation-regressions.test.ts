@@ -10,6 +10,8 @@ function occurrences(source: string, needle: string): number {
 	return source.split(needle).length - 1;
 }
 
+const SDK_EMAIL_IMPORT = /import\{[^}]*isValidEmail[^}]*\}from"@reelvault\/sdk\/common";/;
+
 describe("profile forms", () => {
 	test("empty create and unlock actions are disabled and the create hook exposes its guard", () => {
 		const hook = compactSource("src/common/features/session/use-profiles.ts");
@@ -59,6 +61,13 @@ describe("auth and connect forms", () => {
 		const register = compactSource("src/common/features/session/use-register-screen.ts");
 		expect(register).toContain("canSubmitRegister({username,email,password})");
 		expect(register).toContain("register(username.trim(),email.trim(),password)");
+	});
+
+	test("auth validation uses the SDK email validator and trims only at the form boundary", () => {
+		const auth = compactSource("src/common/features/session/auth-validation.ts");
+		expect(auth).toMatch(SDK_EMAIL_IMPORT);
+		expect(auth).not.toContain("EMAIL_PATTERN");
+		expect(auth).toContain("isValidEmail(email.trim())");
 	});
 
 	test("register shows the password rule and marks the field as a new password on both surfaces", () => {

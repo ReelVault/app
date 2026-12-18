@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- **Email validation follows the server contract** — sign-in and registration check addresses with the SDK's shared `isValidEmail` instead of a local copy of the pattern, still trimming surrounding whitespace at the form edge before validating and sending them.
 - **Unknown links open a "page not found" screen** — an unknown route now shows a "Page not found" screen with a way home on phone and TV instead of silently redirecting to the start screen.
 - **Filtered library and collection lists explain an empty result** — an active genre filter or collection filter that matches nothing now says so and offers to clear the filter instead of claiming the library or collections are empty.
 - **The home screen no longer hides shelves when recommendations are empty** — the empty gate now checks every home shelf, including popular titles, so the screen shows available shelves instead of "Nothing here yet".
