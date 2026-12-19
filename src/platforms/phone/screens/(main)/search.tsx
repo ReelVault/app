@@ -287,6 +287,7 @@ export default function SearchScreen() {
 						loading={isLoading}
 						failed={(isError || collectionSearch.isError) && results.length === 0 && collectionItems.length === 0}
 						onRetry={retrySearch}
+						retryResetKey={debounced.trim()}
 						empty={total === 0 && collectionItems.length === 0 && !collectionSearch.isError}
 						icon={SearchX}
 						errorIcon={CloudOff}

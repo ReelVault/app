@@ -27,7 +27,8 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "en" }],
 }));
 
-const { browseGenresSectionVisible, sidebarWindow } = await import("../src/common/features/browse/search-hooks");
+const { browseGenresSectionVisible, searchEmptyMessage, sidebarWindow } = await import("../src/common/features/browse/search-hooks");
+const { t } = await import("@/common/i18n/messages");
 
 describe("sidebarWindow", () => {
 	test("only the first visibleCount items are shown", () => {
@@ -44,6 +45,27 @@ describe("sidebarWindow", () => {
 
 	test("a zero count shows nothing", () => {
 		expect(sidebarWindow(["a"], 0)).toEqual([]);
+	});
+});
+
+describe("searchEmptyMessage", () => {
+	test("stays an empty prompt while the query is too short", () => {
+		expect(searchEmptyMessage({ hasQuery: false, loading: false, failed: false, hasCollectionMatches: false })).toBe(t().searchHint());
+	});
+
+	test("prefers loading and error states over the empty copy", () => {
+		expect(searchEmptyMessage({ hasQuery: true, loading: true, failed: false, hasCollectionMatches: true })).toBe(t().loadingGeneric());
+		expect(searchEmptyMessage({ hasQuery: true, loading: false, failed: true, hasCollectionMatches: true })).toBe(t().errorGeneric());
+	});
+
+	test("reports no results only when neither titles nor collections matched", () => {
+		expect(searchEmptyMessage({ hasQuery: true, loading: false, failed: false, hasCollectionMatches: false })).toBe(t().searchNoResults());
+	});
+
+	test("points to matching collections instead of claiming no results", () => {
+		const message = searchEmptyMessage({ hasQuery: true, loading: false, failed: false, hasCollectionMatches: true });
+		expect(message).toBe(t().searchNoTitleResults());
+		expect(message).not.toBe(t().searchNoResults());
 	});
 });
 

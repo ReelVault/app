@@ -85,13 +85,20 @@ export function jobActions(job: { status: string; actions?: ResourceActions | un
 	};
 }
 
+const DOWNLOAD_STATUS_LABELS: Record<DownloadStatus, () => string> = {
+	pending: () => t().downloadsStatusPending(),
+	processing: () => t().downloadsStatusProcessing(),
+	completed: () => t().downloadsStatusCompleted(),
+	failed: () => t().downloadsStatusFailed(),
+	cancelled: () => t().downloadsStatusCancelled(),
+};
+
+function isDownloadStatus(status: string): status is DownloadStatus {
+	return Object.hasOwn(DOWNLOAD_STATUS_LABELS, status);
+}
+
 export function statusLabel(status: string): string {
-	if (status === "pending") return t().downloadsStatusPending();
-	if (status === "processing") return t().downloadsStatusProcessing();
-	if (status === "completed") return t().downloadsStatusCompleted();
-	if (status === "failed") return t().downloadsStatusFailed();
-	if (status === "cancelled") return t().downloadsStatusCancelled();
-	return status;
+	return isDownloadStatus(status) ? DOWNLOAD_STATUS_LABELS[status]() : status;
 }
 
 function formatBytes(bytes: number): string {

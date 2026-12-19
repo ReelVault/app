@@ -44,6 +44,7 @@ export default function LoginScreen() {
 		setServerUrl,
 		insecureHttp,
 		activeServerInsecure,
+		activeServerCleartext,
 		serverVisible,
 		setServerVisible,
 		serverConnecting,
@@ -52,6 +53,9 @@ export default function LoginScreen() {
 		submit,
 		connectServer,
 	} = useLoginScreen({ onServerConnected: (host) => showToast(t().serverConnected(host), "success") });
+	let activeServerWarning: string | undefined;
+	if (activeServerInsecure) activeServerWarning = t().serversInsecureWarning();
+	else if (activeServerCleartext) activeServerWarning = t().connectInsecureWarning();
 
 	return (
 		<ThemeProvider forceScheme="dark">
@@ -65,9 +69,9 @@ export default function LoginScreen() {
 						variant="ghost"
 						onPress={() => setServerVisible((visible) => !visible)}
 					/>
-					{activeServerInsecure ? (
+					{activeServerWarning !== undefined ? (
 						<AppText variant="caption" color={colors.warning}>
-							{t().serversInsecureWarning()}
+							{activeServerWarning}
 						</AppText>
 					) : null}
 					{serverVisible ? (

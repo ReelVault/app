@@ -217,9 +217,12 @@ describe("seek and duration", () => {
 });
 
 describe("next episode", () => {
-	test("is near the end inside the window only when a next episode exists", () => {
-		expect(isNearEnd(1000, { mediaFileId: "next" }, 960)).toBe(true);
+	test("is near the end inside the last 30 seconds, but not during the opening 10 seconds", () => {
+		expect(isNearEnd(1000, { mediaFileId: "next" }, 970)).toBe(true);
+		expect(isNearEnd(1000, { mediaFileId: "next" }, 969)).toBe(false);
 		expect(isNearEnd(1000, { mediaFileId: "next" }, 900)).toBe(false);
+		expect(isNearEnd(1000, { mediaFileId: "next" }, 10)).toBe(false);
+		expect(isNearEnd(15, { mediaFileId: "next" }, 11)).toBe(true);
 		expect(isNearEnd(1000, null, 990)).toBe(false);
 	});
 

@@ -11,13 +11,13 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
-import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 

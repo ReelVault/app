@@ -331,6 +331,7 @@ export default function LibraryScreen() {
 						loading={query.isLoading}
 						failed={query.isError && items.length === 0}
 						onRetry={() => detach(query.refetch())}
+						retryResetKey={`${libraryId}|${sort}|${genreId ?? ""}`}
 						empty={items.length === 0}
 						icon={Popcorn}
 						errorIcon={CloudOff}

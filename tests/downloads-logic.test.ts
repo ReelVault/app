@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { DownloadJob, DownloadsListItem, DownloadsListResponse } from "@reelvault/sdk/common";
+import { DOWNLOAD_STATUSES, type DownloadJob, type DownloadsListItem, type DownloadsListResponse } from "@reelvault/sdk/common";
 
 await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
@@ -159,6 +159,12 @@ describe("statusLabel", () => {
 
 	test("an unknown status reads as itself", () => {
 		expect(statusLabel("queued")).toBe("queued");
+	});
+
+	test("every status the SDK defines has a translated label", () => {
+		for (const status of DOWNLOAD_STATUSES) {
+			expect(statusLabel(status)).not.toBe(status);
+		}
 	});
 });
 

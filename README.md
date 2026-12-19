@@ -37,6 +37,32 @@ Later updates appear inside the app, so you only do this once.
 > [!TIP]
 > No iPhone app is available to download yet. On iPhone, open your server's address in Safari.
 
+### Server addresses, HTTP and certificates
+
+- **Private LAN HTTP is allowed with a warning.** Loopback, RFC 1918 private IPv4 ranges,
+  link-local, Tailscale/CGNAT (`100.64.0.0/10`), IPv6 ULA/link-local, local domain suffixes
+  (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`, `.localhost`) and
+  single-label hostnames default to `http://` and show a cleartext warning before connecting
+  and on the sign-in/saved-server screens. Other hosts default to `https://`.
+- **Public cleartext HTTP is refused.** `http://` to a non-local host is rejected when adding
+  a server and is never sent; a previously saved public-HTTP server shows the blocked-cleartext
+  notice until it is replaced. The dev-only opt-in is `NODE_ENV=development` with
+  `EXPO_PUBLIC_ALLOW_INSECURE_HTTP=1`.
+- **Self-signed or local-CA HTTPS:** install the CA as a trusted user certificate. On iOS,
+  install the CA profile and enable full trust under Settings → General → About → Certificate
+  Trust Settings (the app relies on system trust and does not pin certificates). On Android
+  release builds, user CAs are trusted only for local domain suffixes listed above, so use a
+  local DNS name (for example `nas.lan`) rather than a raw IP when serving a local-CA
+  certificate; debug builds trust user CAs app-wide. When the runtime preserves recognizable
+  certificate details (error text or common iOS numeric codes), the app reports a certificate
+  error with local-CA guidance instead of a generic "unreachable" message; otherwise it falls
+  back to the generic network error (best-effort heuristic; localized native messages may not
+  match).
+- **Platform cleartext config:** Android's network security config permits cleartext at the
+  platform level because Android cannot express private IP ranges in domain rules; the app's
+  URL policy enforces local-only HTTP. iOS release ATS is scoped to local networking and the
+  same local suffixes.
+
 ## What you can do
 
 - 🔎 **Browse and search** your movies, shows, people and collections.
@@ -104,6 +130,17 @@ For a test build without a keystore, use `bun run build:android:dev-client`. Tha
 - The `android/` folder is generated. After changing `app.config.ts` or native dependencies, run `bunx expo prebuild --platform android --no-install`.
 
 </details>
+
+### Environment variables
+
+`EXPO_PUBLIC_*` values are inlined into the shipped JavaScript bundle, so never put a secret
+behind that prefix; `tests/public-env-guard.test.ts` enforces the allow-list.
+
+| Variable                          | Meaning                                                                                                                                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_UPDATE_REPOSITORY`   | GitHub `owner/repo` used for in-app update checks. Defaults to `ReelVault/app`; a malformed value falls back to the default.                                                                                      |
+| `EXPO_PUBLIC_UPDATE_API_URL`      | `https://` URL returning the latest release JSON. Defaults to `https://api.github.com/repos/<repository>/releases/latest`; non-HTTPS, credential-bearing or malformed values fall back to the repository default. |
+| `EXPO_PUBLIC_ALLOW_INSECURE_HTTP` | Development-only `1` (together with `NODE_ENV=development`) that permits public cleartext HTTP for local testing. Ignored in production builds.                                                                   |
 
 ### Where things are
 

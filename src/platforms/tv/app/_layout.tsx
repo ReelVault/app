@@ -1,9 +1,10 @@
-import { usePathname } from "expo-router";
+import { type ErrorBoundaryProps, usePathname } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { routeMetaForPathname } from "@/common/lib/route-manifest";
 import { AppRoot, AppStack } from "@/common/ui/app-root";
+import { AppRouteErrorBoundary } from "@/common/ui/app-route-error-boundary";
 import { TvFocusRegion } from "@/platforms/tv/ui/tv-focus-region";
 import { TvOfflineBanner } from "@/platforms/tv/ui/tv-offline-banner";
 import { TvSideRail } from "@/platforms/tv/ui/tv-side-rail";
@@ -25,6 +26,10 @@ function ContentRegion({ children }: { children: ReactNode }) {
 			{children}
 		</TvFocusRegion>
 	);
+}
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+	return <AppRouteErrorBoundary error={error} retry={retry} />;
 }
 
 export default function TvLayout() {

@@ -10,11 +10,11 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
 import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
-import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
 const POSTER_WIDTH = 54;

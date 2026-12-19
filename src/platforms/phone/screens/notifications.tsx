@@ -201,6 +201,7 @@ export default function NotificationsScreen() {
 				loading={query.isPending}
 				failed={query.isError && items.length === 0}
 				onRetry={() => detach(query.refetch())}
+				retryResetKey={String(unreadOnly)}
 				empty={items.length === 0}
 				icon={Bell}
 				emptyTitle={t().notificationsEmpty()}

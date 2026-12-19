@@ -17,6 +17,18 @@ describe("translateError", () => {
 		expect(translateError(new TimeoutError(CALL_URL, 8_000))).toBe(CONNECTION_PROBLEM);
 	});
 
+	test("a certificate failure explains the certificate problem instead of calling the server unreachable", () => {
+		const certificate = new NetworkError(
+			"Network request failed",
+			"https://192.168.1.10:3030/v1/me",
+			new Error("SSL peer certificate or SSH remote key was not OK"),
+		);
+
+		expect(translateError(certificate)).toBe(
+			"Nie udało się zweryfikować certyfikatu HTTPS serwera. Zainstaluj i zaufaj lokalnemu centrum certyfikacji serwera lub użyj certyfikatu zaufanego przez urządzenie.",
+		);
+	});
+
 	test("a known server code reads as the translated message, not the server's own text", () => {
 		const duplicate = new ReelVaultError(
 			409,

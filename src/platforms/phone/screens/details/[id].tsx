@@ -97,6 +97,7 @@ export default function DetailsScreen() {
 					loading={isLoading}
 					failed={isError}
 					onRetry={() => detach(refetch())}
+					retryResetKey={metadataId}
 					icon={CloudOff}
 					skeleton={<SkeletonGrid rows={3} />}
 				>

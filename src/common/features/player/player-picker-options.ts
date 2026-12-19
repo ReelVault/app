@@ -1,4 +1,5 @@
 import { t } from "@/common/i18n/messages";
+import { noop } from "@/common/lib/noop";
 import { textSubtitles } from "./player-logic";
 import type { usePlaybackSession } from "./use-playback-session";
 
@@ -8,6 +9,7 @@ export interface PickerOption {
 	key: string;
 	label: string;
 	selected: boolean;
+	disabled?: boolean;
 	/** Applies the choice; the screen decides what happens after. */
 	onSelect: () => void;
 }
@@ -33,6 +35,7 @@ export function audioPickerOptions(playback: PlaybackController, onDone: () => v
 }
 
 export const SUBTITLE_RETRY_OPTION_KEY = "__retry_subtitles";
+export const SUBTITLE_NONE_OPTION_KEY = "__no_subtitles";
 
 export function subtitlePickerOptions(playback: PlaybackController, onDone: () => void): PickerOption[] {
 	const trackOptions = textSubtitles(playback.subtitles).map((track) => {
@@ -65,6 +68,18 @@ export function subtitlePickerOptions(playback: PlaybackController, onDone: () =
 				},
 			]
 		: [];
+	const noSubtitlesOption: PickerOption[] =
+		!playback.subtitlesLoadFailed && trackOptions.length === 0
+			? [
+					{
+						key: SUBTITLE_NONE_OPTION_KEY,
+						label: t().playerNoSubtitles(),
+						selected: false,
+						disabled: true,
+						onSelect: noop,
+					},
+				]
+			: [];
 	return [
 		{
 			key: "off",
@@ -76,6 +91,7 @@ export function subtitlePickerOptions(playback: PlaybackController, onDone: () =
 			},
 		},
 		...trackOptions,
+		...noSubtitlesOption,
 		...retryOption,
 	];
 }

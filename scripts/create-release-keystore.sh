@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 KEYSTORE="${1:-$HOME/reelvault-release.jks}"
 ALIAS="${2:-reelvault}"
@@ -16,8 +17,10 @@ keytool -genkeypair -v \
   -dname "CN=ReelVault"
 
 [ -s "$KEYSTORE" ] || { echo "Keystore was not created" >&2; exit 1; }
+chmod 600 "$KEYSTORE"
 
 base64 -w0 "$KEYSTORE" > "$KEYSTORE.base64"
+chmod 600 "$KEYSTORE.base64"
 
 echo
 echo "Keystore: $KEYSTORE"

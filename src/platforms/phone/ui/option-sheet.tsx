@@ -25,6 +25,7 @@ export interface SheetOption {
 	label: string;
 	detail?: string;
 	selected: boolean;
+	disabled?: boolean;
 	onPress: () => void;
 }
 
@@ -63,9 +64,10 @@ export function OptionSheet({ title, options, onClose, initialIndex, header }: O
 				}}
 				renderItem={({ item: option }) => (
 					<AppPressable
-						style={[styles.option, option.selected && { backgroundColor: colors.surface }]}
+						style={[styles.option, option.selected && { backgroundColor: colors.surface }, option.disabled && { opacity: 0.5 }]}
+						disabled={option.disabled}
 						onPress={option.onPress}
-						accessibilityState={{ selected: option.selected }}
+						accessibilityState={{ selected: option.selected, disabled: option.disabled === true }}
 					>
 						<AppText style={[styles.label, option.selected && { color: colors.accent }]} numberOfLines={1}>
 							{option.label}

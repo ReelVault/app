@@ -15,7 +15,17 @@ type SecuritySession = NonNullable<ReturnType<typeof useSecuritySessions>["sessi
 
 const FORM_COLUMN_WIDTH = 380;
 
-function SessionRow({ session, onRevoke, disabled }: { session: SecuritySession; onRevoke: () => void; disabled: boolean }): ReactNode {
+function SessionRow({
+	session,
+	onRevoke,
+	disabled,
+	loading,
+}: {
+	session: SecuritySession;
+	onRevoke: () => void;
+	disabled: boolean;
+	loading: boolean;
+}): ReactNode {
 	return (
 		<View
 			style={{
@@ -35,7 +45,7 @@ function SessionRow({ session, onRevoke, disabled }: { session: SecuritySession;
 					{sessionMeta(session)}
 				</TvText>
 			</View>
-			{session.isCurrent ? null : <TvButton label={t().securityRevoke()} disabled={disabled} onPress={onRevoke} />}
+			{session.isCurrent ? null : <TvButton label={t().securityRevoke()} disabled={disabled} loading={loading} onPress={onRevoke} />}
 		</View>
 	);
 }
@@ -74,6 +84,8 @@ export default function TvSecurityScreen() {
 				<TvButton label={t().retryButton()} onPress={() => detach(refetchSessions())} />
 			</View>
 		);
+	} else if (sessions?.data.length === 0) {
+		sessionsEmpty = <TvText variant="body">{t().securitySessionsEmpty()}</TvText>;
 	}
 
 	return (
@@ -116,7 +128,13 @@ export default function TvSecurityScreen() {
 							{passwordError}
 						</TvText>
 					) : null}
-					<TvButton primary label={t().securityChangePassword()} disabled={changePassword.isPending} onPress={submitPasswordChange} />
+					<TvButton
+						primary
+						label={t().securityChangePassword()}
+						loading={changePassword.isPending}
+						disabled={changePassword.isPending}
+						onPress={submitPasswordChange}
+					/>
 				</ScrollView>
 				<FlatList
 					removeClippedSubviews={false}
@@ -140,8 +158,8 @@ export default function TvSecurityScreen() {
 										textContentType="password"
 									/>
 									<View style={{ flexDirection: "row", flexWrap: "wrap", gap: tvMetrics.gap }}>
-										<TvButton label={t().securityTwoFactorDisable()} disabled={busy} onPress={disable} />
-										<TvButton label={t().securityGenerateBackupCodes()} disabled={busy} onPress={generateCodes} />
+										<TvButton label={t().securityTwoFactorDisable()} loading={busy} disabled={busy} onPress={disable} />
+										<TvButton label={t().securityGenerateBackupCodes()} loading={busy} disabled={busy} onPress={generateCodes} />
 									</View>
 									{backupCodes ? (
 										<View style={{ gap: 4 }}>
@@ -176,12 +194,15 @@ export default function TvSecurityScreen() {
 						<View style={{ alignItems: "flex-start" }}>
 							<TvButton
 								label={t().securityRevokeOthers()}
+								loading={revokeOthers.isPending}
 								disabled={!hasOtherSessions || revokeOthers.isPending}
 								onPress={() => revokeOthers.mutate()}
 							/>
 						</View>
 					}
-					renderItem={({ item }) => <SessionRow session={item} disabled={revoke.isPending} onRevoke={() => revoke.mutate(item.id)} />}
+					renderItem={({ item }) => (
+						<SessionRow session={item} disabled={revoke.isPending} loading={revoke.isPending} onRevoke={() => revoke.mutate(item.id)} />
+					)}
 				/>
 			</View>
 		</TvPage>

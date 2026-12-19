@@ -69,9 +69,11 @@ export default function CollectionScreen() {
 	const {
 		router,
 		serverUrl,
+		collectionId,
 		collectionQuery,
 		collection,
 		itemsQuery,
+		sortMode,
 		metadataCount,
 		metadataItems,
 		heroPoster,
@@ -105,6 +107,7 @@ export default function CollectionScreen() {
 				loading={collectionQuery.isLoading || itemsQuery.isLoading}
 				failed={failed}
 				onRetry={retry}
+				retryResetKey={`${collectionId}|${sortMode ?? ""}`}
 				empty={items.length === 0}
 				icon={Layers}
 				emptyTitle={t().emptyGeneric()}

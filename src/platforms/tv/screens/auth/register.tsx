@@ -49,7 +49,7 @@ export default function TvRegisterScreen() {
 					{errorMessage}
 				</TvText>
 			) : null}
-			<TvButton primary label={t().registerButton()} disabled={loading || !canSubmit} onPress={submitIfReady} />
+			<TvButton primary label={t().registerButton()} loading={loading} disabled={loading || !canSubmit} onPress={submitIfReady} />
 			<TvButton label={t().backToLoginButton()} onPress={() => router.back()} />
 		</TvSplitLayout>
 	);

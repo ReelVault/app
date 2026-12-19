@@ -4,7 +4,7 @@ import { FlatList, View } from "react-native";
 import type { ServerSummary } from "@/common/api/session-controller";
 import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
-import { isInsecureHttpUrl, serverHost } from "@/common/lib/server-url";
+import { isInsecureHttpUrl, serverAddressUsesCleartext, serverHost } from "@/common/lib/server-url";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -38,6 +38,10 @@ interface ServerRowProps {
 
 function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: ServerRowProps) {
 	const insecure = isInsecureHttpUrl(server.serverUrl);
+	const cleartext = serverAddressUsesCleartext(server.serverUrl);
+	let warning: string | undefined;
+	if (insecure) warning = t().serversInsecureWarning();
+	else if (cleartext) warning = t().connectInsecureWarning();
 	const rowLabel = [server.userLabel ?? serverHost(server.serverUrl), active ? t().serversActive() : undefined, reachabilityLabel(state)]
 		.filter((part): part is string => part !== undefined)
 		.join(", ");
@@ -51,8 +55,8 @@ function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: 
 						let caption = server.serverUrl;
 						let captionColor: string = secondary;
 						let captionLines = 1;
-						if (insecure) {
-							caption = t().serversInsecureWarning();
+						if (warning !== undefined) {
+							caption = warning;
 							captionColor = focused ? tvColors.focusText : tvColors.warning;
 							captionLines = 2;
 						}

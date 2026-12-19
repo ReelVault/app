@@ -32,6 +32,21 @@ router: {
 }
 ```
 
+## Network requests and native media
+
+Every SDK API call goes through `src/common/api/session-fetch.ts`, which re-checks the URL
+policy before each attempt: cleartext HTTP is refused for public hosts and allowed (with a
+visible warning) only for private/local LAN hosts from the shared `local-network.ts` predicate.
+The saved server URL is normalized to that same policy, and a stored public-HTTP server is
+marked unreachable instead of sending requests.
+
+Two native paths bypass `session-fetch` by design: HLS playback (`VideoEngine` /
+`expo-video`) and phone offline downloads (`File.createDownloadTask`). Both take URLs derived
+by the SDK from the validated server origin (`playbackSessions.getPlaylistUrl`,
+`downloads.getFileUrl`), never a URL built from user input, and attach the session cookie
+explicitly. Keep media and download URLs server-derived so the app-level policy and cookie
+scoping stay authoritative; do not construct these URLs from arbitrary response fields.
+
 ## Dependency rules
 
 1. `platforms/*` may import `common/*`. Never the other way around.

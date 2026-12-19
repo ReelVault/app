@@ -3,7 +3,7 @@ import { getRandomValues, randomUUID } from "expo-crypto";
 import { Stack, usePathname } from "expo-router";
 import { preventAutoHideAsync } from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
@@ -17,11 +17,14 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { useAppRevalidation } from "@/common/features/session/use-app-revalidation";
 import { useProfilePreferences } from "@/common/features/settings/hooks";
 import { SplashHost } from "@/common/features/splash/splash-overlay";
+import { HYDRATION_TIMEOUT_MS, hydrationFallbackVisible, splashReady } from "@/common/features/splash/splash-timeout";
 import { useMeNavigation } from "@/common/features/viewer/use-viewer";
+import { t } from "@/common/i18n/messages";
 import { installArrayPolyfills } from "@/common/lib/array-polyfills";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { installCryptoPolyfill } from "@/common/lib/crypto-polyfill";
 import { detach } from "@/common/lib/detach";
+import { installGlobalErrorHandler } from "@/common/lib/global-error-handler";
 import {
 	canAccessProtectedRoutes,
 	firstVisiblePrimaryPathname,
@@ -35,6 +38,8 @@ import {
 import { darkColors } from "@/common/lib/theme";
 import { ThemeProvider, useThemeOptional } from "@/common/lib/theme-context";
 import { useThemePreference } from "@/common/lib/use-theme-preference";
+import { AppErrorBoundary } from "@/common/ui/app-error-boundary";
+import { RootErrorFallback } from "@/common/ui/root-error-fallback";
 
 const styles = StyleSheet.create({
 	flex: {
@@ -46,6 +51,7 @@ const styles = StyleSheet.create({
 installArrayPolyfills();
 // Before session hydration or any safeUuid consumer runs: Hermes/RN provide no globalThis.crypto.
 installCryptoPolyfill({ getRandomValues, randomUUID });
+installGlobalErrorHandler();
 enableFreeze(true);
 detach(preventAutoHideAsync());
 detach(useSessionStore.getState().hydrate());
@@ -99,6 +105,14 @@ export function AppRoot({ children }: AppRootProps) {
 	const bootProfileId = identityReady && expiryValid ? (activeProfileId ?? sessionController.currentProfileId) : undefined;
 	const serverId = useSessionStore((state) => state.serverId);
 	const ready = hydrated;
+	const [hydrationTimedOut, setHydrationTimedOut] = useState(false);
+	useEffect(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		if (!(hydrated || hydrationTimedOut)) timer = setTimeout(() => setHydrationTimedOut(true), HYDRATION_TIMEOUT_MS);
+		return () => {
+			if (timer !== undefined) clearTimeout(timer);
+		};
+	}, [hydrated, hydrationTimedOut]);
 	useRealtime();
 	// Activate on every render rather than memoizing on the identity selectors: revoking
 	// an expired session drops and recreates the identity's client without changing
@@ -120,14 +134,23 @@ export function AppRoot({ children }: AppRootProps) {
 	);
 	let content: ReactNode = null;
 	if (ready) {
-		if (isTvBuild) content = shell;
-		else content = <ThemeProvider profileId={bootProfileId}>{shell}</ThemeProvider>;
+		const themed = isTvBuild ? shell : <ThemeProvider profileId={bootProfileId}>{shell}</ThemeProvider>;
+		content = <AppErrorBoundary>{themed}</AppErrorBoundary>;
+	} else if (hydrationFallbackVisible(hydrated, hydrationTimedOut)) {
+		content = (
+			<RootErrorFallback
+				title={t().errorGeneric()}
+				message={t().startupTimeoutMessage()}
+				retryLabel={t().retryButton()}
+				onRetry={() => detach(useSessionStore.getState().retryHydration())}
+			/>
+		);
 	}
 
 	return (
 		<View style={styles.flex}>
 			{content}
-			<SplashHost ready={ready} />
+			<SplashHost ready={splashReady(hydrated, hydrationTimedOut)} />
 		</View>
 	);
 }

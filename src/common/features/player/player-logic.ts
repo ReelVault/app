@@ -3,7 +3,8 @@ import { findCueAt } from "@/common/lib/srt";
 
 export const SEEK_STEP_SECONDS = 10;
 
-const NEXT_EPISODE_WINDOW_SECONDS = 60;
+const NEXT_EPISODE_WINDOW_SECONDS = 30;
+const NEXT_EPISODE_MIN_POSITION_SECONDS = 10;
 
 const SKIP_MARKER_TYPES = new Set(["intro", "credits", "recap"]);
 
@@ -165,7 +166,12 @@ export function findChapterIndex(chapters: MediaChapter[], seconds: number): num
 }
 
 export function isNearEnd(shownDuration: number, nextEpisode: unknown, absolutePosition: number): boolean {
-	return shownDuration > 0 && nextEpisode !== null && shownDuration - absolutePosition <= NEXT_EPISODE_WINDOW_SECONDS;
+	return (
+		shownDuration > 0 &&
+		nextEpisode !== null &&
+		absolutePosition > NEXT_EPISODE_MIN_POSITION_SECONDS &&
+		shownDuration - absolutePosition <= NEXT_EPISODE_WINDOW_SECONDS
+	);
 }
 
 export function shownDurationFor(viewDuration: number | null | undefined, engineDuration: number): number {

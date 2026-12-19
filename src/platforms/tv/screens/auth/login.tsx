@@ -30,6 +30,7 @@ export default function TvLoginScreen() {
 		setServerUrl,
 		insecureHttp,
 		activeServerInsecure,
+		activeServerCleartext,
 		serverVisible,
 		setServerVisible,
 		serverConnecting,
@@ -38,6 +39,9 @@ export default function TvLoginScreen() {
 		submitIfReady,
 		connectServer,
 	} = useLoginScreen();
+	let activeServerWarning: string | undefined;
+	if (activeServerInsecure) activeServerWarning = t().serversInsecureWarning();
+	else if (activeServerCleartext) activeServerWarning = t().connectInsecureWarning();
 	const errorLine =
 		errorMessage && !serverVisible ? (
 			<TvText variant="caption" color={tvColors.danger}>
@@ -61,9 +65,9 @@ export default function TvLoginScreen() {
 							selected={serverVisible}
 							onPress={() => setServerVisible((visible) => !visible)}
 						/>
-						{activeServerInsecure ? (
+						{activeServerWarning !== undefined ? (
 							<TvText variant="caption" color={tvColors.warning}>
-								{t().serversInsecureWarning()}
+								{activeServerWarning}
 							</TvText>
 						) : null}
 						{serverVisible ? (
@@ -83,7 +87,13 @@ export default function TvLoginScreen() {
 										{t().connectInsecureWarning()}
 									</TvText>
 								) : null}
-								<TvButton primary label={t().connectButton()} disabled={serverConnecting} onPress={() => detach(connectServer())} />
+								<TvButton
+									primary
+									label={t().connectButton()}
+									loading={serverConnecting}
+									disabled={serverConnecting}
+									onPress={() => detach(connectServer())}
+								/>
 								{errorMessage ? (
 									<TvText variant="caption" color={tvColors.danger}>
 										{errorMessage}
@@ -140,6 +150,7 @@ export default function TvLoginScreen() {
 			<TvButton
 				primary
 				label={totpRequired ? t().verifyButton() : t().loginButton()}
+				loading={loading}
 				disabled={loading || !canSubmit}
 				onPress={submitIfReady}
 			/>

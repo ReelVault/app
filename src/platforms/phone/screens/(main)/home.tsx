@@ -644,7 +644,7 @@ export default function HomeScreen() {
 	);
 	const slides = useMemo(() => buildHeroSlides(serverUrl, discover.data, cwItems), [serverUrl, discover.data, cwItems]);
 	const recommendations = discover.data.recommendations;
-	const loading = discover.isLoading || (recommendations.length === 0 && continueWatching.isLoading);
+	const loading = discover.isLoading || popular.isLoading || (recommendations.length === 0 && continueWatching.isLoading);
 	const failed = discover.isError && slides.length === 0 && cwItems.length === 0;
 	const empty = !(loading || homeHasShelfContent(shelfSources));
 

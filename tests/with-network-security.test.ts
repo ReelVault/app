@@ -33,6 +33,10 @@ describe("with-network-security", () => {
 	test("keeps user CAs out of the global base config, scoping them to local domains and debug builds", () => {
 		const xml = networkSecurityConfigXml();
 		const baseConfig = xml.slice(xml.indexOf("<base-config"), xml.indexOf("</base-config>"));
+		// Android network security config cannot list private IP ranges, so the platform allows cleartext
+		// globally and the app's URL policy rejects non-local cleartext and warns for local HTTP.
+		expect(baseConfig).toContain('cleartextTrafficPermitted="true"');
+		expect(xml).toContain("Android cannot express arbitrary private IP ranges in domain rules");
 		expect(baseConfig).toContain('<certificates src="system" />');
 		expect(baseConfig).not.toContain('<certificates src="user" />');
 		const domainConfig = xml.slice(xml.indexOf("<domain-config"), xml.indexOf("</domain-config>"));

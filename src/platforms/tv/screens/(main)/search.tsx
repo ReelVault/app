@@ -12,6 +12,7 @@ import {
 	openSearchResult,
 	SEARCH_DEBOUNCE_MS,
 	type SearchResultGroups,
+	searchEmptyMessage,
 	sidebarWindow,
 	useCollectionSearch,
 	useUniversalSearch,
@@ -23,12 +24,12 @@ import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { fontFamily } from "@/common/lib/fonts";
 import { useDebouncedValue } from "@/common/lib/use-debounced-value";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
 import { tvBleed, tvColors, tvFont, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
-import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
 const SIDEBAR_WIDTH = 280;
@@ -57,7 +58,7 @@ const styles = StyleSheet.create({
 		paddingVertical: 12,
 	},
 	input: {
-		height: 36,
+		height: 44,
 		paddingHorizontal: 14,
 		paddingVertical: 0,
 		borderRadius: tvMetrics.radius,
@@ -109,6 +110,7 @@ function SearchField({ value, onChangeText, onSubmit }: { value: string; onChang
 			placeholderTextColor={tvColors.textSecondary}
 			autoCapitalize="none"
 			autoCorrect={false}
+			allowFontScaling={false}
 			returnKeyType="search"
 			accessibilityLabel={t().searchPlaceholder()}
 			onFocus={() => setFocused(true)}
@@ -116,13 +118,6 @@ function SearchField({ value, onChangeText, onSubmit }: { value: string; onChang
 			style={[styles.input, focused && styles.inputFocused]}
 		/>
 	);
-}
-
-function emptyMessage(state: { hasQuery: boolean; loading: boolean; failed: boolean }): string {
-	if (!state.hasQuery) return t().searchHint();
-	if (state.loading) return t().loadingGeneric();
-	if (state.failed) return t().errorGeneric();
-	return t().searchNoResults();
 }
 
 function toTitleItem(serverUrl: string | undefined, result: SearchResult): TvGridItem {
@@ -313,7 +308,12 @@ export default function TvSearchScreen() {
 	const resultsEmpty = (
 		<View style={styles.state}>
 			<TvText variant="body" style={styles.centered}>
-				{emptyMessage({ hasQuery, loading: search.isLoading, failed: searchFailed })}
+				{searchEmptyMessage({
+					hasQuery,
+					loading: search.isLoading || (hasQuery && collectionSearch.isLoading),
+					failed: searchFailed,
+					hasCollectionMatches: collectionItems.length > 0,
+				})}
 			</TvText>
 			{hasQuery && searchFailed ? <TvButton label={t().retryButton()} primary onPress={retrySearch} /> : null}
 		</View>

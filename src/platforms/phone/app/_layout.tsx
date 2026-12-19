@@ -1,6 +1,8 @@
+import type { ErrorBoundaryProps } from "expo-router";
 import { memo } from "react";
 import { View } from "react-native";
 import { AppRoot, AppStack } from "@/common/ui/app-root";
+import { AppRouteErrorBoundary } from "@/common/ui/app-route-error-boundary";
 import { registerPhoneDeviceNotifications } from "@/platforms/phone/features/notifications/device/bridge";
 import { DeviceNotificationHost } from "@/platforms/phone/features/notifications/device/notification-host";
 import { PhoneTabBar, TabBarVisibilityProvider, useTabBarShown } from "@/platforms/phone/ui/main-tab-bar";
@@ -42,6 +44,10 @@ function PhoneShell() {
 			</View>
 		</TabBarVisibilityProvider>
 	);
+}
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+	return <AppRouteErrorBoundary error={error} retry={retry} />;
 }
 
 export default function PhoneLayout() {

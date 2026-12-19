@@ -11,13 +11,13 @@ import { detach } from "@/common/lib/detach";
 import { formatBirthday } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
 import { tvColors } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
 import { TvPosterGrid } from "@/platforms/tv/ui/tv-grid-screen";
 import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
-import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 

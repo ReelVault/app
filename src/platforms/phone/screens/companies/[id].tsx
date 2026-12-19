@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
 });
 
 export default function CompanyScreen() {
-	const { router, serverUrl, title, query } = useCompanyMetadataScreen();
+	const { router, serverUrl, title, query, companyId } = useCompanyMetadataScreen();
 	const { colors } = useTheme();
 	const items = flattenPages(query.data?.pages).map((item) => toCardItem(serverUrl, item));
 
@@ -44,6 +44,7 @@ export default function CompanyScreen() {
 				loading={query.isLoading}
 				failed={query.isError && items.length === 0}
 				onRetry={() => detach(query.refetch())}
+				retryResetKey={companyId}
 				empty={items.length === 0}
 				icon={Clapperboard}
 				emptyTitle={t().emptyGeneric()}

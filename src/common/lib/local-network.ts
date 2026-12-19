@@ -1,10 +1,8 @@
 const OCTET_REGEX = /^\d{1,3}$/;
 const UNQUALIFIED_HOST_REGEX = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
 const IPV4_OCTETS = 4;
-const IPV6_ULA_MASK = 0xfe00;
-const IPV6_ULA_PREFIX = 0xfc00;
-const IPV6_LINK_LOCAL_MASK = 0xffc0;
-const IPV6_LINK_LOCAL_PREFIX = 0xfe80;
+const IPV6_HEXTETS = 8;
+const IPV6_GROUP_REGEX = /^[0-9a-f]{1,4}$/i;
 
 /** Home-network name suffixes the server treats as local (`origin-trust`, `remote-access-tier`, `plugin.http`). */
 export const LOCAL_HOST_SUFFIXES = [".lan", ".local", ".home", ".home.arpa", ".internal", ".localdomain", ".localhost"] as const;
@@ -28,11 +26,17 @@ export const LOCAL_IPV4_RANGES = [
 	"240.0.0.0/4",
 ] as const;
 
+// Shared with the iOS ATS exception generator so the matcher and the shipped plist cannot drift.
 export const LOCAL_IPV6_RANGES = ["fc00::/7", "fe80::/10"] as const;
 
 interface Ipv4Range {
 	network: number;
 	mask: number;
+}
+
+interface Ipv6Range {
+	network: readonly number[];
+	prefixBits: number;
 }
 
 function ipv4ToInt(ip: string): number | undefined {
@@ -58,19 +62,86 @@ function parseIpv4Range(cidr: string): Ipv4Range {
 
 const LOCAL_IPV4_CIDRS = LOCAL_IPV4_RANGES.map((cidr) => parseIpv4Range(cidr));
 
+function isLocalIpv4Int(value: number): boolean {
+	return LOCAL_IPV4_CIDRS.some((range) => (value & range.mask) >>> 0 === range.network);
+}
+
 function isLocalIpv4(host: string): boolean {
 	const value = ipv4ToInt(host);
 	if (value === undefined) return false;
-	return LOCAL_IPV4_CIDRS.some((range) => (value & range.mask) >>> 0 === range.network);
+	return isLocalIpv4Int(value);
+}
+
+/** Rewrites a dotted IPv4 tail inside an IPv6 literal into its two hex groups. */
+function expandIpv4Tail(host: string): string | undefined {
+	const lastColon = host.lastIndexOf(":");
+	if (lastColon === -1) return host;
+	const tail = host.slice(lastColon + 1);
+	if (!tail.includes(".")) return host;
+	const ipv4 = ipv4ToInt(tail);
+	if (ipv4 === undefined) return undefined;
+	const high = ((ipv4 >>> 16) & 0xffff).toString(16);
+	const low = (ipv4 & 0xffff).toString(16);
+	return `${host.slice(0, lastColon + 1)}${high}:${low}`;
+}
+
+function parseIpv6Groups(text: string): number[] | undefined {
+	if (text.length === 0) return [];
+	const groups: number[] = [];
+	for (const group of text.split(":")) {
+		if (!IPV6_GROUP_REGEX.test(group)) return undefined;
+		groups.push(Number.parseInt(group, 16));
+	}
+	return groups;
+}
+
+function parseIpv6Host(host: string): number[] | undefined {
+	const expanded = expandIpv4Tail(host);
+	if (expanded === undefined) return undefined;
+	const sections = expanded.split("::");
+	if (sections.length > 2) return undefined;
+	const head = parseIpv6Groups(sections[0] ?? "");
+	if (head === undefined) return undefined;
+	if (sections.length === 1) return head.length === IPV6_HEXTETS ? head : undefined;
+	const tail = parseIpv6Groups(sections[1] ?? "");
+	if (tail === undefined) return undefined;
+	const missing = IPV6_HEXTETS - head.length - tail.length;
+	if (missing < 1) return undefined;
+	return [...head, ...Array.from({ length: missing }, () => 0), ...tail];
+}
+
+function parseIpv6Range(cidr: string): Ipv6Range {
+	const [base = "", bits = "128"] = cidr.split("/");
+	const network = parseIpv6Host(base);
+	const prefixBits = Number.parseInt(bits, 10);
+	if (network === undefined || !Number.isInteger(prefixBits) || prefixBits < 0 || prefixBits > 128) {
+		throw new Error(`local-network: invalid IPv6 range ${cidr}`);
+	}
+	return { network, prefixBits };
+}
+
+const LOCAL_IPV6_CIDRS = LOCAL_IPV6_RANGES.map((cidr) => parseIpv6Range(cidr));
+
+function ipv6MatchesRange(hextets: readonly number[], range: Ipv6Range): boolean {
+	for (let index = 0; index < IPV6_HEXTETS; index += 1) {
+		const remaining = range.prefixBits - index * 16;
+		if (remaining <= 0) break;
+		const mask = remaining >= 16 ? 0xffff : (0xffff << (16 - remaining)) & 0xffff;
+		if (((hextets[index] ?? 0) & mask) !== ((range.network[index] ?? 0) & mask)) return false;
+	}
+	return true;
 }
 
 function isLocalIpv6(host: string): boolean {
 	if (!host.includes(":")) return false;
-	const firstHextet = host.split(":", 1)[0] ?? "";
-	if (firstHextet.length === 0) return false;
-	const leading = Number.parseInt(firstHextet, 16);
-	if (!Number.isFinite(leading)) return false;
-	return (leading & IPV6_ULA_MASK) === IPV6_ULA_PREFIX || (leading & IPV6_LINK_LOCAL_MASK) === IPV6_LINK_LOCAL_PREFIX;
+	const hextets = parseIpv6Host(host);
+	if (hextets === undefined) return false;
+	if (hextets.slice(0, 7).every((value) => value === 0) && hextets[7] === 1) return true;
+	// IPv4-mapped addresses (::ffff:127.0.0.1, ::ffff:7f00:1) inherit the IPv4 local-range table.
+	if (hextets.slice(0, 5).every((value) => value === 0) && hextets[5] === 0xffff) {
+		return isLocalIpv4Int((((hextets[6] ?? 0) << 16) | (hextets[7] ?? 0)) >>> 0);
+	}
+	return LOCAL_IPV6_CIDRS.some((range) => ipv6MatchesRange(hextets, range));
 }
 
 export function isLocalNetworkHostName(host: string): boolean {

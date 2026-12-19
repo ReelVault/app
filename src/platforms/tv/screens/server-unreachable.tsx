@@ -17,7 +17,7 @@ export default function TvServerUnreachableScreen() {
 			{insecureServer ? (
 				<TvButton primary label={t().serversAdd()} onPress={() => router.push("/connect")} />
 			) : (
-				<TvButton primary label={t().retryButton()} disabled={validating} onPress={() => detach(retry())} />
+				<TvButton primary label={t().retryButton()} loading={validating} disabled={validating} onPress={() => detach(retry())} />
 			)}
 			{hasSavedLibrary ? <TvButton label={t().serverUnreachableLibrary()} onPress={() => router.replace("/(main)/home")} /> : null}
 			<TvButton label={t().sessionExpiredServers()} onPress={() => router.replace("/servers")} />

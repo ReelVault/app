@@ -9,12 +9,21 @@ on:
   merge_group:
   # The release workflow runs this as a fallback when the tagged commit has no CI result.
   workflow_call:
+    inputs:
+      ref:
+        description: "Commit/tag to check out (defaults to the caller event ref)"
+        required: false
+        type: string
+  # Nightly randomized run, to flush out tests that depend on order or shared state.
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,6 +37,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.ref }}
           # A blobless clone skips the file contents of history.
           filter: blob:none
           persist-credentials: false
@@ -53,6 +63,11 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Check Expo dependencies and app config
+        run: |
+          bunx expo install --check
+          bunx expo-doctor
 
       - name: Lint, type-aware lint, types, tests and unused code
         run: |
@@ -81,7 +96,7 @@ jobs:
   # A single required check name for branch protection. It stays green only when every check passed.
   quality-gate:
     name: Code quality and tests
-    needs: checks
+    needs: [checks, randomized]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -89,4 +104,42 @@ jobs:
       - name: Verify all checks passed
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
-        run: test "$CHECKS_RESULT" = "success"
+          RANDOMIZED_RESULT: ${{ needs.randomized.result }}
+        run: |
+          set -euo pipefail
+          test "$CHECKS_RESULT" = "success"
+          # Only the nightly and manual runs execute it; everywhere else it is skipped.
+          if [ "$RANDOMIZED_RESULT" != "skipped" ]; then test "$RANDOMIZED_RESULT" = "success"; fi
+
+  # Nightly, and on demand, the per-file suite runs again in random order. The
+  # memory guard isolates files already; randomizing catches order-dependent tests
+  # inside each file.
+  randomized:
+    name: Randomized suite
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.workflow == 'CI')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Cache node_modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node_modules-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-node_modules-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run the suite in random order
+        run: bun run test -- --randomize

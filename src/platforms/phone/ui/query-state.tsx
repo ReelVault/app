@@ -1,6 +1,9 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
+import { useServerUrl } from "@/common/features/browse/hooks";
+import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
 import { SkeletonGrid } from "./skeleton";
 import { StateView } from "./state-view";
 
@@ -11,6 +14,8 @@ interface QueryStateBaseProps {
 	retryLabel?: string;
 	errorTitle?: string;
 	errorMessage?: string;
+	/** Identity of the query: when it changes, a latched retry from the previous query drops. */
+	retryResetKey?: string;
 	icon: LucideIcon;
 	errorIcon?: LucideIcon;
 	skeleton?: ReactNode;
@@ -36,9 +41,13 @@ type QueryStateEmptyProps =
 type QueryStateProps = QueryStateBaseProps & QueryStateEmptyProps;
 
 export function QueryState(props: QueryStateProps) {
-	const { loading, failed, onRetry, retryLabel, errorTitle, errorMessage, icon, errorIcon, skeleton, children } = props;
-	if (loading) return skeleton ?? <SkeletonGrid rows={2} />;
-	if (failed) {
+	const { loading, failed, onRetry, retryLabel, retryResetKey, errorTitle, errorMessage, icon, errorIcon, skeleton, children } = props;
+	const serverUrl = useServerUrl();
+	const activeProfileId = useSessionStore((state) => state.activeProfile?.id);
+	const resetKey = retryResetKeyWithIdentity(serverUrl, activeProfileId, retryResetKey);
+	const showRetry = useRetryAfterFailure(loading, failed, resetKey);
+	if (loading && !showRetry) return skeleton ?? <SkeletonGrid rows={2} />;
+	if (showRetry) {
 		return (
 			<StateView
 				icon={errorIcon ?? icon}

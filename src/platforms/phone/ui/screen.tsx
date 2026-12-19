@@ -1,14 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import {
-	KeyboardAvoidingView,
-	Platform,
-	type RefreshControlProps,
-	ScrollView,
-	type StyleProp,
-	StyleSheet,
-	View,
-	type ViewStyle,
-} from "react-native";
+import { KeyboardAvoidingView, type RefreshControlProps, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { type Edge, SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@/common/lib/theme-context";
 import { useTabBarVisible } from "@/platforms/phone/ui/main-tab-bar";
@@ -45,7 +36,7 @@ export function Screen({ children, scroll = false, style, contentContainerStyle,
 	const tabBarVisible = useTabBarVisible();
 	return (
 		<SafeAreaView edges={tabBarVisible ? TAB_BAR_EDGES : undefined} style={[styles.safe, { backgroundColor: colors.background }]}>
-			<KeyboardAvoidingView behavior={Platform.select({ ios: "padding", android: "height" })} style={styles.flex}>
+			<KeyboardAvoidingView behavior="padding" style={styles.flex}>
 				{scroll ? (
 					<ScrollView
 						style={styles.flex}

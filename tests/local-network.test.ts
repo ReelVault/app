@@ -25,6 +25,26 @@ describe("isLocalNetworkHostName", () => {
 		}
 	});
 
+	test("accepts expanded loopback and IPv4-mapped IPv6 forms", () => {
+		for (const host of [
+			"0:0:0:0:0:0:0:1",
+			"[0000:0000:0000:0000:0000:0000:0000:0001]",
+			"::ffff:127.0.0.1",
+			"::ffff:7f00:1",
+			"[::ffff:c0a8:105]",
+			"[::ffff:192.168.1.5]",
+			"[0:0:0:0:0:ffff:c0a8:105]",
+		]) {
+			expect(isLocalNetworkHostName(host)).toBe(true);
+		}
+	});
+
+	test("rejects public IPv4-mapped IPv6 and malformed IPv6 literals", () => {
+		for (const host of ["::ffff:8.8.8.8", "::ffff:808:808", "[::ffff:0808:0808]", "2001:db8::", "1:2:3"]) {
+			expect(isLocalNetworkHostName(host)).toBe(false);
+		}
+	});
+
 	test("accepts the server's local domain suffixes and unqualified hostnames", () => {
 		for (const host of [
 			"reelvault",

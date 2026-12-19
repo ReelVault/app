@@ -18,6 +18,11 @@ export function offlineSavePercent(bytesWritten: number, totalBytes: number): nu
 	return Math.max(0, Math.min(100, Math.floor((bytesWritten / totalBytes) * 100)));
 }
 
+/** Cancel only owns the download phase; a real error during the final move/index must not be hidden as cancelled. */
+export function offlineSaveCancelled(aborted: boolean, downloadCompleted: boolean): boolean {
+	return aborted && !downloadCompleted;
+}
+
 /** Registers one active save per job; false means a save for that job is already running. */
 export function beginOfflineSave(jobId: string, cancel: () => void): boolean {
 	if (cancelHandlers.has(jobId)) return false;

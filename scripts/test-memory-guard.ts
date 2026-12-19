@@ -82,9 +82,15 @@ for (let index = 0; index < args.length; index += 1) {
 const PASSTHROUGH_FLAGS: ReadonlySet<string> = new Set(["--help", "-h", "--version", "--watch"]);
 
 const TRAILING_SLASHES = /\/+$/;
+// Co-located tests under src/ run in the default suite too, not only files under tests/.
+const DEFAULT_TEST_ROOTS = ["tests", "src"] as const;
 
 function testGlobUnder(prefix: string): string {
 	return `${prefix.replace(TRAILING_SLASHES, "")}/**/*.{test,spec}.{ts,tsx}`;
+}
+
+function defaultTestFiles(): string[] {
+	return DEFAULT_TEST_ROOTS.flatMap((root) => [...new Glob(testGlobUnder(root)).scanSync()]).toSorted();
 }
 
 function expandPath(arg: string): string[] | undefined {
@@ -107,7 +113,7 @@ let perFile: string[] | undefined;
 if (missingFlagValue || flags.some((flag) => PASSTHROUGH_FLAGS.has(flag))) {
 	perFile = undefined;
 } else if (paths.length === 0) {
-	perFile = [...new Glob(testGlobUnder("tests")).scanSync()].toSorted();
+	perFile = defaultTestFiles();
 } else {
 	perFile = [];
 	for (const path of paths) {

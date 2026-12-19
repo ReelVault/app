@@ -80,6 +80,7 @@ export function useLoginScreen(options: LoginScreenOptions = {}) {
 		setServerUrl,
 		insecureHttp: serverAddressUsesCleartext(serverUrl),
 		activeServerInsecure: activeServerUrl !== undefined && isInsecureHttpUrl(activeServerUrl),
+		activeServerCleartext: activeServerUrl !== undefined && serverAddressUsesCleartext(activeServerUrl),
 		serverVisible,
 		setServerVisible,
 		serverConnecting,

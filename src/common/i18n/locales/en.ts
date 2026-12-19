@@ -236,6 +236,8 @@ export const en = {
 	loadingGeneric: () => "Loading…",
 	errorGeneric: () => "Something went wrong",
 	errorNetwork: () => "Can't reach the server. Check your connection and try again.",
+	errorCertificate: () =>
+		"Could not verify the server's HTTPS certificate. Install and trust your server's local CA, or use a certificate this device trusts.",
 	errorOffline: () => "Offline — downloads only",
 	serverUnreachableDownloads: () => "Downloads on this phone",
 	serverUnreachableLibrary: () => "Saved library",
@@ -569,4 +571,11 @@ export const en = {
 	securityPasswordRequired: () => "Enter your password",
 	totpCodeLength: (digits: number) => `Enter the ${digits}-digit code`,
 	dialogClose: () => "Close",
+	profilesEmpty: () => "No profiles yet. Create the first one to get started.",
+	searchNoTitleResults: () => "No matching titles. Matching collections are listed on the side.",
+	appErrorMessage: () => "The app ran into an unexpected error. Try again; if it keeps happening, restart the app.",
+	appErrorCode: (code: string) => `Error code: ${code}`,
+	startupTimeoutMessage: () => "Starting is taking longer than expected. You can retry or restart the app.",
+	playerNoSubtitles: () => "No subtitles available.",
+	securitySessionsEmpty: () => "No active sessions.",
 } as const;

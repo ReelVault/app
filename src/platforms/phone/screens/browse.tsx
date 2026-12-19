@@ -98,6 +98,7 @@ export default function BrowseScreen() {
 							loading={query.isLoading}
 							failed={query.isError}
 							onRetry={() => detach(query.refetch())}
+							retryResetKey={`${typeValue}|${genreValue}|${decadeValue}`}
 							empty
 							icon={Popcorn}
 							errorIcon={CloudOff}

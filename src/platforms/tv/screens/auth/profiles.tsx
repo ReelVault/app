@@ -35,7 +35,7 @@ const FORM_WIDTH = 420;
 type ProfilesMode = "pick" | "pin" | "create";
 
 function PinEntry({ profile, onCancel, onSelected }: { profile: Profile; onCancel: () => void; onSelected: () => void }): ReactNode {
-	const { pin, setPin, errorMessage, submit, canSubmit } = usePinUnlock(profile, onSelected);
+	const { pin, setPin, selecting, errorMessage, submit, canSubmit } = usePinUnlock(profile, onSelected);
 	return (
 		<View style={{ width: FORM_WIDTH, gap: 16 }}>
 			<TvText variant="heading" accessibilityRole="header">
@@ -57,7 +57,7 @@ function PinEntry({ profile, onCancel, onSelected }: { profile: Profile; onCance
 					{errorMessage}
 				</TvText>
 			) : null}
-			<TvButton primary label={t().unlockButton()} disabled={!canSubmit} onPress={submit} />
+			<TvButton primary label={t().unlockButton()} loading={selecting} disabled={!canSubmit} onPress={submit} />
 			<TvButton label={t().confirmCancel()} onPress={onCancel} />
 		</View>
 	);
@@ -76,7 +76,7 @@ function CreateProfileForm({
 	onDone: () => void;
 	onCancel: () => void;
 }): ReactNode {
-	const { name, setName, pin, setPin, policyId, setPolicyId, displayedError, canSubmit, create } = useCreateProfile({
+	const { name, setName, pin, setPin, policyId, setPolicyId, creating, displayedError, canSubmit, create } = useCreateProfile({
 		onCreated: onDone,
 		policiesLoadFailed: policiesFailed,
 	});
@@ -122,7 +122,7 @@ function CreateProfileForm({
 					{displayedError}
 				</TvText>
 			) : null}
-			<TvButton primary label={t().createProfileButton()} disabled={!canSubmit} onPress={create} />
+			<TvButton primary label={t().createProfileButton()} loading={creating} disabled={!canSubmit} onPress={create} />
 			<TvButton label={t().confirmCancel()} onPress={onCancel} />
 		</View>
 	);
@@ -194,6 +194,34 @@ export default function TvProfilesScreen() {
 	const sessionReady = status === "profileRequired" || status === "ready";
 	const { profilesQuery, profiles, policiesQuery, policies } = useProfilesQueries(sessionReady);
 
+	let profilesContent: ReactNode = null;
+	if (profiles.length > 0) {
+		profilesContent = (
+			<FlatList
+				removeClippedSubviews={false}
+				horizontal
+				data={profiles}
+				keyExtractor={(profile) => profile.id}
+				initialNumToRender={8}
+				maxToRenderPerBatch={4}
+				windowSize={3}
+				updateCellsBatchingPeriod={50}
+				showsHorizontalScrollIndicator={false}
+				contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "flex-start", gap: 24, paddingVertical: 24 }}
+				renderItem={({ item, index }) => (
+					<ProfileCard
+						profile={item}
+						avatarUri={resolveAssetUrl(serverUrl, item.avatarUrl)}
+						preferredFocus={index === 0}
+						onChoose={() => detach(choose(item))}
+					/>
+				)}
+			/>
+		);
+	} else if (!(profilesQuery.isLoading || profilesQuery.isError)) {
+		profilesContent = <TvText variant="body">{t().profilesEmpty()}</TvText>;
+	}
+
 	const pickView = (
 		<View style={{ alignItems: "center", gap: 40, width: "100%" }}>
 			{profilesQuery.isLoading ? <TvText variant="body">{t().loadingProfiles()}</TvText> : null}
@@ -203,28 +231,7 @@ export default function TvProfilesScreen() {
 					<TvButton label={t().retryButton()} onPress={() => detach(profilesQuery.refetch())} />
 				</View>
 			) : null}
-			{profiles.length > 0 ? (
-				<FlatList
-					removeClippedSubviews={false}
-					horizontal
-					data={profiles}
-					keyExtractor={(profile) => profile.id}
-					initialNumToRender={8}
-					maxToRenderPerBatch={4}
-					windowSize={3}
-					updateCellsBatchingPeriod={50}
-					showsHorizontalScrollIndicator={false}
-					contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "flex-start", gap: 24, paddingVertical: 24 }}
-					renderItem={({ item, index }) => (
-						<ProfileCard
-							profile={item}
-							avatarUri={resolveAssetUrl(serverUrl, item.avatarUrl)}
-							preferredFocus={index === 0}
-							onChoose={() => detach(choose(item))}
-						/>
-					)}
-				/>
-			) : null}
+			{profilesContent}
 			{selectionError || errorMessage ? (
 				<TvText variant="caption" color={tvColors.danger}>
 					{selectionError ?? errorMessage}

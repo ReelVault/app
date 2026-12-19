@@ -6,6 +6,7 @@ import {
 	cancelOfflineSave,
 	endOfflineSave,
 	isOfflineSaveActive,
+	offlineSaveCancelled,
 	offlineSavePercent,
 	updateOfflineSaveProgress,
 	useOfflineSaveStore,
@@ -42,6 +43,18 @@ describe("offlineSavePercent", () => {
 		expect(offlineSavePercent(Number.NaN, 1000)).toBeNull();
 		expect(offlineSavePercent(2000, 1000)).toBe(100);
 		expect(offlineSavePercent(-10, 1000)).toBe(0);
+	});
+});
+
+describe("offlineSaveCancelled", () => {
+	test("an abort before the download completes is a cancellation", () => {
+		expect(offlineSaveCancelled(true, false)).toBe(true);
+	});
+
+	test("an abort after the download completed never hides a real finalize error", () => {
+		expect(offlineSaveCancelled(true, true)).toBe(false);
+		expect(offlineSaveCancelled(false, false)).toBe(false);
+		expect(offlineSaveCancelled(false, true)).toBe(false);
 	});
 });
 
@@ -99,6 +112,8 @@ describe("download implementation", () => {
 		expect(files).toContain("updateOfflineSaveProgress(copy.jobId,bytesWritten,totalBytes)");
 		expect(files).toContain("beginOfflineSave(copy.jobId,()=>controller.abort())");
 		expect(files).toContain("endOfflineSave(copy.jobId)");
+		expect(files).toContain("if(controller.signal.aborted||downloaded===null)thrownewOfflineSaveCancelledError();downloadCompleted=true;");
+		expect(files).toContain("if(offlineSaveCancelled(controller.signal.aborted,downloadCompleted))thrownewOfflineSaveCancelledError();");
 	});
 
 	test("the downloads screen shows progress and cancel for an active save instead of a local spinner", () => {

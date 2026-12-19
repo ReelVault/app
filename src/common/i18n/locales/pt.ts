@@ -239,6 +239,8 @@ export const pt: AppMessages = {
 	loadingGeneric: () => "Carregando…",
 	errorGeneric: () => "Algo deu errado",
 	errorNetwork: () => "Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.",
+	errorCertificate: () =>
+		"Não foi possível verificar o certificado HTTPS do servidor. Instale e confie na autoridade de certificação local do seu servidor ou use um certificado confiável neste dispositivo.",
 	errorOffline: () => "Offline — apenas downloads",
 	serverUnreachableDownloads: () => "Downloads neste celular",
 	serverUnreachableLibrary: () => "Biblioteca salva",
@@ -571,4 +573,11 @@ export const pt: AppMessages = {
 	securityPasswordRequired: () => "Informe sua senha",
 	totpCodeLength: (digits: number) => `Informe o código de ${digits} dígitos`,
 	dialogClose: () => "Fechar",
+	profilesEmpty: () => "Nenhum perfil ainda. Crie o primeiro para começar.",
+	searchNoTitleResults: () => "Nenhum título correspondente. As coleções correspondentes estão listadas ao lado.",
+	appErrorMessage: () => "O app encontrou um erro inesperado. Tente novamente; se continuar, reinicie o app.",
+	appErrorCode: (code: string) => `Código de erro: ${code}`,
+	startupTimeoutMessage: () => "A inicialização está demorando mais que o esperado. Você pode tentar novamente ou reiniciar o app.",
+	playerNoSubtitles: () => "Nenhuma legenda disponível.",
+	securitySessionsEmpty: () => "Nenhuma sessão ativa.",
 };

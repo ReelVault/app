@@ -9,10 +9,11 @@ const styles = StyleSheet.create({
 		fontSize: typography.label,
 	},
 	input: {
-		height: layout.inputHeight,
+		minHeight: layout.inputHeight,
 		borderRadius: radius.full,
 		borderWidth: layout.borderStrong,
 		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.sm,
 		fontSize: typography.body,
 	},
 });

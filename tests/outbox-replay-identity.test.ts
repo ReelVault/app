@@ -100,6 +100,29 @@ afterAll(() => {
 });
 
 describe("outbox replay identity", () => {
+	test("server URL normalization keeps queued operations matched to their owner server", async () => {
+		await sessionController.addServer("HTTP://192.168.1.10:3030/");
+		const repeatedId = await sessionController.addServer("http://192.168.1.10:3030");
+		expect(repeatedId).toBeDefined();
+		expect(sessionController.listServers()).toHaveLength(1);
+		expect(sessionController.serverUrl).toBe(SERVER);
+
+		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");
+		await sessionController.applySetCookie("current_profile_id=profile-1; Path=/");
+		await enqueueOperation({
+			key: playbackProgressOperationKey("file-1"),
+			kind: "playback-progress",
+			payload: { mediaFileId: "file-1", position: 120 },
+		});
+		respond = () => Response.json({ id: "entry-1" });
+
+		const result = await flushMutationOutbox();
+
+		expect(result).toEqual({ flushed: 1, remaining: 0 });
+		expect(requests).toHaveLength(1);
+		expect(requests[0]?.url).toBe(`${SERVER}/v1/me/playback-progress/file-1`);
+	}, 10_000);
+
 	test("a profile switch during the SDK retry wait keeps the operation queued for its owner", async () => {
 		await sessionController.addServer(SERVER);
 		await sessionController.applySetCookie("better-auth.session_token=tok; Path=/");

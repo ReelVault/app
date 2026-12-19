@@ -14,6 +14,8 @@ import {
 	controlFocusRows,
 	moveFocus,
 	optionFocusId,
+	pickerDefaultFocus,
+	pickerFocusableIds,
 	pickerFocusRows,
 	resolveFocus,
 	TV_FOCUS,
@@ -73,8 +75,8 @@ function useFocusModel(
 	const { playback, ended, nextEpisode } = player;
 	const prompts = useTvSkipPrompts(player);
 	const pickerContent = picker === null ? null : pickerPanelFor(picker, playback, onClosePicker);
-	const optionIds = pickerContent === null ? [] : pickerContent.options.map((option) => optionFocusId(option.key));
-	const selectedKey = pickerContent?.options.find((option) => option.selected)?.key;
+	const pickerOptions = pickerContent === null ? [] : pickerContent.options;
+	const optionIds = pickerFocusableIds(pickerOptions);
 	const controlRows = controlFocusRows({
 		ended,
 		hasNext: nextEpisode !== null,
@@ -84,8 +86,7 @@ function useFocusModel(
 		promptNextVisible: prompts.nextVisible,
 	});
 	const focusRows = pickerContent === null ? controlRows : pickerFocusRows(optionIds);
-	const pickerFallback = optionFocusId(selectedKey ?? pickerContent?.options.at(0)?.key ?? "");
-	const focusFallback = pickerContent === null ? controlDefaultFocus(ended) : pickerFallback;
+	const focusFallback = pickerContent === null ? controlDefaultFocus(ended) : (pickerDefaultFocus(pickerOptions) ?? "");
 	const active = controlsShown || pickerContent !== null;
 	const effectiveFocus = active ? resolveFocus(focusRows, focusedId, focusFallback) : null;
 	return { prompts, pickerContent, focusRows, effectiveFocus };
@@ -167,7 +168,8 @@ export function useTvPlayerController(player: Player, onRetry: () => void) {
 				endPrimary: nextEpisode === null ? onRetry : prompts.playNext,
 				endBack: finishAndClose,
 				selectOption: (optionId) => {
-					pickerContent?.options.find((option) => optionFocusId(option.key) === optionId)?.onSelect();
+					const option = pickerContent?.options.find((candidate) => optionFocusId(candidate.key) === optionId);
+					if (option !== undefined && !option.disabled) option.onSelect();
 				},
 			});
 		},

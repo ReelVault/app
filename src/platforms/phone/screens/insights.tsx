@@ -246,6 +246,7 @@ export default function InsightsScreen() {
 					loading={query.isLoading}
 					failed={query.isError && insights === undefined}
 					onRetry={() => detach(query.refetch())}
+					retryResetKey={range}
 					icon={Activity}
 					skeleton={<SkeletonGrid rows={2} />}
 				>

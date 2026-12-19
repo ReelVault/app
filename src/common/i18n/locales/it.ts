@@ -239,6 +239,8 @@ export const it: AppMessages = {
 	loadingGeneric: () => "Caricamento…",
 	errorGeneric: () => "Qualcosa è andato storto",
 	errorNetwork: () => "Impossibile raggiungere il server. Controlla la connessione e riprova.",
+	errorCertificate: () =>
+		"Impossibile verificare il certificato HTTPS del server. Installa e considera attendibile l’autorità di certificazione locale del server oppure usa un certificato attendibile per questo dispositivo.",
 	errorOffline: () => "Offline: solo download",
 	serverUnreachableDownloads: () => "Download su questo telefono",
 	serverUnreachableLibrary: () => "Libreria salvata",
@@ -574,4 +576,11 @@ export const it: AppMessages = {
 	securityPasswordRequired: () => "Inserisci la password",
 	totpCodeLength: (digits: number) => `Inserisci il codice di ${digits} cifre`,
 	dialogClose: () => "Chiudi",
+	profilesEmpty: () => "Ancora nessun profilo. Creane uno per iniziare.",
+	searchNoTitleResults: () => "Nessun titolo corrispondente. Le collezioni corrispondenti sono elencate a lato.",
+	appErrorMessage: () => "L’app ha incontrato un errore inaspettato. Riprova; se continua, riavvia l’app.",
+	appErrorCode: (code: string) => `Codice errore: ${code}`,
+	startupTimeoutMessage: () => "L’avvio sta impiegando più del previsto. Puoi riprovare o riavviare l’app.",
+	playerNoSubtitles: () => "Nessun sottotitolo disponibile.",
+	securitySessionsEmpty: () => "Nessuna sessione attiva.",
 };

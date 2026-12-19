@@ -5,6 +5,7 @@ import { collectionListFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
+import { t } from "@/common/i18n/messages";
 
 const PAGE_SIZE = 30;
 export const MIN_QUERY_LENGTH = 2;
@@ -58,6 +59,21 @@ export function openSearchResult(router: ReturnType<typeof useRouter>, result: S
 	if (result.type === "person") router.push(`/person/${result.id}`);
 	else if (result.type === "collection") router.push(`/collections/${result.id}`);
 	else if (result.type === "genre") router.push({ pathname: `/genres/${result.id}`, params: { name: result.title } });
+}
+
+export interface SearchEmptyState {
+	hasQuery: boolean;
+	loading: boolean;
+	failed: boolean;
+	hasCollectionMatches: boolean;
+}
+
+export function searchEmptyMessage(state: SearchEmptyState): string {
+	if (!state.hasQuery) return t().searchHint();
+	if (state.loading) return t().loadingGeneric();
+	if (state.failed) return t().errorGeneric();
+	if (state.hasCollectionMatches) return t().searchNoTitleResults();
+	return t().searchNoResults();
 }
 
 function fetchSearchPage(q: string, page: number): Promise<UniversalSearchResponse> {

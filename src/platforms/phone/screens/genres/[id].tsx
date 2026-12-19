@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
 
 export default function GenreScreen() {
 	const { colors } = useTheme();
-	const { router, serverUrl, genreQuery, title, sort, toggleSort, query, metadataItems, retry, retryGenre, loadMore, retryMore } =
+	const { router, serverUrl, genreId, genreQuery, title, sort, toggleSort, query, metadataItems, retry, retryGenre, loadMore, retryMore } =
 		useGenreScreen();
 	const items = metadataItems.map((item) => toCardItem(serverUrl, item));
 	const sortPrefix = `${t().filterSort()}: `;
@@ -56,6 +56,7 @@ export default function GenreScreen() {
 				loading={query.isLoading}
 				failed={query.isError && items.length === 0}
 				onRetry={retry}
+				retryResetKey={`${genreId}|${sort}`}
 				empty={items.length === 0}
 				icon={Popcorn}
 				emptyTitle={t().genresEmpty()}

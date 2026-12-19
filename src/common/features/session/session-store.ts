@@ -32,6 +32,7 @@ import {
 import { translateError, translateKnownServerError } from "@/common/i18n/error-text";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
+import { isTlsCertificateError } from "@/common/lib/network-errors";
 import { noop } from "@/common/lib/noop";
 import { type ServerContractVerdict, serverContractVerdict } from "@/common/lib/server-contract";
 import { inspectServerUrl, isInsecureHttpUrl } from "@/common/lib/server-url";
@@ -62,6 +63,7 @@ export interface SessionState {
 	errorMessage: string | undefined;
 
 	hydrate: () => Promise<void>;
+	retryHydration: () => Promise<void>;
 	validateActive: () => Promise<void>;
 	setNetInfoOnline: (online: boolean) => void;
 	connect: (rawUrl: string) => Promise<boolean>;
@@ -86,6 +88,11 @@ function serverCodeOf(error: unknown): string | undefined {
 
 function describeError(error: unknown): string {
 	return translateError(error);
+}
+
+function connectErrorMessage(error: unknown, serverAnswered: boolean): string {
+	if (serverAnswered) return t().errorGeneric();
+	return isTlsCertificateError(error) ? t().errorCertificate() : t().connectUnreachable();
 }
 
 function approvalFailure(error: unknown): QuickConnectApproval {
@@ -158,6 +165,7 @@ async function restorePushAfterFailedSave(epoch: number): Promise<void> {
 }
 
 let hydrateInFlight: Promise<void> | undefined;
+let hydrateGeneration = 0;
 
 function identityOfState(state: Pick<SessionState, "serverId" | "activeProfile">): QueryIdentity {
 	return normalizeIdentity({ serverId: state.serverId, profileId: state.activeProfile?.id });
@@ -211,7 +219,9 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 
 		hydrate: () => {
 			if (get().hydrated) return Promise.resolve();
-			hydrateInFlight ??= (async () => {
+			if (hydrateInFlight !== undefined) return hydrateInFlight;
+			const generation = ++hydrateGeneration;
+			hydrateInFlight = (async () => {
 				const epoch = bumpIdentityEpoch();
 				setUnauthorizedHandler((requestUrl) => {
 					// A 401 still in flight from a server we already switched away from must not end the new session.
@@ -251,11 +261,19 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 						});
 					}
 				} finally {
-					apply({ hydrated: true });
-					hydrateInFlight = undefined;
+					if (hydrateGeneration === generation) {
+						apply({ hydrated: true });
+						hydrateInFlight = undefined;
+					}
 				}
 			})();
 			return hydrateInFlight;
+		},
+
+		retryHydration: () => {
+			if (get().hydrated) return Promise.resolve();
+			hydrateInFlight = undefined;
+			return get().hydrate();
 		},
 
 		validateActive: async () => {
@@ -324,7 +342,13 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				// A network failure leaves the cached identity unusable for presentation: the
 				// unavailable server is shown instead of a stale profile. A previous denial stays
 				// sticky until the server answers again or the user explicitly changes session.
-				apply({ availability: availabilityForError(error), user: undefined, activeProfile: undefined });
+				const availability = availabilityForError(error);
+				apply({
+					availability,
+					...(availability === "unreachable" && isTlsCertificateError(error) ? { errorMessage: t().errorCertificate() } : {}),
+					user: undefined,
+					activeProfile: undefined,
+				});
 			}
 		},
 
@@ -393,7 +417,7 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				if (isCurrentIdentity(epoch)) {
 					if (serverAnswered) await restorePushAfterFailedSave(epoch);
 					apply({
-						errorMessage: serverAnswered ? t().errorGeneric() : t().connectUnreachable(),
+						errorMessage: connectErrorMessage(error, serverAnswered),
 						availability: availabilityForError(error),
 					});
 				}
@@ -836,7 +860,11 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 					});
 					return;
 				}
-				apply({ availability: availabilityForError(error) });
+				const availability = availabilityForError(error);
+				apply({
+					availability,
+					...(availability === "unreachable" && isTlsCertificateError(error) ? { errorMessage: t().errorCertificate() } : {}),
+				});
 			}
 		},
 

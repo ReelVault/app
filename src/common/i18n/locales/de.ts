@@ -239,6 +239,8 @@ export const de: AppMessages = {
 	loadingGeneric: () => "Wird geladen…",
 	errorGeneric: () => "Etwas ist schiefgelaufen",
 	errorNetwork: () => "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+	errorCertificate: () =>
+		"Das HTTPS-Zertifikat des Servers konnte nicht überprüft werden. Installiere und vertraue der lokalen Zertifizierungsstelle deines Servers oder verwende ein Zertifikat, dem dieses Gerät vertraut.",
 	errorOffline: () => "Offline – nur Downloads",
 	serverUnreachableDownloads: () => "Downloads auf diesem Telefon",
 	serverUnreachableLibrary: () => "Gespeicherte Bibliothek",
@@ -575,4 +577,12 @@ export const de: AppMessages = {
 	securityPasswordRequired: () => "Passwort eingeben",
 	totpCodeLength: (digits: number) => `${digits}-stelligen Code eingeben`,
 	dialogClose: () => "Schließen",
+	profilesEmpty: () => "Noch keine Profile. Erstelle das erste, um loszulegen.",
+	searchNoTitleResults: () => "Keine passenden Titel. Passende Sammlungen werden daneben aufgeführt.",
+	appErrorMessage: () =>
+		"Die App ist auf einen unerwarteten Fehler gestoßen. Versuche es erneut; wenn es weiterhin passiert, starte die App neu.",
+	appErrorCode: (code: string) => `Fehlercode: ${code}`,
+	startupTimeoutMessage: () => "Der Start dauert länger als erwartet. Du kannst es erneut versuchen oder die App neu starten.",
+	playerNoSubtitles: () => "Keine Untertitel verfügbar.",
+	securitySessionsEmpty: () => "Keine aktiven Sitzungen.",
 };

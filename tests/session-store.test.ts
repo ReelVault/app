@@ -263,6 +263,20 @@ describe("removeServer", () => {
 });
 
 describe("launch with the server unreachable", () => {
+	test("a certificate failure in the background probe reports the certificate problem", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = () => {
+			throw new Error("SSL peer certificate or SSH remote key was not OK");
+		};
+
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+
+		const state = useSessionStore.getState();
+		expect(state.availability).toBe("unreachable");
+		expect(state.errorMessage).toBe(t().errorCertificate());
+	});
+
 	test("hydrate mounts from storage alone, the background probe marks availability unreachable, and refresh recovers once it answers", async () => {
 		await signIn(SERVER_A, "tok-a");
 		respond = () => {
@@ -418,6 +432,28 @@ describe("launch with a rejected session", () => {
 		expect(state.denied).toBe(true);
 		expect(state.status).toBe("accessDenied");
 		expect(state.activeProfile).toBeUndefined();
+	});
+
+	test("a failed refresh after a denial keeps the account denied instead of clearing it", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({ [`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana") });
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+		expect(useSessionStore.getState().status).toBe("ready");
+
+		respond = () => Response.json({ code: "permission.denied", message: "Denied" }, { status: 403 });
+		await useSessionStore.getState().refresh();
+		expect(useSessionStore.getState().denied).toBe(true);
+
+		respond = () => {
+			throw new TypeError("Network request failed");
+		};
+		await useSessionStore.getState().refresh();
+
+		const state = useSessionStore.getState();
+		expect(state.denied).toBe(true);
+		expect(state.status).toBe("accessDenied");
+		expect(state.availability).toBe("unreachable");
 	});
 
 	test("a failed retry while offline keeps the account denied until a request succeeds", async () => {
@@ -912,6 +948,18 @@ describe("connect to an address that does not answer", () => {
 		expect(useSessionStore.getState().status).toBe("anonymous");
 		expect(useSessionStore.getState().errorMessage).toBeUndefined();
 	}, 20_000);
+
+	test("a certificate rejection on connect explains the certificate instead of a generic unreachable error", async () => {
+		respond = () => {
+			throw new Error("self signed certificate in certificate chain");
+		};
+
+		const connected = await useSessionStore.getState().connect(SERVER_B);
+
+		expect(connected).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe(t().errorCertificate());
+		expect(sessionController.listServers()).toEqual([]);
+	});
 
 	test("a server older than the app is refused with the reason and saved nowhere", async () => {
 		respond = answering({

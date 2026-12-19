@@ -205,6 +205,8 @@ export function usePlaybackSession(mediaFileId: string): PlaybackSessionControll
 	const createdOnceRef = useRef(false);
 	const sessionModeRef = useRef<PlaybackSession["mode"] | null>(null);
 
+	// The native HLS engine bypasses session-fetch; the playlist URL is SDK-derived from the
+	// validated server origin, which the store refuses when it is non-local cleartext HTTP.
 	const livePlaylistUrl = session
 		? `${reelvault.playbackSessions.getPlaylistUrl(session.sessionId)}?revision=${playlistRevision}`
 		: undefined;

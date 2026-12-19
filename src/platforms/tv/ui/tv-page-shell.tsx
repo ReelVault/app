@@ -10,6 +10,7 @@ const styles = StyleSheet.create({
 		paddingLeft: tvMetrics.contentX,
 		paddingRight: tvMetrics.safeX,
 		paddingTop: tvMetrics.safeTop + 12,
+		paddingBottom: tvMetrics.safeBottom,
 	},
 	content: {
 		flex: 1,

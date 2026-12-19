@@ -1,6 +1,7 @@
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
 import { ERROR_CODES, type ErrorCode } from "@reelvault/sdk/common";
 import { t } from "@/common/i18n/messages";
+import { isTlsCertificateError } from "@/common/lib/network-errors";
 
 const KNOWN_SERVER_ERROR_TEXT: Partial<Record<ErrorCode, () => string>> = {
 	"profile.playback_blocked": () => t().profilePlaybackBlocked(),
@@ -49,6 +50,9 @@ export function translateActionCode(code: ErrorCode | undefined): string {
 }
 
 export function translateError(error: unknown, fallback = t().errorGeneric()): string {
-	if (error instanceof NetworkError || error instanceof TimeoutError) return t().errorNetwork();
+	if (error instanceof NetworkError) {
+		return isTlsCertificateError(error) ? t().errorCertificate() : t().errorNetwork();
+	}
+	if (error instanceof TimeoutError) return t().errorNetwork();
 	return translateKnownServerError(error) ?? fallback;
 }

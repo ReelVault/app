@@ -4,7 +4,10 @@ import {
 	controlFocusRows,
 	moveFocus,
 	optionFocusId,
+	pickerDefaultFocus,
+	pickerFocusableIds,
 	pickerFocusRows,
+	pickerRowAccessibilityState,
 	resolveFocus,
 	TV_FOCUS,
 	type TvFocusRows,
@@ -64,6 +67,27 @@ describe("optionFocusId and pickerFocusRows", () => {
 	test("option ids are prefixed and every option gets its own row", () => {
 		expect(optionFocusId("pl")).toBe("option:pl");
 		expect(pickerFocusRows([optionFocusId("pl"), optionFocusId("en")])).toEqual([["option:pl"], ["option:en"]]);
+	});
+
+	test("disabled rows are skipped by D-pad focus and the default focus falls back to an enabled row", () => {
+		const options = [
+			{ key: "off", selected: false },
+			{ key: "none", selected: false, disabled: true },
+		];
+		expect(pickerFocusableIds(options)).toEqual(["option:off"]);
+		expect(pickerDefaultFocus(options)).toBe("option:off");
+		expect(
+			pickerDefaultFocus([
+				{ key: "off", selected: true },
+				{ key: "none", selected: false, disabled: true },
+			]),
+		).toBe("option:off");
+		expect(pickerDefaultFocus([{ key: "only", selected: true, disabled: true }])).toBeNull();
+	});
+
+	test("picker row accessibility state exposes disabled to screen readers", () => {
+		expect(pickerRowAccessibilityState(false, true)).toEqual({ selected: false, disabled: true });
+		expect(pickerRowAccessibilityState(true, false)).toEqual({ selected: true, disabled: false });
 	});
 });
 

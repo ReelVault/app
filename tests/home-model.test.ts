@@ -82,6 +82,11 @@ describe("homeHasShelfContent", () => {
 		expect(source).toContain("constempty=!(loading||homeHasShelfContent(shelfSources));");
 		expect(source).toContain("<HomeRailssources={shelfSources}");
 	});
+
+	test("the phone home loading gate waits for popular so its shelf cannot flash empty", () => {
+		const source = readFileSync(join(import.meta.dir, "..", "src/platforms/phone/screens/(main)/home.tsx"), "utf8").replace(/\s+/g, "");
+		expect(source).toContain("constloading=discover.isLoading||popular.isLoading||");
+	});
 });
 
 describe("anyHomeShelfFailed", () => {

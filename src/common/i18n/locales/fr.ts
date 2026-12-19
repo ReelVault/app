@@ -240,6 +240,8 @@ export const fr: AppMessages = {
 	loadingGeneric: () => "Chargement…",
 	errorGeneric: () => "Une erreur s’est produite",
 	errorNetwork: () => "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+	errorCertificate: () =>
+		"Impossible de vérifier le certificat HTTPS du serveur. Installez et faites confiance à l’autorité de certification locale de votre serveur, ou utilisez un certificat reconnu par cet appareil.",
 	errorOffline: () => "Hors ligne : téléchargements uniquement",
 	serverUnreachableDownloads: () => "Téléchargements sur ce téléphone",
 	serverUnreachableLibrary: () => "Bibliothèque enregistrée",
@@ -576,4 +578,11 @@ export const fr: AppMessages = {
 	securityPasswordRequired: () => "Saisissez votre mot de passe",
 	totpCodeLength: (digits: number) => `Saisissez le code à ${digits} chiffres`,
 	dialogClose: () => "Fermer",
+	profilesEmpty: () => "Aucun profil pour l’instant. Créez le premier pour commencer.",
+	searchNoTitleResults: () => "Aucun titre correspondant. Les collections correspondantes sont listées à côté.",
+	appErrorMessage: () => "L’application a rencontré une erreur inattendue. Réessayez ; si le problème persiste, redémarrez l’application.",
+	appErrorCode: (code: string) => `Code d’erreur : ${code}`,
+	startupTimeoutMessage: () => "Le démarrage prend plus de temps que prévu. Vous pouvez réessayer ou redémarrer l’application.",
+	playerNoSubtitles: () => "Aucun sous-titre disponible.",
+	securitySessionsEmpty: () => "Aucune session active.",
 };

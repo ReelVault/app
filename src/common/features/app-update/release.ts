@@ -1,11 +1,62 @@
 import { isNewerVersion } from "./version";
 
-const repositoryEnv: unknown = process.env.EXPO_PUBLIC_UPDATE_REPOSITORY;
-const apiUrlEnv: unknown = process.env.EXPO_PUBLIC_UPDATE_API_URL;
-const REPOSITORY = typeof repositoryEnv === "string" && repositoryEnv.length > 0 ? repositoryEnv : "ReelVault/app";
-const LATEST_RELEASE_API_URL =
-	typeof apiUrlEnv === "string" && apiUrlEnv.length > 0 ? apiUrlEnv : `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
-const LATEST_RELEASE_PAGE_URL = `https://github.com/${REPOSITORY}/releases/latest`;
+const DEFAULT_REPOSITORY = "ReelVault/app";
+const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+export interface UpdateEnvironment {
+	readonly EXPO_PUBLIC_UPDATE_REPOSITORY?: string | undefined;
+	readonly EXPO_PUBLIC_UPDATE_API_URL?: string | undefined;
+}
+
+export interface UpdateConfig {
+	repository: string;
+	latestReleaseApiUrl: string;
+	latestReleasePageUrl: string;
+}
+
+function parseRepository(value: string | undefined): string {
+	const trimmed = value?.trim();
+	if (trimmed === undefined || trimmed.length === 0 || !REPOSITORY_PATTERN.test(trimmed)) return DEFAULT_REPOSITORY;
+	const [owner, name] = trimmed.split("/");
+	if (owner === "." || owner === ".." || name === "." || name === "..") return DEFAULT_REPOSITORY;
+	return `${owner}/${name}`;
+}
+
+function parseApiUrl(value: string | undefined, repository: string): string {
+	const fallback = `https://api.github.com/repos/${repository}/releases/latest`;
+	const trimmed = value?.trim();
+	if (trimmed === undefined || trimmed.length === 0) return fallback;
+	try {
+		const url = new URL(trimmed);
+		if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.hostname.length === 0) return fallback;
+		return url.href;
+	} catch {
+		return fallback;
+	}
+}
+
+/**
+ * Resolves the public update-check endpoints from the build's public update env
+ * values. A malformed or insecure value is ignored in favour of the GitHub default,
+ * so a bad build setting cannot point the app at a plain-HTTP or malformed endpoint.
+ */
+export function resolveUpdateConfig(env: UpdateEnvironment): UpdateConfig {
+	const repository = parseRepository(env.EXPO_PUBLIC_UPDATE_REPOSITORY);
+	return {
+		repository,
+		latestReleaseApiUrl: parseApiUrl(env.EXPO_PUBLIC_UPDATE_API_URL, repository),
+		latestReleasePageUrl: `https://github.com/${repository}/releases/latest`,
+	};
+}
+
+// Direct member reads are what Expo's Babel transform inlines in production; passing
+// process.env itself would leave the values un-inlined in release bundles.
+const UPDATE_CONFIG = resolveUpdateConfig({
+	EXPO_PUBLIC_UPDATE_REPOSITORY: process.env.EXPO_PUBLIC_UPDATE_REPOSITORY,
+	EXPO_PUBLIC_UPDATE_API_URL: process.env.EXPO_PUBLIC_UPDATE_API_URL,
+});
+const LATEST_RELEASE_API_URL = UPDATE_CONFIG.latestReleaseApiUrl;
+const LATEST_RELEASE_PAGE_URL = UPDATE_CONFIG.latestReleasePageUrl;
 const LATEST_RELEASE_FETCH_TIMEOUT_MS = 15_000;
 const TV_ASSET_MARKER = /-tv-/i;
 const LEADING_V = /^v/;

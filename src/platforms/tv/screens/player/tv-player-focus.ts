@@ -25,8 +25,28 @@ export interface TvControlFocusInput {
 	promptNextVisible: boolean;
 }
 
+export interface PickerFocusOption {
+	key: string;
+	selected: boolean;
+	disabled?: boolean;
+}
+
 export function optionFocusId(key: string): string {
 	return `option:${key}`;
+}
+
+export function pickerFocusableIds(options: readonly PickerFocusOption[]): string[] {
+	return options.filter((option) => !option.disabled).map((option) => optionFocusId(option.key));
+}
+
+export function pickerDefaultFocus(options: readonly PickerFocusOption[]): string | null {
+	const focusable = options.filter((option) => !option.disabled);
+	const key = focusable.find((option) => option.selected)?.key ?? focusable.at(0)?.key;
+	return key === undefined ? null : optionFocusId(key);
+}
+
+export function pickerRowAccessibilityState(selected: boolean, disabled: boolean): { selected: boolean; disabled: boolean } {
+	return { selected, disabled };
 }
 
 export function controlDefaultFocus(ended: boolean) {

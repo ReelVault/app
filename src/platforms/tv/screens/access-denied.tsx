@@ -9,7 +9,7 @@ export default function TvAccessDeniedScreen() {
 	const { router, validating, retry } = useAccessDeniedScreen();
 	return (
 		<TvStatePanel icon={ShieldOff} title={t().accessDeniedTitle()} message={t().accessDeniedMessage()}>
-			<TvButton primary label={t().retryButton()} disabled={validating} onPress={() => detach(retry())} />
+			<TvButton primary label={t().retryButton()} loading={validating} disabled={validating} onPress={() => detach(retry())} />
 			<TvButton label={t().sessionExpiredServers()} onPress={() => router.replace("/servers")} />
 		</TvStatePanel>
 	);

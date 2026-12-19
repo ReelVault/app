@@ -6,7 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
-import { isInsecureHttpUrl, serverHost } from "@/common/lib/server-url";
+import { isInsecureHttpUrl, serverAddressUsesCleartext, serverHost } from "@/common/lib/server-url";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppBar } from "@/platforms/phone/ui/app-bar";
 import { AppButton } from "@/platforms/phone/ui/app-button";
@@ -97,6 +97,10 @@ export default function ServersScreen() {
 					const state = reachability[server.id] ?? "checking";
 					const isActive = server.serverUrl === activeServerUrl;
 					const insecure = isInsecureHttpUrl(server.serverUrl);
+					const cleartext = serverAddressUsesCleartext(server.serverUrl);
+					let warning: string | undefined;
+					if (insecure) warning = t().serversInsecureWarning();
+					else if (cleartext) warning = t().connectInsecureWarning();
 					const rowLabel = [serverHost(server.serverUrl), isActive ? t().serversActive() : undefined, reachabilityLabel(state)]
 						.filter((part): part is string => part !== undefined)
 						.join(", ");
@@ -112,9 +116,9 @@ export default function ServersScreen() {
 								<AppText variant="label" numberOfLines={1}>
 									{serverHost(server.serverUrl)}
 								</AppText>
-								{insecure ? (
+								{warning !== undefined ? (
 									<AppText variant="caption" color={colors.warning} numberOfLines={2}>
-										{t().serversInsecureWarning()}
+										{warning}
 									</AppText>
 								) : (
 									<AppText variant="caption" numberOfLines={1}>

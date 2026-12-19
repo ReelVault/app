@@ -525,6 +525,8 @@ export default function ProfilesScreen() {
 					loading={profilesQuery.isLoading}
 					failed={profilesQuery.isError && profiles.length === 0}
 					onRetry={() => detach(profilesQuery.refetch())}
+					empty={!(profilesQuery.isLoading || profilesQuery.isError) && profiles.length === 0}
+					emptyTitle={t().profilesEmpty()}
 					icon={Users}
 					skeleton={<AppText variant="body">{t().loadingProfiles()}</AppText>}
 				>

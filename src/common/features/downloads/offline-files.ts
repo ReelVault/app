@@ -19,7 +19,7 @@ import {
 	withOfflineCopy,
 	withoutOfflineCopy,
 } from "./offline-index";
-import { beginOfflineSave, endOfflineSave, updateOfflineSaveProgress } from "./offline-save-jobs";
+import { beginOfflineSave, endOfflineSave, offlineSaveCancelled, updateOfflineSaveProgress } from "./offline-save-jobs";
 
 const OFFLINE_DIRECTORY = new Directory(Paths.document, "offline");
 const OFFLINE_INDEX_KEY = "offline.copies.v1";
@@ -165,9 +165,12 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 	// owns the media file, not whichever one is active when the copy is played.
 	const ownerAtStart = currentOutboxOwner();
 	const temporary = temporaryFileFor(copy.jobId);
+	let downloadCompleted = false;
 	try {
 		deleteIfPresent(temporary);
 		const cookie = sessionController.getCookieHeader();
+		// Native download bypasses session-fetch; the URL is server-derived by the SDK from the
+		// validated server origin, which the store refuses when it is non-local cleartext HTTP.
 		const task = File.createDownloadTask(reelvault.downloads.getFileUrl(copy.jobId), temporary, {
 			headers: cookie !== undefined ? { Cookie: cookie } : {},
 			signal: controller.signal,
@@ -175,6 +178,7 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 		});
 		const downloaded = await task.downloadAsync();
 		if (controller.signal.aborted || downloaded === null) throw new OfflineSaveCancelledError();
+		downloadCompleted = true;
 		const target = offlineFileFor(copy.jobId);
 		const replaced = replacedFileFor(copy.jobId);
 		// The working copy stays in place until the new download is ready to land.
@@ -223,7 +227,7 @@ export async function saveJobOffline(copy: OfflineCopy): Promise<File> {
 		deleteIfPresent(replaced);
 		return target;
 	} catch (error) {
-		if (controller.signal.aborted) throw new OfflineSaveCancelledError();
+		if (offlineSaveCancelled(controller.signal.aborted, downloadCompleted)) throw new OfflineSaveCancelledError();
 		throw error;
 	} finally {
 		deleteIfPresent(temporary);

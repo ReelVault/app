@@ -42,7 +42,7 @@ export default function TvQuickConnectScreen() {
 			</TvText>
 			{mode === "choice" ? (
 				<>
-					<TvButton primary label={t().showCodeButton()} disabled={initiating} onPress={() => detach(startShow())} />
+					<TvButton primary label={t().showCodeButton()} loading={initiating} disabled={initiating} onPress={() => detach(startShow())} />
 					<TvButton label={t().enterCodeButton()} onPress={() => setMode("enter")} />
 				</>
 			) : null}
@@ -54,7 +54,7 @@ export default function TvQuickConnectScreen() {
 					</TvText>
 					<TvText variant="caption">{quickConnectExpiryText(secondsLeft)}</TvText>
 					{secondsLeft === 0 ? (
-						<TvButton primary label={t().newCodeButton()} disabled={initiating} onPress={() => detach(startShow())} />
+						<TvButton primary label={t().newCodeButton()} loading={initiating} disabled={initiating} onPress={() => detach(startShow())} />
 					) : null}
 				</>
 			) : null}
@@ -70,7 +70,7 @@ export default function TvQuickConnectScreen() {
 						returnKeyType="done"
 						onSubmitEditing={submitIfReady}
 					/>
-					<TvButton primary label={t().pairButton()} disabled={redeemLoading} onPress={submitIfReady} />
+					<TvButton primary label={t().pairButton()} loading={redeemLoading} disabled={redeemLoading} onPress={submitIfReady} />
 				</>
 			) : null}
 			{localError ? (

@@ -11,6 +11,7 @@ import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { MediaRow } from "@/platforms/phone/ui/browse/media-row";
 import { detailsStyles } from "@/platforms/phone/ui/details/details-styles";
+import { SkeletonRail } from "@/platforms/phone/ui/skeleton";
 import { Stack } from "@/platforms/phone/ui/stack";
 
 function DetailsCollectionRow({
@@ -29,6 +30,7 @@ function DetailsCollectionRow({
 	const cards = (items.data?.pages ?? []).flatMap((page) =>
 		page.data.map((item) => ({ ...toCardItem(serverUrl, item), isCurrent: item.id === metadataId })),
 	);
+	if (items.isLoading) return <SkeletonRail />;
 	if (items.isError && items.data === undefined) {
 		return (
 			<Stack gap="sm">

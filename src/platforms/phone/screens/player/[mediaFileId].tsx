@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { lockAsync, OrientationLock } from "expo-screen-orientation";
+import type { OrientationLock } from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
@@ -26,6 +26,11 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { useTheme } from "@/common/lib/theme-context";
 import { showToast } from "@/common/lib/toast-store";
+import {
+	currentPlayerOrientation,
+	lockPlayerLandscape,
+	restorePlayerOrientation,
+} from "@/platforms/phone/features/player/player-orientation";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppText } from "@/platforms/phone/ui/app-text";
@@ -117,10 +122,22 @@ function PlayerScreenContent({ fileId, onRetry }: { fileId: string; onRetry: () 
 	}, [controlsVisible, paused, ended, scrubbing, pickerKind, chaptersOpen, lastInteractionAt]);
 
 	useEffect(() => {
-		detach(lockAsync(OrientationLock.LANDSCAPE));
+		const lifecycle = { disposed: false, locked: false };
+		const isDisposed = (): boolean => lifecycle.disposed;
+		let previous: OrientationLock | undefined;
+		const enter = async (): Promise<void> => {
+			const captured = await currentPlayerOrientation();
+			if (isDisposed()) return;
+			previous = captured;
+			const didLock = await lockPlayerLandscape();
+			lifecycle.locked = didLock;
+			if (didLock && isDisposed()) await restorePlayerOrientation(previous);
+		};
+		detach(enter());
 		return () => {
-			detach(lockAsync(OrientationLock.PORTRAIT_UP));
+			lifecycle.disposed = true;
 			tapTimer.clear();
+			if (lifecycle.locked) detach(restorePlayerOrientation(previous));
 		};
 	}, [tapTimer]);
 

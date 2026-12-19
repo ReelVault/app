@@ -79,7 +79,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-ccache-${{ hashFiles('bun.lock') }}
+          key: ${{ runner.os }}-ccache-${{ hashFiles('bun.lock', 'package.json', 'app.config.ts', 'plugins/**', 'modules/**/android/**', 'scripts/android-build.ts') }}
           restore-keys: ${{ runner.os }}-ccache-
 
       - name: Generate native Android project
@@ -90,9 +90,11 @@ jobs:
       - name: Generate warm keystore
         run: |
           set -euo pipefail
+          umask 077
           keytool -genkeypair -keystore "$RUNNER_TEMP/warm.jks" -alias warm \
             -storepass warmpass -keypass warmpass -keyalg RSA -keysize 2048 \
             -validity 365 -dname "CN=ReelVault cache warm"
+          chmod 600 "$RUNNER_TEMP/warm.jks"
 
       - name: Build release APK
         env:

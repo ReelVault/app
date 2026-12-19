@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { tvColors } from "./tokens";
 import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
 import { TvText } from "./tv-text";
@@ -9,6 +9,7 @@ export interface TvButtonProps extends Omit<TvFocusableProps, "children" | "styl
 	label: string;
 	icon?: LucideIcon;
 	primary?: boolean;
+	loading?: boolean;
 }
 
 function buttonBackground(focused: boolean, primary: boolean): string {
@@ -16,7 +17,13 @@ function buttonBackground(focused: boolean, primary: boolean): string {
 	return primary ? tvColors.accent : "rgba(255,255,255,0.16)";
 }
 
-export function TvButton({ label, icon: Icon, primary = false, ...props }: TvButtonProps): ReactNode {
+export function TvButton({ label, icon: Icon, primary = false, loading = false, ...rest }: TvButtonProps): ReactNode {
+	const props = {
+		...rest,
+		disabled: loading ? true : rest.disabled,
+		accessibilityLabel: rest.accessibilityLabel ?? label,
+		accessibilityState: loading ? { ...rest.accessibilityState, busy: true } : rest.accessibilityState,
+	};
 	return (
 		<TvFocusable ring={false} scale={1.06} borderRadius={999} {...props}>
 			{({ focused }) => {
@@ -34,10 +41,16 @@ export function TvButton({ label, icon: Icon, primary = false, ...props }: TvBut
 							backgroundColor: background,
 						}}
 					>
-						{Icon !== undefined && <Icon size={20} color={foreground} />}
-						<TvText variant="label" color={foreground} numberOfLines={1} style={{ flexShrink: 1 }}>
-							{label}
-						</TvText>
+						{loading ? (
+							<ActivityIndicator size="small" color={foreground} />
+						) : (
+							<>
+								{Icon !== undefined && <Icon size={20} color={foreground} />}
+								<TvText variant="label" color={foreground} numberOfLines={1} style={{ flexShrink: 1 }}>
+									{label}
+								</TvText>
+							</>
+						)}
 					</View>
 				);
 			}}

@@ -36,8 +36,8 @@ const createStyles = (colors: ThemeColors) =>
 			flex: 1,
 		},
 		stepperButton: {
-			width: 36,
-			height: 36,
+			width: layout.touchTarget,
+			height: layout.touchTarget,
 			borderRadius: radius.sm,
 			backgroundColor: colors.surfaceElevated,
 			alignItems: "center",
@@ -170,7 +170,9 @@ export function StepperRow({ label, value, min, max, step, format, onChange }: S
 					accessibilityLabel={`${MINUS_GLYPH} ${label}`}
 					accessibilityState={{ disabled: value <= min }}
 				>
-					<AppText style={styles.stepperLabel}>{MINUS_GLYPH}</AppText>
+					<AppText style={styles.stepperLabel} allowFontScaling={false}>
+						{MINUS_GLYPH}
+					</AppText>
 				</AppPressable>
 				<AppText variant="label" color={colors.textMuted} accessibilityLabel={`${label}: ${format ? format(value) : value}`}>
 					{format !== undefined ? format(value) : String(value)}
@@ -184,7 +186,9 @@ export function StepperRow({ label, value, min, max, step, format, onChange }: S
 					accessibilityLabel={`${PLUS_GLYPH} ${label}`}
 					accessibilityState={{ disabled: value >= max }}
 				>
-					<AppText style={styles.stepperLabel}>{PLUS_GLYPH}</AppText>
+					<AppText style={styles.stepperLabel} allowFontScaling={false}>
+						{PLUS_GLYPH}
+					</AppText>
 				</AppPressable>
 			</Row>
 		</View>

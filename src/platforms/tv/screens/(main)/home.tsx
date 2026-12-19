@@ -10,6 +10,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
 import { TvHomeBrowseRow } from "@/platforms/tv/screens/home/tv-home-browse-row";
 import { TvHomeBackdrop, TvHomeHeroHeader } from "@/platforms/tv/screens/home/tv-home-hero";
 import { useTvHomeHeroStore } from "@/platforms/tv/screens/home/tv-home-hero-store";
@@ -25,7 +26,6 @@ import { TvHomeMessage, TvHomeSkeleton } from "@/platforms/tv/screens/home/tv-ho
 import { TvUpdateNotice } from "@/platforms/tv/screens/home/tv-update-notice";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
-import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/platforms/tv/ui/tv-query-retry";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf } from "@/platforms/tv/ui/tv-shelf";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -277,7 +277,7 @@ export default function TvHomeScreen() {
 		detach(popular.refetch());
 	}, [continueWatching, discover, popular]);
 
-	if (identity !== "ready" || expiry !== "valid") return null;
+	if (identity !== "ready" || expiry !== "valid") return <TvHomeSkeleton heroHeight={heroHeight} />;
 	if (loading && !showRetry) return <TvHomeSkeleton heroHeight={heroHeight} />;
 	if (showRetry) {
 		return <TvHomeMessage text={t().errorGeneric()} actionLabel={t().retryButton()} onAction={refreshAll} />;

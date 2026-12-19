@@ -78,7 +78,8 @@ export default function CollectionsScreen() {
 	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
 	const [filter, setFilter] = useState("");
-	const query = useCollections(useDebouncedValue(filter, SEARCH_DEBOUNCE_MS));
+	const debouncedFilter = useDebouncedValue(filter, SEARCH_DEBOUNCE_MS);
+	const query = useCollections(debouncedFilter);
 	const collections = flattenPages(query.data?.pages);
 	const filtering = filter.trim().length > 0;
 
@@ -115,6 +116,7 @@ export default function CollectionsScreen() {
 				loading={query.isLoading}
 				failed={query.isError && collections.length === 0}
 				onRetry={() => detach(query.refetch())}
+				retryResetKey={debouncedFilter.trim()}
 				empty={collections.length === 0}
 				icon={Layers}
 				emptyTitle={filtering ? t().collectionsFilterEmpty() : t().collectionsEmpty()}

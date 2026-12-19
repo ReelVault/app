@@ -3,7 +3,7 @@ import { memo, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type AccessibilityActionEvent, FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
-import { optionFocusId } from "./tv-player-focus";
+import { optionFocusId, pickerRowAccessibilityState } from "./tv-player-focus";
 import { panelScrollOffset } from "./tv-player-panel-scroll";
 
 const PANEL_WIDTH = 340;
@@ -17,6 +17,7 @@ export interface TvPlayerPanelOption {
 	key: string;
 	label: string;
 	selected: boolean;
+	disabled?: boolean;
 	onSelect: () => void;
 }
 
@@ -72,25 +73,26 @@ function rowBackground(focused: boolean, selected: boolean) {
 interface PanelRowProps {
 	label: string;
 	selected: boolean;
+	disabled?: boolean;
 	focused: boolean;
 	onSelect: () => void;
 }
 
 const panelRowActions = [{ name: "activate" }];
 
-const PanelRow = memo(function PanelRow({ label, selected, focused, onSelect }: PanelRowProps): ReactNode {
+const PanelRow = memo(function PanelRow({ label, selected, disabled = false, focused, onSelect }: PanelRowProps): ReactNode {
 	const foreground = focused ? tvColors.focusText : tvColors.textPrimary;
 	return (
 		<View
 			accessible
 			accessibilityRole="button"
 			accessibilityLabel={label}
-			accessibilityState={{ selected }}
+			accessibilityState={pickerRowAccessibilityState(selected, disabled)}
 			accessibilityActions={panelRowActions}
 			onAccessibilityAction={(event: AccessibilityActionEvent) => {
-				if (event.nativeEvent.actionName === "activate") onSelect();
+				if (!disabled && event.nativeEvent.actionName === "activate") onSelect();
 			}}
-			style={[styles.row, { backgroundColor: rowBackground(focused, selected) }]}
+			style={[styles.row, { backgroundColor: rowBackground(focused, selected) }, disabled && { opacity: 0.5 }]}
 		>
 			<View style={styles.check}>{selected ? <Check size={CHECK_SIZE} color={foreground} /> : null}</View>
 			<TvText variant="label" color={foreground} style={styles.label}>
@@ -112,7 +114,13 @@ export function TvPlayerPanel({ title, options, focusedId }: TvPlayerPanelProps)
 	const pendingRetryIndexRef = useRef<number | null>(null);
 	const renderItem = useCallback<ListRenderItem<TvPlayerPanelOption>>(
 		({ item }) => (
-			<PanelRow label={item.label} selected={item.selected} focused={focusedId === optionFocusId(item.key)} onSelect={item.onSelect} />
+			<PanelRow
+				label={item.label}
+				selected={item.selected}
+				disabled={item.disabled}
+				focused={focusedId === optionFocusId(item.key)}
+				onSelect={item.onSelect}
+			/>
 		),
 		[focusedId],
 	);

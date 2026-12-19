@@ -65,7 +65,8 @@ const styles = StyleSheet.create({
 export default function PlaylistScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
-	const { serverUrl, playlist, items, title, loading, failed, staleError, retry, moveItem, removePlaylistItem, busy } = usePlaylistScreen();
+	const { serverUrl, playlistId, playlist, items, title, loading, failed, staleError, retry, moveItem, removePlaylistItem, busy } =
+		usePlaylistScreen();
 
 	return (
 		<Screen>
@@ -85,6 +86,7 @@ export default function PlaylistScreen() {
 				loading={loading}
 				failed={failed}
 				onRetry={retry}
+				retryResetKey={playlistId}
 				empty={items.length === 0}
 				icon={ListVideo}
 				emptyTitle={t().playlistEmptyItems()}

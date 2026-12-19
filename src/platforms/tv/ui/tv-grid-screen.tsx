@@ -4,6 +4,7 @@ import { FlatList, type ListRenderItem, StyleSheet, useWindowDimensions, View } 
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
+import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
 import { tvColors, tvMetrics } from "./tokens";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
@@ -11,7 +12,6 @@ import { resolveTvEmptyAction } from "./tv-empty-action";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { firstEnabledIndex, type TvGridItem } from "./tv-grid-item";
-import { retryResetKeyWithIdentity, useRetryAfterFailure } from "./tv-query-retry";
 import { TvText } from "./tv-text";
 
 type TvGridVariant = "poster" | "tile";

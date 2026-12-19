@@ -239,6 +239,8 @@ export const pl = {
 	loadingGeneric: () => "Ładowanie…",
 	errorGeneric: () => "Coś poszło nie tak",
 	errorNetwork: () => "Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.",
+	errorCertificate: () =>
+		"Nie udało się zweryfikować certyfikatu HTTPS serwera. Zainstaluj i zaufaj lokalnemu centrum certyfikacji serwera lub użyj certyfikatu zaufanego przez urządzenie.",
 	errorOffline: () => "Offline — tylko pobrane pliki",
 	serverUnreachableDownloads: () => "Pobrane na telefonie",
 	serverUnreachableLibrary: () => "Zapisana biblioteka",
@@ -575,4 +577,11 @@ export const pl = {
 	securityPasswordRequired: () => "Podaj hasło",
 	totpCodeLength: (digits: number) => `Podaj ${digits}-cyfrowy kod`,
 	dialogClose: () => "Zamknij",
+	profilesEmpty: () => "Brak profili. Utwórz pierwszy, aby zacząć.",
+	searchNoTitleResults: () => "Brak pasujących tytułów. Pasujące kolekcje są wypisane obok.",
+	appErrorMessage: () => "Aplikacja napotkała nieoczekiwany błąd. Spróbuj ponownie; jeśli problem wraca, uruchom aplikację ponownie.",
+	appErrorCode: (code: string) => `Kod błędu: ${code}`,
+	startupTimeoutMessage: () => "Uruchamianie trwa dłużej niż powinno. Możesz spróbować ponownie lub uruchomić aplikację od nowa.",
+	playerNoSubtitles: () => "Brak dostępnych napisów.",
+	securitySessionsEmpty: () => "Brak aktywnych sesji.",
 } as const;

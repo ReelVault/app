@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-	type QueryRetryLatchInput,
-	retryLatchAfter,
-	retryResetKeyWithIdentity,
-	retryVisibleAfterFailure,
-} from "@/platforms/tv/ui/tv-query-retry";
+import { type QueryRetryLatchInput, retryLatchAfter, retryResetKeyWithIdentity, retryVisibleAfterFailure } from "@/common/ui/query-retry";
 
 function render(input: Omit<QueryRetryLatchInput, "failedBefore">, failedBefore: boolean): { visible: boolean; failedBefore: boolean } {
 	const full = { ...input, failedBefore };

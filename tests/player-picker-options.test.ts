@@ -8,9 +8,8 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "pl" }],
 }));
 
-const { audioPickerOptions, selectedOptionIndex, SUBTITLE_RETRY_OPTION_KEY, subtitlePickerOptions } = await import(
-	"@/common/features/player/player-picker-options"
-);
+const { audioPickerOptions, selectedOptionIndex, SUBTITLE_NONE_OPTION_KEY, SUBTITLE_RETRY_OPTION_KEY, subtitlePickerOptions } =
+	await import("@/common/features/player/player-picker-options");
 const { t } = await import("@/common/i18n/messages");
 
 type PlaybackController = Parameters<typeof subtitlePickerOptions>[0];
@@ -185,6 +184,21 @@ describe("subtitlePickerOptions", () => {
 	test("healthy subtitles offer no retry", () => {
 		const options = subtitlePickerOptions(playbackStub(), noop);
 		expect(options.some((candidate) => candidate.key === SUBTITLE_RETRY_OPTION_KEY)).toBe(false);
+	});
+
+	test("no subtitle tracks shows an explicit, non-selectable no-subtitles row beside Off", () => {
+		const options = subtitlePickerOptions(playbackStub({ subtitles: [] }), noop);
+		const noSubtitles = options.find((candidate) => candidate.key === SUBTITLE_NONE_OPTION_KEY);
+
+		expect(options.map((candidate) => candidate.key)).toEqual(["off", SUBTITLE_NONE_OPTION_KEY]);
+		expect(noSubtitles).toMatchObject({ disabled: true, label: t().playerNoSubtitles(), selected: false });
+		expect(options.some((candidate) => candidate.key === SUBTITLE_RETRY_OPTION_KEY)).toBe(false);
+	});
+
+	test("a failed subtitle load shows retry instead of the no-subtitles row", () => {
+		const options = subtitlePickerOptions(playbackStub({ subtitles: [], subtitlesLoadFailed: true }), noop);
+		expect(options.map((candidate) => candidate.key)).toEqual(["off", SUBTITLE_RETRY_OPTION_KEY]);
+		expect(options.some((candidate) => candidate.key === SUBTITLE_NONE_OPTION_KEY)).toBe(false);
 	});
 
 	test("reads subtitle tracks from the resource slice and marks the active session track", () => {

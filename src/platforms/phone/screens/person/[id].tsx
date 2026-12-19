@@ -202,6 +202,7 @@ export default function PersonScreen(): ReactNode {
 				loading={personQuery.isLoading}
 				failed={personQuery.isError && person === undefined && items.length === 0}
 				onRetry={() => detach(personQuery.refetch())}
+				retryResetKey={personId}
 				icon={CloudOff}
 			>
 				<PosterGrid

@@ -16,25 +16,27 @@ const LINE_BREAK = /\r?\n/;
 
 function parseLineRecords(lcov: string): Map<string, FileLines> {
 	const files = new Map<string, FileLines>();
-	let current: FileLines | undefined;
+	let byLine = new Map<number, number>();
+	let inRecord = false;
 	for (const rawLine of lcov.split(LINE_BREAK)) {
 		if (rawLine.startsWith("SF:")) {
 			const file = rawLine.slice("SF:".length).trim();
-			current = files.get(file) ?? new Map<number, number>();
-			files.set(file, current);
+			byLine = files.get(file) ?? new Map<number, number>();
+			files.set(file, byLine);
+			inRecord = true;
 			continue;
 		}
 		if (rawLine === "end_of_record") {
-			current = undefined;
+			inRecord = false;
 			continue;
 		}
-		if (current === undefined || !rawLine.startsWith("DA:")) continue;
+		if (!(inRecord && rawLine.startsWith("DA:"))) continue;
 		const separator = rawLine.indexOf(",", "DA:".length);
 		if (separator === -1) continue;
 		const line = Number.parseInt(rawLine.slice("DA:".length, separator), 10);
 		const hits = Number.parseInt(rawLine.slice(separator + 1), 10);
 		if (!(Number.isFinite(line) && Number.isFinite(hits))) continue;
-		current.set(line, Math.max(current.get(line) ?? 0, hits));
+		byLine.set(line, Math.max(byLine.get(line) ?? 0, hits));
 	}
 	return files;
 }

@@ -7,6 +7,7 @@ await mock.module("expo-localization", () => ({
 }));
 
 await mock.module("react-native", () => ({
+	ActivityIndicator: "ActivityIndicator",
 	Animated: { createAnimatedComponent: (component: unknown) => component, View: "AnimatedView" },
 	Platform: { OS: "android" },
 	Pressable: "Pressable",
@@ -24,9 +25,9 @@ await mock.module("@/common/features/session/session-store", () => ({
 	useSessionStore: (selector: (state: { activeProfile: { id: string } }) => unknown) => selector({ activeProfile: { id: "profile-1" } }),
 }));
 
-// The retry latch itself is covered by tv-query-retry.test.ts; here it is reduced to "a failure shows the retry".
-const retryModule = await import("@/platforms/tv/ui/tv-query-retry");
-await mock.module("@/platforms/tv/ui/tv-query-retry", () => ({
+// The retry latch itself is covered by query-retry.test.ts; here it is reduced to "a failure shows the retry".
+const retryModule = await import("@/common/ui/query-retry");
+await mock.module("@/common/ui/query-retry", () => ({
 	...retryModule,
 	useRetryAfterFailure: (_loading: boolean, failed: boolean) => failed,
 }));

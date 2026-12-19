@@ -7,7 +7,12 @@ await mock.module("expo", () => ({
 	requireNativeView: () => "TvFocusRegion",
 }));
 
+await mock.module("react-native-safe-area-context", () => ({
+	useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }),
+}));
+
 await mock.module("react-native", () => ({
+	ActivityIndicator: "ActivityIndicator",
 	Animated: { createAnimatedComponent: (component: unknown) => component, View: "AnimatedView" },
 	Modal: "Modal",
 	Platform: { OS: "android" },
@@ -33,7 +38,7 @@ function renderStatePanel(
 	props: Partial<Omit<Parameters<typeof TvStatePanel>[0], "children">> = {},
 	children: ReactNode = null,
 ): RenderedNode[] {
-	return renderTree(createElement(TvStatePanel, { icon, message: "Message", title: "Title", ...props }, children), { opaque });
+	return renderTree(TvStatePanel({ icon, message: "Message", title: "Title", ...props, children }), { opaque });
 }
 
 describe("TvStatePanel", () => {

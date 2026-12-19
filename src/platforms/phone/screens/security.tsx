@@ -92,7 +92,7 @@ export default function SecurityScreen() {
 						<AppButton label={t().retryButton()} variant="ghost" onPress={() => detach(refetchSessions())} />
 					</SettingsBlock>
 				) : null}
-				{sessionRows}
+				{sessions.data.length === 0 ? <AppText variant="body">{t().securitySessionsEmpty()}</AppText> : sessionRows}
 			</>
 		);
 	} else if (sessionsIsPending) {

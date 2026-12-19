@@ -5,16 +5,29 @@ name: Release Android
 # release, keep getting the phone build. Bump "version" in package.json on main, merge,
 # then push the matching tag (v1.2.3). The workflow refuses to release unless the tag is on main,
 # matches package.json, is newer than every earlier tag, and CI passed on the tagged commit.
+# Manual dispatch runs the same verify/build pipeline for a chosen tag; dry_run (the default)
+# builds and uploads artifacts without creating or updating the GitHub release.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify and build (vX.Y.Z)"
+        required: true
+        type: string
+      dry_run:
+        description: "Build and verify only, without publishing the GitHub release"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
   checks: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -23,11 +36,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      commit: ${{ steps.commit.outputs.commit }}
       version: ${{ steps.version.outputs.version }}
     steps:
+      - name: Resolve release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-}"
+          if [ -z "$tag" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::No release tag: push a v* tag or provide the tag input as vX.Y.Z."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          ref: ${{ steps.tag.outputs.tag }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -37,12 +67,16 @@ jobs:
           git fetch --force --tags origin
           git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
 
+      - name: Resolve tagged commit
+        id: commit
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Confirm tagged commit is on main
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+          if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main; then
             echo "::error::$TAG points to a commit that is not on main"
             exit 1
           fi
@@ -54,13 +88,13 @@ jobs:
 
       - name: Check version bump
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: bun scripts/release-check.ts "$TAG"
 
       - name: Resolve version
         id: version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
   # Reuses the CI result for this commit when it exists, and falls back to running the checks when it does not.
@@ -77,22 +111,23 @@ jobs:
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
+          CHECK_SHA: ${{ needs.verify.outputs.commit }}
         run: |
           set -euo pipefail
           check_name="Code quality and tests"
           deadline=$(( $(date +%s) + 1800 ))
           while true; do
             runs="$(gh api --paginate \
-              "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+              "repos/$GITHUB_REPOSITORY/commits/$CHECK_SHA/check-runs" \
               --jq ".check_runs[] | select(.name == \"$check_name\") | [.status, (.conclusion // \"\")] | @tsv")"
             if [ -z "$runs" ]; then
-              echo "No CI result for this commit, running the checks as a fallback."
+              echo "No CI result for $CHECK_SHA, running the checks as a fallback."
               echo "decision=missing" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             if printf '%s\n' "$runs" | awk -F'\t' '$1 != "completed" { pending = 1 } END { exit !pending }'; then
               if [ "$(date +%s)" -ge "$deadline" ]; then
-                echo "::error::CI is still running for $GITHUB_SHA after 30 minutes; push the tag again when it finishes."
+                echo "::error::CI is still running for $CHECK_SHA after 30 minutes; push the tag again when it finishes."
                 exit 1
               fi
               echo "CI is still running for this commit, waiting 30s."
@@ -101,10 +136,10 @@ jobs:
             fi
             failed="$(printf '%s\n' "$runs" | awk -F'\t' '$1 == "completed" && $2 != "success" && $2 != "neutral" && $2 != "skipped" { print $2 }' | sort -u | tr '\n' ' ')"
             if [ -n "$failed" ]; then
-              echo "::error::CI failed for $GITHUB_SHA ($failed); refusing to build the release."
+              echo "::error::CI failed for $CHECK_SHA ($failed); refusing to build the release."
               exit 1
             fi
-            echo "CI passed for $GITHUB_SHA, reusing the result."
+            echo "CI passed for $CHECK_SHA, reusing the result."
             echo "decision=passed" >> "$GITHUB_OUTPUT"
             exit 0
           done
@@ -114,6 +149,8 @@ jobs:
     needs: gate
     if: needs.gate.outputs.decision == 'missing'
     uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.verify.outputs.commit }}
 
   build:
     name: Build ${{ matrix.name }} APK
@@ -160,6 +197,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          ref: ${{ needs.verify.outputs.commit }}
           persist-credentials: false
 
       - name: Set up Bun
@@ -217,7 +255,9 @@ jobs:
             fi
           done
           if [ "$missing" -ne 0 ]; then exit 1; fi
+          umask 077
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          chmod 600 "$RUNNER_TEMP/release.jks"
 
       - name: Install ccache
         run: command -v ccache >/dev/null 2>&1 || sudo apt-get install -y ccache
@@ -227,7 +267,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-ccache-${{ hashFiles('bun.lock') }}
+          key: ${{ runner.os }}-ccache-${{ hashFiles('bun.lock', 'package.json', 'app.config.ts', 'plugins/**', 'modules/**/android/**', 'scripts/android-build.ts') }}
           restore-keys: ${{ runner.os }}-ccache-
 
       - name: Build release APK
@@ -277,7 +317,7 @@ jobs:
   publish:
     name: Publish release
     needs: [verify, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Configure "Required reviewers" on this environment to approve each release before it is published.
@@ -294,6 +334,7 @@ jobs:
       - name: Checkout changelog
         uses: actions/checkout@v7
         with:
+          ref: ${{ needs.verify.outputs.tag }}
           sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -302,7 +343,7 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.verify.outputs.tag }}
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail

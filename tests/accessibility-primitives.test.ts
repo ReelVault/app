@@ -66,7 +66,7 @@ describe("phone accessibility states and labels", () => {
 });
 
 describe("announcements and navigation roles", () => {
-	test("both toast hosts expose a live region and route iOS announcements through one hook", () => {
+	test("both toast hosts expose a live region and announce through one hook on every platform", () => {
 		for (const path of ["src/platforms/phone/ui/toast.tsx", "src/platforms/tv/ui/tv-toast.tsx"]) {
 			const source = compactSource(path);
 
@@ -74,7 +74,9 @@ describe("announcements and navigation roles", () => {
 			expect(source).toContain('accessibilityLiveRegion={toast.variant==="error"?"assertive":"polite"}');
 			expect(source).toContain('accessibilityRole={toast.variant==="error"?"alert":"text"}');
 		}
-		expect(compactSource("src/common/ui/use-toast-announcement.ts")).toContain("AccessibilityInfo.announceForAccessibility(toast.message)");
+		const announcement = compactSource("src/common/ui/use-toast-announcement.ts");
+		expect(announcement).toContain("AccessibilityInfo.announceForAccessibility(toast.message)");
+		expect(announcement).not.toContain("Platform.OS");
 	});
 
 	test("the bottom bar items are navigation buttons, not tabs without a tablist", () => {
@@ -126,7 +128,7 @@ describe("TV player accessibility", () => {
 		expect(panel).toContain("accessible");
 		expect(panel).toContain('accessibilityRole="button"');
 		expect(panel).toContain("accessibilityLabel={label}");
-		expect(panel).toContain("accessibilityState={{selected}}");
+		expect(panel).toContain("accessibilityState={pickerRowAccessibilityState(selected,disabled)}");
 		expect(panel).toContain("accessibilityActions={panelRowActions}");
 		expect(panel).toContain("onSelect={item.onSelect}");
 	});
