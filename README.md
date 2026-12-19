@@ -55,7 +55,7 @@ Built with Expo and React Native, one codebase for iOS, Android and Android TV.
 <details>
 <summary><b>Run it from source</b></summary>
 
-You need [Bun](https://bun.sh) 1.4.2 or newer, a ReelVault server on your network, and Android Studio (or Xcode on macOS).
+You need [Bun](https://bun.sh) 1.5.0 or newer, a ReelVault server on your network, and Android Studio (or Xcode on macOS).
 
 ```bash
 bun install
