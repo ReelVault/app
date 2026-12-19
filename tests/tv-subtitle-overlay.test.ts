@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import type { ReactElement } from "react";
 
 await mock.module("react-native", () => ({
+	Dimensions: { get: () => ({ height: 540, width: 960 }) },
 	Platform: { OS: "android" },
 	StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 	Text: "Text",

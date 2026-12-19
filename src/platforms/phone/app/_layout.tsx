@@ -5,6 +5,7 @@ import { AppRoot, AppStack } from "@/common/ui/app-root";
 import { AppRouteErrorBoundary } from "@/common/ui/app-route-error-boundary";
 import { registerPhoneDeviceNotifications } from "@/platforms/phone/features/notifications/device/bridge";
 import { DeviceNotificationHost } from "@/platforms/phone/features/notifications/device/notification-host";
+import { useDeviceOrientationPolicy } from "@/platforms/phone/features/tablet-orientation";
 import { PhoneTabBar, TabBarVisibilityProvider, useTabBarShown } from "@/platforms/phone/ui/main-tab-bar";
 import { OfflineBanner } from "@/platforms/phone/ui/offline-banner";
 import { ToastHost } from "@/platforms/phone/ui/toast";
@@ -35,6 +36,7 @@ const PhoneStack = memo(function PhoneStack() {
 });
 
 function PhoneShell() {
+	useDeviceOrientationPolicy();
 	const tabBarShown = useTabBarShown();
 	return (
 		<TabBarVisibilityProvider visible={tabBarShown}>

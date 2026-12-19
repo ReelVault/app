@@ -26,6 +26,17 @@ describe("profile forms", () => {
 		const tv = compactSource("src/platforms/tv/screens/auth/profiles.tsx");
 		expect(occurrences(tv, "disabled={!canSubmit}")).toBeGreaterThanOrEqual(2);
 	});
+	test("profile name fields cap input at the server's 100-character limit", () => {
+		const hook = compactSource("src/common/features/session/use-profiles.ts");
+		expect(hook).toContain("exportconstPROFILE_NAME_MAX_LENGTH=100;");
+
+		const phone = compactSource("src/platforms/phone/screens/auth/profiles.tsx");
+		expect(occurrences(phone, "maxLength={PROFILE_NAME_MAX_LENGTH}")).toBe(2);
+		expect(phone).toContain("profileNameLabel()}value={name}onChangeText={setName}maxLength={PROFILE_NAME_MAX_LENGTH}");
+
+		const tv = compactSource("src/platforms/tv/screens/auth/profiles.tsx");
+		expect(occurrences(tv, "maxLength={PROFILE_NAME_MAX_LENGTH}")).toBe(1);
+	});
 });
 
 describe("security forms", () => {

@@ -18,6 +18,9 @@ export interface TvTextProps extends TextProps {
 	color?: string;
 }
 
+// TV is a 10-foot layout: text ignores the system font scale (fixed 10-foot sizing) so control
+// rows, grids and dialogs keep their designed proportions; tvMetrics/tvFont adapt the layout to
+// the window size and overscan instead (see tv-scale.ts).
 export function TvText({ variant = "body", color, style, ...props }: TvTextProps) {
 	return <Text allowFontScaling={false} style={[VARIANTS[variant], color !== undefined && { color }, style]} {...props} />;
 }

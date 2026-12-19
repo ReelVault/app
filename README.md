@@ -62,6 +62,10 @@ Later updates appear inside the app, so you only do this once.
   platform level because Android cannot express private IP ranges in domain rules; the app's
   URL policy enforces local-only HTTP. iOS release ATS is scoped to local networking and the
   same local suffixes.
+- **LAN discovery and manual addresses:** the scan probes the server's default UDP discovery
+  port 7878 and lists replies. A server configured with a different `discovery.port`, or a
+  network that blocks discovery broadcasts, can still be reached by typing its `host:port`
+  address manually on the connection screen.
 - **HTTPS proxy and session cookies:** the app picks the session cookie name from the server
   address scheme it was given: `https://` sends `__Secure-better-auth.session_token`, while
   `http://` sends the plain `better-auth.session_token`. When ReelVault runs behind a trusted
@@ -149,6 +153,34 @@ behind that prefix; `tests/public-env-guard.test.ts` enforces the allow-list.
 | `EXPO_PUBLIC_UPDATE_REPOSITORY`   | GitHub `owner/repo` used for in-app update checks. Defaults to `ReelVault/app`; a malformed value falls back to the default.                                                                                      |
 | `EXPO_PUBLIC_UPDATE_API_URL`      | `https://` URL returning the latest release JSON. Defaults to `https://api.github.com/repos/<repository>/releases/latest`; non-HTTPS, credential-bearing or malformed values fall back to the repository default. |
 | `EXPO_PUBLIC_ALLOW_INSECURE_HTTP` | Development-only `1` (together with `NODE_ENV=development`) that permits public cleartext HTTP for local testing. Ignored in production builds.                                                                   |
+
+### Platform notes
+
+- **Phones and tablets:** phones keep the portrait layout; tablets (smallest side at least 600dp)
+  rotate freely and widen their poster, collection, company and upcoming grids.
+- **Android TV:** keeps a fixed 10-foot layout. Text ignores the system font scale instead of
+  reflowing the TV kit, while sizes and margins scale from the window's shortest side with a 5%
+  overscan floor (reference 960×540dp).
+- **Boot probe:** startup validation uses an 8-second per-attempt timeout instead of the
+  normal 15-second client timeout: the server contract probe runs once without retries, and
+  the boot `/me` read retries once (two attempts with backoff). Both respect the validation
+  abort signal, so a newer validation or an identity-changing action (server switch/removal,
+  logout or session revocation) cancels them; later actions use the standard timeout.
+
+### CI, releases and dependency pinning
+
+- CI (`.github/workflows/ci.yml`) runs lint, typecheck, architecture, tests/coverage and knip.
+  It deliberately does not build the native Android app on every pull request; the native build
+  runs on release tags in `release.yml`, and `gradle-cache.yml` warms the Gradle/ccache caches.
+- Third-party Actions are pinned to full commit SHAs and `.github/dependabot.yml` keeps the
+  `github-actions` pins updated weekly.
+- Release tags must be on `main` (`release.yml` refuses a tag whose commit is not an ancestor of
+  `origin/main`), and the `publish` job uses the `release` environment (configure required
+  reviewers on that environment in the repository's GitHub settings).
+- Known dependency advisories: `bun audit` reports moderate advisories for `css-what@6.2.2`
+  (runtime, via `react-native-svg` → `css-select`) and `minimatch@10.2.6` (build, via `expo` →
+  `@expo/fingerprint`). Fixed releases (`css-what >= 8.1.0`, `minimatch >= 11.0.8`) are outside
+  the declaring parents' major ranges, so no override is forced; this is tracked upstream.
 
 ### Where things are
 

@@ -15,6 +15,7 @@ await mock.module("expo", () => ({
 await mock.module("react-native", () => ({
 	ActivityIndicator: "ActivityIndicator",
 	Animated: { createAnimatedComponent: (component: unknown) => component, View: "AnimatedView" },
+	Dimensions: { get: () => ({ height: 540, width: 960 }) },
 	KeyboardAvoidingView: "KeyboardAvoidingView",
 	Modal: "Modal",
 	Platform: { OS: "android" },

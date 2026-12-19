@@ -14,6 +14,7 @@ await mock.module("react-native-safe-area-context", () => ({
 await mock.module("react-native", () => ({
 	ActivityIndicator: "ActivityIndicator",
 	Animated: { createAnimatedComponent: (component: unknown) => component, View: "AnimatedView" },
+	Dimensions: { get: () => ({ height: 540, width: 960 }) },
 	Modal: "Modal",
 	Platform: { OS: "android" },
 	Pressable: "Pressable",

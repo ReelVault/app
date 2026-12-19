@@ -7,6 +7,10 @@ await mock.module("expo-localization", () => ({
 	getLocales: () => [{ languageCode: "en" }],
 }));
 
+await mock.module("react-native", () => ({
+	Dimensions: { get: () => ({ height: 540, width: 960 }) },
+}));
+
 const { stepperSettingsFor, switchSettingsFor } = await import("@/common/features/settings/settings-descriptor");
 const { spacing, typography } = await import("@/platforms/phone/ui/tokens");
 const { tvColors, tvFont, tvMetrics } = await import("@/platforms/tv/ui/tokens");

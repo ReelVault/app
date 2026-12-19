@@ -9,6 +9,7 @@ await mock.module("expo-localization", () => ({
 await mock.module("react-native", () => ({
 	ActivityIndicator: "ActivityIndicator",
 	Animated: { createAnimatedComponent: (component: unknown) => component, View: "AnimatedView" },
+	Dimensions: { get: () => ({ height: 540, width: 960 }) },
 	Platform: { OS: "android" },
 	Pressable: "Pressable",
 	StyleSheet: { create: (styles: Record<string, unknown>) => styles },

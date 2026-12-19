@@ -14,6 +14,9 @@ import { detach } from "@/common/lib/detach";
 
 export const NO_PROFILE_POLICY = "";
 
+/** Matches the server's profile name cap (`MAX_PROFILE_NAME_LENGTH`, error `profile.name_too_long`). */
+export const PROFILE_NAME_MAX_LENGTH = 100;
+
 export function useProfilesQueries(sessionReady: boolean) {
 	const profilesQuery = useQuery({
 		queryKey: queryKeys.profiles,

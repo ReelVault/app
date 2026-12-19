@@ -89,6 +89,8 @@ export async function discoverLanServers(
 	timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): Promise<DiscoveredServer[]> {
 	if (!transport.available) return [];
+	// Fixed at the server default UDP discovery port (7878 in the SDK contract). A server with a
+	// custom `discovery.port` is not discovered; the connection screen's manual URL field covers it.
 	// A transport rejection propagates: a failed scan is not an empty one.
 	const replies = await transport.probe({ payload: SERVER_DISCOVERY_PROBE, port: SERVER_DISCOVERY_DEFAULT_PORT, timeoutMs });
 	const servers: DiscoveredServer[] = [];

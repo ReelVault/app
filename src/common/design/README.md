@@ -24,9 +24,23 @@ The TV values that lived in `common/design/tv/tokens.ts` were never rendered by 
 
 One rendered consequence: the TV offline banner previously inherited the deleted scale (21px label). It now uses the TV kit label (14px) via `tv-offline-banner.tsx`, and TV toasts stack below it with `tvOfflineBannerStackTop`.
 
+## TV scaling and 10-foot text
+
+TV tokens are tuned for the 960×540dp reference canvas (1080p at density 320) and computed at
+runtime from `Dimensions.get("window")` through `platforms/tv/ui/tv-scale.ts`:
+
+- scale = clamp(shortest side / 540, 0.75, 1.5), applied to metrics and font sizes;
+- safe margins never drop below 5% of the corresponding window dimension for overscan;
+- the content inset keeps its 32dp gap after the collapsed rail at the reference scale.
+
+TV text stays on fixed 10-foot sizing (`allowFontScaling={false}` in `tv-text.tsx`, and the TV
+text field/search): the kitchen-table distance and D-pad focus grid are designed around fixed
+type sizes, so system font scaling is intentionally not honoured on TV. Phone text still follows
+the system scale.
+
 ## Target canvas
 
-The TV device reports 1920×1080 physical pixels at density 320, so the usable canvas is 960×540dp. TV tokens are tuned for that size, not for 1920dp.
+The TV device reports 1920×1080 physical pixels at density 320, so the usable canvas is 960×540dp. TV tokens are tuned for that size and scale from its shortest side for 720p/4K panels and overscan.
 
 ## Research basis
 
@@ -39,7 +53,7 @@ The TV device reports 1920×1080 physical pixels at density 320, so the usable c
 | Area              | Phone       | TV kit                                               | Why                                                                                      |
 | ----------------- | ----------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Side margin       | 20          | 48 (`safeX`)                                         | ~5% overscan safe zone                                                                   |
-| Top/bottom margin | 8           | 24 (`safeTop`/`safeBottom`)                          | 5% of 540dp                                                                              |
+| Top/bottom margin | 8           | 27 (`safeTop`/`safeBottom`, 5% of 540dp)             | 5% overscan floor                                                                        |
 | Navigation        | bottom tabs | left rail, 64 wide (`railWidth`)                     | sidebar keeps back-to-menu short                                                         |
 | Body text         | 16          | 15 (`tvFont.body`)                                   | TV kit as rendered today                                                                 |
 | Hero title        | 32          | 40 (`tvFont.hero`)                                   | 10-foot scale                                                                            |

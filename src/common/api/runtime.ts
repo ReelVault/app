@@ -38,7 +38,8 @@ function createIdentityClients(serverId: string, serverUrl: string, profileId: s
 			maxRetries: 1,
 			onUnauthorized,
 		}),
-		// Boot probe: the first `me` read gets a shorter ceiling so an unreachable server shows its screen sooner.
+		// Boot probe: the boot `/me` read gets an 8 s per-attempt timeout with one retry
+		// (standard is 15 s) so an unreachable server fails sooner; the caller's signal can abort it.
 		boot: createReelVaultClient({
 			fetcher,
 			getServerUrl: serverUrl,
@@ -159,6 +160,7 @@ export function setUnauthorizedHandler(handler: ((requestUrl: string) => void) |
 	unauthorizedHandler = handler;
 }
 
+/** Startup/connect probes use an 8 s per-attempt timeout (vs the standard 15 s); contract checks disable retries. */
 const PROBE_TIMEOUT_MS = 8_000;
 
 export function createProbeClient(serverUrl: string): ReelVaultClient {

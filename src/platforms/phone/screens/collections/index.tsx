@@ -3,7 +3,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useRouter } from "expo-router";
 import Layers from "lucide-react-native/icons/layers";
 import { type ReactElement, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useCollections, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { SEARCH_DEBOUNCE_MS } from "@/common/features/browse/search-hooks";
@@ -18,6 +18,7 @@ import { AppText } from "@/platforms/phone/ui/app-text";
 import { AppTextInput } from "@/platforms/phone/ui/app-text-input";
 import { CollectionCollage } from "@/platforms/phone/ui/browse/collection-collage";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { responsiveColumns } from "@/platforms/phone/ui/responsive";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
@@ -77,6 +78,8 @@ export default function CollectionsScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
+	const { width, height } = useWindowDimensions();
+	const numColumns = responsiveColumns(width, height, 2, 3);
 	const [filter, setFilter] = useState("");
 	const debouncedFilter = useDebouncedValue(filter, SEARCH_DEBOUNCE_MS);
 	const query = useCollections(debouncedFilter);
@@ -124,8 +127,9 @@ export default function CollectionsScreen() {
 				onEmptyAction={filtering ? () => setFilter("") : undefined}
 			>
 				<FlashList
+					key={`collections-grid-${numColumns}`}
 					data={collections}
-					numColumns={2}
+					numColumns={numColumns}
 					keyExtractor={(item) => item.id}
 					style={styles.grid}
 					contentContainerStyle={styles.gridContent}

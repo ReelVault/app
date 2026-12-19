@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import Clapperboard from "lucide-react-native/icons/clapperboard";
 import type { ReactElement } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useCompanies, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";
@@ -15,6 +15,7 @@ import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { responsiveColumns } from "@/platforms/phone/ui/responsive";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
 
@@ -56,6 +57,8 @@ export default function CompaniesScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
 	const serverUrl = useServerUrl();
+	const { width, height } = useWindowDimensions();
+	const numColumns = responsiveColumns(width, height, 2, 4);
 	const query = useCompanies();
 	const companies = flattenPages(query.data?.pages);
 
@@ -82,8 +85,9 @@ export default function CompaniesScreen() {
 				emptyTitle={t().companiesEmpty()}
 			>
 				<FlashList
+					key={`companies-grid-${numColumns}`}
 					data={companies}
-					numColumns={2}
+					numColumns={numColumns}
 					onEndReached={() => {
 						loadNextPage(query);
 					}}

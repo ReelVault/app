@@ -40,6 +40,13 @@ visible warning) only for private/local LAN hosts from the shared `local-network
 The saved server URL is normalized to that same policy, and a stored public-HTTP server is
 marked unreachable instead of sending requests.
 
+LAN discovery probes the server's fixed default UDP port 7878; a server with a custom
+`discovery.port` is reached through the connection screen's manual URL field. Startup
+validation (`src/common/api/runtime.ts`) uses an 8-second per-attempt timeout instead of the
+standard 15-second timeout: the contract probe runs once with retries disabled, the boot `/me`
+read has one retry, and both are tied to the validation `AbortSignal` (a newer validation
+aborts the previous one). Regular actions keep the 15-second timeout.
+
 Two native paths bypass `session-fetch` by design: HLS playback (`VideoEngine` /
 `expo-video`) and phone offline downloads (`File.createDownloadTask`). Both take URLs derived
 by the SDK from the validated server origin (`playbackSessions.getPlaylistUrl`,
@@ -106,4 +113,11 @@ A new native surface is added when it is actually built:
    component / `EngineVideoRef` seam in `video-engine-types.ts` is the reference pattern).
 
 Tablet is not a separate surface: iPad and Android tablets run the touch build, so tablet
-work is responsive layout inside `platforms/phone`.
+work is responsive layout inside `platforms/phone`. Tablets (smallest side ≥ 600dp) unlock
+landscape at runtime and use wider grid columns; phones stay portrait via
+`useDeviceOrientationPolicy` while `app.config.ts` allows rotation in the native config.
+
+TV sizing comes from `platforms/tv/ui/tv-scale.ts`: base tokens are defined at the 960×540dp
+reference and scaled by the window's shortest side (clamped 0.75–1.5), with a 5% overscan floor
+on the safe margins. TV text keeps fixed 10-foot sizing (`allowFontScaling={false}`) so system
+font scaling cannot reflow the remote-driven layout.

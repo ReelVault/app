@@ -1,8 +1,9 @@
 import { FlashList, type ListRenderItem } from "@shopify/flash-list";
 import { memo, type ReactElement, useCallback } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { MediaCard } from "@/platforms/phone/ui/browse/media-card";
+import { responsiveColumns } from "@/platforms/phone/ui/responsive";
 import { layout } from "@/platforms/phone/ui/tokens";
 
 export const POSTER_GRID_INSET = layout.cardGap / 2;
@@ -49,10 +50,13 @@ export function PosterGrid({
 		({ item }) => <PosterCell item={item} onPressItem={onPressItem} />,
 		[onPressItem],
 	);
+	const { width, height } = useWindowDimensions();
+	const numColumns = responsiveColumns(width, height, 3, 5);
 	return (
 		<FlashList
+			key={`poster-grid-${numColumns}`}
 			data={items}
-			numColumns={3}
+			numColumns={numColumns}
 			renderItem={renderItem}
 			keyExtractor={keyExtractor}
 			style={styles.list}

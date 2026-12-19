@@ -8,6 +8,7 @@ import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
 import {
 	NO_PROFILE_POLICY,
+	PROFILE_NAME_MAX_LENGTH,
 	useCreateProfile,
 	usePinUnlock,
 	useProfileSelection,
@@ -104,7 +105,13 @@ function CreateProfileForm({
 			<TvText variant="heading" accessibilityRole="header">
 				{t().addProfile()}
 			</TvText>
-			<TvTextField label={t().profileNameLabel()} value={name} onChangeText={setName} returnKeyType="next" />
+			<TvTextField
+				label={t().profileNameLabel()}
+				value={name}
+				onChangeText={setName}
+				maxLength={PROFILE_NAME_MAX_LENGTH}
+				returnKeyType="next"
+			/>
 			<TvTextField
 				label={t().pinOptional()}
 				value={pin}

@@ -56,7 +56,9 @@ const config: ExpoConfig = {
 	name: isTv ? "ReelVault TV" : "ReelVault",
 	slug: "reelvault",
 	version,
-	orientation: isTv ? "landscape" : "portrait",
+	// The touch build allows rotation in the native config; `useDeviceOrientationPolicy` locks
+	// phones to portrait at runtime and leaves tablets free to rotate into landscape.
+	orientation: isTv ? "landscape" : "default",
 	icon: "./assets/images/icon.png",
 	scheme: "reelvault",
 	userInterfaceStyle: "automatic",

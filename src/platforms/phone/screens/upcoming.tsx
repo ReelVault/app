@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import type { ReactElement } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
 import { upcomingItemLabels } from "@/common/features/browse/upcoming-logic";
 import { useUpcomingScreen } from "@/common/features/browse/use-upcoming-screen";
 import { t } from "@/common/i18n/messages";
@@ -14,6 +14,7 @@ import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { QueryState } from "@/platforms/phone/ui/query-state";
+import { responsiveColumns } from "@/platforms/phone/ui/responsive";
 import { Screen } from "@/platforms/phone/ui/screen";
 import { SkeletonGrid } from "@/platforms/phone/ui/skeleton";
 import { radius, spacing } from "@/platforms/phone/ui/tokens";
@@ -55,6 +56,8 @@ const styles = StyleSheet.create({
 export default function UpcomingScreen() {
 	const router = useRouter();
 	const { colors } = useTheme();
+	const { width, height } = useWindowDimensions();
+	const numColumns = responsiveColumns(width, height, 3, 5);
 	const { serverUrl, query, items, retry, loadMore, retryMore } = useUpcomingScreen();
 
 	let listFooter: ReactElement | null = null;
@@ -81,8 +84,9 @@ export default function UpcomingScreen() {
 				skeleton={<SkeletonGrid rows={2} />}
 			>
 				<FlashList
+					key={`upcoming-grid-${numColumns}`}
 					data={items}
-					numColumns={3}
+					numColumns={numColumns}
 					keyExtractor={(item) => `${item.type}-${item.id}`}
 					getItemType={(item) => item.type}
 					contentContainerStyle={styles.list}

@@ -1,7 +1,14 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { RAIL_INSET, RAIL_ITEM_WIDTH, RAIL_LABEL_END, RAIL_LABEL_GAP, railExpandedWidth } from "@/platforms/tv/ui/tv-side-rail-layout";
+
+await mock.module("react-native", () => ({
+	Dimensions: { get: () => ({ height: 540, width: 960 }) },
+}));
+
+const { RAIL_INSET, RAIL_ITEM_WIDTH, RAIL_LABEL_END, RAIL_LABEL_GAP, railExpandedWidth } = await import(
+	"@/platforms/tv/ui/tv-side-rail-layout"
+);
 
 describe("railExpandedWidth", () => {
 	test("adds the measured label width to the fixed rail chrome", () => {

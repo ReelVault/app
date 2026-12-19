@@ -17,6 +17,7 @@ import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { useProfileIdentity } from "@/common/features/session/use-profile-identity";
 import {
 	NO_PROFILE_POLICY,
+	PROFILE_NAME_MAX_LENGTH,
 	useCreateProfile,
 	usePinUnlock,
 	useProfileSelection,
@@ -260,7 +261,7 @@ function CreateProfileDialog({
 	return (
 		<Dialog onClose={onClose}>
 			<AppText variant="heading">{t().addProfile()}</AppText>
-			<AppTextInput label={t().profileNameLabel()} value={name} onChangeText={setName} />
+			<AppTextInput label={t().profileNameLabel()} value={name} onChangeText={setName} maxLength={PROFILE_NAME_MAX_LENGTH} />
 			<AppTextInput
 				label={t().pinOptional()}
 				value={pin}
@@ -417,7 +418,7 @@ function EditProfileDialog({
 					/>
 					<AppButton label={t().changeAvatarButton()} variant="ghost" loading={saving} onPress={() => detach(pickAvatar())} />
 				</Row>
-				<AppTextInput label={t().profileNameLabel()} value={name} onChangeText={setName} />
+				<AppTextInput label={t().profileNameLabel()} value={name} onChangeText={setName} maxLength={PROFILE_NAME_MAX_LENGTH} />
 				<AppTextInput
 					label={t().pinOptional()}
 					value={pin}
