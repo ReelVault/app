@@ -38,6 +38,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
+import { resolveAnnouncementUrl } from "@/common/lib/external-url";
 import { fontFamily } from "@/common/lib/fonts";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { resolveImageUrl, toCardItem } from "@/common/lib/media-images";
@@ -65,8 +66,6 @@ import { iconSize, layout, radius, spacing, typography } from "@/platforms/phone
 
 const HERO_SLIDES_MAX = 5;
 const CW_CARD_WIDTH = 210;
-const HTTP_URL_REGEX = /^https?:\/\//i;
-const TRAILING_SLASH_REGEX = /\/+$/;
 
 type CwActionKind = "watched" | "reset" | "dismiss";
 
@@ -226,15 +225,6 @@ const styles = StyleSheet.create({
 		paddingTop: spacing.lg,
 	},
 });
-
-function resolveAnnouncementUrl(link: string | undefined, serverUrl: string | undefined): string | undefined {
-	if (link === undefined || link.length === 0) return undefined;
-	if (HTTP_URL_REGEX.test(link)) return link;
-	if (link.startsWith("/") && serverUrl !== undefined && serverUrl.length > 0) {
-		return `${serverUrl.replace(TRAILING_SLASH_REGEX, "")}${link}`;
-	}
-	return undefined;
-}
 
 function AnnouncementBanner({
 	announcement,

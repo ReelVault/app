@@ -107,7 +107,13 @@ function isHttpsServerUrl(serverUrl: string | undefined): boolean {
 	}
 }
 
-/** The session cookie name the server's scheme uses: `__Secure-` is an HTTPS-only prefix. */
+/**
+ * The session cookie name the server's scheme uses: `__Secure-` is an HTTPS-only prefix.
+ * The configured server URL decides the name, not what a reverse proxy forwards: when an
+ * HTTPS-terminating proxy makes the server expect the `__Secure-` cookie, connecting to
+ * that deployment with an `http://` URL sends the plain cookie the server rejects. Use
+ * the public `https://` URL for proxied servers (see README, server addresses).
+ */
 function sessionCookieName(serverUrl: string | undefined): typeof SESSION_COOKIE_PLAIN | typeof SESSION_COOKIE_SECURE {
 	return isHttpsServerUrl(serverUrl) ? SESSION_COOKIE_SECURE : SESSION_COOKIE_PLAIN;
 }

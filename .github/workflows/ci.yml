@@ -69,7 +69,7 @@ jobs:
           bunx expo install --check
           bunx expo-doctor
 
-      - name: Lint, type-aware lint, types, tests and unused code
+      - name: Lint, type-aware lint, types, tests with coverage and unused code
         run: |
           set -uo pipefail
           status=0
@@ -77,8 +77,11 @@ jobs:
           bun run lint:ox > lint-ox.log 2>&1 & p2=$!
           bun run typecheck > types.log 2>&1 & p3=$!
           # The guard runs one process per test file; plain `bun test` shares one module
-          # registry across files, so order-dependent mocks make the suite flaky.
-          bun run test > tests.log 2>&1 & p4=$!
+          # registry across files, so order-dependent mocks make the suite flaky. The
+          # coverage run is the single full-suite run: it merges the per-process lcov
+          # reports and enforces the line floor (scripts/test-memory-guard.ts,
+          # scripts/coverage-check.ts).
+          bun run coverage > tests.log 2>&1 & p4=$!
           bunx knip > knip.log 2>&1 & p5=$!
           bun run check:architecture > architecture.log 2>&1 & p6=$!
           for p in "$p1" "$p2" "$p3" "$p4" "$p5" "$p6"; do wait "$p" || status=1; done
@@ -87,11 +90,6 @@ jobs:
             cat "$f.log"
           done
           exit "$status"
-
-      # The suite runs one process per file, so this run merges the per-process lcov reports
-      # and then enforces the line floor (see scripts/test-memory-guard.ts, scripts/coverage-check.ts).
-      - name: Coverage floor
-        run: bun run coverage
 
   # A single required check name for branch protection. It stays green only when every check passed.
   quality-gate:

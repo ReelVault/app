@@ -25,6 +25,9 @@ const KNOWN_SERVER_ERROR_TEXT: Partial<Record<ErrorCode, () => string>> = {
 
 export function translateKnownServerError(error: unknown): string | undefined {
 	if (!(error instanceof ReelVaultError) || error.code === undefined) return undefined;
+	if (error.code === ERROR_CODES.authWeakPassword) {
+		return error.params?.reason === "common" ? t().errorPasswordTooCommon() : t().errorPasswordTooWeak();
+	}
 	if (error.code === ERROR_CODES.profilePinInvalid) {
 		const attempts = error.params?.attemptsRemaining;
 		return typeof attempts === "number" ? t().pinIncorrectAttempts(attempts) : t().pinIncorrect();

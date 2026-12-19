@@ -62,6 +62,14 @@ Later updates appear inside the app, so you only do this once.
   platform level because Android cannot express private IP ranges in domain rules; the app's
   URL policy enforces local-only HTTP. iOS release ATS is scoped to local networking and the
   same local suffixes.
+- **HTTPS proxy and session cookies:** the app picks the session cookie name from the server
+  address scheme it was given: `https://` sends `__Secure-better-auth.session_token`, while
+  `http://` sends the plain `better-auth.session_token`. When ReelVault runs behind a trusted
+  HTTPS-terminating reverse proxy (`APP_TRUSTED_PROXY_COUNT`) that reports HTTPS to the server,
+  the server expects only the `__Secure-` cookie; connecting to that deployment with an
+  `http://` address sends a cookie the server rejects. Use the public `https://` address in
+  the app for proxied servers, and plain `http://` only for a LAN server reached directly over
+  HTTP.
 
 ## What you can do
 

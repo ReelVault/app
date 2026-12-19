@@ -30,12 +30,14 @@ function renderNodes(node: ReactNode, opaque: ReadonlySet<unknown>): RenderedNod
 	if (typeof node === "string" || typeof node === "number") return [String(node)];
 	if (Array.isArray(node)) return node.flatMap((child: ReactNode) => renderNodes(child, opaque));
 	if (!isValidElement(node)) return [];
-	const { type, props } = node as ReactElement<Record<string, unknown>>;
-	if (type === FRAGMENT) return renderNodes(props.children, opaque);
+	const element = node as ReactElement<Record<string, unknown>>;
+	const { props } = element;
+	const type: unknown = element.type;
+	if (type === FRAGMENT) return renderNodes(props.children as ReactNode, opaque);
 	if (typeof type === "function" && !opaque.has(type)) {
 		return renderNodes((type as (input: Record<string, unknown>) => ReactNode)(props), opaque);
 	}
-	const children = typeof props.children === "function" ? [] : renderNodes(props.children, opaque);
+	const children = typeof props.children === "function" ? [] : renderNodes(props.children as ReactNode, opaque);
 	return [{ type, props, children }];
 }
 

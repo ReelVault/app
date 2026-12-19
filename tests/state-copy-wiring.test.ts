@@ -137,6 +137,11 @@ describe("phone dialog, stepper, TV search and home loading primitives", () => {
 		expect(source).toContain("allowFontScaling={false}");
 	});
 
+	test("the phone tab label follows system font scaling while TV text keeps fixed sizing", () => {
+		expect(compactSource("src/platforms/phone/ui/main-tab-bar.tsx")).not.toContain("allowFontScaling={false}");
+		expect(compactSource("src/platforms/tv/ui/tv-text.tsx")).toContain("allowFontScaling={false}");
+	});
+
 	test("TV home shows a loading skeleton instead of blank space while the identity is not ready", () => {
 		const source = compactSource("src/platforms/tv/screens/(main)/home.tsx");
 		expect(source).toContain('if(identity!=="ready"||expiry!=="valid")return<TvHomeSkeletonheroHeight={heroHeight}/>;');

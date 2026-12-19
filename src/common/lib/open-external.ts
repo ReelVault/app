@@ -1,12 +1,18 @@
 import { openURL } from "expo-linking";
 import { Share, type ShareContent } from "react-native";
 import { t } from "@/common/i18n/messages";
+import { safeExternalUrl } from "@/common/lib/external-url";
 import { showToast } from "@/common/lib/toast-store";
 
-/** Opens an external URL and says so when the device has nowhere to open it. */
+/** Opens an HTTPS URL and says so when the URL is unsafe or the device has nowhere to open it. */
 export async function openExternalUrl(url: string): Promise<void> {
+	const safeUrl = safeExternalUrl(url);
+	if (safeUrl === undefined) {
+		showToast(t().errorGeneric(), "error");
+		return;
+	}
 	try {
-		await openURL(url);
+		await openURL(safeUrl);
 	} catch {
 		showToast(t().errorGeneric(), "error");
 	}

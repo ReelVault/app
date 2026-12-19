@@ -130,7 +130,7 @@ function TabItem({
 					</View>
 				) : null}
 			</View>
-			<AppText variant="caption" allowFontScaling={false} color={active ? colors.accent : colors.tabInactive} style={styles.label}>
+			<AppText variant="caption" color={active ? colors.accent : colors.tabInactive} style={styles.label}>
 				{label}
 			</AppText>
 		</AppPressable>

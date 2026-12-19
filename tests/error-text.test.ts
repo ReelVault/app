@@ -54,6 +54,16 @@ describe("translateError", () => {
 		expect(translateError(wrongPassword)).toBe("Hasło jest nieprawidłowe.");
 	});
 
+	test("a weak-password refusal names a common password as such and keeps other refusals generic", () => {
+		const common = new ReelVaultError(400, "Bad Request", { code: "auth.weak_password", params: { reason: "common" } }, CALL_URL);
+		const length = new ReelVaultError(400, "Bad Request", { code: "auth.weak_password" }, CALL_URL);
+		const unknownReason = new ReelVaultError(400, "Bad Request", { code: "auth.weak_password", params: { reason: "other" } }, CALL_URL);
+
+		expect(translateError(common)).toBe("To hasło jest zbyt popularne. Wybierz mniej typowe hasło.");
+		expect(translateError(length)).toBe("Wybierz mocniejsze hasło.");
+		expect(translateError(unknownReason)).toBe("Wybierz mocniejsze hasło.");
+	});
+
 	test("a server error with no known code shows the generic message, never the server's own text", () => {
 		const unknown = new ReelVaultError(500, "Internal Server Error", { code: "server.boom", message: "Database exploded" }, CALL_URL);
 

@@ -9,7 +9,7 @@ import ListVideo from "lucide-react-native/icons/list-video";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, type TextLayoutEvent, View } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { queryClient } from "@/common/api/queries/query-client";
 import { genresQueryOptions } from "@/common/features/browse/genre-hooks";
@@ -29,6 +29,7 @@ import { TvAvatar } from "./tv-avatar";
 import { TvFocusRegion, type TvFocusRegionHandle } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
 import { useTvRailStore } from "./tv-rail-store";
+import { RAIL_INSET, RAIL_ITEM_WIDTH, RAIL_LABEL_END, RAIL_LABEL_GAP, railExpandedWidth } from "./tv-side-rail-layout";
 import { TvText } from "./tv-text";
 
 type RailKey = "search" | "home" | "libraries" | "collections" | "playlists" | "watchlist" | "settings" | "profile";
@@ -39,6 +40,11 @@ interface RailEntry {
 	icon: LucideIcon;
 	active: boolean;
 	onPress: () => void;
+}
+
+interface MeasuredLabel {
+	label: string;
+	width: number;
 }
 
 const RAIL_MANIFEST_KEYS: Record<RailKey, string> = {
@@ -56,20 +62,15 @@ function isRailRoute(routeKey: string): boolean {
 	return routeMetaForPathname("tv", pathnameForRouteKey(routeKey))?.chrome === "rail";
 }
 
-const LABEL_CHAR_WIDTH = 8.4;
 const PANEL_RADIUS = 16;
 const LOGO_ICON_SIZE = 36;
 const LOGO_WORDMARK_SIZE = 28;
-const RAIL_INSET = 8;
 const ITEM_HEIGHT = 48;
 const ITEM_RADIUS = 999;
-const ITEM_WIDTH = tvMetrics.railWidth - RAIL_INSET * 2;
 const ICON_SIZE = 20;
-const ICON_INSET = (ITEM_WIDTH - ICON_SIZE) / 2;
+const ICON_INSET = (RAIL_ITEM_WIDTH - ICON_SIZE) / 2;
 const AVATAR_SIZE = 28;
-const AVATAR_INSET = (ITEM_WIDTH - AVATAR_SIZE) / 2;
-const LABEL_GAP = 12;
-const LABEL_END = 16;
+const AVATAR_INSET = (RAIL_ITEM_WIDTH - AVATAR_SIZE) / 2;
 const ACTIVE_BAR_HEIGHT = 20;
 const ACTIVE_BAR_WIDTH = 3;
 const EXPANSION_MS = 160;
@@ -125,10 +126,10 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 	},
 	hitArea: {
-		width: ITEM_WIDTH,
+		width: RAIL_ITEM_WIDTH,
 	},
 	item: {
-		width: ITEM_WIDTH,
+		width: RAIL_ITEM_WIDTH,
 		height: ITEM_HEIGHT,
 		flexDirection: "row",
 		alignItems: "center",
@@ -138,7 +139,7 @@ const styles = StyleSheet.create({
 		position: "absolute",
 		left: 0,
 		top: 0,
-		width: ITEM_WIDTH,
+		width: RAIL_ITEM_WIDTH,
 		height: ITEM_HEIGHT,
 		borderRadius: ITEM_RADIUS,
 		backgroundColor: tvColors.focusFill,
@@ -164,8 +165,14 @@ const styles = StyleSheet.create({
 		top: 0,
 		bottom: 0,
 		justifyContent: "center",
-		paddingLeft: LABEL_GAP,
-		paddingRight: LABEL_END,
+		paddingLeft: RAIL_LABEL_GAP,
+		paddingRight: RAIL_LABEL_END,
+	},
+	measure: {
+		position: "absolute",
+		left: 0,
+		top: 0,
+		opacity: 0,
 	},
 });
 
@@ -234,7 +241,7 @@ const RailItem = memo(function RailItem({
 }: RailItemProps) {
 	const labelStyle = useAnimatedStyle(() => ({ opacity: expansion.value }));
 	// The pill is composed of two fixed caps and a stretched fill so it can reach the expanded width by transform alone, with no layout pass per frame.
-	const highlightTravel = expandedItemWidth - ITEM_WIDTH;
+	const highlightTravel = expandedItemWidth - RAIL_ITEM_WIDTH;
 	const highlightFillStyle = useAnimatedStyle(() => ({
 		transform: [{ scaleX: expansion.value }],
 		transformOrigin: "left center",
@@ -302,6 +309,16 @@ export function TvSideRail() {
 	const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const regionRef = useRef<TvFocusRegionHandle>(null);
+	const [measuredLabels, setMeasuredLabels] = useState<Partial<Record<RailKey, MeasuredLabel>>>({});
+
+	const recordLabelWidth = useCallback((key: RailKey, label: string, event: TextLayoutEvent) => {
+		const width = Math.ceil(event.nativeEvent.lines[0]?.width ?? 0);
+		setMeasuredLabels((current) => {
+			const previous = current[key];
+			if (previous?.label === label && previous.width === width) return current;
+			return { ...current, [key]: { label, width } };
+		});
+	}, []);
 
 	const clearPendingCollapse = useCallback(() => {
 		if (collapseTimerRef.current !== null) clearTimeout(collapseTimerRef.current);
@@ -416,11 +433,22 @@ export function TvSideRail() {
 		handlePlaylistsPress,
 		handleWatchlistPress,
 	]);
+	const settingsVisible = isRouteVisible("tv", RAIL_MANIFEST_KEYS.settings, navigation);
+	const profileVisible = isRouteVisible("tv", RAIL_MANIFEST_KEYS.profile, navigation);
 	const profileName = activeProfile?.name ?? "?";
-	const longestLabel = Math.max(
-		...[...mainEntries.map((entry) => entry.label), t().tabSettings(), profileName].map((label) => label.length),
+	const measuredEntries = useMemo<ReadonlyArray<{ key: RailKey; label: string }>>(
+		() => [
+			...mainEntries.map((entry) => ({ key: entry.key, label: entry.label })),
+			...(settingsVisible ? [{ key: "settings" as const, label: t().tabSettings() }] : []),
+			...(profileVisible ? [{ key: "profile" as const, label: profileName }] : []),
+		],
+		[mainEntries, settingsVisible, profileVisible, profileName],
 	);
-	const expandedWidth = RAIL_INSET * 2 + ITEM_WIDTH + LABEL_GAP + Math.ceil(longestLabel * LABEL_CHAR_WIDTH) + LABEL_END;
+	const longestLabelWidth = measuredEntries.reduce((widest, entry) => {
+		const measured = measuredLabels[entry.key];
+		return measured?.label === entry.label ? Math.max(widest, measured.width) : widest;
+	}, 0);
+	const expandedWidth = railExpandedWidth(longestLabelWidth);
 	const expandedItemWidth = expandedWidth - RAIL_INSET * 2;
 	// The rail keeps its expanded width; the scrim grows by transform so expanding never relayouts the items behind it.
 	const scrimStyle = useAnimatedStyle(() => ({
@@ -443,79 +471,93 @@ export function TvSideRail() {
 	);
 
 	return (
-		<TvFocusRegion rail ref={regionRef} pointerEvents="box-none" style={[styles.rail, { width: expandedWidth }]}>
-			{/* Rows scrolled sideways pass under the rail; this hides them before they reach its icons. A hero stays bare. */}
-			{overHero ? null : (
-				<LinearGradient
-					pointerEvents="none"
-					colors={[tvColors.background, tvColors.background, withAlpha(tvColors.background, 0)]}
-					locations={[0, tvMetrics.railWidth / tvMetrics.contentX, 1]}
-					start={{ x: 0, y: 0.5 }}
-					end={{ x: 1, y: 0.5 }}
-					style={styles.fade}
-				/>
-			)}
-			<Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
-			<View pointerEvents="none" style={styles.logo}>
-				<Animated.View style={collapsedLogoStyle}>
-					<ClapperIcon size={LOGO_ICON_SIZE} />
-				</Animated.View>
-				<Animated.View style={[styles.logoExpanded, expandedLogoStyle]}>
-					<BrandLogo size={LOGO_WORDMARK_SIZE} />
-				</Animated.View>
-			</View>
-			<View pointerEvents="box-none" style={styles.centerGroup}>
+		<>
+			<TvFocusRegion rail ref={regionRef} pointerEvents="box-none" style={[styles.rail, { width: expandedWidth }]}>
+				{/* Rows scrolled sideways pass under the rail; this hides them before they reach its icons. A hero stays bare. */}
+				{overHero ? null : (
+					<LinearGradient
+						pointerEvents="none"
+						colors={[tvColors.background, tvColors.background, withAlpha(tvColors.background, 0)]}
+						locations={[0, tvMetrics.railWidth / tvMetrics.contentX, 1]}
+						start={{ x: 0, y: 0.5 }}
+						end={{ x: 1, y: 0.5 }}
+						style={styles.fade}
+					/>
+				)}
+				<Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
+				<View pointerEvents="none" style={styles.logo}>
+					<Animated.View style={collapsedLogoStyle}>
+						<ClapperIcon size={LOGO_ICON_SIZE} />
+					</Animated.View>
+					<Animated.View style={[styles.logoExpanded, expandedLogoStyle]}>
+						<BrandLogo size={LOGO_WORDMARK_SIZE} />
+					</Animated.View>
+				</View>
+				<View pointerEvents="box-none" style={styles.centerGroup}>
+					<View pointerEvents="box-none" style={styles.group}>
+						{mainEntries.map((entry) => (
+							<RailItem
+								key={entry.key}
+								itemKey={entry.key}
+								label={entry.label}
+								active={entry.active}
+								inset={ICON_INSET}
+								expandedItemWidth={expandedItemWidth}
+								expansion={expansion}
+								icon={entry.icon}
+								onPress={entry.onPress}
+								onLeave={leaveRail}
+								onItemFocus={handleItemFocus}
+								onItemBlur={handleItemBlur}
+							/>
+						))}
+					</View>
+				</View>
 				<View pointerEvents="box-none" style={styles.group}>
-					{mainEntries.map((entry) => (
+					{settingsVisible ? (
 						<RailItem
-							key={entry.key}
-							itemKey={entry.key}
-							label={entry.label}
-							active={entry.active}
+							itemKey="settings"
+							label={t().tabSettings()}
+							active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.settings)}
 							inset={ICON_INSET}
 							expandedItemWidth={expandedItemWidth}
 							expansion={expansion}
-							icon={entry.icon}
-							onPress={entry.onPress}
+							icon={Settings}
+							onPress={handleSettingsPress}
 							onLeave={leaveRail}
 							onItemFocus={handleItemFocus}
 							onItemBlur={handleItemBlur}
 						/>
-					))}
+					) : null}
+					{profileVisible ? (
+						<RailItem
+							itemKey="profile"
+							label={profileName}
+							active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.profile)}
+							inset={AVATAR_INSET}
+							expandedItemWidth={expandedItemWidth}
+							expansion={expansion}
+							leading={avatar}
+							onPress={handleProfilePress}
+							onLeave={leaveRail}
+							onItemFocus={handleItemFocus}
+							onItemBlur={handleItemBlur}
+						/>
+					) : null}
 				</View>
+			</TvFocusRegion>
+			<View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.measure}>
+				{measuredEntries.map((entry) => (
+					<TvText
+						key={entry.key}
+						variant="label"
+						numberOfLines={1}
+						onTextLayout={(event) => recordLabelWidth(entry.key, entry.label, event)}
+					>
+						{entry.label}
+					</TvText>
+				))}
 			</View>
-			<View pointerEvents="box-none" style={styles.group}>
-				{isRouteVisible("tv", RAIL_MANIFEST_KEYS.settings, navigation) ? (
-					<RailItem
-						itemKey="settings"
-						label={t().tabSettings()}
-						active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.settings)}
-						inset={ICON_INSET}
-						expandedItemWidth={expandedItemWidth}
-						expansion={expansion}
-						icon={Settings}
-						onPress={handleSettingsPress}
-						onLeave={leaveRail}
-						onItemFocus={handleItemFocus}
-						onItemBlur={handleItemBlur}
-					/>
-				) : null}
-				{isRouteVisible("tv", RAIL_MANIFEST_KEYS.profile, navigation) ? (
-					<RailItem
-						itemKey="profile"
-						label={profileName}
-						active={pathname === pathnameForRouteKey(RAIL_MANIFEST_KEYS.profile)}
-						inset={AVATAR_INSET}
-						expandedItemWidth={expandedItemWidth}
-						expansion={expansion}
-						leading={avatar}
-						onPress={handleProfilePress}
-						onLeave={leaveRail}
-						onItemFocus={handleItemFocus}
-						onItemBlur={handleItemBlur}
-					/>
-				) : null}
-			</View>
-		</TvFocusRegion>
+		</>
 	);
 }
