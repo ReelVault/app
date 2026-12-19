@@ -77,6 +77,8 @@ const config: ExpoConfig = {
 			monochromeImage: "./assets/images/android-icon-monochrome.png",
 		},
 		predictiveBackGestureEnabled: false,
+		// Local app data (MMKV, offline downloads) stays on the device: an Android backup would copy it off unencrypted.
+		allowBackup: false,
 		permissions: ["android.permission.REQUEST_INSTALL_PACKAGES"],
 		blockedPermissions: isTv
 			? [

@@ -194,14 +194,43 @@ describe("SessionController", () => {
 		expect(controller.listServers()).toHaveLength(1);
 	});
 
-	test("setSessionToken writes both cookie names", async () => {
+	test("setSessionToken writes only the cookie name the server's scheme uses", async () => {
+		const plain = new SessionController(new InMemoryPersistentStore());
+		await plain.hydrate();
+		await plain.addServer("http://a:1");
+		await plain.setSessionToken("tok");
+		expect(plain.getCookieHeader()).toBe("better-auth.session_token=tok");
+
+		const secure = new SessionController(new InMemoryPersistentStore());
+		await secure.hydrate();
+		await secure.addServer("https://a:1");
+		await secure.setSessionToken("tok");
+		expect(secure.getCookieHeader()).toBe("__Secure-better-auth.session_token=tok");
+	});
+
+	test("setSessionToken drops the other variant an older version wrote", async () => {
 		const controller = new SessionController(new InMemoryPersistentStore());
 		await controller.hydrate();
 		await controller.addServer("http://a:1");
+		await controller.applySetCookie("__Secure-better-auth.session_token=old; Path=/");
 		await controller.setSessionToken("tok");
-		const header = controller.getCookieHeader();
-		expect(header).toContain("better-auth.session_token=tok");
-		expect(header).toContain("__Secure-better-auth.session_token=tok");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok");
+	});
+
+	test("a jar holding both variants sends only the one matching the scheme", async () => {
+		const controller = new SessionController(new InMemoryPersistentStore());
+		await controller.hydrate();
+		await controller.addServer("http://a:1");
+		await controller.applySetCookie("better-auth.session_token=plain; Path=/");
+		await controller.applySetCookie("__Secure-better-auth.session_token=secure; Path=/");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=plain");
+
+		const secure = new SessionController(new InMemoryPersistentStore());
+		await secure.hydrate();
+		await secure.addServer("https://a:1");
+		await secure.applySetCookie("better-auth.session_token=plain; Path=/");
+		await secure.applySetCookie("__Secure-better-auth.session_token=secure; Path=/");
+		expect(secure.getCookieHeader()).toBe("__Secure-better-auth.session_token=secure");
 	});
 
 	test("ensureSessionToken prefers captured signed cookie", async () => {
@@ -286,12 +315,10 @@ describe("SessionController", () => {
 		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok2");
 
 		await controller.setSessionToken("tok3");
-		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok3; __Secure-better-auth.session_token=tok3");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok3");
 
 		await controller.setProfile("p1", "unlock1");
-		expect(controller.getCookieHeader()).toBe(
-			"better-auth.session_token=tok3; __Secure-better-auth.session_token=tok3; current_profile_id=p1; profile_unlock=unlock1",
-		);
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok3; current_profile_id=p1; profile_unlock=unlock1");
 	});
 
 	test("cached origin and header follow a server switch", async () => {
@@ -877,7 +904,7 @@ describe("SessionController", () => {
 		expect(await store.get("servers.v2")).toBe(diskBefore);
 
 		await controller.ensureSessionToken("tok");
-		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok; __Secure-better-auth.session_token=tok");
+		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok");
 	});
 
 	test("a rejected persist rolls setSessionToken back to the kept token", async () => {

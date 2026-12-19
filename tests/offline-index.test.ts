@@ -7,6 +7,7 @@ import {
 	offlinePositionKey,
 	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
+	ownedOfflineCopies,
 	parseOfflineIndex,
 	parseOfflinePosition,
 	replacedOfflineFileName,
@@ -196,6 +197,25 @@ describe("offline playback position", () => {
 		expect(restoreOfflinePosition(3600, 3600)).toBe(0);
 		expect(restoreOfflinePosition(7200, 3600)).toBe(0);
 		expect(restoreOfflinePosition(120, 0)).toBe(120);
+	});
+});
+
+describe("ownedOfflineCopies", () => {
+	const OWNER = "http://192.168.1.10:3030#profile-a";
+	const mine: OfflineCopy = { ...movie, owner: OWNER };
+	const theirs: OfflineCopy = { ...episode, owner: "http://192.168.1.10:3030#profile-b" };
+	const legacy = { jobId: "job-3", title: "Old.mkv", quality: "480p" };
+
+	test("keeps the active identity's copies and hides another profile's", () => {
+		expect(ownedOfflineCopies([mine, theirs], OWNER)).toEqual([mine]);
+	});
+
+	test("keeps copies saved before the owner was recorded, attributed to the active identity", () => {
+		expect(ownedOfflineCopies([legacy, theirs], OWNER)).toEqual([legacy]);
+	});
+
+	test("another server hides everything this server saved", () => {
+		expect(ownedOfflineCopies([mine, legacy], "http://192.168.1.11:3030#profile-a")).toEqual([legacy]);
 	});
 });
 

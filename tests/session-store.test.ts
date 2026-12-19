@@ -882,6 +882,32 @@ describe("connect to an address that does not answer", () => {
 		expect(useSessionStore.getState().errorMessage).toBeUndefined();
 	}, 20_000);
 
+	test("a server older than the app is refused with the reason and saved nowhere", async () => {
+		respond = answering({
+			[`${SERVER_B}/v1/setup`]: { required: false },
+			[`${SERVER_B}/v1/server`]: { version: "1.5.0", apiContractVersion: "1.5.0", minWebVersion: "1.5.0", status: "ok" },
+		});
+
+		const connected = await useSessionStore.getState().connect(SERVER_B);
+
+		expect(connected).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe(t().connectServerTooOld());
+		expect(sessionController.listServers()).toEqual([]);
+	});
+
+	test("a server that dropped the app's contract is refused asking to update the app", async () => {
+		respond = answering({
+			[`${SERVER_B}/v1/setup`]: { required: false },
+			[`${SERVER_B}/v1/server`]: { version: "9.0.0", apiContractVersion: "9.0.0", minWebVersion: "9.0.0", status: "ok" },
+		});
+
+		const connected = await useSessionStore.getState().connect(SERVER_B);
+
+		expect(connected).toBe(false);
+		expect(useSessionStore.getState().errorMessage).toBe(t().connectAppTooOld());
+		expect(sessionController.listServers()).toEqual([]);
+	});
+
 	test("a server that answered but could not be saved reports a generic failure and keeps the previous server", async () => {
 		const idA = await signIn(SERVER_A, "tok-a");
 		respond = answering({ [`${SERVER_B}/v1/setup`]: { required: false } });

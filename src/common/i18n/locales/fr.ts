@@ -555,6 +555,8 @@ export const fr: AppMessages = {
 	connectInsecureWarning: () =>
 		"Cette connexion utilise HTTP sans chiffrement. Votre mot de passe et votre session peuvent être lus sur le réseau.",
 	connectUnreachable: () => "Impossible de joindre le serveur. Vérifiez l’adresse et votre réseau.",
+	connectServerTooOld: () => "Ce serveur est plus ancien que cette application. Mettez à jour le serveur ReelVault.",
+	connectAppTooOld: () => "Ce serveur nécessite une version plus récente de l’application. Mettez à jour l’application.",
 	sessionConfirmFailed: () => "Impossible de confirmer la session",
 	totpInvalidCode: () => "Code de vérification invalide",
 	serverSwitchFailed: () => "Impossible de changer de serveur",

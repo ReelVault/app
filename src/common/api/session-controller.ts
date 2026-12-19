@@ -98,6 +98,33 @@ function applyDeltaToJar(jar: CookieJar, delta: CookieDelta): CookieJar {
 	return next;
 }
 
+function isHttpsServerUrl(serverUrl: string | undefined): boolean {
+	if (serverUrl === undefined) return false;
+	try {
+		return new URL(serverUrl).protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+
+/** The session cookie name the server's scheme uses: `__Secure-` is an HTTPS-only prefix. */
+function sessionCookieName(serverUrl: string | undefined): typeof SESSION_COOKIE_PLAIN | typeof SESSION_COOKIE_SECURE {
+	return isHttpsServerUrl(serverUrl) ? SESSION_COOKIE_SECURE : SESSION_COOKIE_PLAIN;
+}
+
+/**
+ * What goes on the wire: a jar that still holds both session-token variants (written by
+ * older versions, which sent both) sends only the one matching the server's scheme.
+ * The other variant stays in the jar - reading it back is what keeps an old install
+ * signed in - but it is never replayed next to the right one.
+ */
+function wireJar(jar: CookieJar, serverUrl: string | undefined): CookieJar {
+	if (!(jar.has(SESSION_COOKIE_PLAIN) && jar.has(SESSION_COOKIE_SECURE))) return jar;
+	const next = new Map(jar);
+	next.delete(isHttpsServerUrl(serverUrl) ? SESSION_COOKIE_PLAIN : SESSION_COOKIE_SECURE);
+	return next;
+}
+
 /**
  * Strict per-entry validation for a server summary: one malformed entry is
  * dropped, the rest survive. Optional fields may be absent (older shapes
@@ -372,7 +399,7 @@ export class SessionController {
 	cookieHeaderForServer(serverId: string): string | undefined {
 		if (this.current?.id === serverId) return this.getCookieHeader();
 		const target = this.servers.find((server) => server.id === serverId);
-		return target === undefined ? undefined : buildCookieHeader(deserializeJar(target.cookieJar));
+		return target === undefined ? undefined : buildCookieHeader(wireJar(deserializeJar(target.cookieJar), target.serverUrl));
 	}
 
 	profileIdForServer(serverId: string): string | undefined {
@@ -390,7 +417,7 @@ export class SessionController {
 
 	getCookieHeader(): string | undefined {
 		if (!this.cookieHeaderCacheValid) {
-			this.cachedCookieHeader = buildCookieHeader(this.jar);
+			this.cachedCookieHeader = buildCookieHeader(wireJar(this.jar, this.current?.serverUrl));
 			this.cookieHeaderCacheValid = true;
 		}
 		return this.cachedCookieHeader;
@@ -476,20 +503,21 @@ export class SessionController {
 	async setSessionToken(token: string): Promise<void> {
 		if (!this.current) return;
 		const rollback = this.captureIdentity();
-		this.jar.set(SESSION_COOKIE_PLAIN, token);
-		this.jar.set(SESSION_COOKIE_SECURE, token);
+		const name = sessionCookieName(this.current.serverUrl);
+		this.jar.delete(name === SESSION_COOKIE_PLAIN ? SESSION_COOKIE_SECURE : SESSION_COOKIE_PLAIN);
+		this.jar.set(name, token);
 		this.invalidateOriginAndCookieHeader();
 		await this.persistCurrentOrRollback(rollback);
 	}
 
 	async ensureSessionToken(fallbackToken: string): Promise<void> {
 		if (!this.current) return;
+		// Either variant counts as an existing session: an old install may hold only the other one.
 		for (const name of this.jar.keys()) {
 			if (name.endsWith(SESSION_COOKIE_SUFFIX)) return;
 		}
 		const rollback = this.captureIdentity();
-		this.jar.set(SESSION_COOKIE_PLAIN, fallbackToken);
-		this.jar.set(SESSION_COOKIE_SECURE, fallbackToken);
+		this.jar.set(sessionCookieName(this.current.serverUrl), fallbackToken);
 		this.invalidateOriginAndCookieHeader();
 		await this.persistCurrentOrRollback(rollback);
 	}

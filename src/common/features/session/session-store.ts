@@ -1,5 +1,5 @@
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
-import { type AuthProfile, type AuthUser, ERROR_CODES, type Profile } from "@reelvault/sdk/common";
+import { type AuthProfile, type AuthUser, ERROR_CODES, type Profile, type ServerInfo } from "@reelvault/sdk/common";
 import { create } from "zustand";
 import { normalizeIdentity, type QueryIdentity } from "@/common/api/identity";
 import { activateQueryIdentity, dropQueryIdentity, dropQueryServer } from "@/common/api/queries/query-client";
@@ -33,6 +33,7 @@ import { translateError, translateKnownServerError } from "@/common/i18n/error-t
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+import { serverContractVerdict } from "@/common/lib/server-contract";
 import { inspectServerUrl, isInsecureHttpUrl } from "@/common/lib/server-url";
 
 type QuickConnectApproval = { status: "approved" } | { status: "signed-in" } | { status: "failed" } | { status: "notice"; text: string };
@@ -330,6 +331,23 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				const setup = await probe.setup.get();
 				serverAnswered = true;
 				if (!isCurrentIdentity(epoch)) return false;
+				// A best-effort contract check: a server too old for this build, or one that has
+				// dropped this build's contract, answers setup but refuses every versioned request
+				// after it, so it is refused here with the reason instead of saving a dead server.
+				// An unreported contract (an old server without the fields) stays allowed.
+				let serverInfo: ServerInfo | undefined;
+				try {
+					serverInfo = await probe.server.get();
+				} catch {
+					// The setup probe already proved the server answers: a failed contract probe is
+					// an old server without the fields, not an unreachable one.
+				}
+				if (!isCurrentIdentity(epoch)) return false;
+				const verdict = serverInfo === undefined ? "unknown" : serverContractVerdict(serverInfo);
+				if (verdict === "server_older" || verdict === "app_older") {
+					apply({ errorMessage: verdict === "server_older" ? t().connectServerTooOld() : t().connectAppTooOld() });
+					return false;
+				}
 				await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);
 				if (!isCurrentIdentity(epoch)) return false;
 				await sessionController.addServer(url);

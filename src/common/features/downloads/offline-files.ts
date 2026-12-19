@@ -10,6 +10,7 @@ import {
 	offlinePositionKey,
 	offlineRecoveryJobIds,
 	orphanedOfflineFileNames,
+	ownedOfflineCopies,
 	parseOfflineIndex,
 	parseOfflinePosition,
 	replacedOfflineFileName,
@@ -134,7 +135,8 @@ export async function listOfflineCopies(): Promise<OfflineCopy[]> {
 	const copies = parsed.copies;
 	await restoreInterruptedReplacements(copies);
 	await cleanupOrphanedFiles(copies);
-	return copies.filter((copy) => isSavedOffline(copy.jobId));
+	const visible = ownedOfflineCopies(copies, currentOutboxOwner());
+	return visible.filter((copy) => isSavedOffline(copy.jobId));
 }
 
 export class OfflineSaveCancelledError extends Error {

@@ -553,6 +553,8 @@ export const de: AppMessages = {
 	connectInsecureWarning: () =>
 		"Diese Verbindung verwendet unverschlüsseltes HTTP. Dein Passwort und deine Sitzung können im Netzwerk mitgelesen werden.",
 	connectUnreachable: () => "Der Server ist nicht erreichbar. Prüfe die Adresse und dein Netzwerk.",
+	connectServerTooOld: () => "Dieser Server ist älter als diese App. Aktualisiere den ReelVault-Server.",
+	connectAppTooOld: () => "Dieser Server benötigt eine neuere Version der App. Aktualisiere die App.",
 	sessionConfirmFailed: () => "Die Sitzung konnte nicht bestätigt werden",
 	totpInvalidCode: () => "Ungültiger Bestätigungscode",
 	serverSwitchFailed: () => "Der Server konnte nicht gewechselt werden",

@@ -2,6 +2,8 @@
 
 ### Fixes
 
+- **Offline downloads belong to the profile that saved them** — the downloads list and the offline player show only copies saved by the active server and profile, so a PIN-protected profile can no longer open another profile's download by its job id.
+- **Connecting to a server this app cannot talk to explains which side to update** — a server older than the app asks for a server update, and a server that no longer answers this app's contract asks for an app update, instead of saving a server that then fails every request.
 - **A blocked account says it is blocked** — signing in with a blocked account now explains that the account is blocked instead of showing a generic error.
 - **A rate limit says when to retry** — when the server throttles a request, the app now explains it and shows the wait from the server's retry hint instead of a generic error.
 - **Email validation follows the server contract** — sign-in and registration check addresses with the SDK's shared `isValidEmail` instead of a local copy of the pattern, still trimming surrounding whitespace at the form edge before validating and sending them.

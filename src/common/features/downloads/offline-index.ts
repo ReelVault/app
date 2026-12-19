@@ -58,6 +58,16 @@ export function withoutOfflineCopy(copies: readonly OfflineCopy[], jobId: string
 	return copies.filter((entry) => entry.jobId !== jobId);
 }
 
+/**
+ * The copies one identity may list and play: its own, plus copies saved before the owner
+ * was recorded - there is no better attribution for those, and the offline player already
+ * falls back to the active identity for their progress writes. A copy owned by another
+ * server or profile stays on disk but is invisible here.
+ */
+export function ownedOfflineCopies(copies: readonly OfflineCopy[], owner: string): OfflineCopy[] {
+	return copies.filter((entry) => entry.owner === undefined || entry.owner === owner);
+}
+
 export function offlineFileName(jobId: string): string {
 	return `${jobId}.mp4`;
 }
