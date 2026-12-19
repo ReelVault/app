@@ -21,8 +21,10 @@
  * value) keep the historical single-process passthrough.
  */
 
-import { statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { Glob } from "bun";
+import { mergeLcov } from "./lcov-merge";
 
 const DEFAULT_MEMORY_MAX = "8G";
 const memoryMax = process.env.TEST_MEMORY_MAX ?? DEFAULT_MEMORY_MAX;
@@ -153,12 +155,66 @@ async function run(testArgs: string[]): Promise<number> {
 	return exitCode;
 }
 
+/** Value of a flag in either `--name value` or `--name=value` form. */
+function flagValue(name: string): string | undefined {
+	const equals = flags.find((flag) => flag.startsWith(`${name}=`));
+	if (equals !== undefined) return equals.slice(name.length + 1);
+	const index = flags.indexOf(name);
+	return index === -1 ? undefined : flags[index + 1];
+}
+
+// Coverage needs one report per process: bun overwrites lcov.info on every run, so each
+// file gets its own coverage dir and the parts are merged into the one report afterwards.
+// Only the lcov reporter (explicit or default here) can be merged; anything else runs as given.
+const coverageReporter = flagValue("--coverage-reporter");
+const coverageDir = flagValue("--coverage-dir") ?? "coverage";
+const mergeCoverage =
+	perFile !== undefined &&
+	perFile.length > 0 &&
+	flags.includes("--coverage") &&
+	(coverageReporter === undefined || coverageReporter === "lcov");
+const coveragePartsDir = join(coverageDir, ".parts");
+
+if (mergeCoverage) {
+	rmSync(coveragePartsDir, { recursive: true, force: true });
+}
+
 if (perFile === undefined || perFile.length === 0) {
 	process.exit(await run(args));
 }
 
+// The per-file flags without a caller-supplied coverage dir: each run overrides it.
+const perFileFlags = [...flags];
+if (mergeCoverage) {
+	const pairIndex = perFileFlags.indexOf("--coverage-dir");
+	if (pairIndex !== -1) {
+		const pairValue = perFileFlags.at(pairIndex + 1);
+		perFileFlags.splice(pairIndex, pairValue === undefined || pairValue.startsWith("-") ? 1 : 2);
+	}
+	const equalsIndex = perFileFlags.findIndex((flag) => flag.startsWith("--coverage-dir="));
+	if (equalsIndex !== -1) perFileFlags.splice(equalsIndex, 1);
+	if (coverageReporter === undefined) perFileFlags.push("--coverage-reporter=lcov");
+}
+
 let status = 0;
-for (const file of perFile) {
-	if ((await run([...flags, file])) !== 0) status = 1;
+for (const [index, file] of perFile.entries()) {
+	const fileFlags = mergeCoverage ? [...perFileFlags, `--coverage-dir=${join(coveragePartsDir, String(index))}`] : flags;
+	if ((await run([...fileFlags, file])) !== 0) status = 1;
+}
+
+if (mergeCoverage) {
+	// A failed run leaves a partial report; the coverage check stays skipped (the caller chains on success).
+	if (status === 0) {
+		const parts = existsSync(coveragePartsDir)
+			? readdirSync(coveragePartsDir)
+					.toSorted()
+					.map((part) => join(coveragePartsDir, part, "lcov.info"))
+					.filter((partReport) => existsSync(partReport))
+					.map((partReport) => readFileSync(partReport, "utf8"))
+			: [];
+		mkdirSync(coverageDir, { recursive: true });
+		writeFileSync(join(coverageDir, "lcov.info"), mergeLcov(parts));
+	}
+	rmSync(coveragePartsDir, { recursive: true, force: true });
 }
 process.exit(status);

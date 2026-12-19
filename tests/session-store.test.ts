@@ -289,6 +289,37 @@ describe("launch with the server unreachable", () => {
 	});
 });
 
+describe("launch with a saved server outside the app's contract", () => {
+	test("validateActive refuses it with the connect reason instead of a generic unavailable", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({
+			[`${SERVER_A}/v1/server`]: { version: "1.5.0", apiContractVersion: "1.5.0", minWebVersion: "1.5.0", status: "ok" },
+			[`${SERVER_A}/v1/me`]: sessionFor("user-a", "profile-a", "Ana"),
+		});
+
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+
+		const state = useSessionStore.getState();
+		expect(state.errorMessage).toBe(t().connectServerTooOld());
+		expect(state.availability).toBe("unreachable");
+		// The saved session is never derived against a server that cannot answer this build.
+		expect(requests.some((request) => request.url === `${SERVER_A}/v1/me`)).toBe(false);
+	});
+
+	test("a server that dropped the app's contract asks to update the app", async () => {
+		await signIn(SERVER_A, "tok-a");
+		respond = answering({
+			[`${SERVER_A}/v1/server`]: { version: "9.0.0", apiContractVersion: "9.0.0", minWebVersion: "9.0.0", status: "ok" },
+		});
+
+		await useSessionStore.getState().hydrate();
+		await useSessionStore.getState().validateActive();
+
+		expect(useSessionStore.getState().errorMessage).toBe(t().connectAppTooOld());
+	});
+});
+
 describe("launch with a stored cleartext public-HTTP server", () => {
 	test("keeps the active server selected, marks it blocked, and sends no request", async () => {
 		const publicServer = "http://media.example.com:3030";

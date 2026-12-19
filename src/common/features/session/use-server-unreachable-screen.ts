@@ -21,6 +21,7 @@ export function useServerUnreachableScreen() {
 	const setupRequired = useSessionStore((state) => state.setupRequired);
 	const denied = useSessionStore((state) => state.denied);
 	const serverUrl = useSessionStore((state) => state.serverUrl);
+	const errorMessage = useSessionStore((state) => state.errorMessage);
 	const insecureServer = serverUrl !== undefined && isInsecureHttpUrl(serverUrl);
 	const validateActive = useSessionStore((state) => state.validateActive);
 	const hasSavedLibrary = useHasSavedLibrary();
@@ -45,5 +46,5 @@ export function useServerUnreachableScreen() {
 		setValidating(false);
 	};
 
-	return { router, validating, retry, hasSavedLibrary, insecureServer };
+	return { router, validating, retry, hasSavedLibrary, insecureServer, errorMessage };
 }

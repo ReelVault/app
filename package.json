@@ -15,6 +15,7 @@
 		"lint:fix": "biome check --write .",
 		"lint:ox": "oxlint --type-aware",
 		"test": "bun scripts/test-memory-guard.ts",
+		"coverage": "bun scripts/test-memory-guard.ts --coverage --coverage-reporter=lcov && bun scripts/coverage-check.ts",
 		"build:android": "bun scripts/android-build.ts release",
 		"build:android:dev": "bun run build:android",
 		"build:android:dev-client": "bun scripts/android-build.ts debug",

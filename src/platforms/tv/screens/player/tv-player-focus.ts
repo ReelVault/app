@@ -78,7 +78,11 @@ export function moveFocus(rows: TvFocusRows, focusedId: string | null, direction
 		const col = Math.min(Math.max(position.col + step, 0), items.length - 1);
 		return items[col] ?? focusedId;
 	}
-	const targetRow = rows.at(position.row + (direction === "up" ? -1 : 1));
+	// The range guard keeps `at()` from wrapping: `at(-1)` is the last row, so UP from the
+	// top row would jump to the bottom one while DOWN from the last row stays.
+	const targetIndex = position.row + (direction === "up" ? -1 : 1);
+	if (targetIndex < 0) return focusedId;
+	const targetRow = rows.at(targetIndex);
 	if (targetRow === undefined || targetRow.length === 0) return focusedId;
 	return targetRow[Math.min(position.col, targetRow.length - 1)] ?? focusedId;
 }

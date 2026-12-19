@@ -1,5 +1,5 @@
-import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
-import { type AuthProfile, type AuthUser, ERROR_CODES, type Profile, type ServerInfo } from "@reelvault/sdk/common";
+import { NetworkError, type ReelVaultClient, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+import { type AuthProfile, type AuthUser, ERROR_CODES, type Profile } from "@reelvault/sdk/common";
 import { create } from "zustand";
 import { normalizeIdentity, type QueryIdentity } from "@/common/api/identity";
 import { activateQueryIdentity, dropQueryIdentity, dropQueryServer } from "@/common/api/queries/query-client";
@@ -33,7 +33,7 @@ import { translateError, translateKnownServerError } from "@/common/i18n/error-t
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { serverContractVerdict } from "@/common/lib/server-contract";
+import { type ServerContractVerdict, serverContractVerdict } from "@/common/lib/server-contract";
 import { inspectServerUrl, isInsecureHttpUrl } from "@/common/lib/server-url";
 
 type QuickConnectApproval = { status: "approved" } | { status: "signed-in" } | { status: "failed" } | { status: "notice"; text: string };
@@ -163,6 +163,25 @@ function identityOfState(state: Pick<SessionState, "serverId" | "activeProfile">
 	return normalizeIdentity({ serverId: state.serverId, profileId: state.activeProfile?.id });
 }
 
+/**
+ * Best-effort contract verdict of a server. A failed probe is `unknown`, never a refusal:
+ * an old server without the contract fields must keep working exactly as before.
+ */
+async function contractVerdictOf(probe: ReelVaultClient, signal?: AbortSignal): Promise<ServerContractVerdict> {
+	try {
+		return serverContractVerdict(await probe.server.get({}, signal === undefined ? undefined : { signal }));
+	} catch {
+		return "unknown";
+	}
+}
+
+/** The refusal text for a server this build cannot talk to, or undefined when it can. */
+function contractErrorMessage(verdict: ServerContractVerdict): string | undefined {
+	if (verdict === "server_older") return t().connectServerTooOld();
+	if (verdict === "app_older") return t().connectAppTooOld();
+	return undefined;
+}
+
 export const useSessionStore = create<SessionState>()((set, get) => {
 	const apply = (partial: Partial<SessionState>): void => {
 		const serverId = sessionController.activeServer()?.id;
@@ -249,6 +268,17 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				apply({ availability: "unreachable", user: undefined, activeProfile: undefined });
 				return;
 			}
+			const serverUrl = sessionController.serverUrl;
+			if (serverUrl !== undefined) {
+				// A saved server can become unreachable by contract too (a server rollback): refuse
+				// it with the same reason as a connect instead of a generic "unavailable".
+				const contractError = contractErrorMessage(await contractVerdictOf(createProbeClient(serverUrl), controller.signal));
+				if (!isCurrentIdentity(epoch) || controller.signal.aborted) return;
+				if (contractError !== undefined) {
+					apply({ availability: "unreachable", errorMessage: contractError, user: undefined, activeProfile: undefined });
+					return;
+				}
+			}
 			try {
 				const derived = await deriveSessionState(controller.signal);
 				if (!isCurrentIdentity(epoch) || controller.signal.aborted) return;
@@ -331,21 +361,13 @@ export const useSessionStore = create<SessionState>()((set, get) => {
 				const setup = await probe.setup.get();
 				serverAnswered = true;
 				if (!isCurrentIdentity(epoch)) return false;
-				// A best-effort contract check: a server too old for this build, or one that has
-				// dropped this build's contract, answers setup but refuses every versioned request
-				// after it, so it is refused here with the reason instead of saving a dead server.
-				// An unreported contract (an old server without the fields) stays allowed.
-				let serverInfo: ServerInfo | undefined;
-				try {
-					serverInfo = await probe.server.get();
-				} catch {
-					// The setup probe already proved the server answers: a failed contract probe is
-					// an old server without the fields, not an unreachable one.
-				}
+				// A server too old for this build, or one that dropped this build's contract,
+				// answers setup but refuses every versioned request after it: refuse it with
+				// the reason instead of saving a dead server.
+				const contractError = contractErrorMessage(await contractVerdictOf(probe));
 				if (!isCurrentIdentity(epoch)) return false;
-				const verdict = serverInfo === undefined ? "unknown" : serverContractVerdict(serverInfo);
-				if (verdict === "server_older" || verdict === "app_older") {
-					apply({ errorMessage: verdict === "server_older" ? t().connectServerTooOld() : t().connectAppTooOld() });
+				if (contractError !== undefined) {
+					apply({ errorMessage: contractError });
 					return false;
 				}
 				await deviceNotificationBridge().releasePushRegistration(sessionController.activeServer()?.id);

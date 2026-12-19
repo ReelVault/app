@@ -73,6 +73,11 @@ jobs:
           done
           exit "$status"
 
+      # The suite runs one process per file, so this run merges the per-process lcov reports
+      # and then enforces the line floor (see scripts/test-memory-guard.ts, scripts/coverage-check.ts).
+      - name: Coverage floor
+        run: bun run coverage
+
   # A single required check name for branch protection. It stays green only when every check passed.
   quality-gate:
     name: Code quality and tests

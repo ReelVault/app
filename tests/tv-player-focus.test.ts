@@ -101,7 +101,8 @@ describe("moveFocus", () => {
 		expect(moveFocus(rows, "f", "up")).toBe("d");
 	});
 
-	test("moving down past the last row stays put", () => {
+	test("moving past the first or last row stays put, in both directions", () => {
+		expect(moveFocus(rows, "a", "up")).toBe("a");
 		expect(moveFocus(rows, "e", "down")).toBe("e");
 	});
 

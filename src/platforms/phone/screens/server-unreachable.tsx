@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
 });
 
 export default function ServerUnreachableScreen() {
-	const { router, validating, retry, hasSavedLibrary, insecureServer } = useServerUnreachableScreen();
+	const { router, validating, retry, hasSavedLibrary, insecureServer, errorMessage } = useServerUnreachableScreen();
 	const { navigation } = useMeNavigation();
 
 	return (
@@ -31,7 +31,7 @@ export default function ServerUnreachableScreen() {
 				<StateView
 					icon={CloudOff}
 					title={insecureServer ? t().serversInsecureLabel() : t().errorGeneric()}
-					message={insecureServer ? t().serversInsecureWarning() : t().errorNetwork()}
+					message={insecureServer ? t().serversInsecureWarning() : (errorMessage ?? t().errorNetwork())}
 				/>
 				<View style={styles.buttons}>
 					{insecureServer ? (
