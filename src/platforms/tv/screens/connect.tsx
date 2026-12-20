@@ -3,7 +3,7 @@ import { useConnectScreen } from "@/common/features/session/use-connect-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { BrandLogo } from "@/common/ui/brand-logo";
-import { tvColors } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvSplitLayout } from "@/platforms/tv/ui/tv-split-layout";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -17,7 +17,7 @@ export default function TvConnectScreen() {
 		<TvSplitLayout
 			brand={
 				<>
-					<BrandLogo size={36} />
+					<BrandLogo size={tvSize(36)} />
 					<TvText variant="body">{t().connectSubtitle()}</TvText>
 				</>
 			}

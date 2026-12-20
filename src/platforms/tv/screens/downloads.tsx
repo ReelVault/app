@@ -10,7 +10,7 @@ import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
@@ -18,7 +18,7 @@ import { TvText } from "@/platforms/tv/ui/tv-text";
 
 type DownloadJob = DownloadsListResponse["data"][number];
 
-const LIST_WIDTH = 760;
+const LIST_WIDTH = tvSize(760);
 
 function ProgressBar({ percent }: { percent: number }) {
 	const clamped = Math.min(100, Math.max(0, percent));

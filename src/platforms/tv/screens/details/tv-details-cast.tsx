@@ -6,15 +6,15 @@ import { t } from "@/common/i18n/messages";
 import { initialsOf } from "@/common/lib/initials";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
 type CastEntry = ReturnType<typeof castMembers>[number];
 
-const CAST_SIZE = 120;
-const CAST_WIDTH = 140;
+const CAST_SIZE = tvSize(120);
+const CAST_WIDTH = tvSize(140);
 
 const TvCastCard = memo(function TvCastCard({
 	entry,

@@ -14,7 +14,7 @@ import { withAlpha } from "@/common/lib/color";
 import { detach } from "@/common/lib/detach";
 import { formatDecimalForLocale } from "@/common/lib/format";
 import { noop } from "@/common/lib/noop";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
@@ -22,10 +22,10 @@ import { TvText } from "@/platforms/tv/ui/tv-text";
 import { useTvHomeHeroStore } from "./tv-home-hero-store";
 import { type HeroWatchlistAction, type HomeHeroItem, heroWatchlistAction } from "./tv-home-model";
 
-const COPY_MAX_WIDTH = 580;
+const COPY_MAX_WIDTH = tvSize(580);
 const SLIDE_MS = 10_000;
-const DOT_SIZE = 8;
-const STAR_SIZE = 18;
+const DOT_SIZE = tvSize(8);
+const STAR_SIZE = tvSize(18);
 const BOTTOM_SCRIM_START = 0.45;
 
 function useSlide(slides: readonly HomeHeroItem[]): number {
@@ -130,7 +130,7 @@ function TvHomeHero({
 						)}
 					</View>
 					{overview !== undefined && overview.length > 0 && (
-						<TvText variant="body" numberOfLines={3} style={{ lineHeight: 22 }}>
+						<TvText variant="body" numberOfLines={3} style={{ lineHeight: tvSize(22) }}>
 							{overview}
 						</TvText>
 					)}

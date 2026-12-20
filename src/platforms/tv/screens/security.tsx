@@ -5,7 +5,7 @@ import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvBleed, tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -13,7 +13,7 @@ import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
 type SecuritySession = NonNullable<ReturnType<typeof useSecuritySessions>["sessions"]>["data"][number];
 
-const FORM_COLUMN_WIDTH = 380;
+const FORM_COLUMN_WIDTH = tvSize(380);
 
 function SessionRow({
 	session,

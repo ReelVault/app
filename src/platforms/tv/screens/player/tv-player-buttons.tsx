@@ -2,15 +2,15 @@ import type { LucideIcon } from "lucide-react-native";
 import { memo, type ReactNode } from "react";
 import { type AccessibilityActionEvent, Animated, StyleSheet, View } from "react-native";
 import { usePressAnimation } from "@/common/ui/use-press-animation";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { useTvRemoteKeys } from "./use-tv-player-input";
 
-const ROUND_SIZE = 64;
-const ROUND_ICON_SIZE = 28;
-const ROUND_LABEL_WIDTH = 128;
-const PILL_HEIGHT = 48;
-const PILL_ICON_SIZE = 20;
+const ROUND_SIZE = tvSize(64);
+const ROUND_ICON_SIZE = tvSize(28);
+const ROUND_LABEL_WIDTH = tvSize(128);
+const PILL_HEIGHT = tvSize(48);
+const PILL_ICON_SIZE = tvSize(20);
 const IDLE_FILL = "rgba(255,255,255,0.14)";
 const FOCUS_SCALE = 1.08;
 

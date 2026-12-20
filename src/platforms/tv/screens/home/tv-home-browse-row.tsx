@@ -6,12 +6,12 @@ import { collectionsQueryOptions, librariesQueryOptions, upcomingQueryOptions } 
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const TILE_WIDTH = 240;
-const TILE_HEIGHT = 92;
+const TILE_WIDTH = tvSize(240);
+const TILE_HEIGHT = tvSize(92);
 const PREFETCH_DEBOUNCE_MS = 250;
 
 type BrowseTileKey = "libraries" | "collections" | "upcoming";

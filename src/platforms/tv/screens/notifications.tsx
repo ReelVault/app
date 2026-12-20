@@ -13,7 +13,7 @@ import { detach } from "@/common/lib/detach";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { translateNotificationText } from "@/common/lib/notification-text";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -22,8 +22,8 @@ import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const DETAIL_WIDTH = 340;
-const DOT_SIZE = 10;
+const DETAIL_WIDTH = tvSize(340);
+const DOT_SIZE = tvSize(10);
 const DATE_FORMAT = new Intl.DateTimeFormat(currentMessageLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 const styles = StyleSheet.create({
@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		gap: 16,
-		minHeight: 72,
+		minHeight: tvSize(72),
 		paddingHorizontal: 20,
 		paddingVertical: 12,
 		borderRadius: tvMetrics.radius,

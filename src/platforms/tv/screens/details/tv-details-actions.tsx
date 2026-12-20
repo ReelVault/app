@@ -15,7 +15,7 @@ import { t } from "@/common/i18n/messages";
 import { TvAddToPlaylist } from "@/platforms/tv/screens/details/tv-add-to-playlist";
 import { nextOpenPanel, type TvDetailsPanel } from "@/platforms/tv/screens/details/tv-details-panels";
 import { TvWatchedButton } from "@/platforms/tv/screens/details/tv-details-watched";
-import { tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
@@ -120,7 +120,7 @@ export function TvDetailsActions({
 			) : null}
 			{openPanel === "playlist" ? <TvAddToPlaylist metadataId={metadataId} onClose={() => setOpenPanel(null)} /> : null}
 			{openPanel === "rating" ? (
-				<TvDialog title={t().detailsRateAction()} width={560} onClose={() => setOpenPanel(null)}>
+				<TvDialog title={t().detailsRateAction()} width={tvSize(560)} onClose={() => setOpenPanel(null)}>
 					<View style={{ flexDirection: "row", justifyContent: "center", gap: tvMetrics.gap, paddingVertical: 8 }}>
 						{ratingChoices.map((choice) => (
 							<TvAutoFocus key={choice.value} active={choice.value === (rating ?? 1)}>

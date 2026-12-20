@@ -3,7 +3,7 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { newContentLabel } from "@/common/lib/media-labels";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvFocusable } from "./tv-focusable";
 import { TvText } from "./tv-text";
 
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
 		backgroundColor: tvColors.accent,
 	},
 	ribbonText: {
-		fontSize: 10,
+		fontSize: tvSize(10),
 		fontWeight: "700",
 		textTransform: "uppercase",
 	},

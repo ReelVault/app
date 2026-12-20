@@ -16,7 +16,7 @@ import { useSettingsScreen } from "@/common/features/settings/use-settings-scree
 import { t } from "@/common/i18n/messages";
 import { serverHost } from "@/common/lib/server-url";
 import { type StepperBounds, stepStepperValue } from "@/common/lib/stepper";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvBleed, tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
@@ -44,14 +44,14 @@ interface PickerState {
 	rows: PickerRow[];
 }
 
-const SIDEBAR_WIDTH = 300;
+const SIDEBAR_WIDTH = tvSize(300);
 
 function switchRow(label: string, value: boolean, onToggle: (next: boolean) => void): ReactNode {
 	return <TvListRow key={label} label={label} toggle={value} onPress={() => onToggle(!value)} />;
 }
 
-const STEPPER_BUTTON_SIZE = 44;
-const STEPPER_VALUE_WIDTH = 72;
+const STEPPER_BUTTON_SIZE = tvSize(44);
+const STEPPER_VALUE_WIDTH = tvSize(72);
 
 function stepperIconColor(focused: boolean, disabled: boolean): string {
 	if (focused) return tvColors.focusText;
@@ -82,7 +82,7 @@ function StepperButton({
 						backgroundColor: focused ? tvColors.focusFill : tvColors.surfaceElevated,
 					}}
 				>
-					<Icon size={22} color={stepperIconColor(focused, disabled)} />
+					<Icon size={tvSize(22)} color={stepperIconColor(focused, disabled)} />
 				</View>
 			)}
 		</TvFocusable>
@@ -103,7 +103,7 @@ function stepperRow(
 				flexDirection: "row",
 				alignItems: "center",
 				gap: 16,
-				minHeight: 56,
+				minHeight: tvSize(56),
 				paddingHorizontal: 20,
 				borderRadius: tvMetrics.radius,
 				backgroundColor: tvColors.surface,

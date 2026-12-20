@@ -19,7 +19,7 @@ import { TvDetailsActions } from "@/platforms/tv/screens/details/tv-details-acti
 import { TvCastShelf } from "@/platforms/tv/screens/details/tv-details-cast";
 import { TvEpisodesShelf } from "@/platforms/tv/screens/details/tv-details-episodes";
 import { TvDetailsHero } from "@/platforms/tv/screens/details/tv-details-hero";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { useRailHero } from "@/platforms/tv/ui/tv-rail-store";
 import { TvShelf, type TvShelfProps } from "@/platforms/tv/ui/tv-shelf";
@@ -29,7 +29,7 @@ type TvDetailsSection = "episodes" | "cast" | "similar";
 type DetailsScreen = ReturnType<typeof useDetailsScreen>;
 type DetailsData = NonNullable<DetailsScreen["details"]["data"]>;
 
-const SECTION_PADDING_TOP = 32;
+const SECTION_PADDING_TOP = tvSize(32);
 
 const styles = StyleSheet.create({
 	root: {

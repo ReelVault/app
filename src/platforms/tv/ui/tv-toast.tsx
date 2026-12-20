@@ -10,7 +10,7 @@ import { noop } from "@/common/lib/noop";
 import { useToastStore } from "@/common/lib/toast-store";
 import { useOfflineBannerVisible } from "@/common/ui/offline-banner";
 import { useToastAnnouncement } from "@/common/ui/use-toast-announcement";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { tvOfflineBannerStackTop } from "./tv-offline-banner";
 import { TvText } from "./tv-text";
 
@@ -69,7 +69,7 @@ export function TvToastHost(): ReactNode {
 			style={[styles.anchor, { top: insets.top + (bannerVisible ? tvOfflineBannerStackTop : tvMetrics.safeTop) }]}
 		>
 			<View style={[styles.toast, { backgroundColor: tvColors.surfaceElevated, borderColor: tvColors.border }]}>
-				<Icon size={20} color={TINTS[toast.variant]} />
+				<Icon size={tvSize(20)} color={TINTS[toast.variant]} />
 				<TvText variant="body" color={tvColors.textPrimary} style={styles.message} numberOfLines={3}>
 					{toast.message}
 				</TvText>

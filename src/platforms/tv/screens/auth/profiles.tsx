@@ -19,7 +19,7 @@ import { t } from "@/common/i18n/messages";
 import { resolveAssetUrl } from "@/common/lib/asset-url";
 import { detach } from "@/common/lib/detach";
 import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
@@ -29,9 +29,9 @@ import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
-const AVATAR_SIZE = 144;
-const CARD_WIDTH = 200;
-const FORM_WIDTH = 420;
+const AVATAR_SIZE = tvSize(144);
+const CARD_WIDTH = tvSize(200);
+const FORM_WIDTH = tvSize(420);
 
 type ProfilesMode = "pick" | "pin" | "create";
 

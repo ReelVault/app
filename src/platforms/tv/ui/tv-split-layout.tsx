@@ -1,10 +1,10 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 
-const FORM_WIDTH = 380;
-const CARD_PADDING = 32;
+const FORM_WIDTH = tvSize(380);
+const CARD_PADDING = tvSize(32);
 const BRAND_WIDTH = "40%";
 
 export interface TvSplitLayoutProps {

@@ -2,12 +2,12 @@ import SkipForward from "lucide-react-native/icons/skip-forward";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "@/common/i18n/messages";
-import { tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvPlayerPillButton } from "./tv-player-buttons";
 import { TV_FOCUS } from "./tv-player-focus";
 
-const RAISED_BOTTOM = 210;
-const LOWERED_BOTTOM = 48;
+const RAISED_BOTTOM = tvSize(210);
+const LOWERED_BOTTOM = tvSize(48);
 
 export interface TvSkipPromptsProps {
 	skipVisible: boolean;

@@ -29,7 +29,7 @@ One rendered consequence: the TV offline banner previously inherited the deleted
 TV tokens are tuned for the 960×540dp reference canvas (1080p at density 320) and computed at
 runtime from `Dimensions.get("window")` through `platforms/tv/ui/tv-scale.ts`:
 
-- scale = clamp(shortest side / 540, 0.75, 1.5), applied to metrics and font sizes;
+- scale = clamp(shortest side / 540, 0.75, 1.5), applied to metrics, font sizes and named per-screen layout dimensions via `tvSize` (inline spacing and small chrome stay fixed);
 - safe margins never drop below 5% of the corresponding window dimension for overscan;
 - the content inset keeps its 32dp gap after the collapsed rail at the reference scale.
 

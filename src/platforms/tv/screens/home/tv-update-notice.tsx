@@ -8,7 +8,7 @@ import { updateProgressPercent } from "@/common/features/app-update/update-phase
 import type { UpdatePhase } from "@/common/features/app-update/update-store";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { t } from "@/common/i18n/messages";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
@@ -38,15 +38,15 @@ export function TvUpdateNotice(): ReactNode {
 							alignItems: "center",
 							gap: 10,
 							paddingHorizontal: 20,
-							height: 44,
+							height: tvSize(44),
 							borderRadius: 999,
 							backgroundColor: focused ? tvColors.focusFill : tvColors.surfaceElevated,
 						}}
 					>
 						{ready ? (
-							<PackageCheck size={20} color={focused ? tvColors.focusText : tvColors.online} />
+							<PackageCheck size={tvSize(20)} color={focused ? tvColors.focusText : tvColors.online} />
 						) : (
-							<Download size={20} color={focused ? tvColors.focusText : tvColors.accent} />
+							<Download size={tvSize(20)} color={focused ? tvColors.focusText : tvColors.accent} />
 						)}
 						<TvText variant="label" color={focused ? tvColors.focusText : tvColors.textPrimary}>
 							{label}

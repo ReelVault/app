@@ -45,6 +45,18 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
+      - name: Scan for leaked secrets
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o "$archive"
+          printf '%s  %s\n' "$GITLEAKS_SHA256" "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir . --no-banner --redact
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -72,7 +84,7 @@ jobs:
           bunx expo install --check
           bunx expo-doctor
 
-      - name: Lint, type-aware lint, types, tests with coverage and unused code
+      - name: Lint, type-aware lint, types, tests with coverage, unused code and dependency audit
         run: |
           set -uo pipefail
           status=0
@@ -87,8 +99,9 @@ jobs:
           bun run coverage > tests.log 2>&1 & p4=$!
           bunx knip > knip.log 2>&1 & p5=$!
           bun run check:architecture > architecture.log 2>&1 & p6=$!
-          for p in "$p1" "$p2" "$p3" "$p4" "$p5" "$p6"; do wait "$p" || status=1; done
-          for f in lint lint-ox types tests knip architecture; do
+          bun audit --audit-level=high > audit.log 2>&1 & p7=$!
+          for p in "$p1" "$p2" "$p3" "$p4" "$p5" "$p6" "$p7"; do wait "$p" || status=1; done
+          for f in lint lint-ox types tests knip architecture audit; do
             echo "━━ $f ━━"
             cat "$f.log"
           done

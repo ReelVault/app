@@ -16,15 +16,15 @@ import { useInsights, useWrappedInsights } from "@/common/features/insights/use-
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvBleed, tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const RANGE_COLUMN_WIDTH = 280;
-const STAT_GRID_GAP = 16;
-const GENRE_BAR_HEIGHT = 10;
+const RANGE_COLUMN_WIDTH = tvSize(280);
+const STAT_GRID_GAP = tvSize(16);
+const GENRE_BAR_HEIGHT = tvSize(10);
 const GENRE_LIMIT = 6;
 
 function StatCard({ label, value }: { label: string; value: string }) {

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { TextInput, type TextInputProps, View } from "react-native";
 import { fontFamily } from "@/common/lib/fonts";
-import { tvColors, tvFont, tvMetrics } from "./tokens";
+import { tvColors, tvFont, tvMetrics, tvSize } from "./tokens";
 import { TvText } from "./tv-text";
 
-const FIELD_HEIGHT = 44;
+const FIELD_HEIGHT = tvSize(44);
 const IDLE_BORDER = "rgba(255,255,255,0.14)";
 
 export interface TvTextFieldProps extends Omit<TextInputProps, "style"> {

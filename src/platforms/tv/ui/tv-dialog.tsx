@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { Modal, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvFocusRegion } from "./tv-focus-region";
 import { TvText } from "./tv-text";
 
-const DIALOG_WIDTH = 520;
+const DIALOG_WIDTH = tvSize(520);
 
 export interface TvDialogProps {
 	title: string;
@@ -34,7 +34,14 @@ export function TvDialog({ title, onClose, width = DIALOG_WIDTH, children }: TvD
 				}}
 			>
 				<View
-					style={{ width, maxHeight: "86%", gap: 16, padding: 32, borderRadius: tvMetrics.radiusLg, backgroundColor: tvColors.surface }}
+					style={{
+						width,
+						maxHeight: "86%",
+						gap: 16,
+						padding: tvSize(32),
+						borderRadius: tvMetrics.radiusLg,
+						backgroundColor: tvColors.surface,
+					}}
 				>
 					<TvText variant="heading" accessibilityRole="header" style={{ textAlign: "center" }}>
 						{title}

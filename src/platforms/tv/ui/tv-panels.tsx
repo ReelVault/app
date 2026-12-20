@@ -1,14 +1,14 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvButton } from "./tv-button";
 import { TvDialog } from "./tv-dialog";
 import { TvAutoFocus } from "./tv-focus-region";
 import { TvText } from "./tv-text";
 
-const STATE_ICON_CIRCLE = 112;
-const STATE_ICON_SIZE = 52;
+const STATE_ICON_CIRCLE = tvSize(112);
+const STATE_ICON_SIZE = tvSize(52);
 
 export interface TvConfirmDialogProps {
 	title: string;
@@ -70,7 +70,7 @@ export function TvStatePanel({ icon: Icon, title, message, children }: TvStatePa
 			<TvText variant="title" accessibilityRole="header" style={{ textAlign: "center" }}>
 				{title}
 			</TvText>
-			<TvText variant="body" style={{ textAlign: "center", maxWidth: 560 }}>
+			<TvText variant="body" style={{ textAlign: "center", maxWidth: tvSize(560) }}>
 				{message}
 			</TvText>
 			<View style={{ flexDirection: "row", gap: 16, marginTop: 12 }}>{children}</View>

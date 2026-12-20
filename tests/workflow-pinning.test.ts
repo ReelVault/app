@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
@@ -27,10 +27,8 @@ describe("GitHub Actions pinning", () => {
 		expect(violations).toEqual([]);
 	});
 
-	test("Dependabot keeps the github-actions pins updated", () => {
-		const dependabot = read(".github/dependabot.yml");
-		expect(dependabot).toContain("package-ecosystem: github-actions");
-		expect(dependabot).toContain("directory: /");
+	test("Dependabot version-update PRs are disabled", () => {
+		expect(existsSync(join(ROOT, ".github/dependabot.yml"))).toBe(false);
 	});
 
 	test("release verification checks the tag is on main and publish uses the release environment", () => {
@@ -38,5 +36,17 @@ describe("GitHub Actions pinning", () => {
 		expect(release).toContain('git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"');
 		expect(release).toContain('git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main');
 		expect(release).toContain("environment: release");
+	});
+
+	test("CI runs gitleaks and the high-level dependency audit, and a pinned CodeQL workflow exists", () => {
+		const ci = read(".github/workflows/ci.yml");
+		expect(ci).toContain("gitleaks");
+		expect(ci).toContain("sha256sum -c -");
+		expect(ci).toContain("bun audit --audit-level=high");
+		const codeql = read(".github/workflows/codeql.yml");
+		expect(codeql).toContain("languages: javascript-typescript");
+		expect(codeql).toContain("github/codeql-action/init@");
+		expect(codeql).toContain("github/codeql-action/analyze@");
+		expect(codeql).toContain("security-events: write");
 	});
 });

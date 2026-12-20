@@ -1,14 +1,23 @@
 import { describe, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 await mock.module("react-native", () => ({
 	Dimensions: { get: () => ({ height: 540, width: 960 }) },
 }));
 
-const { buildTvTokens, TV_MAX_SCALE, TV_MIN_SCALE, TV_OVERSCAN_RATIO, TV_REFERENCE_SHORTEST_SIDE, tvFontFor, tvMetricsFor, tvScaleFor } =
-	await import("@/platforms/tv/ui/tv-scale");
-const { tvBleed, tvFont, tvMetrics } = await import("@/platforms/tv/ui/tokens");
+const {
+	buildTvTokens,
+	TV_MAX_SCALE,
+	TV_MIN_SCALE,
+	TV_OVERSCAN_RATIO,
+	TV_REFERENCE_SHORTEST_SIDE,
+	tvFontFor,
+	tvMetricsFor,
+	tvScaleFor,
+	tvSizeFor,
+} = await import("@/platforms/tv/ui/tv-scale");
+const { tvBleed, tvFont, tvMetrics, tvSize } = await import("@/platforms/tv/ui/tokens");
 
 describe("TV token scaling", () => {
 	test("uses the 960x540dp reference canvas at scale 1", () => {
@@ -78,5 +87,38 @@ describe("TV token scaling", () => {
 		const source = readFileSync(join(import.meta.dir, "..", "src/platforms/tv/ui/tokens.ts"), "utf8");
 		expect(source).toContain('Dimensions.get("window")');
 		expect(source).toContain("buildTvTokens(width, height)");
+		expect(source).toContain("tvSizeFor(value, width, height)");
+	});
+
+	test("scales per-screen dimensions by the same window factor", () => {
+		expect(tvSizeFor(420, 960, 540)).toBe(420);
+		expect(tvSizeFor(580, 1280, 720)).toBe(773);
+		expect(tvSizeFor(760, 720, 480)).toBe(676);
+		expect(tvSizeFor(44, 720, 480)).toBe(39);
+		expect(tvSizeFor(420, 100, 100)).toBe(Math.round(420 * TV_MIN_SCALE));
+		expect(tvSizeFor(10_000, 3840, 2160)).toBe(Math.round(10_000 * TV_MAX_SCALE));
+		expect(tvSizeFor(0, 960, 540)).toBe(0);
+		expect(tvSizeFor(-5, 960, 540)).toBe(0);
+		expect(tvSizeFor(Number.NaN, 960, 540)).toBe(0);
+		expect(tvSize(420)).toBe(420);
+	});
+
+	test("every TV layout constant and numeric JSX dimension uses the scaling helper", () => {
+		const root = join(import.meta.dir, "..", "src/platforms/tv");
+		const allowedUnscaled = new Set(["HERO_IMAGE_WIDTH", "CONTINUE_CARD_IMAGE_WIDTH", "THUMB_WIDTH"]);
+		const unscaled: string[] = [];
+		for (const path of readdirSync(root, { recursive: true }) as string[]) {
+			if (!(path.endsWith(".ts") || path.endsWith(".tsx"))) continue;
+			const source = readFileSync(join(root, path), "utf8");
+			for (const match of source.matchAll(
+				/^(?:export )?const ([A-Z][A-Z0-9_]*(?:WIDTH|HEIGHT|SIZE|BOTTOM|TOP|ROOM|INSET|GAP|END)) = (\d+);$/gm,
+			)) {
+				if (!allowedUnscaled.has(match[1] ?? "")) unscaled.push(`${path}: ${match[1]}`);
+			}
+			for (const match of source.matchAll(/\b(?:width|height|size)=\{\d+\}/g)) {
+				unscaled.push(`${path}: ${match[0]}`);
+			}
+		}
+		expect(unscaled).toEqual([]);
 	});
 });

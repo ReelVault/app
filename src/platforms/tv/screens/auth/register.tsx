@@ -2,7 +2,7 @@ import { REGISTER_PASSWORD_MIN_LENGTH } from "@/common/features/session/auth-val
 import { useRegisterScreen } from "@/common/features/session/use-register-screen";
 import { t } from "@/common/i18n/messages";
 import { BrandLogo } from "@/common/ui/brand-logo";
-import { tvColors } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvSplitLayout } from "@/platforms/tv/ui/tv-split-layout";
 import { TvText } from "@/platforms/tv/ui/tv-text";
@@ -13,7 +13,7 @@ export default function TvRegisterScreen() {
 		useRegisterScreen();
 
 	return (
-		<TvSplitLayout brand={<BrandLogo size={36} />}>
+		<TvSplitLayout brand={<BrandLogo size={tvSize(36)} />}>
 			<TvText variant="heading" accessibilityRole="header">
 				{t().registerTitle()}
 			</TvText>

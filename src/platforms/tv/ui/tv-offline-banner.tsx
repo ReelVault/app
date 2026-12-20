@@ -4,10 +4,10 @@ import { Animated, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "@/common/i18n/messages";
 import { useOfflineNoticeAnimation } from "@/common/ui/offline-banner";
-import { tvColors, tvFont, tvMetrics } from "./tokens";
+import { tvColors, tvFont, tvMetrics, tvSize } from "./tokens";
 import { TvText } from "./tv-text";
 
-const PILL_VERTICAL_PADDING = 6;
+const PILL_VERTICAL_PADDING = tvSize(6);
 
 const styles = StyleSheet.create({
 	anchor: {
@@ -36,7 +36,7 @@ export function TvOfflineBanner(): ReactNode {
 	return (
 		<Animated.View pointerEvents="none" style={[styles.anchor, { top: insets.top + tvMetrics.gap, opacity }]}>
 			<Animated.View style={[styles.pill, { backgroundColor: tvColors.warning }]}>
-				<WifiOff size={20} color={tvColors.background} />
+				<WifiOff size={tvSize(20)} color={tvColors.background} />
 				<TvText variant="label" color={tvColors.background}>
 					{t().errorOffline()}
 				</TvText>

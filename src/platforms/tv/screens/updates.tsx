@@ -16,14 +16,14 @@ import { openInstallSettingsAsync } from "@/common/lib/android-settings";
 import { detach } from "@/common/lib/detach";
 import { openExternalUrl } from "@/common/lib/open-external";
 import { staleErrorVisible } from "@/common/lib/stale-error";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvBleed, tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const STATUS_COLUMN_WIDTH = 420;
-const STATUS_ICON_SIZE = 44;
+const STATUS_COLUMN_WIDTH = tvSize(420);
+const STATUS_ICON_SIZE = tvSize(44);
 
 function statusIcon(kind: UpdateStatusKind): ReactNode {
 	if (kind === "install-ready") return <PackageCheck size={STATUS_ICON_SIZE} color={tvColors.online} />;

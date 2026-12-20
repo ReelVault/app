@@ -17,14 +17,14 @@ import { useProfileIdentity } from "@/common/features/session/use-profile-identi
 import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { t } from "@/common/i18n/messages";
 import { isPathnameVisible } from "@/common/lib/route-manifest";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvBleed, tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvListRow } from "@/platforms/tv/ui/tv-list-row";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const AVATAR_SIZE = 160;
-const HEADER_WIDTH = 300;
+const AVATAR_SIZE = tvSize(160);
+const HEADER_WIDTH = tvSize(300);
 
 export default function TvProfileScreen() {
 	const router = useRouter();

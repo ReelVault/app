@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { tvColors } from "./tokens";
+import { tvColors, tvSize } from "./tokens";
 import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
 import { TvText } from "./tv-text";
 
@@ -56,19 +56,19 @@ export function TvActionPill({
 				return (
 					<View
 						style={{
-							height: 44,
+							height: tvSize(44),
 							flexDirection: "row",
 							alignItems: "center",
 							gap: 8,
 							justifyContent: "center",
-							minWidth: 44,
-							paddingHorizontal: compact && !focused ? 0 : 16,
+							minWidth: tvSize(44),
+							paddingHorizontal: compact && !focused ? 0 : tvSize(16),
 							borderRadius: 999,
 							overflow: "hidden",
 							backgroundColor: background,
 						}}
 					>
-						<Icon size={20} color={iconColor} />
+						<Icon size={tvSize(20)} color={iconColor} />
 						{compact && !focused ? null : (
 							<TvText variant="label" color={foreground}>
 								{label}

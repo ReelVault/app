@@ -52,6 +52,12 @@ export function tvScaleFor(width: number, height: number): number {
 	return Math.min(TV_MAX_SCALE, Math.max(TV_MIN_SCALE, shortest / TV_REFERENCE_SHORTEST_SIDE));
 }
 
+/** Scale a per-screen dp dimension by the same window factor as the shared TV tokens. */
+export function tvSizeFor(value: number, width: number, height: number): number {
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	return Math.max(1, Math.round(value * tvScaleFor(width, height)));
+}
+
 function positiveDimension(value: number): number {
 	return Number.isFinite(value) && value > 0 ? value : 0;
 }

@@ -5,15 +5,15 @@ import type { ServerSummary } from "@/common/api/session-controller";
 import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";
 import { isInsecureHttpUrl, serverAddressUsesCleartext, serverHost } from "@/common/lib/server-url";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvConfirmDialog } from "@/platforms/tv/ui/tv-panels";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const LIST_WIDTH = 760;
-const DOT_SIZE = 12;
+const LIST_WIDTH = tvSize(760);
+const DOT_SIZE = tvSize(12);
 
 function reachabilityColor(state: Reachability): string {
 	if (state === "online") return tvColors.online;
@@ -66,7 +66,7 @@ function ServerRow({ server, state, active, removeDisabled, onPick, onRemove }: 
 									flexDirection: "row",
 									alignItems: "center",
 									gap: 16,
-									minHeight: 64,
+									minHeight: tvSize(64),
 									paddingHorizontal: 20,
 									borderRadius: tvMetrics.radius,
 									backgroundColor: rowBackground(focused, active),

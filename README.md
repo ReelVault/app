@@ -157,10 +157,15 @@ behind that prefix; `tests/public-env-guard.test.ts` enforces the allow-list.
 ### Platform notes
 
 - **Phones and tablets:** phones keep the portrait layout; tablets (smallest side at least 600dp)
-  rotate freely and widen their poster, collection, company and upcoming grids.
+  rotate freely and widen their poster, collection, company and upcoming grids. iPad Split View
+  and Stage Manager windows narrower than 600dp are treated as phones (compact grids, portrait
+  lock). The orientation policy runs from the root layout effect, so a tablet's first frame can
+  render before the unlock is applied.
 - **Android TV:** keeps a fixed 10-foot layout. Text ignores the system font scale instead of
-  reflowing the TV kit, while sizes and margins scale from the window's shortest side with a 5%
-  overscan floor (reference 960×540dp).
+  reflowing the TV kit, while the shared metrics/font tokens and named per-screen layout
+  widths/heights (including icon sizes and player offsets) scale from the window's shortest side
+  with a 5% overscan floor (reference 960×540dp). Inline spacing, small progress-bar/hairline
+  heights and server image request pixel widths stay fixed; the server resizes those images.
 - **Boot probe:** startup validation uses an 8-second per-attempt timeout instead of the
   normal 15-second client timeout: the server contract probe runs once without retries, and
   the boot `/me` read retries once (two attempts with backoff). Both respect the validation
@@ -169,18 +174,42 @@ behind that prefix; `tests/public-env-guard.test.ts` enforces the allow-list.
 
 ### CI, releases and dependency pinning
 
-- CI (`.github/workflows/ci.yml`) runs lint, typecheck, architecture, tests/coverage and knip.
-  It deliberately does not build the native Android app on every pull request; the native build
-  runs on release tags in `release.yml`, and `gradle-cache.yml` warms the Gradle/ccache caches.
-- Third-party Actions are pinned to full commit SHAs and `.github/dependabot.yml` keeps the
-  `github-actions` pins updated weekly.
+- CI (`.github/workflows/ci.yml`) runs lint, typecheck, architecture, tests/coverage, knip,
+  `bun audit --audit-level=high` and a gitleaks scan; the scan downloads a checksum-pinned
+  gitleaks release (no GitHub organization license needed) and allows the cookie-header fixtures
+  in `tests/cookie-jar.test.ts` via `.gitleaks.toml`. CI deliberately does not build the native
+  Android app on every pull request; the native build runs on release tags in `release.yml`, and
+  `gradle-cache.yml` warms the Gradle/ccache caches.
+- `.github/workflows/codeql.yml` runs CodeQL JavaScript/TypeScript analysis on pull requests,
+  pushes to `main` and a weekly schedule.
+- Third-party Actions are pinned to full commit SHAs. Dependabot version-update PRs are disabled;
+  security updates are enabled through GitHub repository settings only.
 - Release tags must be on `main` (`release.yml` refuses a tag whose commit is not an ancestor of
-  `origin/main`), and the `publish` job uses the `release` environment (configure required
-  reviewers on that environment in the repository's GitHub settings).
-- Known dependency advisories: `bun audit` reports moderate advisories for `css-what@6.2.2`
-  (runtime, via `react-native-svg` → `css-select`) and `minimatch@10.2.6` (build, via `expo` →
-  `@expo/fingerprint`). Fixed releases (`css-what >= 8.1.0`, `minimatch >= 11.0.8`) are outside
-  the declaring parents' major ranges, so no override is forced; this is tracked upstream.
+  `origin/main`), and the `publish` job uses the `release` environment. Requiring reviewers is a
+  repository setting: Settings → Environments → `release` → Deployment protection rules →
+  Required reviewers (add at least one reviewer).
+- Known dependency advisories (17-F-19, accepted and tracked upstream): `bun audit` reports five
+  moderate advisories — three in `css-what@6.2.2` (runtime, via `react-native-svg` →
+  `css-select`) and two in `minimatch@10.2.6` (build, via `expo` → `@expo/fingerprint`). Fixed
+  releases (`css-what >= 8.1.0`, `minimatch >= 11.0.8`) are outside the declaring parents' major
+  ranges, so no override is forced; `bun audit --audit-level=high` gates high/critical advisories
+  in CI while these moderate advisories stay tracked upstream.
+
+### Version matrix (2026-12-20)
+
+| Repo            | `package.json` | Next CHANGELOG heading | Alignment notes                                                                                                                                                         |
+| --------------- | -------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| app             | 0.5.1          | `# v0.6.0`             | `@reelvault/sdk` `^1.6.1`; React `19.3.0` and Expo `~58.1.4` pinned to the Expo SDK 58 expected set; release tag must match `package.json` (`scripts/release-check.ts`) |
+| reelvault       | 1.6.1          | `# v1.7.0`             | `@reelvault/sdk` `^1.6.1`; package version bumps with the release tag                                                                                                   |
+| website         | 1.6.1          | `# v1.7.0`             | `@reelvault/sdk` `^1.6.1`; React `19.3.1` tracks the web app's own patch level                                                                                          |
+| sdk             | 1.6.1          | `# v1.7.0`             | `check:release-alignment` ties `package.json`, API contract and top CHANGELOG heading on publish                                                                        |
+| plugin-template | 1.0.0          | —                      | `@reelvault/sdk` devDependency `^1.4.0` is a floor; the template README tells plugin authors to raise it to `^1.7.0` for 1.7 (tracked 17-F-16)                          |
+| plugins         | —              | —                      | The 10 official plugins devDepend on `@reelvault/sdk` `1.4.0` (tracked drift 17-F-16/17-F-24; not changed from the app repo)                                            |
+| reelvault.org   | 1.0.0          | —                      | Docs package; no SDK dependency                                                                                                                                         |
+
+All repos share `packageManager: bun@1.5.0`; the app's React/Expo versions follow `expo install
+--check` rather than the website's React patch, so the drift between `19.3.0` and `19.3.1` is
+intentional until Expo's expected set changes.
 
 ### Where things are
 

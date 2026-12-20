@@ -10,15 +10,16 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
+import { tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvDialog } from "@/platforms/tv/ui/tv-dialog";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { TvTextField } from "@/platforms/tv/ui/tv-text-field";
 
-const PANEL_GAP = 12;
-const LIST_MAX_HEIGHT = 320;
-const ROW_FOCUS_ROOM = 28;
+const PANEL_GAP = tvSize(12);
+const LIST_MAX_HEIGHT = tvSize(320);
+const ROW_FOCUS_ROOM = tvSize(28);
 
 const styles = StyleSheet.create({
 	list: {

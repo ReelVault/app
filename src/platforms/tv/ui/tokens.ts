@@ -1,6 +1,6 @@
 import { Dimensions } from "react-native";
 import { darkColors } from "@/common/lib/theme";
-import { buildTvTokens } from "./tv-scale";
+import { buildTvTokens, tvSizeFor } from "./tv-scale";
 
 // TV is always dark: no ThemeProvider is mounted on this surface, so these tokens are the single color source for TV.
 export const tvColors = {
@@ -20,3 +20,8 @@ export const tvMetrics = tvTokens.metrics;
 export const tvBleed = tvTokens.bleed;
 
 export const tvFont = tvTokens.font;
+
+/** Per-screen layout widths/heights scale with the window like the shared metrics. */
+export function tvSize(value: number): number {
+	return tvSizeFor(value, width, height);
+}

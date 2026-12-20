@@ -5,15 +5,15 @@ import { resolveSubtitleAppearance, type SubtitleAppearancePreferences } from "@
 import { useVisibleCueText } from "@/common/features/player/use-visible-cue-text";
 import { fontFamily } from "@/common/lib/fonts";
 import type { SubtitleCue } from "@/common/lib/srt";
-import { tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
 // `normal` keeps the size this overlay always rendered at (22px) before preferences were applied.
 const SUBTITLE_FONT_SIZES = { small: 18, normal: 22, large: 28, "extra-large": 36 } as const;
-const RAISED_BOTTOM = 210;
-const LOWERED_BOTTOM = 56;
-const RAISED_TOP = 120;
-const LOWERED_TOP = 56;
+const RAISED_BOTTOM = tvSize(210);
+const LOWERED_BOTTOM = tvSize(56);
+const RAISED_TOP = tvSize(120);
+const LOWERED_TOP = tvSize(56);
 
 export interface TvSubtitleOverlayProps {
 	clock: PlaybackClock;

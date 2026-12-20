@@ -12,7 +12,7 @@ import { formatBirthday } from "@/common/lib/format";
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { staleErrorVisible } from "@/common/lib/stale-error";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
-import { tvColors } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvAvatar } from "@/platforms/tv/ui/tv-avatar";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { metadataGridItem } from "@/platforms/tv/ui/tv-grid-item";
@@ -21,8 +21,8 @@ import { TvPageShell } from "@/platforms/tv/ui/tv-page-shell";
 import { TvQueryStatus } from "@/platforms/tv/ui/tv-query-status";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const PHOTO_SIZE = 180;
-const SIDEBAR_WIDTH = 280;
+const PHOTO_SIZE = tvSize(180);
+const SIDEBAR_WIDTH = tvSize(280);
 const BIO_LINES = 5;
 const FILMOGRAPHY_COLUMNS = 4;
 

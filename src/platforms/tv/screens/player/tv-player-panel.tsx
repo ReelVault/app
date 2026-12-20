@@ -1,16 +1,16 @@
 import Check from "lucide-react-native/icons/check";
 import { memo, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type AccessibilityActionEvent, FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import { optionFocusId, pickerRowAccessibilityState } from "./tv-player-focus";
 import { panelScrollOffset } from "./tv-player-panel-scroll";
 
-const PANEL_WIDTH = 340;
+const PANEL_WIDTH = tvSize(340);
 const PANEL_BACKGROUND = "rgba(13,13,13,0.97)";
-const ROW_MIN_HEIGHT = 56;
-const CHECK_SIZE = 22;
-const LIST_PADDING_TOP = 6;
+const ROW_MIN_HEIGHT = tvSize(56);
+const CHECK_SIZE = tvSize(22);
+const LIST_PADDING_TOP = tvSize(6);
 const MAX_PANEL_SCROLL_RETRIES = 5;
 
 export interface TvPlayerPanelOption {

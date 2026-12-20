@@ -116,8 +116,13 @@ Tablet is not a separate surface: iPad and Android tablets run the touch build, 
 work is responsive layout inside `platforms/phone`. Tablets (smallest side ≥ 600dp) unlock
 landscape at runtime and use wider grid columns; phones stay portrait via
 `useDeviceOrientationPolicy` while `app.config.ts` allows rotation in the native config.
+Narrow iPad Split View / Stage Manager windows (shortest side below 600dp) take the phone
+layout and portrait lock by design, and the orientation policy is applied in a root-layout
+effect after the first frame.
 
 TV sizing comes from `platforms/tv/ui/tv-scale.ts`: base tokens are defined at the 960×540dp
 reference and scaled by the window's shortest side (clamped 0.75–1.5), with a 5% overscan floor
-on the safe margins. TV text keeps fixed 10-foot sizing (`allowFontScaling={false}`) so system
-font scaling cannot reflow the remote-driven layout.
+on the safe margins; named per-screen layout widths, heights and icon sizes use the same `tvSize`
+helper. Inline spacing, small progress-bar/hairline heights and server image request widths stay
+fixed. TV text keeps fixed 10-foot sizing (`allowFontScaling={false}`) so system font scaling
+cannot reflow the remote-driven layout.

@@ -5,7 +5,7 @@ import { useServerUrl } from "@/common/features/browse/hooks";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvButton } from "./tv-button";
 import { TvCard } from "./tv-card";
 import { resolveTvEmptyAction } from "./tv-empty-action";
@@ -30,9 +30,9 @@ export interface TvSortChipsProps<T extends string> {
 
 const POSTER_COLUMNS = 6;
 const TILE_COLUMNS = 4;
-const TILE_GAP = 20;
+const TILE_GAP = tvSize(20);
 const TILE_ASPECT = 9 / 16;
-const FOCUS_BLEED = 12;
+const FOCUS_BLEED = tvSize(12);
 
 const styles = StyleSheet.create({
 	screen: {

@@ -11,15 +11,15 @@ import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { toCardItem } from "@/common/lib/media-images";
 import { retryResetKeyWithIdentity, useRetryAfterFailure } from "@/common/ui/query-retry";
-import { tvBleed, tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvBleed, tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvButton } from "@/platforms/tv/ui/tv-button";
 import { TvFocusable } from "@/platforms/tv/ui/tv-focusable";
 import { TvPage } from "@/platforms/tv/ui/tv-page";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const POSTER_WIDTH = 54;
-const POSTER_HEIGHT = 80;
-const ROW_GAP = 12;
+const POSTER_WIDTH = tvSize(54);
+const POSTER_HEIGHT = tvSize(80);
+const ROW_GAP = tvSize(12);
 
 const styles = StyleSheet.create({
 	row: {
@@ -127,7 +127,7 @@ export default function TvPlaylistScreen() {
 													cachePolicy="memory-disk"
 												/>
 											) : (
-												<ListVideo size={22} color={tvColors.textSecondary} />
+												<ListVideo size={tvSize(22)} color={tvColors.textSecondary} />
 											)}
 										</View>
 										<View style={styles.text}>

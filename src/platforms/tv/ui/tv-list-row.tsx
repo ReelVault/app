@@ -1,13 +1,13 @@
 import type { LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
 import { TvText } from "./tv-text";
 
-const TRACK_WIDTH = 52;
-const TRACK_HEIGHT = 30;
-const KNOB_SIZE = 24;
-const KNOB_INSET = 3;
+const TRACK_WIDTH = tvSize(52);
+const TRACK_HEIGHT = tvSize(30);
+const KNOB_SIZE = tvSize(24);
+const KNOB_INSET = tvSize(3);
 const TRACK_IDLE = "rgba(255,255,255,0.18)";
 const TRACK_FOCUS_OFF = "rgba(6,6,6,0.35)";
 
@@ -73,18 +73,23 @@ export function TvListRow({ label, value, icon: Icon, toggle, selected = false, 
 							flexDirection: "row",
 							alignItems: "center",
 							gap: 16,
-							minHeight: 56,
+							minHeight: tvSize(56),
 							paddingHorizontal: 20,
 							borderRadius: tvMetrics.radius,
 							backgroundColor: background,
 						}}
 					>
-						{Icon !== undefined ? <Icon size={22} color={foreground} /> : null}
+						{Icon !== undefined ? <Icon size={tvSize(22)} color={foreground} /> : null}
 						<TvText variant="label" color={foreground} style={{ flex: 1 }}>
 							{label}
 						</TvText>
 						{value !== undefined ? (
-							<TvText variant="label" color={secondary} numberOfLines={1} style={{ flexShrink: 1, maxWidth: 260, textAlign: "right" }}>
+							<TvText
+								variant="label"
+								color={secondary}
+								numberOfLines={1}
+								style={{ flexShrink: 1, maxWidth: tvSize(260), textAlign: "right" }}
+							>
 								{value}
 							</TvText>
 						) : null}

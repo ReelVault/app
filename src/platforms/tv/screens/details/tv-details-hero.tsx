@@ -2,11 +2,11 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 
-const COPY_MAX_WIDTH = 580;
+const COPY_MAX_WIDTH = tvSize(580);
 
 export interface TvDetailsHeroProps {
 	height: number;
@@ -64,7 +64,7 @@ export function TvDetailsHero({
 					<TvText variant="label" color={tvColors.textSecondary}>
 						{metaParts.join("  •  ")}
 					</TvText>
-					<TvText variant="body" numberOfLines={3} style={{ lineHeight: 22 }}>
+					<TvText variant="body" numberOfLines={3} style={{ lineHeight: tvSize(22) }}>
 						{overview}
 					</TvText>
 				</View>

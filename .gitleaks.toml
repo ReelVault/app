@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+# Cookie header fixtures in this test contain dummy session values, not credentials.
+[[allowlists]]
+description = "Cookie-jar test fixtures are not real secrets"
+paths = ['''^tests/cookie-jar\.test\.ts$''']

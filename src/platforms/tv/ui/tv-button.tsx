@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { tvColors } from "./tokens";
+import { tvColors, tvSize } from "./tokens";
 import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
 import { TvText } from "./tv-text";
 
@@ -35,8 +35,8 @@ export function TvButton({ label, icon: Icon, primary = false, loading = false, 
 							flexDirection: "row",
 							alignItems: "center",
 							gap: 8,
-							height: 40,
-							paddingHorizontal: 22,
+							height: tvSize(40),
+							paddingHorizontal: tvSize(22),
 							borderRadius: 999,
 							backgroundColor: background,
 						}}
@@ -45,7 +45,7 @@ export function TvButton({ label, icon: Icon, primary = false, loading = false, 
 							<ActivityIndicator size="small" color={foreground} />
 						) : (
 							<>
-								{Icon !== undefined && <Icon size={20} color={foreground} />}
+								{Icon !== undefined && <Icon size={tvSize(20)} color={foreground} />}
 								<TvText variant="label" color={foreground} numberOfLines={1} style={{ flexShrink: 1 }}>
 									{label}
 								</TvText>

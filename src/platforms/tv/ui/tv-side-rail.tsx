@@ -24,7 +24,7 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { isRouteVisible, pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
 import { BrandLogo, ClapperIcon } from "@/common/ui/brand-logo";
-import { tvColors, tvMetrics } from "./tokens";
+import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvAvatar } from "./tv-avatar";
 import { TvFocusRegion, type TvFocusRegionHandle } from "./tv-focus-region";
 import { TvFocusable } from "./tv-focusable";
@@ -62,17 +62,17 @@ function isRailRoute(routeKey: string): boolean {
 	return routeMetaForPathname("tv", pathnameForRouteKey(routeKey))?.chrome === "rail";
 }
 
-const PANEL_RADIUS = 16;
-const LOGO_ICON_SIZE = 36;
-const LOGO_WORDMARK_SIZE = 28;
-const ITEM_HEIGHT = 48;
+const PANEL_RADIUS = tvSize(16);
+const LOGO_ICON_SIZE = tvSize(36);
+const LOGO_WORDMARK_SIZE = tvSize(28);
+const ITEM_HEIGHT = tvSize(48);
 const ITEM_RADIUS = 999;
-const ICON_SIZE = 20;
+const ICON_SIZE = tvSize(20);
 const ICON_INSET = (RAIL_ITEM_WIDTH - ICON_SIZE) / 2;
-const AVATAR_SIZE = 28;
+const AVATAR_SIZE = tvSize(28);
 const AVATAR_INSET = (RAIL_ITEM_WIDTH - AVATAR_SIZE) / 2;
-const ACTIVE_BAR_HEIGHT = 20;
-const ACTIVE_BAR_WIDTH = 3;
+const ACTIVE_BAR_HEIGHT = tvSize(20);
+const ACTIVE_BAR_WIDTH = tvSize(3);
 const EXPANSION_MS = 160;
 const COLLAPSE_DELAY_MS = 80;
 const PREFETCH_DEBOUNCE_MS = 250;

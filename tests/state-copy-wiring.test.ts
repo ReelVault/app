@@ -133,7 +133,7 @@ describe("phone dialog, stepper, TV search and home loading primitives", () => {
 
 	test("the TV search field cannot grow past its fixed height when the system font scales", () => {
 		const source = compactSource("src/platforms/tv/screens/(main)/search.tsx");
-		expect(source).toContain("height:44,");
+		expect(source).toContain("height:tvSize(44),");
 		expect(source).toContain("allowFontScaling={false}");
 	});
 

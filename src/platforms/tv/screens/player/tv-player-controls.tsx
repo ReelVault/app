@@ -13,7 +13,7 @@ import { StyleSheet, View } from "react-native";
 import { type PlaybackClock, usePlaybackSeconds } from "@/common/features/player/playback-clock";
 import { formatTime, SEEK_STEP_SECONDS, type SkipMarker } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
-import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";
+import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
 import type { SeekToastStore } from "./seek-toast-store";
 import { TvPlayerPillButton, TvPlayerRoundButton } from "./tv-player-buttons";
@@ -21,11 +21,11 @@ import { TV_FOCUS } from "./tv-player-focus";
 
 const SEEK_ACTIONS = [{ name: "increment" }, { name: "decrement" }];
 
-const TRACK_IDLE_HEIGHT = 4;
-const TRACK_FOCUSED_HEIGHT = 8;
-const THUMB_SIZE = 18;
-const TRACK_HIT_HEIGHT = 32;
-const TIME_LABEL_WIDTH = 84;
+const TRACK_IDLE_HEIGHT = tvSize(4);
+const TRACK_FOCUSED_HEIGHT = tvSize(8);
+const THUMB_SIZE = tvSize(18);
+const TRACK_HIT_HEIGHT = tvSize(32);
+const TIME_LABEL_WIDTH = tvSize(84);
 const MARKER_COLOR = "rgba(255,255,255,0.4)";
 const TRACK_COLOR = "rgba(255,255,255,0.25)";
 const TOP_SCRIM = ["rgba(6,6,6,0.9)", "rgba(6,6,6,0)"] as const;
@@ -45,14 +45,14 @@ const styles = StyleSheet.create({
 		top: 0,
 		left: 0,
 		right: 0,
-		height: 180,
+		height: tvSize(180),
 	},
 	bottomScrim: {
 		position: "absolute",
 		bottom: 0,
 		left: 0,
 		right: 0,
-		height: 260,
+		height: tvSize(260),
 	},
 	titleBlock: {
 		position: "absolute",
