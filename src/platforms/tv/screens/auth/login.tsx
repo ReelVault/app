@@ -2,6 +2,7 @@ import Download from "lucide-react-native/icons/download";
 import Server from "lucide-react-native/icons/server";
 import Smartphone from "lucide-react-native/icons/smartphone";
 import { View } from "react-native";
+
 import { useLoginScreen } from "@/common/features/session/use-login-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

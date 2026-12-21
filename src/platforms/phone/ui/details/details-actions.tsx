@@ -6,6 +6,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Share2 from "lucide-react-native/icons/share-2";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+
 import { t } from "@/common/i18n/messages";
 import { useTheme } from "@/common/lib/theme-context";
 import { AppButton } from "@/platforms/phone/ui/app-button";

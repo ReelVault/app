@@ -1,6 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
+
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { invalidateWatchedStateCaches } from "@/common/features/details/watched-state-invalidations";
+
 import { isSpuriousEnd } from "./player-logic";
 
 /**

@@ -8,6 +8,7 @@ import Trash2 from "lucide-react-native/icons/trash-2";
 import type { ReactElement } from "react";
 import { useCallback, useMemo, useRef } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+
 import { loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";
 import { useNotificationsScreen } from "@/common/features/notifications/use-notifications-screen";

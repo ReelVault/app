@@ -1,5 +1,6 @@
 import { useCallback, useRef } from "react";
-import { type BackOrRouter, backOr } from "@/common/lib/back-or";
+
+import { backOr, type BackOrRouter } from "@/common/lib/back-or";
 
 interface PlaybackActionsPlayer {
 	router: BackOrRouter;

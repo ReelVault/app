@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { findRowInListQueries, flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 
 function makeLoader(hasNextPage: boolean | undefined, isFetchingNextPage: boolean) {

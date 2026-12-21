@@ -1,10 +1,12 @@
 import { type ReelVaultClient, ReelVaultError, type RequestOptions } from "@reelvault/sdk/client";
 import { onlineManager } from "@tanstack/react-query";
+
 import { chunkWatchableFileIds, fetchWatchableFileIds } from "@/common/features/details/watchable-files";
 import { invalidateWatchedStateCaches } from "@/common/features/details/watched-state-invalidations";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
+
 import { LocalKvPersistentStore } from "./local-kv";
 import {
 	isConflictMutationError,

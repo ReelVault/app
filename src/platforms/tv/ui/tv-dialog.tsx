@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Modal, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvFocusRegion } from "./tv-focus-region";
 import { TvText } from "./tv-text";

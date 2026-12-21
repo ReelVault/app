@@ -1,4 +1,5 @@
 import type { GenreDistribution, ProfileInsights } from "@reelvault/sdk/common";
+
 import { t } from "@/common/i18n/messages";
 import { formatMinutes } from "@/common/lib/duration";
 import { clampPercent } from "@/common/lib/format";

@@ -1,4 +1,5 @@
 import { StyleSheet, View } from "react-native";
+
 import { useLoginScreen } from "@/common/features/session/use-login-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

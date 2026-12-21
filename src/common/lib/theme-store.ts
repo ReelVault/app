@@ -1,5 +1,6 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
+
 import { localKvStateStorage } from "@/common/api/local-kv";
 import { STORAGE_KEYS } from "@/common/api/storage-keys";
 import type { ThemePreference } from "@/common/lib/theme";

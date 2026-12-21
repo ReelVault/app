@@ -1,6 +1,8 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import type { LucideIcon } from "lucide-react-native";
 import { createElement, type ReactNode } from "react";
+
 import { findAll, findByType, type RenderedNode, renderTree, textContent } from "./helpers/react-tree.helper";
 
 await mock.module("expo", () => ({

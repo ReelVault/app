@@ -11,6 +11,7 @@ import Settings from "lucide-react-native/icons/settings";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, type TextLayoutEvent, View } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+
 import { queryClient } from "@/common/api/queries/query-client";
 import { genresQueryOptions } from "@/common/features/browse/genre-hooks";
 import { collectionsQueryOptions, librariesQueryOptions, watchlistQueryOptions } from "@/common/features/browse/hooks";
@@ -24,6 +25,7 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { isRouteVisible, pathnameForRouteKey, routeMetaForPathname } from "@/common/lib/route-manifest";
 import { BrandLogo, ClapperIcon } from "@/common/ui/brand-logo";
+
 import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvAvatar } from "./tv-avatar";
 import { TvFocusRegion, type TvFocusRegionHandle } from "./tv-focus-region";

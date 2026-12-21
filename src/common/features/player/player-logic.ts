@@ -1,4 +1,5 @@
 import type { MediaChapter } from "@reelvault/sdk/common";
+
 import { findCueAt } from "@/common/lib/srt";
 
 export const SEEK_STEP_SECONDS = 10;

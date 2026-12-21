@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { isTotpCodeReady, PASSWORD_MIN_LENGTH, passwordChangeProblem, TOTP_CODE_LENGTH } from "@/common/features/settings/security-form";
 
 describe("passwordChangeProblem", () => {

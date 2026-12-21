@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+
 import { SERVER_DISCOVERY_DEFAULT_PORT, SERVER_DISCOVERY_PROBE } from "@reelvault/sdk/common";
+
 import {
+	discoverLanServers,
 	type DiscoveryProbe,
 	type DiscoveryTransport,
-	discoverLanServers,
 	type NativeDiscoveryModule,
 	transportFromNativeModule,
 } from "@/common/features/discovery/lan-discovery";

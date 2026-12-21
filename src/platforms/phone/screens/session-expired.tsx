@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import KeyRound from "lucide-react-native/icons/key-round";
 import { StyleSheet, View } from "react-native";
+
 import { t } from "@/common/i18n/messages";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { Screen } from "@/platforms/phone/ui/screen";

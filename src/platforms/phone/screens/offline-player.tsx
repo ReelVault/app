@@ -8,6 +8,7 @@ import X from "lucide-react-native/icons/x";
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { queuePlaybackProgress } from "@/common/api/outbox-runtime";
 import {
 	clearOfflinePosition,

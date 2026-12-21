@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type FlatList, type LayoutChangeEvent, type ListRenderItem, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+
 import { prefetchDetails, useContinueWatching, useDiscover, usePopular, useServerUrl } from "@/common/features/browse/hooks";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { anyHomeShelfFailed, playMetadata } from "@/common/features/home/home-model";

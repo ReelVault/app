@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createSeekCommandQueue, drainSeekQueue, type SeekQueueState } from "../src/common/features/player/seek-queue";
 import { noop } from "../src/common/lib/noop";
 

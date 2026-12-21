@@ -2,6 +2,7 @@ import { usePathname } from "expo-router";
 import { useEffect } from "react";
 import { Animated, useAnimatedValue } from "react-native";
 import { create } from "zustand";
+
 import { useOnline } from "@/common/features/session/use-online";
 
 const SHOWN_MS = 4000;

@@ -1,4 +1,5 @@
 import { deleteItemAsync, getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from "expo-secure-store";
+
 import type { PersistentStore } from "./persistent-store";
 
 export class SecureStorePersistentStore implements PersistentStore {

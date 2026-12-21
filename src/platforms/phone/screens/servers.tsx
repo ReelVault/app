@@ -3,6 +3,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { useSessionStore } from "@/common/features/session/session-store";
 import { type Reachability, reachabilityLabel, useServersScreen } from "@/common/features/session/use-servers-screen";
 import { t } from "@/common/i18n/messages";

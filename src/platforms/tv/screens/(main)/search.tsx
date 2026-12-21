@@ -2,6 +2,7 @@ import type { SearchResult } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import { type ReactElement, useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
@@ -11,8 +12,8 @@ import {
 	MIN_QUERY_LENGTH,
 	openSearchResult,
 	SEARCH_DEBOUNCE_MS,
-	type SearchResultGroups,
 	searchEmptyMessage,
+	type SearchResultGroups,
 	sidebarWindow,
 	useCollectionSearch,
 	useUniversalSearch,

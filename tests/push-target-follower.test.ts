@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import type { PushTarget } from "@/platforms/phone/features/notifications/push/push-registrar";
 import { followPushTargets } from "@/platforms/phone/features/notifications/push/push-target-follower";
 

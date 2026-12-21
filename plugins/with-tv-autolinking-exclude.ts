@@ -1,4 +1,5 @@
 import { type ConfigPlugin, withSettingsGradle } from "expo/config-plugins";
+
 import excludedOnTv from "./tv-excluded-modules";
 
 const PREVIOUS_EXCLUDE = /^expoAutolinking\.exclude = .*\n/m;

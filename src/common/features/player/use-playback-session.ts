@@ -1,5 +1,6 @@
 import type { MediaChapter, MediaMarker, PlaybackSession, Subtitle } from "@reelvault/sdk/common";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
 import { currentOutboxOwner, queuePlaybackProgress, queueWatched } from "@/common/api/outbox-runtime";
 import { queryClient } from "@/common/api/queries/query-client";
 import { reelvault, sessionController } from "@/common/api/runtime";
@@ -12,6 +13,7 @@ import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import type { SubtitleCue } from "@/common/lib/srt";
 import { safeUuid } from "@/common/lib/uuid";
+
 import { classifyPlaybackFailure } from "./native-capabilities";
 import { escalateCompatibility, getNativeCapabilities } from "./native-decoders";
 import { invalidatePlaybackCachesAfterSave } from "./playback-invalidations";

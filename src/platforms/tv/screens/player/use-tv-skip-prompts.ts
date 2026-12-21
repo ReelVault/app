@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+
 import { findActiveMarker, isNearEnd, playNextEpisode, type SkipMarker } from "@/common/features/player/player-logic";
 import type { usePlayerScreen } from "@/common/features/player/use-player-screen";
 

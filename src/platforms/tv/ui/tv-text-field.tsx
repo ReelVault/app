@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { TextInput, type TextInputProps, View } from "react-native";
+
 import { fontFamily } from "@/common/lib/fonts";
+
 import { tvColors, tvFont, tvMetrics, tvSize } from "./tokens";
 import { TvText } from "./tv-text";
 

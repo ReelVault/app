@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { runWithFailureReport } from "@/common/lib/async";
 
 describe("runWithFailureReport", () => {

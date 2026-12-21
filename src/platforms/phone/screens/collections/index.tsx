@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import Layers from "lucide-react-native/icons/layers";
 import { type ReactElement, useState } from "react";
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import { useCollections, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { SEARCH_DEBOUNCE_MS } from "@/common/features/browse/search-hooks";

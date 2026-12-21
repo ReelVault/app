@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+
 import { useCollections, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { SEARCH_DEBOUNCE_MS } from "@/common/features/browse/search-hooks";

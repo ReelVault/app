@@ -1,5 +1,6 @@
 import { registerDeviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import { releasePushRegistration, restorePushRegistration } from "@/platforms/phone/features/notifications/push/push-registrar";
+
 import { notifyUpdateReady } from "./notifications";
 import { isNotificationCreatedEvent, presentServerNotification } from "./server-notifications";
 

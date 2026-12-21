@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
+
 import type { SubtitleCue } from "@/common/lib/srt";
+
 import type { PlaybackClock } from "./playback-clock";
 import { findVisibleCue } from "./player-logic";
 

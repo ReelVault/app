@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createPendingClear, type PendingTimers } from "@/platforms/phone/features/remote/pending-clear";
 
 const SETTLE_MS = 4_000;

@@ -9,9 +9,11 @@ import {
 	setNotificationHandler,
 } from "expo-notifications";
 import { Platform } from "react-native";
+
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { t } from "@/common/i18n/messages";
 import { isTvBuild } from "@/common/lib/build-variant";
+
 import type { DeviceNotificationCategory } from "./categories";
 import { createDeliveredKeys } from "./delivered-keys";
 import { ensureNotificationSettingsLoaded, useDeviceNotificationSettings } from "./settings";

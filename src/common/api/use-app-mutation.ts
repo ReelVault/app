@@ -1,12 +1,16 @@
-import { type QueryKey, type UseMutationOptions, type UseMutationResult, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useMutation, type UseMutationOptions, type UseMutationResult, useQueryClient } from "@tanstack/react-query";
+
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";
 import { showToast } from "@/common/lib/toast-store";
+
 import { attemptWithOutbox, isTransientMutationError, type QueuedOperationDraft } from "./mutation-outbox";
 import { currentOutboxOwner, enqueueOperation } from "./outbox-runtime";
 
-export interface AppMutationOptions<TData, TVariables, TContext>
-	extends Omit<UseMutationOptions<TData | undefined, Error, TVariables, TContext>, "mutationFn" | "onError" | "onSettled" | "retry"> {
+export interface AppMutationOptions<TData, TVariables, TContext> extends Omit<
+	UseMutationOptions<TData | undefined, Error, TVariables, TContext>,
+	"mutationFn" | "onError" | "onSettled" | "retry"
+> {
 	mutationFn: (variables: TVariables) => Promise<TData>;
 	/** Query keys invalidated once the mutation settles, whether it succeeded, failed or queued. */
 	invalidateOnSettled?: readonly QueryKey[] | undefined;

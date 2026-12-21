@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+
 import { queryKeys } from "@/common/api/queries/query-keys";
 
 /**

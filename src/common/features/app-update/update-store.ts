@@ -1,4 +1,5 @@
 import { create } from "zustand";
+
 import type { UpdateFailure } from "./errors";
 import type { AppRelease } from "./release";
 

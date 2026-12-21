@@ -3,6 +3,7 @@ import Download from "lucide-react-native/icons/download";
 import PackageCheck from "lucide-react-native/icons/package-check";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+
 import type { AppRelease } from "@/common/features/app-update/release";
 import { updateProgressPercent } from "@/common/features/app-update/update-phase";
 import type { UpdatePhase } from "@/common/features/app-update/update-store";

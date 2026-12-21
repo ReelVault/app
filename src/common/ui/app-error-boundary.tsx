@@ -1,5 +1,7 @@
 import { Component, type ReactNode } from "react";
+
 import { appErrorCode, recordAppError } from "@/common/lib/global-error-handler";
+
 import { RootErrorFallback } from "./root-error-fallback";
 
 interface AppErrorBoundaryProps {

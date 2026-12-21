@@ -2,6 +2,7 @@ import type { CollectionWithRelations } from "@reelvault/sdk/common";
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { resolveImageUrl } from "@/common/lib/media-images";
 import { useTheme } from "@/common/lib/theme-context";
 import { Row } from "@/platforms/phone/ui/row";

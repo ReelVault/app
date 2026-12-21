@@ -9,6 +9,7 @@ import Shield from "lucide-react-native/icons/shield";
 import Users from "lucide-react-native/icons/users";
 import { type ReactNode, useState } from "react";
 import { ScrollView, View } from "react-native";
+
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";
 import { optionSettingsFor, stepperSettingsFor, switchSettingsFor } from "@/common/features/settings/settings-descriptor";
 import { maxAgeValueFor, nextUpOptionsFor } from "@/common/features/settings/settings-options";

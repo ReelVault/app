@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createSeekToastStore } from "../src/platforms/tv/screens/player/seek-toast-store";
 
 function wait(ms: number): Promise<void> {

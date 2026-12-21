@@ -6,9 +6,8 @@ await mock.module("expo-constants", () => ({
 }));
 
 const { groupEpisodesBySeason, selectedSeasonId } = await import("@/common/features/details/details-logic");
-const { DETAILS_LIST_PAGE_LIMIT, detailsSeasonEpisodesQuery, detailsSeasonsListQuery } = await import(
-	"@/common/features/details/season-queries"
-);
+const { DETAILS_LIST_PAGE_LIMIT, detailsSeasonEpisodesQuery, detailsSeasonsListQuery } =
+	await import("@/common/features/details/season-queries");
 
 describe("details season queries", () => {
 	test("seasons list reads only ids and numbers in season order, paging with a cursor", () => {

@@ -1,8 +1,10 @@
 import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import type { LucideIcon } from "lucide-react-native";
 import { createElement, type ReactNode } from "react";
+
 import { findByType, type RenderedNode, renderTree, requireByType, textContent } from "./helpers/react-tree.helper";
 
 const reactExports = await import("react");

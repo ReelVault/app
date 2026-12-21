@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+
 import type { DetailsMetadata } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { useTheme } from "@/common/lib/theme-context";

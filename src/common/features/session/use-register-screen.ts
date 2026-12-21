@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+
 import { canSubmitRegister } from "@/common/features/session/auth-validation";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { withBusy } from "@/common/lib/async";

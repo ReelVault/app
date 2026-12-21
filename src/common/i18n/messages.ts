@@ -1,4 +1,5 @@
 import { getLocales } from "expo-localization";
+
 import type { de } from "./locales/de";
 import type { en } from "./locales/en";
 import type { es } from "./locales/es";

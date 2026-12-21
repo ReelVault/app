@@ -1,4 +1,5 @@
 import { getOrientationLockAsync, lockAsync, OrientationLock, unlockAsync } from "expo-screen-orientation";
+
 import { noop } from "@/common/lib/noop";
 
 /** Reads the lock active before playback so the player can restore it instead of forcing portrait. */

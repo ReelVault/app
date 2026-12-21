@@ -1,5 +1,7 @@
 import { Dimensions } from "react-native";
+
 import { darkColors } from "@/common/lib/theme";
+
 import { buildTvTokens, tvSizeFor } from "./tv-scale";
 
 // TV is always dark: no ThemeProvider is mounted on this surface, so these tokens are the single color source for TV.

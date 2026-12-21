@@ -1,4 +1,5 @@
 import { t } from "@/common/i18n/messages";
+
 import type { UpdateFailure } from "./errors";
 
 const MESSAGES: Record<UpdateFailure, () => string> = {

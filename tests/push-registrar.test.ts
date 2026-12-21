@@ -1,17 +1,19 @@
 import { describe, expect, test } from "bun:test";
+
 import type { PushDeviceRegistration, RegisterPushDeviceRequest } from "@reelvault/sdk/common";
+
 import { noop } from "@/common/lib/noop";
 import {
 	attachPushRegistrar,
 	createPushRegistrar,
+	parsePendingRemovals,
+	parsePushRegistration,
 	type PendingPushRemoval,
 	type PushPlatform,
 	type PushRegistration,
 	type PushRegistrationPorts,
 	type PushTarget,
 	type PushTokenResult,
-	parsePendingRemovals,
-	parsePushRegistration,
 	releasePushRegistration,
 	retryPushRegistration,
 	serializePendingRemovals,

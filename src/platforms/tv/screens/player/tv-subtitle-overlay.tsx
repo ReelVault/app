@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+
 import type { PlaybackClock } from "@/common/features/player/playback-clock";
 import { resolveSubtitleAppearance, type SubtitleAppearancePreferences } from "@/common/features/player/subtitle-appearance";
 import { useVisibleCueText } from "@/common/features/player/use-visible-cue-text";

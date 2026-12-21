@@ -1,6 +1,7 @@
 import type { MetadataState } from "@reelvault/sdk/common";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import type { ReactNode } from "react";
+
 import { useWatchedToggle } from "@/common/features/details/use-watched-toggle";
 import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+
 import {
 	type Availability,
 	availabilityForError,

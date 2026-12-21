@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { announcementRevision, isAnnouncementDismissed } from "@/common/features/announcement/announcement-dismissal";
 
 const announcement = { id: "announcement", updatedAt: "2026-12-01T10:00:00.000Z" };

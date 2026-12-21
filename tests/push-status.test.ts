@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
+
 import {
 	migratePushStatusState,
-	type PushStatus,
 	parsePushStatus,
+	type PushStatus,
 	pushStatusText,
 	scopePushStatus,
 } from "@/platforms/phone/features/notifications/push/push-status";

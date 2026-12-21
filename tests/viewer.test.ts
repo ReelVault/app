@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { type AuthProfile, CORE_POLICY_RULE_KEYS, type CorePolicyRuleKey } from "@reelvault/sdk/common";
+
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { profileCreationBlocked, profileSwitchNeedsPin, resolveAction } from "@/common/features/viewer/viewer-logic";
 

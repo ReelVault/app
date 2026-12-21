@@ -1,6 +1,7 @@
 import { FlashList, type ListRenderItem } from "@shopify/flash-list";
 import { memo, type ReactElement, useCallback } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
+
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { MediaCard } from "@/platforms/phone/ui/browse/media-card";
 import { responsiveColumns } from "@/platforms/phone/ui/responsive";

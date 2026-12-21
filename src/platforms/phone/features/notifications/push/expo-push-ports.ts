@@ -1,16 +1,18 @@
 import Constants from "expo-constants";
 import { addPushTokenListener, getExpoPushTokenAsync } from "expo-notifications";
 import { Platform } from "react-native";
+
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { reelvault, sessionController } from "@/common/api/runtime";
 import { installedAppVersion } from "@/common/features/app-update/installed-version";
 import { requestNotificationPermission } from "@/platforms/phone/features/notifications/device/notifications";
+
 import {
+	parsePendingRemovals,
+	parsePushRegistration,
 	type PushPlatform,
 	type PushRegistrationPorts,
 	type PushTokenResult,
-	parsePendingRemovals,
-	parsePushRegistration,
 	serializePendingRemovals,
 	serializePushRegistration,
 } from "./push-registrar";

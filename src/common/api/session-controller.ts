@@ -1,5 +1,6 @@
 import { noop } from "@/common/lib/noop";
 import { normalizeServerUrl } from "@/common/lib/server-url";
+
 import {
 	buildCookieHeader,
 	type CookieJar,
@@ -11,7 +12,7 @@ import {
 } from "./cookie-jar";
 import { normalizeIdentity, type QueryIdentity } from "./identity";
 import type { PersistentStore } from "./persistent-store";
-import { SERVER_JAR_VERSION, SERVERS_INDEX_VERSION, STORAGE_KEYS, serverJarKey } from "./storage-keys";
+import { SERVER_JAR_VERSION, serverJarKey, SERVERS_INDEX_VERSION, STORAGE_KEYS } from "./storage-keys";
 
 const SESSION_COOKIE_PLAIN = "better-auth.session_token";
 const SESSION_COOKIE_SECURE = "__Secure-better-auth.session_token";

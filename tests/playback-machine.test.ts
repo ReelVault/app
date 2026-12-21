@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { MAX_PLAYBACK_SESSION_REVIVALS, type PlaybackState, transitionPlayback } from "../src/common/features/player/playback-machine";
 
 const preparing: PlaybackState = { phase: "preparing", revivals: 0, decodeRecoveryAttempted: false };

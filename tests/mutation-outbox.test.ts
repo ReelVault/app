@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
+
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
 import { QueryClient } from "@tanstack/react-query";
+
 import {
 	attemptWithOutbox,
 	isConflictMutationError,
 	isTransientMutationError,
-	MutationOutbox,
 	mergePlaybackProgress,
-	type PlaybackProgressOperationPayload,
+	MutationOutbox,
 	parseOutbox,
 	playbackProgressOperationKey,
+	type PlaybackProgressOperationPayload,
 	type QueuedOperation,
 	type QueuedOperationDraft,
 	serializeOutbox,
@@ -18,6 +20,7 @@ import {
 	withOwner,
 } from "@/common/api/mutation-outbox";
 import { withDefaultListState, withProgressRating } from "@/common/api/optimistic-updates";
+
 import { InMemoryPersistentStore } from "./fixtures/in-memory-persistent-store";
 
 const OWNER = "http://server#profile-1";

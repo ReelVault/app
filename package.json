@@ -11,9 +11,8 @@
 		"ios": "expo run:ios",
 		"typecheck": "bun check --no-script",
 		"check:architecture": "bun scripts/check-architecture.ts",
-		"lint": "biome check .",
-		"lint:fix": "biome check --write .",
-		"lint:ox": "oxlint --type-aware",
+		"lint": "bun lint",
+		"lint:fix": "bun lint --no-script --fix && bun fmt",
 		"test": "bun scripts/test-memory-guard.ts",
 		"coverage": "bun scripts/test-memory-guard.ts --coverage --coverage-reporter=lcov && bun scripts/coverage-check.ts",
 		"build:android": "bun scripts/android-build.ts release",
@@ -69,13 +68,10 @@
 		"zustand": "^5.1.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.11",
 		"@types/bun": "^1.5.0",
 		"@types/react": "~19.3.4",
 		"knip": "^6.57.0",
 		"lefthook": "^2.3.3",
-		"oxlint": "^1.98.0",
-		"oxlint-tsgolint": "^7.1.2000",
 		"typescript": "~6.0.3"
 	}
 }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { collectionScreenState, headerFailureVisible, staleErrorVisible } from "@/common/lib/stale-error";
 
 describe("staleErrorVisible", () => {

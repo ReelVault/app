@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import type { PlaybackCommand } from "@reelvault/sdk/common";
+
 import type { PlaybackCommandActions } from "@/common/features/player/playback-commands";
 import { runPlaybackCommand } from "@/common/features/player/playback-commands";
 

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { type DiscoveredServer, type DiscoveryTransport, discoverLanServers } from "./lan-discovery";
+
+import { type DiscoveredServer, discoverLanServers, type DiscoveryTransport } from "./lan-discovery";
 import { lanDiscoveryTransport } from "./native-discovery-transport";
 
 const LAN_DISCOVERY_QUERY_KEY = ["lan-discovery"] as const;

@@ -1,4 +1,5 @@
 import { View } from "react-native";
+
 import { GENRE_SORTS, type GenreSort, sortLabel } from "@/common/features/browse/genre-hooks";
 import { useGenreScreen } from "@/common/features/browse/use-genre-screen";
 import { t } from "@/common/i18n/messages";

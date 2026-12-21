@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { reelvault } from "@/common/api/runtime";
 import type { InsightsRange } from "@/common/features/insights/insights-logic";
 import { useSessionStore } from "@/common/features/session/session-store";

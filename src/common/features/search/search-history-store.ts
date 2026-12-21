@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+
 import { localKvStateStorage } from "@/common/api/local-kv";
 import { STORAGE_KEYS } from "@/common/api/storage-keys";
 import { useSessionStore } from "@/common/features/session/session-store";
+
 import { addSearchQuery, migrateSearchHistoryState, removeSearchQuery } from "./search-history";
 
 interface SearchHistoryState {

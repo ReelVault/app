@@ -1,4 +1,5 @@
 import { View } from "react-native";
+
 import { useCollectionScreen } from "@/common/features/browse/use-collection-screen";
 import { t } from "@/common/i18n/messages";
 import { tvColors, tvMetrics } from "@/platforms/tv/ui/tokens";

@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { useClearWatchedHistory, useWatchedHistory } from "@/common/features/settings/hooks";

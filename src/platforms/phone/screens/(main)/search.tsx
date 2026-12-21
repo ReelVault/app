@@ -5,6 +5,7 @@ import SearchX from "lucide-react-native/icons/search-x";
 import X from "lucide-react-native/icons/x";
 import { type ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, retryLoadedPages } from "@/common/features/browse/infinite-list";

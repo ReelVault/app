@@ -5,6 +5,7 @@ import ChevronUp from "lucide-react-native/icons/chevron-up";
 import ListVideo from "lucide-react-native/icons/list-video";
 import X from "lucide-react-native/icons/x";
 import { FlatList, StyleSheet, View } from "react-native";
+
 import { usePlaylistScreen } from "@/common/features/playlists/use-playlist-screen";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";

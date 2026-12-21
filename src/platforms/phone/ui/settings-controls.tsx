@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo } from "react";
 import { type StyleProp, StyleSheet, Switch, View, type ViewStyle } from "react-native";
+
 import { stepStepperValue } from "@/common/lib/stepper";
 import type { ThemeColors } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";

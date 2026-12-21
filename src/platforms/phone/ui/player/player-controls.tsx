@@ -5,6 +5,7 @@ import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { type PlaybackClock, usePlaybackPosition } from "@/common/features/player/playback-clock";
 import { playerHorizontalPadding } from "@/common/features/player/player-layout";
 import { findActiveMarker, formatTime, SEEK_STEP_SECONDS, type SkipMarker } from "@/common/features/player/player-logic";
@@ -15,6 +16,7 @@ import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { Scrubber } from "@/platforms/phone/ui/scrubber";
 import { iconSize, layout } from "@/platforms/phone/ui/tokens";
+
 import { CenterToggle } from "./center-toggle";
 import { ChaptersControl } from "./chapters-control";
 import { playerStyles } from "./player-styles";

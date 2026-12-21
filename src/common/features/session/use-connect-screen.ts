@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+
 import { sessionController } from "@/common/api/runtime";
 import { useLanDiscovery } from "@/common/features/discovery/use-lan-discovery";
 import { useSessionStore } from "@/common/features/session/session-store";

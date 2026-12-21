@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { clampStepperValue, type StepperBounds, stepStepperValue } from "@/common/lib/stepper";
 
 const CONTINUE_WATCHING: StepperBounds = { min: 0, max: 240, step: 1 };

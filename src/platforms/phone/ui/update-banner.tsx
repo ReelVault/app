@@ -5,6 +5,7 @@ import X from "lucide-react-native/icons/x";
 import type { ReactNode } from "react";
 import { ActivityIndicator, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { updateProgressPercent } from "@/common/features/app-update/update-phase";
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { t } from "@/common/i18n/messages";

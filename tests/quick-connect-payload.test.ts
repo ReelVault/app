@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+
 import {
 	kindRequiredByServerCode,
 	nextQuickConnectDelay,
 	parseQuickConnectPayload,
 	type QuickConnectPayload,
 } from "@/common/features/session/quick-connect-payload";
+
 import fixtures from "./fixtures/quick-connect-payloads.json";
 
 const SITE = "https://reelvault.org/quick-connect";

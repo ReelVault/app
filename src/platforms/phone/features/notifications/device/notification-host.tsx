@@ -6,12 +6,14 @@ import {
 } from "expo-notifications";
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect } from "react";
+
 import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { useUpdateBackgroundCheck } from "@/platforms/phone/features/app-update/background";
 import { usePushRegistration } from "@/platforms/phone/features/notifications/push/use-push-registration";
+
 import { ensureNotificationChannels } from "./notifications";
 
 function notificationUrl(response: NotificationResponse, navigation: Parameters<typeof inAppRouteFromPushLink>[1]): string | undefined {

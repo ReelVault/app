@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { type ReactNode, useCallback, useState } from "react";
 import { ActivityIndicator, findNodeHandle, StyleSheet, View } from "react-native";
+
 import { playerLoadingVisible } from "@/common/features/player/player-layout";
 import { usePlayerScreen } from "@/common/features/player/use-player-screen";
 import { VideoEngine } from "@/common/features/player/video-engine";

@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import type { MediaCardLike, MediaImageRef } from "@/common/lib/media-images";
 
 await mock.module("expo-constants", () => ({

@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import type { ReactElement } from "react";
 
 await mock.module("react-native", () => ({

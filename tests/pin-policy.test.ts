@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { isValidPin, isValidUnlockPin, sanitizePin, sanitizeUnlockPin } from "@/common/features/session/pin-policy";
 
 describe("sanitizePin", () => {

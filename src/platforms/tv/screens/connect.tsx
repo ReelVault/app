@@ -1,4 +1,5 @@
 import Server from "lucide-react-native/icons/server";
+
 import { useConnectScreen } from "@/common/features/session/use-connect-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

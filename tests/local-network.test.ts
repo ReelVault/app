@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { allowsInsecureDevHttp, isLocalNetworkHostName } from "@/common/lib/local-network";
 
 describe("isLocalNetworkHostName", () => {

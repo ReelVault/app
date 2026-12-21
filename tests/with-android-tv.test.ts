@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import type { AndroidManifest } from "expo/config-plugins";
+
 import { applyAndroidTv } from "../plugins/with-android-tv";
 
 const PHONE = { landscape: false, leanbackLauncher: false } as const;

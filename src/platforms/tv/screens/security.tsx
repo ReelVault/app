@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { FlatList, ScrollView, View } from "react-native";
+
 import { useSecurityScreen } from "@/common/features/settings/use-security-screen";
 import { deviceLabel, sessionMeta, useSecuritySessions } from "@/common/features/settings/use-security-sessions";
 import { t } from "@/common/i18n/messages";

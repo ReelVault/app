@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { playerBufferingForStatus, playerHorizontalPadding, playerLoadingVisible } from "@/common/features/player/player-layout";
 import { sheetListMaxHeight } from "@/platforms/phone/ui/sheet-layout";
 

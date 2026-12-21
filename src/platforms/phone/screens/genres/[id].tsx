@@ -2,6 +2,7 @@ import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Popcorn from "lucide-react-native/icons/popcorn";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+
 import { sortLabel } from "@/common/features/browse/genre-hooks";
 import { useGenreScreen } from "@/common/features/browse/use-genre-screen";
 import { t } from "@/common/i18n/messages";

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import type { Page } from "@reelvault/sdk/common";
+
 import { fetchCursorPages, MAX_CURSOR_PAGES } from "@/common/features/browse/cursor-pages";
 
 function makePage<T>(data: T[], nextCursor?: string): Page<T> {

@@ -1,4 +1,5 @@
 import { View, type ViewProps } from "react-native";
+
 import { type FlexOptions, flexStyle } from "@/platforms/phone/ui/flex-style";
 
 type StackProps = ViewProps & Pick<FlexOptions, "gap" | "align" | "justify">;

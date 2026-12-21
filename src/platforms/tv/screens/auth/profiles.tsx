@@ -2,6 +2,7 @@ import type { Profile, ProfilePolicy } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { FlatList, View } from "react-native";
+
 import { PIN_MAX_LENGTH, UNLOCK_PIN_MAX_LENGTH } from "@/common/features/session/pin-policy";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";

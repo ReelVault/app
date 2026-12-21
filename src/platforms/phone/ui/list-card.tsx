@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { Stack } from "@/platforms/phone/ui/stack";
 import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
+
 import { AppPressable } from "./app-pressable";
 
 const styles = StyleSheet.create({

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { shelfScrollOffset } from "@/platforms/tv/screens/home/tv-home-scroll";
 
 describe("shelfScrollOffset", () => {

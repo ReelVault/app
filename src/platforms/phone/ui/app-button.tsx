@@ -1,9 +1,11 @@
 import { ActivityIndicator, type PressableProps, type StyleProp, StyleSheet, Text, type ViewStyle } from "react-native";
+
 import { fontFamily } from "@/common/lib/fonts";
 import { useTheme } from "@/common/lib/theme-context";
 import { Row } from "@/platforms/phone/ui/row";
 import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { layout, radius, spacing, typography } from "@/platforms/phone/ui/tokens";
+
 import { AppPressable } from "./app-pressable";
 
 type ButtonVariant = "primary" | "ghost" | "tonal" | "danger";

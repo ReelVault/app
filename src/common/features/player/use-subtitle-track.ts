@@ -1,10 +1,12 @@
 import type { Subtitle } from "@reelvault/sdk/common";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";
 import { detach } from "@/common/lib/detach";
 import { parseSubtitleTrack, type SubtitleCue } from "@/common/lib/srt";
+
 import { subtitleContentId } from "./player-logic";
 
 const NO_CUES: SubtitleCue[] = [];

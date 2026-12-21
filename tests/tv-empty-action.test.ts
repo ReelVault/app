@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { resolveTvEmptyAction } from "@/platforms/tv/ui/tv-empty-action";
 
 function compactSource(relativePath: string): string {

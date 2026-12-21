@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
+
 import { useTheme } from "@/common/lib/theme-context";
 import { Row } from "@/platforms/phone/ui/row";
 import { Stack } from "@/platforms/phone/ui/stack";

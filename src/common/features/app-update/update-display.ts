@@ -1,5 +1,6 @@
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { formatDecimalForLocale } from "@/common/lib/format";
+
 import { updateFailureMessage } from "./failure-text";
 import type { AppRelease } from "./release";
 import { isUpdateAvailable } from "./release";

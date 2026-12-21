@@ -1,5 +1,7 @@
 import type { LibraryType } from "@reelvault/sdk/common";
+
 import { t } from "@/common/i18n/messages";
+
 import type { MediaCardItem } from "./media-images";
 
 export function libraryTypeLabel(type: LibraryType): string {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+
 import { selectAvailableUpdate, useUpdateStore } from "@/common/features/app-update/update-store";
 
 const release = { version: "0.3.0" };

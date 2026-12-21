@@ -1,6 +1,7 @@
 import { type ErrorBoundaryProps, usePathname } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+
 import { useSessionStore } from "@/common/features/session/session-store";
 import { routeMetaForPathname } from "@/common/lib/route-manifest";
 import { AppRoot, AppStack } from "@/common/ui/app-root";

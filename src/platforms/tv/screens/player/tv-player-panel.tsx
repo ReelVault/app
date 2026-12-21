@@ -1,8 +1,10 @@
 import Check from "lucide-react-native/icons/check";
 import { memo, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type AccessibilityActionEvent, FlatList, type ListRenderItem, StyleSheet, View } from "react-native";
+
 import { tvColors, tvMetrics, tvSize } from "@/platforms/tv/ui/tokens";
 import { TvText } from "@/platforms/tv/ui/tv-text";
+
 import { optionFocusId, pickerRowAccessibilityState } from "./tv-player-focus";
 import { panelScrollOffset } from "./tv-player-panel-scroll";
 

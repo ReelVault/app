@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { netInfoOnline } from "@/common/features/session/netinfo-online";
 
 describe("netInfoOnline", () => {

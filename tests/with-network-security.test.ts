@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import type { AndroidManifest } from "expo/config-plugins";
+
 import config from "../app.config";
 import { applyNetworkSecurityManifest, buildIosAppTransportSecurity, networkSecurityConfigXml } from "../plugins/with-network-security";
 

@@ -1,6 +1,8 @@
 import { NetworkError, ReelVaultError, ReelVaultValidationError, TimeoutError } from "@reelvault/sdk/client";
 import { ERROR_CODES } from "@reelvault/sdk/common";
+
 import { safeUuid } from "@/common/lib/uuid";
+
 import type { PersistentStore } from "./persistent-store";
 
 interface WatchlistOperationPayload {

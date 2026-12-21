@@ -1,4 +1,5 @@
 import type { PushDeviceRegistration, RegisterPushDeviceRequest } from "@reelvault/sdk/common";
+
 import type { PushStatus } from "./push-status";
 
 export type PushPlatform = "android" | "ios";

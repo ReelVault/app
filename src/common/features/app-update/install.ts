@@ -1,6 +1,7 @@
 import type { File } from "expo-file-system";
 import { startActivityAsync } from "expo-intent-launcher";
 import { Platform } from "react-native";
+
 import { UpdateError } from "./errors";
 
 const INSTALL_ACTION = "android.intent.action.VIEW";

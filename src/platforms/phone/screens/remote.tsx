@@ -4,6 +4,7 @@ import Cast from "lucide-react-native/icons/cast";
 import ListX from "lucide-react-native/icons/list-x";
 import { useState } from "react";
 import { StyleSheet } from "react-native";
+
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

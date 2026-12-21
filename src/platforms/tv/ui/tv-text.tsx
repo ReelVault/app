@@ -1,5 +1,7 @@
 import { Text, type TextProps, type TextStyle } from "react-native";
+
 import { fontFamily } from "@/common/lib/fonts";
+
 import { tvColors, tvFont } from "./tokens";
 
 type TvTextVariant = "hero" | "title" | "heading" | "body" | "label" | "caption";

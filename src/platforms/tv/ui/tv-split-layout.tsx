@@ -1,6 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { tvColors, tvMetrics, tvSize } from "./tokens";
 
 const FORM_WIDTH = tvSize(380);

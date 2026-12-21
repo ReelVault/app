@@ -1,6 +1,7 @@
 import { NetworkError, type ReelVaultClient, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
 import { type AuthProfile, type AuthUser, ERROR_CODES, type Profile } from "@reelvault/sdk/common";
 import { create } from "zustand";
+
 import { normalizeIdentity, type QueryIdentity } from "@/common/api/identity";
 import { activateQueryIdentity, dropQueryIdentity, dropQueryServer } from "@/common/api/queries/query-client";
 import {

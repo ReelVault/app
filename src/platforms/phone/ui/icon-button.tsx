@@ -1,9 +1,11 @@
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
+
 import { t } from "@/common/i18n/messages";
 import { useTheme } from "@/common/lib/theme-context";
 import { iconSize, layout, radius } from "@/platforms/phone/ui/tokens";
+
 import { AppPressable } from "./app-pressable";
 
 const styles = StyleSheet.create({

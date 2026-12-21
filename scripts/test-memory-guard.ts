@@ -23,7 +23,9 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { Glob } from "bun";
+
 import { mergeLcov } from "./lcov-merge";
 
 const DEFAULT_MEMORY_MAX = "8G";

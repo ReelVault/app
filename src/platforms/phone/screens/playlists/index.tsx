@@ -6,6 +6,7 @@ import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { StyleSheet, View } from "react-native";
+
 import { PLAYLIST_NAME_MAX_LENGTH } from "@/common/features/playlists/playlist-logic";
 import { usePlaylistsScreen } from "@/common/features/playlists/use-playlists-screen";
 import { t } from "@/common/i18n/messages";

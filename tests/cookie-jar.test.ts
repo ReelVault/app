@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import {
 	buildCookieHeader,
 	type CookieJar,
@@ -8,6 +9,7 @@ import {
 	parseSetCookie,
 	serializeJar,
 } from "@/common/api/cookie-jar";
+
 import { arrayOf, checkProperty, custom } from "./helpers/property.helper";
 
 // The parse-then-merge composition production performs inline; kept local to these tests.

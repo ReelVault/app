@@ -6,6 +6,7 @@ import Search from "lucide-react-native/icons/search";
 import { createContext, type ReactNode, useContext } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { useUnreadNotificationCount } from "@/common/features/notifications/hooks";
 import { formatUnreadBadge } from "@/common/features/notifications/unread-badge";
 import { useSessionStore } from "@/common/features/session/session-store";

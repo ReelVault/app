@@ -1,6 +1,7 @@
 import { lockAsync, OrientationLock, unlockAsync } from "expo-screen-orientation";
 import { useEffect } from "react";
 import { useWindowDimensions } from "react-native";
+
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { isTabletWindow } from "@/platforms/phone/ui/responsive";

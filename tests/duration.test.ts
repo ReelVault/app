@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { formatMinutes } from "@/common/lib/duration";
 
 describe("formatMinutes", () => {

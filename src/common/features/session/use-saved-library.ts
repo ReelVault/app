@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
+
 import { currentQueryClient } from "@/common/api/queries/query-client";
 
 /** First segments of the library queries that can render from cache while degraded. */

@@ -1,5 +1,6 @@
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { View } from "react-native";
+
 import { tvColors, tvMetrics, tvSize } from "./tokens";
 
 const ICON_SIZE = tvSize(32);

@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import Clapperboard from "lucide-react-native/icons/clapperboard";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import { useCompanies, useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";

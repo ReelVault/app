@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { advanceHeartbeat, isPongFrame, nextHeartbeatDelayMs, receivePong, startHeartbeat } from "@/common/features/realtime/heartbeat";
 
 describe("realtime heartbeat", () => {

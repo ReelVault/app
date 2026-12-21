@@ -1,5 +1,6 @@
 import { createMMKV, type MMKV } from "react-native-mmkv";
 import type { StateStorage } from "zustand/middleware";
+
 import type { PersistentStore } from "./persistent-store";
 
 let localKv: MMKV | undefined;

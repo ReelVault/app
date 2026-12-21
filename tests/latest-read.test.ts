@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { noop } from "@/common/lib/noop";
 import { createLatestRead } from "@/platforms/phone/features/notifications/device/latest-read";
 

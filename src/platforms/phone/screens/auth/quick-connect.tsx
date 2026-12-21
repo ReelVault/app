@@ -1,4 +1,5 @@
 import { StyleSheet } from "react-native";
+
 import { quickConnectExpiryText, useQuickConnect } from "@/common/features/session/use-quick-connect";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

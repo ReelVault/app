@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+
 import { ROUTE_MANIFEST } from "../src/common/lib/route-manifest";
 
 const ROOT = join(import.meta.dir, "..");

@@ -3,6 +3,7 @@ import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import type { ComponentType, ReactNode } from "react";
 import { View } from "react-native";
+
 import { useTheme } from "@/common/lib/theme-context";
 import { AppPressable } from "@/platforms/phone/ui/app-pressable";
 import { AppText } from "@/platforms/phone/ui/app-text";

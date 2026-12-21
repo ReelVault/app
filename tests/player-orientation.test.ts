@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import type { OrientationLock as OrientationLockType } from "expo-screen-orientation";
 
 const OrientationLock = {
@@ -36,9 +37,8 @@ await mock.module("expo-screen-orientation", () => ({
 	},
 }));
 
-const { currentPlayerOrientation, lockPlayerLandscape, restorePlayerOrientation } = await import(
-	"@/platforms/phone/features/player/player-orientation"
-);
+const { currentPlayerOrientation, lockPlayerLandscape, restorePlayerOrientation } =
+	await import("@/platforms/phone/features/player/player-orientation");
 
 function compactSource(relativePath: string): string {
 	return readFileSync(join(import.meta.dir, "..", relativePath), "utf8").replace(/\s+/g, "");

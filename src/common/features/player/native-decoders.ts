@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+
 import {
 	type CompatibilityState,
 	degradeCapabilities,

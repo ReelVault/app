@@ -1,4 +1,5 @@
 import { StyleSheet, View } from "react-native";
+
 import { REGISTER_PASSWORD_MIN_LENGTH } from "@/common/features/session/auth-validation";
 import { useRegisterScreen } from "@/common/features/session/use-register-screen";
 import { t } from "@/common/i18n/messages";

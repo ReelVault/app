@@ -1,4 +1,5 @@
 import type { ProfilePreferences } from "@reelvault/sdk/common";
+
 import { overlay } from "@/common/lib/theme";
 
 export type SubtitleSize = ProfilePreferences["subtitleSize"];

@@ -1,4 +1,5 @@
 import ShieldOff from "lucide-react-native/icons/shield-off";
+
 import { useAccessDeniedScreen } from "@/common/features/session/use-access-denied-screen";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { serverContractVerdict } from "@/common/lib/server-contract";
 
 const APP = "1.7.0";

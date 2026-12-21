@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { KeyboardAvoidingView, type RefreshControlProps, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { type Edge, SafeAreaView } from "react-native-safe-area-context";
+
 import { useTheme } from "@/common/lib/theme-context";
 import { useTabBarVisible } from "@/platforms/phone/ui/main-tab-bar";
 import { layout, spacing } from "@/platforms/phone/ui/tokens";

@@ -1,4 +1,5 @@
 import type { UpdatePlaybackProgress } from "@reelvault/sdk/common";
+
 import { isTransientMutationError, type PlaybackProgressOperationPayload } from "@/common/api/mutation-outbox";
 import { noop } from "@/common/lib/noop";
 

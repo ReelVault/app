@@ -5,6 +5,7 @@ import Activity from "lucide-react-native/icons/activity";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { useServerUrl } from "@/common/features/browse/hooks";
 import {
 	DEFAULT_INSIGHTS_RANGE,

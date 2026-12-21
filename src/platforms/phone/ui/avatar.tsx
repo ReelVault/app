@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { fontFamily } from "@/common/lib/fonts";
 import { initialsOf } from "@/common/lib/initials";
 import { useTheme } from "@/common/lib/theme-context";

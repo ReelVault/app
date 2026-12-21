@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import type { CollectionSortMode } from "@reelvault/sdk/common";
+
 import { collectionSort } from "@/common/lib/collection-sort";
 
 describe("collectionSort", () => {

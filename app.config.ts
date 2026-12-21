@@ -1,4 +1,5 @@
 import type { ExpoConfig } from "expo/config";
+
 import packageJson from "./package.json";
 import { buildIosAppTransportSecurity } from "./plugins/with-network-security";
 import { allowsInsecureDevHttp } from "./src/common/lib/local-network";

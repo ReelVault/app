@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+
 import { ReelVaultError } from "@reelvault/sdk/client";
+
 import {
 	clampSeekTarget,
 	controlsHeldByInteraction,

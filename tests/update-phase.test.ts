@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import type { AppRelease } from "@/common/features/app-update/release";
 import { updatePhaseSize, updateProgressPercent } from "@/common/features/app-update/update-phase";
 import type { UpdatePhase } from "@/common/features/app-update/update-store";

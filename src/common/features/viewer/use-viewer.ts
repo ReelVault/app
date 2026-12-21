@@ -1,5 +1,6 @@
 import type { MeNavigation } from "@reelvault/sdk/common";
 import { useQuery } from "@tanstack/react-query";
+
 import { retryQueryWhileOnline } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";

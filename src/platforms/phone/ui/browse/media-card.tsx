@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { memo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import { fontFamily } from "@/common/lib/fonts";
 import { newContentLabel } from "@/common/lib/media-labels";

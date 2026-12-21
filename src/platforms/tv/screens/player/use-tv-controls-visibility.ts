@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { noop } from "@/common/lib/noop";
 
 const CONTROLS_HIDE_DELAY_MS = 4000;

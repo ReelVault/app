@@ -1,4 +1,5 @@
 import { detach } from "@/common/lib/detach";
+
 import type { PushTarget } from "./push-registrar";
 
 export interface PushTargetSource {

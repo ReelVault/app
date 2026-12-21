@@ -1,5 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import type { PlaybackSession, Subtitle } from "@reelvault/sdk/common";
+
 import type { PlaybackMediaResource } from "@/common/features/player/playback-resources";
 import type { PickerOption } from "@/common/features/player/player-picker-options";
 import { noop } from "@/common/lib/noop";

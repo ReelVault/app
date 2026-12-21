@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import type { EpisodeSummary, MediaChapter, MediaMarker, PlaybackProgressItem, Subtitle } from "@reelvault/sdk/common";
+
 import {
 	audioStreamIndexFor,
 	episodeDetailsQuery,
@@ -14,8 +16,8 @@ import {
 	type PlaybackMediaResource,
 	type PlaybackNextEpisode,
 	type PlaybackProgressAggregate,
-	type PlaybackTitleMetadata,
 	playbackProgressQuery,
+	type PlaybackTitleMetadata,
 	playbackTitleQuery,
 	resumeTargetFor,
 	selectNextEpisode,

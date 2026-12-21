@@ -16,6 +16,7 @@ import Settings from "lucide-react-native/icons/settings";
 import Shield from "lucide-react-native/icons/shield";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/common/features/notifications/hooks";
 import { formatUnreadBadge } from "@/common/features/notifications/unread-badge";
 import { useSessionStore } from "@/common/features/session/session-store";

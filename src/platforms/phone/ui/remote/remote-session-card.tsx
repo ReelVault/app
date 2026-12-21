@@ -10,6 +10,7 @@ import Volume2 from "lucide-react-native/icons/volume-2";
 import VolumeX from "lucide-react-native/icons/volume-x";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { formatTime } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";

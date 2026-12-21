@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { type BrowseType, useBrowseScreen } from "@/common/features/browse/catalog-filter-hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";

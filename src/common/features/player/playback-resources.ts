@@ -21,6 +21,7 @@ import type {
 } from "@reelvault/sdk/common";
 import { defineFields } from "@reelvault/sdk/common/fields";
 import { progressDurationFits, selectCompatibleProgress } from "@reelvault/sdk/common/playback-progress.utils";
+
 import { noop } from "@/common/lib/noop";
 
 export const playbackTitleFields = defineFields<Metadata>()("title");

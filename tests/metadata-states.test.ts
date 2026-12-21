@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { withMetadataStates, withWatchedState } from "@/common/api/optimistic-updates";
 import { metadataDetailsFields } from "@/common/api/queries/fields";
 import { metadataStatesQuery } from "@/common/features/browse/metadata-states";

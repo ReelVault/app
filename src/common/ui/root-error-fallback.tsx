@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
 import { t } from "@/common/i18n/messages";
 import { fontFamily } from "@/common/lib/fonts";
 import { darkColors } from "@/common/lib/theme";

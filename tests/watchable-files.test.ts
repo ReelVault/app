@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { WATCHED_HISTORY_MAX_BULK_IDS } from "@reelvault/sdk/common";
+
 import { chunkWatchableFileIds, fetchWatchableFileIds, watchableEpisodesQuery } from "@/common/features/details/watchable-files";
 
 describe("watchableEpisodesQuery", () => {

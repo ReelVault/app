@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { frameAroundPoints } from "@/common/features/session/qr-frame";
+
 import { arrayOf, checkProperty, custom, integer } from "./helpers/property.helper";
 
 const coordinate = integer(-500, 500);

@@ -2,6 +2,7 @@ import { BackgroundTaskResult, registerTaskAsync, unregisterTaskAsync } from "ex
 import { defineTask, isTaskDefined, isTaskRegisteredAsync } from "expo-task-manager";
 import { useEffect } from "react";
 import { Platform } from "react-native";
+
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { DISMISSED_UPDATE_KEY, UPDATE_BACKGROUND_INTERVAL_MINUTES, UPDATE_BACKGROUND_TASK } from "@/common/features/app-update/constants";
 import { installedAppVersion } from "@/common/features/app-update/installed-version";

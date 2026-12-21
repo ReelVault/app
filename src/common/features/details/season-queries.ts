@@ -1,8 +1,9 @@
 import type { EpisodeListQuery, SeasonListQuery } from "@reelvault/sdk/common";
+
 import {
 	type DetailsEpisodeFields,
-	type DetailsSeasonFields,
 	detailsEpisodeFields,
+	type DetailsSeasonFields,
 	detailsSeasonFields,
 } from "@/common/api/queries/fields";
 

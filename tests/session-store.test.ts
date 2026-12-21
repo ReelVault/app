@@ -1,5 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+
 import type { SessionState } from "@/common/features/session/session-store";
 
 const keychain = new Map<string, string>();
@@ -79,9 +81,8 @@ const { currentQueryClient, getQueryClientForIdentity, queryClient } = await imp
 const { deriveStatus } = await import("@/common/features/session/session-facts");
 const { quickConnectNotice, quickConnectStartErrorMessage, useSessionStore } = await import("@/common/features/session/session-store");
 const { decideQuickConnectScan, parseQuickConnectPayload } = await import("@/common/features/session/quick-connect-payload");
-const { attachPushRegistrar, createPushRegistrar, releasePushRegistration, restorePushRegistration } = await import(
-	"@/platforms/phone/features/notifications/push/push-registrar"
-);
+const { attachPushRegistrar, createPushRegistrar, releasePushRegistration, restorePushRegistration } =
+	await import("@/platforms/phone/features/notifications/push/push-registrar");
 const { registerDeviceNotificationBridge } = await import("@/common/features/notifications/device-bridge");
 const { t } = await import("@/common/i18n/messages");
 

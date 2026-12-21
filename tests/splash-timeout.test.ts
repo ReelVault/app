@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { HYDRATION_TIMEOUT_MS, hydrationFallbackVisible, splashReady } from "@/common/features/splash/splash-timeout";
 
 function compactSource(relativePath: string): string {

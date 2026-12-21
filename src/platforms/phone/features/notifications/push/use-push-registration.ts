@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
+
 import { sessionController } from "@/common/api/runtime";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { ensureNotificationSettingsLoaded, useDeviceNotificationSettings } from "@/platforms/phone/features/notifications/device/settings";
+
 import { attachPushRegistrar, createPushRegistrar, type PushRegistrationPorts, type PushTarget } from "./push-registrar";
 import { ensurePushStatusLoaded, usePushStatusStore } from "./push-status-store";
 import { followPushTargets, type PushTargetSource } from "./push-target-follower";

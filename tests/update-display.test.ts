@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import type { AppRelease } from "@/common/features/app-update/release";
 import type { UpdatePhase } from "@/common/features/app-update/update-store";
 

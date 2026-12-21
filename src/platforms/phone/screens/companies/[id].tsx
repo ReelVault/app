@@ -1,6 +1,7 @@
 import Clapperboard from "lucide-react-native/icons/clapperboard";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { useCompanyMetadataScreen } from "@/common/features/browse/use-company-metadata-screen";
 import { t } from "@/common/i18n/messages";

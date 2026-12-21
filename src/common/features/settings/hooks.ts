@@ -1,5 +1,6 @@
 import type { ChangePasswordRequest, UpdateProfilePreferences } from "@reelvault/sdk/common";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+
 import { watchedHistoryFields } from "@/common/api/queries/fields";
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";

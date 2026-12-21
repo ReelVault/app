@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import type { GenreDistribution } from "@reelvault/sdk/common";
 
 await mock.module("expo-localization", () => ({

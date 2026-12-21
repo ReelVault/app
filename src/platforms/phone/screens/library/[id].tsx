@@ -8,6 +8,7 @@ import Popcorn from "lucide-react-native/icons/popcorn";
 import Star from "lucide-react-native/icons/star";
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import { sortLabel, useGenres } from "@/common/features/browse/genre-hooks";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";

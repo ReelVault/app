@@ -15,9 +15,8 @@ await mock.module("react-native-mmkv", () => ({
 	}),
 }));
 
-const { resolveMirroredPreference, resolveScheme, resolveThemeMirrorUpdate, syncThemePreference } = await import(
-	"@/common/lib/use-theme-preference"
-);
+const { resolveMirroredPreference, resolveScheme, resolveThemeMirrorUpdate, syncThemePreference } =
+	await import("@/common/lib/use-theme-preference");
 const { themeStore } = await import("@/common/lib/theme-store");
 
 describe("resolveScheme", () => {

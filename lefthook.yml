@@ -1,23 +1,23 @@
 pre-commit:
   parallel: true
   commands:
-    biome:
-      glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}"
-      run: bunx @biomejs/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true --colors=off {staged_files}
+    fmt:
+      glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc,md}"
+      run: bun fmt --no-script {staged_files}
       stage_fixed: true
-    oxlint:
+    lint:
       glob: "*.{js,ts,cjs,mjs,jsx,tsx}"
-      run: bunx oxlint --type-aware {staged_files}
+      run: bun lint --no-script {staged_files}
 
 pre-push:
   parallel: true
   commands:
-    biome:
-      glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}"
-      run: bunx @biomejs/biome check --no-errors-on-unmatched --files-ignore-unknown=true --colors=off {push_files}
-    oxlint:
+    fmt:
+      glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc,md}"
+      run: bun fmt --no-script --check {push_files}
+    lint:
       glob: "*.{js,ts,cjs,mjs,jsx,tsx}"
-      run: bunx oxlint --type-aware
+      run: bun lint --no-script
     types:
       glob: "*.{ts,tsx}"
       run: bun run typecheck

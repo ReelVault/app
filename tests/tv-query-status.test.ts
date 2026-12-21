@@ -1,5 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import { createElement } from "react";
+
 import { findByType, type RenderedNode, renderTree, requireByType, textContent } from "./helpers/react-tree.helper";
 
 await mock.module("expo-localization", () => ({

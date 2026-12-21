@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useStore } from "zustand";
+
 import { detach } from "@/common/lib/detach";
 import type { ThemePreference, ThemeScheme } from "@/common/lib/theme";
 import { themeStore } from "@/common/lib/theme-store";

@@ -1,6 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, type PressableProps, type StyleProp, useAnimatedValue, type ViewStyle } from "react-native";
+
 import { usePressAnimation } from "@/common/ui/use-press-animation";
+
 import { tvColors, tvMetrics } from "./tokens";
 
 export interface TvFocusableProps extends Omit<PressableProps, "style" | "children"> {

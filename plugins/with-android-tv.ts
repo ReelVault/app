@@ -1,5 +1,6 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+
 import { type AndroidManifest, type ConfigPlugin, withAndroidManifest, withDangerousMod } from "expo/config-plugins";
 
 type ManifestRoot = AndroidManifest["manifest"];

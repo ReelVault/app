@@ -1,5 +1,6 @@
 import { ReelVaultError, ReelVaultValidationError } from "@reelvault/sdk/client";
 import { onlineManager, QueryClient } from "@tanstack/react-query";
+
 import { ANONYMOUS_QUERY_IDENTITY, identityKey, normalizeIdentity, type QueryIdentity } from "../identity";
 
 const MAX_IDENTITY_CLIENTS = 3;

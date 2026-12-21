@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
+
 import { isTlsCertificateError } from "@/common/lib/network-errors";
 
 const URL = "https://192.168.1.10:3030/v1/setup";

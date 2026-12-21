@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { endPlayback } from "@/common/features/player/playback-invalidations";
 import { playerLoadingVisible } from "@/common/features/player/player-layout";
 import {

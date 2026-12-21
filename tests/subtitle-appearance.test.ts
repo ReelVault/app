@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { resolveSubtitleAppearance } from "@/common/features/player/subtitle-appearance";
 
 const PHONE_FONT_SIZES = { small: 14, normal: 16, large: 18, "extra-large": 22 } as const;

@@ -8,6 +8,7 @@ import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Smartphone from "lucide-react-native/icons/smartphone";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
+
 import type { AppRelease } from "@/common/features/app-update/release";
 import type { UpdateActionModel, UpdateStatusKind } from "@/common/features/app-update/update-display";
 import { updateActionModel, updateStatusCardModel } from "@/common/features/app-update/update-display";

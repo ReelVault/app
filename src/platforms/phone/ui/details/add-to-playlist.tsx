@@ -3,6 +3,7 @@ import Plus from "lucide-react-native/icons/plus";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import { useAddPlaylistItem, useCreatePlaylist, usePlaylists } from "@/common/features/playlists/hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

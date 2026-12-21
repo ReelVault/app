@@ -1,6 +1,7 @@
 import type { ErrorBoundaryProps } from "expo-router";
 import { memo } from "react";
 import { View } from "react-native";
+
 import { AppRoot, AppStack } from "@/common/ui/app-root";
 import { AppRouteErrorBoundary } from "@/common/ui/app-route-error-boundary";
 import { registerPhoneDeviceNotifications } from "@/platforms/phone/features/notifications/device/bridge";

@@ -1,4 +1,5 @@
 import type { RealtimeEventName } from "@reelvault/sdk/common";
+
 import type { QueryKeys } from "@/common/api/queries/query-keys";
 
 const METADATA_SEGMENT = "metadata";

@@ -3,6 +3,7 @@ import CloudOff from "lucide-react-native/icons/cloud-off";
 import Film from "lucide-react-native/icons/film";
 import type { ReactElement, ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+
 import type { PersonProfile } from "@/common/api/queries/fields";
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";

@@ -2,11 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import { useCallback, useEffect } from "react";
 import { AppState, Platform } from "react-native";
+
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { queryClient, retryQueryWhileOnline } from "@/common/api/queries/query-client";
 import { deviceNotificationBridge } from "@/common/features/notifications/device-bridge";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+
 import { DISMISSED_UPDATE_KEY, UPDATE_CHECK_STALE_TIME_MS } from "./constants";
 import { clearDownloadedUpdates, downloadUpdateAsync, existingUpdateFile, type VerifiedApkDigest, verifyUpdateAsync } from "./download";
 import { updateFailureOf } from "./errors";

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { EMAIL_PATTERN, isValidEmail } from "@reelvault/sdk/common";
+
 import {
 	canSubmitLogin,
 	canSubmitRegister,

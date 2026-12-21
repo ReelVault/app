@@ -1,6 +1,7 @@
 import { Slot, usePathname, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { View } from "react-native";
+
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useMeNavigation } from "@/common/features/viewer/use-viewer";
 import { canAccessProtectedRoutes, firstVisiblePrimaryPathname, isPathnameVisible } from "@/common/lib/route-manifest";

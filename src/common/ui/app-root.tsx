@@ -8,6 +8,7 @@ import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { enableFreeze } from "react-native-screens";
+
 import { normalizeIdentity } from "@/common/api/identity";
 import { activateQueryIdentity } from "@/common/api/queries/query-client";
 import { sessionController } from "@/common/api/runtime";

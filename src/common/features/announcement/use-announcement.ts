@@ -1,11 +1,13 @@
 import type { Announcement } from "@reelvault/sdk/common";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
+
 import { LocalKvPersistentStore } from "@/common/api/local-kv";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { announcementQueryOptions } from "@/common/features/viewer/use-viewer";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
+
 import { announcementRevision, isAnnouncementDismissed } from "./announcement-dismissal";
 
 const DISMISSED_KEY = "announcement.dismissed";

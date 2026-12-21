@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { backOr } from "@/common/lib/back-or";
 
 function fakeRouter(canGoBack: boolean) {

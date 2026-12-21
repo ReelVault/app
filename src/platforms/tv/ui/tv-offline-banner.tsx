@@ -2,8 +2,10 @@ import WifiOff from "lucide-react-native/icons/wifi-off";
 import type { ReactNode } from "react";
 import { Animated, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { t } from "@/common/i18n/messages";
 import { useOfflineNoticeAnimation } from "@/common/ui/offline-banner";
+
 import { tvColors, tvFont, tvMetrics, tvSize } from "./tokens";
 import { TvText } from "./tv-text";
 

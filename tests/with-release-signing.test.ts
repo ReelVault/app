@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { applyReleaseSigning } from "../plugins/with-release-signing";
 
 const BUILD_GRADLE = `android {

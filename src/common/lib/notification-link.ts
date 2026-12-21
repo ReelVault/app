@@ -1,4 +1,4 @@
-import { isPageVisible, type RouteNavigation, type RouteSurface, routeMetaForPathname } from "@/common/lib/route-manifest";
+import { isPageVisible, routeMetaForPathname, type RouteNavigation, type RouteSurface } from "@/common/lib/route-manifest";
 
 // Server-supplied notification links may only open routes the manifest marks pushLink
 // and the server's navigation offers on the surface; without navigation (offline or

@@ -1,9 +1,11 @@
 import type { MeNavigation, RealtimeEventMap } from "@reelvault/sdk/common";
+
 import { queryClient } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { t } from "@/common/i18n/messages";
 import { inAppRouteFromPushLink } from "@/common/lib/notification-link";
 import { translateNotificationText } from "@/common/lib/notification-text";
+
 import { categoryForNotificationType } from "./categories";
 import { presentDeviceNotification } from "./notifications";
 

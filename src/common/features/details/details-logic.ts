@@ -9,6 +9,7 @@ import type {
 	SmartPlaySuggestion,
 } from "@reelvault/sdk/common";
 import type { SelectFields } from "@reelvault/sdk/common/fields";
+
 import type {
 	CastFields,
 	DetailsEpisodeFields,
@@ -16,7 +17,7 @@ import type {
 	DetailsSeasonFields,
 	MetadataDetailsFields,
 } from "@/common/api/queries/fields";
-import { type ResolvedAction, resolveAction } from "@/common/features/viewer/viewer-logic";
+import { resolveAction, type ResolvedAction } from "@/common/features/viewer/viewer-logic";
 import { formatMinutes } from "@/common/lib/duration";
 import { pickImageUrl, resolveImageUrl } from "@/common/lib/media-images";
 

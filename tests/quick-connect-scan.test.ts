@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { decideQuickConnectScan, parseQuickConnectPayload, quickConnectScanStep } from "@/common/features/session/quick-connect-payload";
 
 const SERVER = "https://media.example.com";

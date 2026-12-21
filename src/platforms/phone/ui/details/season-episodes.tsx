@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import Play from "lucide-react-native/icons/play";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
+
 import {
 	type DetailsSeasons,
 	type DetailsUserProgress,

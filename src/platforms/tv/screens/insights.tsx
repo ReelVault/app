@@ -1,6 +1,7 @@
 import type { GenreDistribution } from "@reelvault/sdk/common";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
+
 import {
 	DEFAULT_INSIGHTS_RANGE,
 	genreBarWidth,

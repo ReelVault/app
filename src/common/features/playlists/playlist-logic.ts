@@ -1,4 +1,5 @@
 import { CreatePlaylistRequestSchema } from "@reelvault/sdk/common";
+
 import { staleErrorVisible } from "@/common/lib/stale-error";
 
 export const PLAYLIST_NAME_MAX_LENGTH = CreatePlaylistRequestSchema.properties.name.maxLength ?? 200;

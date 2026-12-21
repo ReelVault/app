@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { nextOpenPanel } from "@/platforms/tv/screens/details/tv-details-panels";
 
 describe("nextOpenPanel", () => {

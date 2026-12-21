@@ -1,4 +1,5 @@
 import type { ReelVaultClient } from "@reelvault/sdk/client";
+
 import { createReelVaultClient } from "./create-client";
 import { SecureStorePersistentStore } from "./secure-session-store";
 import { SessionController } from "./session-controller";

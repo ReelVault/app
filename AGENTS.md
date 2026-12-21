@@ -15,9 +15,8 @@ bun run android               # start + android
 bun run ios                   # start + ios (macOS for native build)
 bun run typecheck             # bun check (~0.2s, whole project)
 bun run check:architecture    # import boundaries, route parity, thin routes (~0.1s)
-bun run lint                  # biome check .            (read-only)
-bun run lint:fix              # biome check --write .    (writes — scope it, see below)
-bun run lint:ox               # oxlint --type-aware
+bun run lint                  # bun lint                 (read-only)
+bun run lint:fix              # bun lint --fix + bun fmt (writes — scope it, see below)
 bun run test                  # full suite via memory guard; accepts a file: bun run test tests/<file>.test.ts
 bunx knip                     # dead code (no script)
 bunx react-doctor@latest --scope changed --blocking warning   # changed React files only
@@ -27,18 +26,18 @@ bunx react-doctor@latest --scope changed --blocking warning   # changed React fi
 
 Classify **your** changes (`git status --porcelain`); unrelated WIP is not yours.
 
-| Tier        | Diff                                                                                                                                                    | Run                                                                                                                                                                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 Docs only | `*.md`, TODO, CHANGELOG, comments                                                                                                                       | Nothing. No test, lint, typecheck, knip or react-doctor. Verify any link/path/command name you touched exists.                                                                                                                                            |
-| 1 Isolated  | one module in `src/common/lib` or `features`, or its test                                                                                               | `bun run test <tests/<file>.test.ts>` for the affected test(s) + `bunx biome check --write <changed>` + `bunx oxlint --type-aware <changed>`                                                                                                              |
-| 2 Behavior  | a feature/hook/screen/store change in one area                                                                                                          | Tier 1 + `bun run typecheck` + `bun run check:architecture` (cheap; any import/route move) + affected tests for the touched area (`rg` the module name under `tests/`). React Doctor (below) if the diff has components/hooks.                            |
-| 3 Shared    | `src/common/api` (session/SDK), `design/`, `ui/` primitives, both platforms, `app.config.ts`, deps/lockfile, tsconfig/biome/knip config, native modules | Full gate: `bun run lint` + `bun run lint:ox` + `bun run typecheck` + `bun run check:architecture` + `bun run test` + `bunx knip`; react-doctor full-repo (below) only if React files changed. A `common` behavior fix is verified against both surfaces. |
+| Tier        | Diff                                                                                                                                                    | Run                                                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Docs only | `*.md`, TODO, CHANGELOG, comments                                                                                                                       | Nothing. No test, lint, typecheck, knip or react-doctor. Verify any link/path/command name you touched exists.                                                                                                                        |
+| 1 Isolated  | one module in `src/common/lib` or `features`, or its test                                                                                               | `bun run test <tests/<file>.test.ts>` for the affected test(s) + `bun fmt <changed>` + `bun lint --no-script <changed>`                                                                                                               |
+| 2 Behavior  | a feature/hook/screen/store change in one area                                                                                                          | Tier 1 + `bun run typecheck` + `bun run check:architecture` (cheap; any import/route move) + affected tests for the touched area (`rg` the module name under `tests/`). React Doctor (below) if the diff has components/hooks.        |
+| 3 Shared    | `src/common/api` (session/SDK), `design/`, `ui/` primitives, both platforms, `app.config.ts`, deps/lockfile, tsconfig/biome/knip config, native modules | Full gate: `bun run lint` + `bun run typecheck` + `bun run check:architecture` + `bun run test` + `bunx knip`; react-doctor full-repo (below) only if React files changed. A `common` behavior fix is verified against both surfaces. |
 
 Rules:
 
 - During development run the narrowest check that can fail; widen once at the end.
   An edit invalidates earlier results for its scope only.
-- Format/lint-fix is always scoped: `bunx biome check --write <files>`. Never
+- Format/lint-fix is always scoped: `bun fmt <files>`. Never
   whole-repo `--write` on a dirty tree (it rewrites other people's WIP).
 - `bun run test <file>` and plain `bun test <file>` coincide for a single file;
   for a suite only the script form isolates files (plain `bun test` shares one
@@ -92,7 +91,7 @@ bunx react-doctor@latest <changed .tsx/.hook.ts files> --verbose       # explici
 
 ## Standards
 
-- Lint is always 0 on the files you touch: biome + `oxlint --type-aware`, no
+- Lint is always 0 on the files you touch: `bun lint`, no
   suppressions (`biome-ignore`, `oxlint-disable`, `@ts-ignore`/`@ts-expect-error`/
   `@ts-nocheck`), no config weakening, no `--no-verify`. If a rule seems wrong, stop and ask.
 - Names and types carry the meaning. Comment only where code cannot say why

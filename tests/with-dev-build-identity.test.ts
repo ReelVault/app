@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { applyDevBuildIdentity } from "../plugins/with-dev-build-identity";
 
 const BUILD_GRADLE = `android {

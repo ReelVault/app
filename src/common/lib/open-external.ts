@@ -1,5 +1,6 @@
 import { openURL } from "expo-linking";
 import { Share, type ShareContent } from "react-native";
+
 import { t } from "@/common/i18n/messages";
 import { safeExternalUrl } from "@/common/lib/external-url";
 import { showToast } from "@/common/lib/toast-store";

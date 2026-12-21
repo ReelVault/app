@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { upcomingItemLabels } from "@/common/features/browse/upcoming-logic";
 
 describe("upcomingItemLabels", () => {

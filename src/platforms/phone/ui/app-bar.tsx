@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
+
 import { ScreenHeader } from "./screen-header";
 
 interface AppBarProps {

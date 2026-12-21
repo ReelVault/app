@@ -1,6 +1,7 @@
 import type { QuickConnectInitiateResponse } from "@reelvault/sdk/common";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { reelvault } from "@/common/api/runtime";
 import { t } from "@/common/i18n/messages";
 import { withBusy } from "@/common/lib/async";
@@ -8,6 +9,7 @@ import { isTvBuild } from "@/common/lib/build-variant";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { hrefWithReturnTo, safeReturnTo } from "@/common/lib/route-manifest";
+
 import { decideQuickConnectScan, nextQuickConnectDelay, parseQuickConnectPayload } from "./quick-connect-payload";
 import { quickConnectNotice, quickConnectStartErrorMessage, selectSignedIn, useSessionStore } from "./session-store";
 

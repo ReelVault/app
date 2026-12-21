@@ -8,6 +8,7 @@ import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Star from "lucide-react-native/icons/star";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { useMetadataStates, useToggleWatchlist } from "@/common/features/browse/hooks";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { withAlpha } from "@/common/lib/color";
@@ -19,8 +20,9 @@ import { TvActionPill } from "@/platforms/tv/ui/tv-action-pill";
 import { TvAutoFocus } from "@/platforms/tv/ui/tv-focus-region";
 import { TvScrollHint } from "@/platforms/tv/ui/tv-scroll-hint";
 import { TvText } from "@/platforms/tv/ui/tv-text";
+
 import { useTvHomeHeroStore } from "./tv-home-hero-store";
-import { type HeroWatchlistAction, type HomeHeroItem, heroWatchlistAction } from "./tv-home-model";
+import { type HeroWatchlistAction, heroWatchlistAction, type HomeHeroItem } from "./tv-home-model";
 
 const COPY_MAX_WIDTH = tvSize(580);
 const SLIDE_MS = 10_000;

@@ -1,5 +1,6 @@
 import { currentOutboxOwner, flushMutationOutbox } from "@/common/api/outbox-runtime";
 import { detach } from "@/common/lib/detach";
+
 import { useSessionStore } from "./session-store";
 
 /**

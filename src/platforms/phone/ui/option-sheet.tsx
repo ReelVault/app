@@ -1,9 +1,11 @@
 import { type ReactNode, useRef } from "react";
 import { FlatList, StyleSheet, useWindowDimensions } from "react-native";
+
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { rowStyle } from "@/platforms/phone/ui/row-style";
 import { layout, radius, spacing } from "@/platforms/phone/ui/tokens";
+
 import { AppPressable } from "./app-pressable";
 import { Dialog } from "./dialog";
 import { sheetListMaxHeight } from "./sheet-layout";

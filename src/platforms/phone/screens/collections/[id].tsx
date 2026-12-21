@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Layers from "lucide-react-native/icons/layers";
 import type { ReactElement, ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import { useCollectionScreen } from "@/common/features/browse/use-collection-screen";
 import { t } from "@/common/i18n/messages";
 import { fontFamily } from "@/common/lib/fonts";

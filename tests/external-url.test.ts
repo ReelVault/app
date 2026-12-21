@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { resolveAnnouncementUrl, safeExternalUrl } from "@/common/lib/external-url";
 
 const SCRIPT_URL = ["javascript", "alert(1)"].join(":");

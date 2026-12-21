@@ -1,6 +1,7 @@
 import type { CollectionSortMode } from "@reelvault/sdk/common";
 import { type InfiniteData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useSyncExternalStore } from "react";
+
 import { watchlistOperationKey } from "@/common/api/mutation-outbox";
 import { withDefaultListState, withMetadataStates } from "@/common/api/optimistic-updates";
 import {

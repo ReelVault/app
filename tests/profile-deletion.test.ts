@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { deleteProfileAndSyncSession } from "@/common/features/session/profile-deletion";
 
 function eventsRecorder(): { events: string[]; deps: Parameters<typeof deleteProfileAndSyncSession>[0] } {

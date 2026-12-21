@@ -2,6 +2,7 @@ import type { MediaChapter } from "@reelvault/sdk/common";
 import ListVideo from "lucide-react-native/icons/list-video";
 import type { ReactNode } from "react";
 import { useState } from "react";
+
 import { type PlaybackClock, usePlaybackDerived } from "@/common/features/player/playback-clock";
 import { findChapterIndex, formatTime } from "@/common/features/player/player-logic";
 import { t } from "@/common/i18n/messages";
@@ -9,6 +10,7 @@ import { useTheme } from "@/common/lib/theme-context";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { OptionSheet } from "@/platforms/phone/ui/option-sheet";
 import { iconSize } from "@/platforms/phone/ui/tokens";
+
 import { playerStyles } from "./player-styles";
 
 interface ChaptersSheetProps {

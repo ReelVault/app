@@ -1,6 +1,7 @@
 import type { SearchResult, UniversalSearchResponse } from "@reelvault/sdk/common";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { useRouter } from "expo-router";
+
 import { collectionListFields } from "@/common/api/queries/fields";
 import { queryKeys } from "@/common/api/queries/query-keys";
 import { reelvault } from "@/common/api/runtime";

@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+
 import { useCollectionItems, type useSimilar } from "@/common/features/browse/hooks";
 import type { DetailsMetadata } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";

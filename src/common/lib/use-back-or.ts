@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
+
 import { backOr } from "@/common/lib/back-or";
 
 /** A back handler that lands on `fallback` instead of exiting the app on a cold-linked screen. */

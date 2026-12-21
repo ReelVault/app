@@ -1,8 +1,10 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Text, View } from "react-native";
+
 import { fontFamily } from "@/common/lib/fonts";
 import { initialsOf } from "@/common/lib/initials";
+
 import { tvColors } from "./tokens";
 
 const INITIALS_FONT_RATIO = 0.36;

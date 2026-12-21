@@ -1,4 +1,5 @@
 import { Text, type TextProps, type TextStyle } from "react-native";
+
 import { fontFamily } from "@/common/lib/fonts";
 import type { ThemeColors } from "@/common/lib/theme";
 import { useTheme } from "@/common/lib/theme-context";

@@ -1,6 +1,7 @@
 import { FlashList } from "@shopify/flash-list";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+
 import type { castMembers } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { resolveImageUrl } from "@/common/lib/media-images";

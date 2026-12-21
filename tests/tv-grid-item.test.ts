@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import type { TvGridItem } from "@/platforms/tv/ui/tv-grid-item";
 
 await mock.module("expo-constants", () => ({

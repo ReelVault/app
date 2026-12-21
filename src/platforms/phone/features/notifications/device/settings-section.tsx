@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
+
 import { useSessionStore } from "@/common/features/session/session-store";
 import { t } from "@/common/i18n/messages";
 import { openNotificationSettingsAsync } from "@/common/lib/android-settings";
@@ -7,6 +8,7 @@ import { detach } from "@/common/lib/detach";
 import { AppButton } from "@/platforms/phone/ui/app-button";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { SettingsBlock, SettingsSection, SwitchRow } from "@/platforms/phone/ui/settings-controls";
+
 import { retryPushRegistration } from "../push/push-registrar";
 import type { PushStatus } from "../push/push-status";
 import { pushStatusText, scopePushStatus } from "../push/push-status";

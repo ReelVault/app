@@ -2,6 +2,7 @@ import type { Notification } from "@reelvault/sdk/common";
 import { useRouter } from "expo-router";
 import { memo, type ReactElement, useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+
 import { useServerUrl } from "@/common/features/browse/hooks";
 import { loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { buildNotificationRows, type NotificationRowModel } from "@/common/features/notifications/notification-rows";

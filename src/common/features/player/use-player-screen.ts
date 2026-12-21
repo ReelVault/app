@@ -3,6 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+
 import { createPlaybackClock, usePlaybackDuration } from "@/common/features/player/playback-clock";
 import { finishPlayback } from "@/common/features/player/playback-invalidations";
 import { clampSeekTarget, shownDurationFor, takeAutoSkipMarker } from "@/common/features/player/player-logic";
@@ -14,6 +15,7 @@ import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
 import { noop } from "@/common/lib/noop";
 import { showToast } from "@/common/lib/toast-store";
+
 import { drainSeekQueue, type SeekQueueState } from "./seek-queue";
 
 interface AutoSkipPreferences {

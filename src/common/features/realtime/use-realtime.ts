@@ -9,6 +9,7 @@ import {
 import type { InfiniteData } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppState } from "react-native";
+
 import { normalizeIdentity } from "@/common/api/identity";
 import { getQueryClientForIdentity } from "@/common/api/queries/query-client";
 import { queryKeys } from "@/common/api/queries/query-keys";
@@ -30,7 +31,7 @@ import {
 	setPlaybackSessionTransport,
 } from "@/common/features/realtime/playback-session-commands";
 import { queryKeysForRealtimeEvent } from "@/common/features/realtime/realtime-invalidations";
-import { initialReconnectState, type ReconnectState, reconnectClosed, reconnectOpened } from "@/common/features/realtime/reconnect";
+import { initialReconnectState, reconnectClosed, reconnectOpened, type ReconnectState } from "@/common/features/realtime/reconnect";
 import { createHeaderWebSocket, type RnWebSocket } from "@/common/features/realtime/socket";
 import { useSessionStore } from "@/common/features/session/session-store";
 import { isTvBuild } from "@/common/lib/build-variant";

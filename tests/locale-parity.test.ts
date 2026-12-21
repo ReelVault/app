@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { de } from "@/common/i18n/locales/de";
 import { en } from "@/common/i18n/locales/en";
 import { es } from "@/common/i18n/locales/es";

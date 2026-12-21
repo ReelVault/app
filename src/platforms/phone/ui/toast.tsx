@@ -5,6 +5,7 @@ import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { noop } from "@/common/lib/noop";
 import { useTheme } from "@/common/lib/theme-context";
 import { useToastStore } from "@/common/lib/toast-store";

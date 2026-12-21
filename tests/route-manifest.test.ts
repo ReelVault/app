@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { deriveScreen, deriveStatus, type SessionFacts } from "@/common/features/session/session-facts";
 import {
 	canAccessProtectedRoutes,
@@ -12,9 +13,9 @@ import {
 	isScreenVisible,
 	pathnameForRouteKey,
 	protectedScreenNames,
-	type RouteNavigation,
 	routeKeyForPathname,
 	routeMetaForPathname,
+	type RouteNavigation,
 	safeReturnTo,
 } from "@/common/lib/route-manifest";
 

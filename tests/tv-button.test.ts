@@ -1,7 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { createElement } from "react";
+
 import { findByType, renderTree, textContent } from "./helpers/react-tree.helper";
 
 await mock.module("expo-localization", () => ({

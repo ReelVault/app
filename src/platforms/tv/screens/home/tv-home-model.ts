@@ -1,12 +1,13 @@
 import type { ContinueWatchingItem } from "@reelvault/sdk/common";
+
 import type { useDiscover } from "@/common/features/browse/hooks";
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import {
 	continueWatchingHeroMeta,
 	type HomeHeroMeta,
 	type HomeMetadataSource,
-	type HomeShelfKey,
 	homeShelfDescriptors,
+	type HomeShelfKey,
 	metadataHeroMeta,
 } from "@/common/features/home/home-model";
 import { type MediaCardLike, resolveImageUrl, toCardItem } from "@/common/lib/media-images";

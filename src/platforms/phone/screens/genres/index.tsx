@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import Film from "lucide-react-native/icons/film";
 import { StyleSheet } from "react-native";
+
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { t } from "@/common/i18n/messages";
 import { detach } from "@/common/lib/detach";

@@ -5,6 +5,7 @@ import Download from "lucide-react-native/icons/download";
 import Play from "lucide-react-native/icons/play";
 import { type ReactNode, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { queryClient } from "@/common/api/queries/query-client";
 import { loadNextPage } from "@/common/features/browse/infinite-list";
 import { jobActions, jobSummary } from "@/common/features/downloads/download-logic";

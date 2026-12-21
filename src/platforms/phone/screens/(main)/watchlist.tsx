@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import Bookmark from "lucide-react-native/icons/bookmark";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+
 import { useServerUrl, useWatchlist } from "@/common/features/browse/hooks";
 import { flattenPages, loadNextPage, retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";

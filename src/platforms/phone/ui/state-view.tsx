@@ -1,9 +1,11 @@
 import type { LucideIcon } from "lucide-react-native";
 import { StyleSheet } from "react-native";
+
 import { useTheme } from "@/common/lib/theme-context";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { Stack } from "@/platforms/phone/ui/stack";
 import { spacing } from "@/platforms/phone/ui/tokens";
+
 import { AppButton } from "./app-button";
 
 const styles = StyleSheet.create({

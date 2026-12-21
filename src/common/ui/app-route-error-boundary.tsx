@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { useEffect } from "react";
+
 import { detach } from "@/common/lib/detach";
 import { appErrorCode, recordAppError } from "@/common/lib/global-error-handler";
+
 import { RootErrorFallback } from "./root-error-fallback";
 
 interface AppRouteErrorBoundaryProps {

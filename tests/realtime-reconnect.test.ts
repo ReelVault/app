@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { initialReconnectState, type ReconnectState, reconnectClosed, reconnectOpened } from "@/common/features/realtime/reconnect";
+
+import { initialReconnectState, reconnectClosed, reconnectOpened, type ReconnectState } from "@/common/features/realtime/reconnect";
 
 describe("reconnect backoff", () => {
 	test("delays grow exponentially and cap at 30 seconds when the socket never opens", () => {

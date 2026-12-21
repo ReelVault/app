@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+
 import { SessionController } from "@/common/api/session-controller";
 import type { Fetcher } from "@/common/api/session-fetch";
 import { createSessionFetcher } from "@/common/api/session-fetch";
+
 import { InMemoryPersistentStore } from "./fixtures/in-memory-persistent-store";
 
 function makeResponse(setCookies: string[]): Response {

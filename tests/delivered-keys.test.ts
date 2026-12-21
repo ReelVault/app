@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createDeliveredKeys, type DeliveredKeyStore } from "@/platforms/phone/features/notifications/device/delivered-keys";
 
 const KEYS_KEY = "device-notification.delivered-keys";

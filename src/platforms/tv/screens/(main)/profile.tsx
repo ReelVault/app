@@ -10,6 +10,7 @@ import LogOut from "lucide-react-native/icons/log-out";
 import Settings from "lucide-react-native/icons/settings";
 import Users from "lucide-react-native/icons/users";
 import { ScrollView, View } from "react-native";
+
 import { useAppUpdate } from "@/common/features/app-update/use-app-update";
 import { useUnreadDownloadCount, useUnreadNotificationCount } from "@/common/features/notifications/hooks";
 import { useLogoutConfirm } from "@/common/features/session/use-logout-confirm";

@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { memo, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
+
 import {
 	type DetailsSeasons,
 	type DetailsUserProgress,

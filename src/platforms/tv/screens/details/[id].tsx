@@ -1,5 +1,6 @@
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import type { MediaCardModel } from "@/common/features/browse/media-card-model";
 import {
 	castMembers,

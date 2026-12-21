@@ -1,4 +1,5 @@
 import type { UpdateProfilePreferences } from "@reelvault/sdk/common";
+
 import { useSessionStore } from "@/common/features/session/session-store";
 import { useNextUpRules, useProfilePreferences, useUpdateNextUpMaxAge, useUpdatePreferences } from "@/common/features/settings/hooks";
 import { detach } from "@/common/lib/detach";

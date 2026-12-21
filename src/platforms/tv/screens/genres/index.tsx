@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+
 import { useGenres } from "@/common/features/browse/genre-hooks";
 import { retryLoadedPages } from "@/common/features/browse/infinite-list";
 import { t } from "@/common/i18n/messages";

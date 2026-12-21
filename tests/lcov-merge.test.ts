@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { lineCoverage, mergeLcov } from "../scripts/lcov-merge";
 
 function part(file: string, lines: Array<[number, number]>): string {

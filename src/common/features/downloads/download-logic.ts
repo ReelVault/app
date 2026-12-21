@@ -1,5 +1,6 @@
-import type { DownloadJob, DownloadStatus, DownloadsListResponse, ResourceActions } from "@reelvault/sdk/common";
+import type { DownloadJob, DownloadsListResponse, DownloadStatus, ResourceActions } from "@reelvault/sdk/common";
 import type { InfiniteData } from "@tanstack/react-query";
+
 import { resolveAction } from "@/common/features/viewer/viewer-logic";
 import { currentMessageLocale, t } from "@/common/i18n/messages";
 import { formatDecimalForLocale } from "@/common/lib/format";

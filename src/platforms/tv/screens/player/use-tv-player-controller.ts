@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+
 import { endPlayback } from "@/common/features/player/playback-invalidations";
 import { SEEK_STEP_SECONDS, textSubtitles } from "@/common/features/player/player-logic";
 import { usePlayerPlaybackActions } from "@/common/features/player/use-playback-actions";
@@ -8,6 +9,7 @@ import type { usePlayerScreen } from "@/common/features/player/use-player-screen
 import { t } from "@/common/i18n/messages";
 import { backOr } from "@/common/lib/back-or";
 import { detach } from "@/common/lib/detach";
+
 import { activateFocusId, runRemoteCommand } from "./tv-player-dispatch";
 import {
 	controlDefaultFocus,

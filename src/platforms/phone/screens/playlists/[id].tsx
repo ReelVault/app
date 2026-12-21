@@ -6,6 +6,7 @@ import ChevronUp from "lucide-react-native/icons/chevron-up";
 import ListVideo from "lucide-react-native/icons/list-video";
 import X from "lucide-react-native/icons/x";
 import { StyleSheet, View } from "react-native";
+
 import { usePlaylistScreen } from "@/common/features/playlists/use-playlist-screen";
 import { t } from "@/common/i18n/messages";
 import { toCardItem } from "@/common/lib/media-images";

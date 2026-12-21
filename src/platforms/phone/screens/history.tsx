@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import History from "lucide-react-native/icons/history";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+
 import { useHistoryScreen } from "@/common/features/settings/use-history-screen";
 import { t } from "@/common/i18n/messages";
 import { formatShortDate } from "@/common/lib/format";

@@ -3,7 +3,8 @@ import { useRouter } from "expo-router";
 import QrCode from "lucide-react-native/icons/qr-code";
 import { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
-import { type FrameRect, frameAroundPoints } from "@/common/features/session/qr-frame";
+
+import { frameAroundPoints, type FrameRect } from "@/common/features/session/qr-frame";
 import {
 	decideQuickConnectScan,
 	parseQuickConnectPayload,

@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import type { ReactElement } from "react";
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import { upcomingItemLabels } from "@/common/features/browse/upcoming-logic";
 import { useUpcomingScreen } from "@/common/features/browse/use-upcoming-screen";
 import { t } from "@/common/i18n/messages";

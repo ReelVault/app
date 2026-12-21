@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { de } from "@/common/i18n/locales/de";
 import { en } from "@/common/i18n/locales/en";
 import { fr } from "@/common/i18n/locales/fr";

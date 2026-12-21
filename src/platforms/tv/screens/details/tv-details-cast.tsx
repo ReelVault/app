@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { memo, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
+
 import type { castMembers } from "@/common/features/details/details-logic";
 import { t } from "@/common/i18n/messages";
 import { initialsOf } from "@/common/lib/initials";

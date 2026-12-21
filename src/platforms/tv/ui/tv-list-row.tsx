@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
+
 import { tvColors, tvMetrics, tvSize } from "./tokens";
 import { TvFocusable, type TvFocusableProps } from "./tv-focusable";
 import { TvText } from "./tv-text";

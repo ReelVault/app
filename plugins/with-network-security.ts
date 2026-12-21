@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
 import { type AndroidManifest, type ConfigPlugin, withAndroidManifest, withDangerousMod } from "expo/config-plugins";
+
 import { LOCAL_HOST_SUFFIXES, LOCAL_IPV4_RANGES, LOCAL_IPV6_RANGES } from "../src/common/lib/local-network";
 
 const NETWORK_SECURITY_ATTRIBUTE = "android:networkSecurityConfig";

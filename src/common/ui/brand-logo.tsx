@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
+
 import { darkColors } from "@/common/lib/theme";
 import { useThemeOptional } from "@/common/lib/theme-context";
 import { LOGO_ICON_PATHS, LOGO_PRIMARY_PATH, LOGO_WHITE_PATH, REEL_YELLOW } from "@/common/ui/brand-paths";

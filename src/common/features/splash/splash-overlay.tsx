@@ -13,12 +13,13 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { computeLogoLayout, type GlyphLayer, type GlyphLayout, type LogoLayout } from "@/common/features/splash/splash-layout";
 import {
 	edgeFeatherOpacity,
 	glowOpacity,
-	INTRO_DURATION_MS,
 	iconShift,
+	INTRO_DURATION_MS,
 	revealedDistance,
 	revealFrame,
 } from "@/common/features/splash/splash-variants";

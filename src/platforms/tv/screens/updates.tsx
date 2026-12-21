@@ -6,6 +6,7 @@ import PackageCheck from "lucide-react-native/icons/package-check";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
+
 import type { AppRelease } from "@/common/features/app-update/release";
 import type { UpdateActionModel, UpdateStatusKind } from "@/common/features/app-update/update-display";
 import { releaseNoteLines, updateActionModel, updateStatusCardModel } from "@/common/features/app-update/update-display";

@@ -17,6 +17,7 @@ import Star from "lucide-react-native/icons/star";
 import X from "lucide-react-native/icons/x";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+
 import { continueWatchingOperationKey } from "@/common/api/mutation-outbox";
 import { reelvault } from "@/common/api/runtime";
 import { useAppMutation } from "@/common/api/use-app-mutation";
@@ -27,9 +28,9 @@ import {
 	anyHomeShelfFailed,
 	continueWatchingEpisodeLabel,
 	continueWatchingHeroMeta,
-	type HomeShelfSources,
 	homeHasShelfContent,
 	homeShelfDescriptors,
+	type HomeShelfSources,
 	metadataHeroMeta,
 	openRandomPick,
 	playMetadata,

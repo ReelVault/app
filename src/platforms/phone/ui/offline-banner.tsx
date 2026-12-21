@@ -2,12 +2,14 @@ import WifiOff from "lucide-react-native/icons/wifi-off";
 import type { ReactNode } from "react";
 import { Animated, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { t } from "@/common/i18n/messages";
 import { fontFamily } from "@/common/lib/fonts";
 import { useTheme } from "@/common/lib/theme-context";
 import { useOfflineNoticeAnimation } from "@/common/ui/offline-banner";
 import { AppText } from "@/platforms/phone/ui/app-text";
 import { Row } from "@/platforms/phone/ui/row";
+
 import { iconSize, radius, spacing, typography } from "./tokens";
 
 const styles = StyleSheet.create({
