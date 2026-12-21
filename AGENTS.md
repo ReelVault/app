@@ -113,3 +113,17 @@ Phone-first build. Android TV ships as an `EXPO_TV=1` variant of this same
 codebase; tvOS will use react-native-tvos when added. Tablets run the touch
 build — tablet work is responsive layout inside `platforms/phone`. Keep D-pad
 compatibility in mind when styling focusable UI.
+
+## Changelog
+
+- **Never log a fix or optimization for functionality added in the same
+  unreleased version.** A `### Fixes`/`### Performance` entry describes only
+  behavior that shipped in the last release tag; if the code it fixes first
+  appeared in the current unreleased version, fold the change into that feature's
+  entry (or drop it). Check against git before writing an entry:
+  `git tag --list 'v*' --sort=-v:refname | head -1`, then
+  `git grep -l '<identifier>' <last-tag>`.
+- Write for a reader who does not know the codebase: one outcome per entry, 1-2
+  short sentences, result first. No implementation history, root causes,
+  benchmark-harness details or intermediate measurements; a performance entry
+  keeps only its headline Before → After numbers.
