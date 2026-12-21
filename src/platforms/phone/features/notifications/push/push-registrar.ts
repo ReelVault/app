@@ -22,9 +22,7 @@ export interface PushTarget {
 }
 
 export type PushTokenResult =
-	| { readonly kind: "token"; readonly token: string }
-	| { readonly kind: "unsupported" }
-	| { readonly kind: "error" };
+	{ readonly kind: "token"; readonly token: string } | { readonly kind: "unsupported" } | { readonly kind: "error" };
 
 export interface PushRegistrationPorts {
 	readonly platform: PushPlatform | undefined;

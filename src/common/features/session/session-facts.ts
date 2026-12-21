@@ -46,9 +46,7 @@ export function availabilityForError(error: unknown): Availability {
 }
 
 export type AvailabilityEvent =
-	| { type: "netinfo"; online: boolean }
-	| { type: "probe-success" }
-	| { type: "probe-failure"; error: unknown };
+	{ type: "netinfo"; online: boolean } | { type: "probe-success" } | { type: "probe-failure"; error: unknown };
 
 export function reduceAvailability(current: Availability, event: AvailabilityEvent): Availability {
 	switch (event.type) {
