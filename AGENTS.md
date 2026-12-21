@@ -13,7 +13,7 @@ bun install
 bun run start                 # expo dev server
 bun run android               # start + android
 bun run ios                   # start + ios (macOS for native build)
-bun run typecheck             # tsc --noEmit (~3s, whole project — there is no scoped tsc)
+bun run typecheck             # bun check (~0.2s, whole project)
 bun run check:architecture    # import boundaries, route parity, thin routes (~0.1s)
 bun run lint                  # biome check .            (read-only)
 bun run lint:fix              # biome check --write .    (writes — scope it, see below)
