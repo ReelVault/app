@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { PersistentStore } from "@/common/api/persistent-store";
 import { SessionController } from "@/common/api/session-controller";
-import { STORAGE_KEYS } from "@/common/api/storage-keys";
+import { serverJarKey, STORAGE_KEYS } from "@/common/api/storage-keys";
 
 import { InMemoryPersistentStore } from "./fixtures/in-memory-persistent-store";
 
@@ -468,9 +468,9 @@ describe("SessionController", () => {
 		for (const entry of index.servers) {
 			expect(entry).not.toHaveProperty("cookieJar");
 		}
-		const jarA: unknown = JSON.parse(await store.get("server.http://a:1.jar").then((raw) => raw ?? "null"));
+		const jarA: unknown = JSON.parse(await store.get(serverJarKey("http://a:1")).then((raw) => raw ?? "null"));
 		expect(jarA).toEqual({ version: 1, cookieJar: { "better-auth.session_token": "tokA" } });
-		const jarB: unknown = JSON.parse(await store.get("server.http://b:2.jar").then((raw) => raw ?? "null"));
+		const jarB: unknown = JSON.parse(await store.get(serverJarKey("http://b:2")).then((raw) => raw ?? "null"));
 		expect(jarB).toEqual({ version: 1, cookieJar: { current_profile_id: "pB" } });
 	});
 
@@ -521,14 +521,14 @@ describe("SessionController", () => {
 				],
 			}),
 		);
-		await store.set(`server.${publicServer}.jar`, JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-http" } }));
-		await store.set("server.https://media.example.com.jar", JSON.stringify({ version: 1, cookieJar: {} }));
+		await store.set(serverJarKey(publicServer), JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-http" } }));
+		await store.set(serverJarKey("https://media.example.com"), JSON.stringify({ version: 1, cookieJar: {} }));
 		const controller = new SessionController(store);
 		await controller.hydrate();
 		expect(controller.listServers().map((server) => server.id)).toEqual([publicServer, "https://media.example.com"]);
 		expect(controller.serverUrl).toBe(publicServer);
 		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tok-http");
-		expect(await store.get(`server.${publicServer}.jar`)).toContain("tok-http");
+		expect(await store.get(serverJarKey(publicServer))).toContain("tok-http");
 	});
 
 	test("a corrupt jar in the new index signs out only that server", async () => {
@@ -545,8 +545,8 @@ describe("SessionController", () => {
 				],
 			}),
 		);
-		await store.set("server.http://a:1.jar", JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tokA" } }));
-		await store.set("server.http://b:2.jar", "{oops");
+		await store.set(serverJarKey("http://a:1"), JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tokA" } }));
+		await store.set(serverJarKey("http://b:2"), "{oops");
 		const controller = new SessionController(store);
 		await controller.hydrate();
 		expect(controller.listServers().map((server) => server.id)).toEqual(["http://a:1", "http://b:2"]);
@@ -600,7 +600,7 @@ describe("SessionController", () => {
 				],
 			}),
 		);
-		await store.set("server.http://a:1.jar", JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-stale" } }));
+		await store.set(serverJarKey("http://a:1"), JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-stale" } }));
 		await store.set(
 			"servers.v2",
 			JSON.stringify({
@@ -631,7 +631,7 @@ describe("SessionController", () => {
 		await controller.switchServer("http://a:1");
 		expect(controller.getCookieHeader()).toBe("better-auth.session_token=tokA");
 		// The completed migration rewrote every jar and only then dropped the legacy blob.
-		expect(await store.get("server.http://b:2.jar")).toBeDefined();
+		expect(await store.get(serverJarKey("http://b:2"))).toBeDefined();
 		expect(await store.get("servers.v2")).toBeUndefined();
 	});
 
@@ -663,8 +663,8 @@ describe("SessionController", () => {
 		await controller.hydrate();
 
 		const indexAt = store.setKeys.indexOf("servers.index");
-		expect(indexAt).toBeGreaterThan(store.setKeys.indexOf("server.http://a:1.jar"));
-		expect(indexAt).toBeGreaterThan(store.setKeys.indexOf("server.http://b:2.jar"));
+		expect(indexAt).toBeGreaterThan(store.setKeys.indexOf(serverJarKey("http://a:1")));
+		expect(indexAt).toBeGreaterThan(store.setKeys.indexOf(serverJarKey("http://b:2")));
 		expect(store.setKeys.at(-1)).toBe("servers.index");
 	});
 
@@ -697,7 +697,7 @@ describe("SessionController", () => {
 
 		store.setKeys.length = 0;
 		await controller.applySetCookie("better-auth.session_token=tokB2; Path=/");
-		expect(store.setKeys).toEqual(["server.http://b:2.jar"]);
+		expect(store.setKeys).toEqual([serverJarKey("http://b:2")]);
 	});
 
 	test("listServers orders by lastUsedAt descending and keeps stored order for equal timestamps", async () => {

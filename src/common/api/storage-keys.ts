@@ -28,9 +28,18 @@ export const STORAGE_KEYS = {
 	deviceNotificationSettings: "device-notification-settings",
 } as const;
 
+/**
+ * SecureStore keys allow only alphanumerics, ".", "-" and "_". Server ids are URL origins
+ * (`http://host:port`), so every other character (including "_") is escaped as `_<hex>_`,
+ * which keeps the mapping deterministic and unambiguous.
+ */
+function secureStoreKeySegment(value: string): string {
+	return value.replace(/[^A-Za-z0-9.-]/g, (char) => `_${char.charCodeAt(0).toString(16)}_`);
+}
+
 /** SecureStore key holding one server's cookie jar: `server.<id>.jar`. */
 export function serverJarKey(serverId: string): string {
-	return `server.${serverId}.jar`;
+	return `server.${secureStoreKeySegment(serverId)}.jar`;
 }
 
 export const SERVERS_INDEX_VERSION = 1;

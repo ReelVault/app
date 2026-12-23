@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "b
 
 import { NetworkError, ReelVaultError, TimeoutError } from "@reelvault/sdk/client";
 
+import { serverJarKey } from "@/common/api/storage-keys";
 import type { SessionState } from "@/common/features/session/session-store";
 
 const keychain = new Map<string, string>();
@@ -347,7 +348,7 @@ describe("launch with a stored cleartext public-HTTP server", () => {
 			}),
 		);
 		keychain.set(
-			`server.${publicServer}.jar`,
+			serverJarKey(publicServer),
 			JSON.stringify({ version: 1, cookieJar: { "better-auth.session_token": "tok-http", current_profile_id: "profile-a" } }),
 		);
 
