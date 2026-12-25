@@ -1,8 +1,8 @@
 import type { ExpoConfig } from "expo/config";
 
 import packageJson from "./package.json";
-import { buildIosAppTransportSecurity } from "./plugins/with-network-security";
-import { allowsInsecureDevHttp } from "./src/common/lib/local-network";
+import { buildIosAppTransportSecurity } from "./plugins/with-network-security.ts";
+import { allowsInsecureDevHttp } from "./src/common/lib/local-network.ts";
 
 const version = packageJson.version;
 const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
