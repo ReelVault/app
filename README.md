@@ -113,16 +113,16 @@ After that, `bun run start` starts the dev server.
 <details>
 <summary><b>Scripts</b></summary>
 
-| Command                            | What it does                                       |
-| ---------------------------------- | -------------------------------------------------- |
-| `bun run start`                    | Start the Expo dev server                          |
-| `bun run android`                  | Build, install and start the dev client on Android |
-| `bun run ios`                      | Build and open the app on iOS (macOS only)         |
-| `bun run typecheck`                | Type-check                                         |
-| `bun run lint` / `bun run lint:ox` | Biome / oxlint                                     |
-| `bun test`                         | Unit tests                                         |
-| `bun run build:android`            | Standalone release APK (needs a keystore)          |
-| `bun run build:android:dev-client` | Debug APK that needs Metro                         |
+| Command                             | What it does                                       |
+| ----------------------------------- | -------------------------------------------------- |
+| `bun run start`                     | Start the Expo dev server                          |
+| `bun run android`                   | Build, install and start the dev client on Android |
+| `bun run ios`                       | Build and open the app on iOS (macOS only)         |
+| `bun run typecheck`                 | Type-check                                         |
+| `bun run lint` / `bun run lint:fix` | Lint / lint and format (Bun)                       |
+| `bun test`                          | Unit tests                                         |
+| `bun run build:android`             | Standalone release APK (needs a keystore)          |
+| `bun run build:android:dev-client`  | Debug APK that needs Metro                         |
 
 </details>
 
