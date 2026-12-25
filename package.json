@@ -73,5 +73,8 @@
 		"knip": "^6.58.0",
 		"lefthook": "^2.3.3",
 		"typescript": "~6.0.3"
+	},
+	"overrides": {
+		"css-select": "7.0.0"
 	}
 }

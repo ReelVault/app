@@ -188,12 +188,12 @@ behind that prefix; `tests/public-env-guard.test.ts` enforces the allow-list.
   `origin/main`), and the `publish` job uses the `release` environment. Requiring reviewers is a
   repository setting: Settings → Environments → `release` → Deployment protection rules →
   Required reviewers (add at least one reviewer).
-- Known dependency advisories (17-F-19, accepted and tracked upstream): `bun audit` reports five
-  moderate advisories — three in `css-what@6.2.2` (runtime, via `react-native-svg` →
-  `css-select`) and two in `minimatch@10.2.6` (build, via `expo` → `@expo/fingerprint`). Fixed
-  releases (`css-what >= 8.1.0`, `minimatch >= 11.0.8`) are outside the declaring parents' major
-  ranges, so no override is forced; `bun audit --audit-level=high` gates high/critical advisories
-  in CI while these moderate advisories stay tracked upstream.
+- Known dependency advisories (17-F-19, accepted and tracked upstream): `bun audit` reports two
+  moderate advisories in `minimatch@10.2.6` (build, via `expo` → `@expo/fingerprint`). The fixed
+  release (`minimatch >= 11.0.8`) is outside the declaring parent's major range, so no override is
+  forced; `bun audit --audit-level=high` gates high/critical advisories in CI while these moderate
+  advisories stay tracked upstream. `css-select` is pinned to `7.0.0` via `overrides` so
+  `react-native-svg` uses the patched `domutils@4` instead of `domutils@3`.
 
 ### Version matrix (2026-12-20)
 
